@@ -2502,11 +2502,11 @@ export function ThemeScope(input: ThemeScopeProps): ReactElement<unknown, string
 export const themeScope: string;
 
 // @public (undocumented)
-export type ThemeScopeProps = RenderComponentProps<'div'> & {
+export type ThemeScopeProps = {
     product?: 'daily' | undefined;
     scheme?: 'dark' | 'light' | undefined;
     theme?: KuiTheme | undefined;
-};
+} & RenderComponentProps<'div'>;
 
 // @public
 export function TimeField<T extends TimeValue>(input: RefAttributes<HTMLDivElement> & TimeFieldProps<T>): JSX;
