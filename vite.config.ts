@@ -169,13 +169,14 @@ export default defineConfig(({ command }) => ({
       // only, which is `serve` for Vitest and Storybook alike: a build's
       // stylesheet is final and has to parse.
       //
-      // `exclude` is the package build's, for the reason tsdown.config.ts
+      // `exclude` is the package build's, for the reasons tsdown.config.ts
       // gives: it keeps `:dir(rtl)` from being rewritten into `:lang()`
-      // selectors, so what the tests and Storybook mirror on is what a
-      // consumer's copy mirrors on.
+      // selectors and `light-dark()` from being lowered into switches that
+      // resolve on `:root`, so what the tests and Storybook mirror and pin on
+      // is what a consumer's copy does.
       lightningcssOptions: {
         errorRecovery: command === 'serve',
-        exclude: Features.DirSelector,
+        exclude: Features.DirSelector | Features.LightDark,
       },
       runtimeInjection: false,
       // The package build's named layer, for the reason tsdown.config.ts

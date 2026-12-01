@@ -14,11 +14,22 @@ import { onTestFinished } from 'vitest'
 // values are far apart from each other and from the base's, and are taken off
 // again when the test finishes.
 
+// How many names `valueFor` keeps apart. Its channels move by 50, -40 and 30
+// a step, so the fifth name, index 4, is the last whose channels all stay in
+// 0-255: from the sixth the red channel clamps at 255, and two names could
+// then draw the same colour.
+const MAX_APART = 5
+
 /**
  * Gives each `--kui-*` property its own value until the test ends. A bare
  * name is a colour role, `on-surface` for `--kui-color-on-surface`.
  */
 function tokensApart(...names: string[]) {
+  if (names.length > MAX_APART) {
+    throw new Error(
+      `tokensApart takes at most ${MAX_APART} names, and was given ${names.length}: past that its colours leave the 0-255 range and clamp into each other`,
+    )
+  }
   const root = document.documentElement
   const properties = names.map((name) =>
     name.startsWith('--') ? name : `--kui-color-${name}`,

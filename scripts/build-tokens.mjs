@@ -259,23 +259,63 @@ export { ${exportName} }`
 
 // Colours and shadows are the groups with a value per scheme, and each is split
 // in two so that the scheme and an override can each be decided where they apply.
-// `colorDefaults` holds the literal each role takes — the light one, or the
-// dark one under prefers-color-scheme — and `colors`, the group every component
-// reads, is the role's `--kui-color-*` custom property falling back to it.
-// `shadowDefaults` and `shadows` are the same pair for the elevation shadows,
-// which Kanso draws deeper in dark: a shadow held in one group, as the colours
-// once were, would follow the OS under a pinned scheme and draw the light
-// shadow on a dark page.
+// `colorDefaults` holds the value each role takes in each scheme, and `colors`,
+// the group every component reads, is the role's `--kui-color-*` custom
+// property falling back to it. `shadowDefaults` and `shadows` are the same pair
+// for the elevation shadows, which Kanso draws deeper in dark.
 //
 // The split is what lets a subtree be themed without losing the scheme around
 // it. A custom property's var() is substituted on the element that declares
 // it, and its descendants inherit the result, so `colors` declared on `:root`
 // alone resolves every `--kui-color-*` there and nowhere else. Declared again
 // on an element — what `tokenScope` below does — it resolves the overrides in
-// scope at that element instead, while `colorDefaults`, not declared again, is
-// still inherited from whatever pinned a scheme above it, or from the OS. One
-// group holding both, as it did before the split, made a scope choose between
-// the OS's scheme and none. The same holds for `shadowDefaults`.
+// scope at that element instead, while the defaults, not declared again, are
+// still inherited from around it. The same holds for `shadowDefaults`.
+//
+// The two pairs carry their scheme differently. A colour default is
+// `light-dark(<light>, <dark>)`, which a custom property holds as written: it
+// is resolved where a component's own property uses it, against that
+// element's `color-scheme`. So the scheme a colour takes is the `color-scheme`
+// around the component — the OS's, through the `color-scheme: light dark` the
+// stylesheet puts on `:root` (see tsdown.config.ts), or whatever a pin sets —
+// and pinning a scheme is setting `color-scheme`, which leaves the colour
+// defaults alone. A product's colours are then a theme over those defaults
+// that any pin composes with, and that a pin inside it keeps: nothing a pin
+// declares names a colour. `light-dark()` takes colours alone, so the shadows
+// stay a media query with a createTheme() pair a pin applies beside its
+// `color-scheme`.
+//
+// lightningcss is told not to lower `light-dark()` (Features.LightDark, in
+// both configs). Lowered, it becomes a `var()` of two switches, which a custom
+// property substitutes on the element declaring it — `:root` — so every pin
+// below it would draw the OS's scheme. A browser without `light-dark()` takes
+// the `@supports not` branch instead: the literal per scheme, under
+// prefers-color-scheme, as before 0.53.0. It follows the OS whatever is
+// pinned, which is the one thing it loses.
+/** @param {string} light @param {string} dark @returns {string} */
+function lightDarkValue(light, dark) {
+  if (light === dark) return JSON.stringify(light)
+  return `{ [LEGACY]: { [DARK]: ${JSON.stringify(dark)}, default: ${JSON.stringify(light)} }, default: ${JSON.stringify(`light-dark(${light}, ${dark})`)} }`
+}
+
+/** @param {ThemedEntry[]} entries @returns {string[]} */
+function lightDarkLines(entries) {
+  return entries
+    .map(([name, light, dark]) => `  ${name}: ${lightDarkValue(light, dark)},`)
+    .toSorted((a, b) => a.trim().localeCompare(b.trim()))
+}
+
+/** @param {ThemedEntry[]} entries @returns {string} */
+function colorDefaultsBlock(entries) {
+  return `const colorDefaults = stylex.defineVars({
+${lightDarkLines(entries).join('\n')}
+})
+
+export { colorDefaults }`
+}
+
+// The shadows' defaults: the light shadow, or the dark one under
+// prefers-color-scheme.
 /** @param {string} exportName @param {ThemedEntry[]} entries @returns {string} */
 function themedDefaultsBlock(exportName, entries) {
   const lines = entries
@@ -310,24 +350,16 @@ ${lines.join('\n')}
 export { ${exportName} }`
 }
 
-// A stylex.createTheme() pair over a group of defaults: overrideable classes
-// that pin every role to its light or its dark literal, regardless of the
-// OS-level prefers-color-scheme media query tokens.css defaults to. A pinned
-// scheme applies the colour pair and the shadow pair together.
-// An app's own scheme switch — the package exports these as `colorScheme`,
-// and Storybook's Theme control uses them too — needs both directions:
-// forcing dark isn't enough on its own, since forcing *light* against a dark
-// OS preference is exactly as common a case and would otherwise silently
-// fall through to the media query.
+// A stylex.createTheme() pair over the shadow defaults, pinning every shadow
+// to its light or its dark value whatever the OS asks for. A pinned scheme —
+// `colorScheme`, `ThemeScope`'s `scheme` and Storybook's Theme control —
+// applies one beside the `color-scheme` that pins the colours. Both directions
+// are needed: forcing light against a dark OS is as common as the reverse.
 //
-// They set the defaults alone, so a consumer's `--kui-color-*` override
-// still wins under a pinned scheme: `colors` reads the override first, and
-// falls back to these only where none is set.
-//
-// `variant` names a product's pair, `colorDefaultsDailyLightTheme`, which is
-// the same pin with the product's colours in; see productThemeBlocks.
-/** @param {string} exportName @param {ThemedEntry[]} entries @param {string} [variant] @returns {string} */
-function themeOverrideBlocks(exportName, entries, variant = '') {
+// They set the defaults alone, so a consumer's `--kui-shadow-*` override
+// still wins under a pinned scheme: `shadows` reads the override first.
+/** @param {string} exportName @param {ThemedEntry[]} entries @returns {string} */
+function themeOverrideBlocks(exportName, entries) {
   /** @param {'light' | 'dark'} mode @param {0 | 1} valueIndex @returns {string} */
   const build = (mode, valueIndex) => {
     const lines = entries
@@ -336,7 +368,7 @@ function themeOverrideBlocks(exportName, entries, variant = '') {
           `  ${name}: ${JSON.stringify(values[valueIndex])},`,
       )
       .toSorted((a, b) => a.trim().localeCompare(b.trim()))
-    const themeExportName = `${exportName}${variant}${pascalCase(mode)}Theme`
+    const themeExportName = `${exportName}${pascalCase(mode)}Theme`
     return `const ${themeExportName} = stylex.createTheme(${exportName}, {
 ${lines.join('\n')}
 })
@@ -348,39 +380,29 @@ export { ${themeExportName} }`
 ${build('dark', 1)}`
 }
 
-// A product's colours, as themes over `colorDefaults` rather than as the
+// A product's colours, as a theme over `colorDefaults` rather than as the
 // `.kui-theme-<product>` class tokens.css declares. That class sets the
 // `--kui-color-*` properties under prefers-color-scheme alone, so on a page
 // that pins its scheme it draws the OS's half on the pinned grounds — Daily's
-// light primary on a dark page, about 2.5:1. Over the defaults, a product is
-// the layer a pinned scheme already is: `colorDefaultsDailyLightTheme` and
-// `colorDefaultsDailyDarkTheme` pin a scheme with the product's colours in,
-// and `colorDefaultsDailyTheme` follows the OS the way the defaults do. Each
-// states every role, since a theme leaves the roles it omits at their
-// defaults rather than at whatever pinned a scheme around it, and a
-// consumer's `--kui-color-*` override still wins over all three.
+// light primary on a dark page, about 2.5:1. Over the defaults, each role is
+// `light-dark()` as the base's are, so `colorDefaultsDailyTheme` takes
+// whichever scheme is pinned around it or on it, and a pin inside it keeps
+// the product. It states every role, since a theme leaves the roles it omits
+// at their defaults, and a consumer's `--kui-color-*` override still wins.
 /** @param {string} product @param {ThemedEntry[]} entries @returns {string} */
-function productThemeBlocks(product, entries) {
-  const lines = entries
-    .map(
-      ([name, light, dark]) =>
-        `  ${name}: { [DARK]: ${JSON.stringify(dark)}, default: ${JSON.stringify(light)} },`,
-    )
-    .toSorted((a, b) => a.trim().localeCompare(b.trim()))
+function productThemeBlock(product, entries) {
   const themeExportName = `colorDefaults${pascalCase(product)}Theme`
   return `const ${themeExportName} = stylex.createTheme(colorDefaults, {
-${lines.join('\n')}
+${lightDarkLines(entries).join('\n')}
 })
 
-export { ${themeExportName} }
-
-${themeOverrideBlocks('colorDefaults', entries, pascalCase(product))}`
+export { ${themeExportName} }`
 }
 
 // The groups a subtree declares again to take the custom properties in scope
 // there, which is every var group but the colour and shadow defaults — those
-// carry the scheme, and a scope inherits the one around it unless something
-// pins it.
+// carry the product's colours and the scheme's shadows, and a scope inherits
+// both from around it unless something sets them on it.
 // Spelled out rather than derived from the blocks above, so a group added
 // there is a decision made here too; src/color-scheme.test.tsx probes every
 // group in this list.
@@ -968,15 +990,16 @@ function stylexSource(allTokens) {
 
 const DARK = '@media (prefers-color-scheme: dark)'
 
-${themedDefaultsBlock('colorDefaults', themedEntries)}
+// What a browser without light-dark() reads instead; see colorDefaultsBlock.
+const LEGACY = '@supports not (color: light-dark(#000, #fff))'
+
+${colorDefaultsBlock(themedEntries)}
 
 ${themedVarsBlock('colors', 'colorDefaults', themedEntries)}
 
-${themeOverrideBlocks('colorDefaults', themedEntries)}
-
 ${productNames(allTokens)
   .map((product) =>
-    productThemeBlocks(product, productThemedEntries(allTokens, product)),
+    productThemeBlock(product, productThemedEntries(allTokens, product)),
   )
   .join('\n\n')}
 

@@ -6,15 +6,10 @@ import type { ReactNode } from 'react'
 import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 
+import type { ThemeScopeProps } from '../../src/theme-scope'
+
 import { ThemeScope } from '../../src/theme-scope'
-import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
-  colors,
-  shadowDefaultsDarkTheme,
-  shadowDefaultsLightTheme,
-  typography,
-} from '../../src/tokens/design.tokens.stylex'
+import { colors, typography } from '../../src/tokens/design.tokens.stylex'
 
 const styles = stylex.create({
   // Storybook's preview canvas has no background of its own — plain white
@@ -52,7 +47,10 @@ type ThemeWrapperProps = {
   children: ReactNode
   /** Grow to the viewport's height. False for a story on an Overview page. */
   fill: boolean
-  /** 'light', 'dark', or a key of `demoThemes` — whatever the `theme` global says. */
+  /**
+   * 'light', 'dark', 'daily-light', 'daily-dark', or a key of `demoThemes` —
+   * whatever the `theme` global says.
+   */
   name: string
 }
 
@@ -60,6 +58,17 @@ type ThemeWrapperProps = {
 // `theme` global — an arbitrary string as far as this file knows — can be
 // looked up without an assertion narrowing it back down.
 const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
+
+// The library's own schemes, each a scheme and a product — the base's, or
+// Daily's colours — as the `theme` global names them.
+type LibraryTheme = Pick<ThemeScopeProps, 'product' | 'scheme'>
+
+const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> = {
+  'daily-dark': { product: 'daily', scheme: 'dark' },
+  'daily-light': { product: 'daily', scheme: 'light' },
+  dark: { scheme: 'dark' },
+  light: { scheme: 'light' },
+}
 
 // Every story renders inside a `ThemeScope`, the component a consumer themes
 // the library with, so the canvas is themed the way an app is. The scope
@@ -72,33 +81,27 @@ const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
 //
 // A demo scheme is kanso-ui-core's `--kui-*` map, handed to the scope's
 // `theme` prop as a consumer would hand one. It states every colour and every
-// shadow, so the defaults of neither are consulted under it. The library's own two take
-// the classes pinning those defaults instead, the colours' and the shadows',
-// and both directions need them, not
-// just dark: our tokens default to the OS-level prefers-color-scheme media
-// query, which a toolbar toggle can't override on its own, so picking "light"
-// against a dark OS preference would otherwise fall through to the media
-// query. The class rather than the scope's `scheme` prop, which would also
-// set the text colour and `color-scheme` on every story.
+// shadow, so the defaults of neither are consulted under it. The library's own
+// themes are the scope's `scheme` and `product` instead, as an app would pin
+// them, and both directions of the scheme need pinning, not just dark: left
+// unpinned, the canvas would follow the machine's OS, so picking "light"
+// against a dark OS preference would draw dark.
 //
 // `name` comes from the `theme` global (see preview.tsx), which is what lets
 // Chromatic capture the same story in both themes and what lets a story pin
 // one of the demo schemes for itself.
 function ThemeWrapper({ children, fill, name }: ThemeWrapperProps) {
   const demo = DEMO_THEMES[name]
+  const library: LibraryTheme =
+    demo === undefined ? (LIBRARY_THEMES[name] ?? {}) : {}
 
   return (
     <>
       <style>{'.sb-show-main.sb-main-padded { padding: 0; }'}</style>
       <ThemeScope
-        {...stylex.props(
-          demo === undefined &&
-            (name === 'dark'
-              ? [colorDefaultsDarkTheme, shadowDefaultsDarkTheme]
-              : [colorDefaultsLightTheme, shadowDefaultsLightTheme]),
-          styles.canvas,
-          fill && styles.fill,
-        )}
+        {...stylex.props(styles.canvas, fill && styles.fill)}
+        product={library.product}
+        scheme={library.scheme}
         theme={demo?.theme}
       >
         {children}

@@ -1828,13 +1828,7 @@ export type ProductIconProps = Omit<RenderComponentProps<'span'>, 'children'> & 
 };
 
 // @public
-export const productScheme: {
-    daily: {
-        dark: string;
-        light: string;
-        system: string;
-    };
-};
+export const productTheme: Record<ThemeProduct, string>;
 
 // @public
 export function ProgressIndicator(input: ProgressIndicatorProps & RefAttributes<HTMLDivElement>): JSX;
@@ -2496,6 +2490,9 @@ export type TextProps = {
 } & RenderComponentProps<'span'>;
 
 // @public
+export type ThemeProduct = 'daily';
+
+// @public
 export function ThemeScope(input: ThemeScopeProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public
@@ -2503,7 +2500,7 @@ export const themeScope: string;
 
 // @public (undocumented)
 export type ThemeScopeProps = {
-    product?: 'daily' | undefined;
+    product?: ThemeProduct | undefined;
     scheme?: 'dark' | 'light' | undefined;
     theme?: KuiTheme | undefined;
 } & RenderComponentProps<'div'>;

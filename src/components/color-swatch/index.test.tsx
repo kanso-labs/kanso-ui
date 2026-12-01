@@ -4,13 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 import ColorSwatch from '.'
 import { parseColor } from '../../react-aria'
+import { pinnedScheme } from '../../styles/scheme'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
-  colors,
-  tokenScope,
-} from '../../tokens/design.tokens.stylex'
+import { colors, tokenScope } from '../../tokens/design.tokens.stylex'
 
 const FORCED_COLORS = 'forced-colors: active'
 const OPAQUE = '#6750A4'
@@ -39,8 +35,8 @@ const probeStyles = stylex.create({
 
 // The library's two schemes, pinned as the Storybook toolbar pins them.
 const SCHEMES = [
-  ['light', [...tokenScope, colorDefaultsLightTheme]],
-  ['dark', [...tokenScope, colorDefaultsDarkTheme]],
+  ['light', [...tokenScope, pinnedScheme.light]],
+  ['dark', [...tokenScope, pinnedScheme.dark]],
 ] as const
 
 /** A role's colour as the page resolves it. */

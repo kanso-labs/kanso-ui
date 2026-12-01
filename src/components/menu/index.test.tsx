@@ -20,10 +20,9 @@ import {
   disabledContentOpacity,
   opacityWithin,
 } from '../../styles/opacity.testing'
+import { pinnedScheme } from '../../styles/scheme'
 import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
 import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
   colors,
   stateLayerOpacity,
   tokenScope,
@@ -101,8 +100,8 @@ function luminanceOf(colour: string) {
 // the Storybook toolbar pins them, and each demo scheme, a `--kui-*` map
 // declared over the token scope as `ThemeScope` declares one.
 const SCHEMES: [string, stylex.CompiledStyles[], KuiTheme][] = [
-  ['light', [...tokenScope, colorDefaultsLightTheme], {}],
-  ['dark', [...tokenScope, colorDefaultsDarkTheme], {}],
+  ['light', [...tokenScope, pinnedScheme.light], {}],
+  ['dark', [...tokenScope, pinnedScheme.dark], {}],
   ...Object.entries(demoThemes).map(
     ([name, { theme }]): [string, stylex.CompiledStyles[], KuiTheme] => [
       name,

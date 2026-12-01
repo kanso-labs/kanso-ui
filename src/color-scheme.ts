@@ -2,18 +2,16 @@ import * as stylex from '@stylexjs/stylex'
 
 import { pinnedScheme } from './styles/scheme'
 import {
-  colorDefaultsDailyDarkTheme,
-  colorDefaultsDailyLightTheme,
   colorDefaultsDailyTheme,
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
   shadowDefaultsDarkTheme,
   shadowDefaultsLightTheme,
   tokenScope,
 } from './tokens/design.tokens.stylex'
 
 // The library's tokens resolve once, on `:root`, and follow the reader's OS
-// through `prefers-color-scheme` unless something says otherwise. These are
+// unless something says otherwise: each colour is `light-dark()`, resolved
+// against the `color-scheme` around the component using it, and the stylesheet
+// sets `color-scheme: light dark` on `:root`. These are
 // the classes that say otherwise, for a page that cannot or would rather not
 // render `ThemeScope`: `themeScope` resolves every token again on the element
 // it lands on, and each `colorScheme` class does that and pins the scheme
@@ -39,82 +37,74 @@ import {
 const themeScope = stylex.props(tokenScope).className ?? ''
 
 /**
- * The classes that pin the library's colours to its light or its dark
- * scheme, whatever the reader's OS asks for — for an app with a theme switch
- * of its own. Put one on the `<html>` element, where overlays portalled to
- * the body still sit inside it; with neither there, the colours follow the
- * OS as they always have. Each is also a {@link themeScope}, so either on a
- * smaller element pins and scopes the subtree under it.
+ * The classes that pin the library to its light or its dark scheme, whatever
+ * the reader's OS asks for — for an app with a theme switch of its own. Put
+ * one on the `<html>` element, where overlays portalled to the body still sit
+ * inside it; with neither there, the library follows the OS as it always has.
+ * Each is also a {@link themeScope}, so either on a smaller element pins and
+ * scopes the subtree under it, and either can sit inside the other.
+ *
+ * A pin sets `color-scheme`, which every colour follows, and the scheme's
+ * shadows, since Kanso draws them deeper in dark. It names no colour, so it
+ * composes with a {@link productTheme} on the same element, around it or
+ * inside it.
  *
  * Shaped as an object of class names, one per scheme. Each name is several
- * classes separated by spaces, so add them with `className` rather than
- * `classList.add`, which takes one class per argument.
+ * classes separated by spaces, so add one with
+ * `classList.add(...colorScheme.dark.split(' '))`, or with `className`.
  *
  * A `--kui-color-*` or `--kui-shadow-*` override still applies under either,
- * declared on the same element or above it. The shadows follow the pinned
- * scheme too, since Kanso draws them deeper in dark.
+ * declared on the same element or above it. A pin has no effect on a page
+ * that loads `tokens.css`, which declares every `--kui-color-*` on `:root`
+ * under `prefers-color-scheme`: those declarations are overrides, and an
+ * override wins over the scheme.
  *
- * Either also paints the element's surface and text in its scheme and sets
- * `color-scheme`, which native controls and scrollbars follow, as
- * `ThemeScope` does with `scheme` set. On `<html>` that makes the page's
- * own background and text colour the scheme's; an app's own stylesheet
- * still wins over both, since the library's rules sit in a cascade layer.
+ * Either also paints the element's surface and text in its scheme, as
+ * `ThemeScope` does with `scheme` set. On `<html>` that makes the page's own
+ * background and text colour the scheme's; an app's own stylesheet still wins
+ * over both, since the library's rules sit in a cascade layer.
+ *
+ * In a browser without `light-dark()` — before Chrome 123, Safari 17.5 and
+ * Firefox 120 — the colours follow the OS whatever is pinned.
  */
 const colorScheme = {
   dark:
-    stylex.props(
-      tokenScope,
-      colorDefaultsDarkTheme,
-      shadowDefaultsDarkTheme,
-      pinnedScheme.dark,
-    ).className ?? '',
+    stylex.props(tokenScope, shadowDefaultsDarkTheme, pinnedScheme.dark)
+      .className ?? '',
   light:
-    stylex.props(
-      tokenScope,
-      colorDefaultsLightTheme,
-      shadowDefaultsLightTheme,
-      pinnedScheme.light,
-    ).className ?? '',
+    stylex.props(tokenScope, shadowDefaultsLightTheme, pinnedScheme.light)
+      .className ?? '',
 }
+
+/** The products {@link productTheme} draws, `daily` today. */
+type ThemeProduct = 'daily'
 
 /**
  * The classes that draw the library in a product's colours: Daily's ai, an
- * indigo, in place of the base's ink. Put one on the `<html>` element.
+ * indigo, in place of the base's ink, in whichever scheme is in force. Put
+ * one on the `<html>` element beside a {@link colorScheme} class, or alone to
+ * follow the OS. Each is also a {@link themeScope}.
  *
- * `system` follows the reader's OS, as the library does with no class at
- * all. `dark` and `light` pin the scheme as {@link colorScheme}'s do, with
- * the product's colours in — use one of them in place of `colorScheme`'s,
- * never beside it, since the two set the same tokens and whichever the
- * stylesheet lists last wins. A page with a theme switch of its own swaps
- * between the three.
+ * A product names colours and no scheme, so it composes with any pin: the
+ * one on its own element, one around it, and one inside it, which keeps the
+ * product's colours. Swapping the scheme is swapping the `colorScheme` class
+ * alone.
  *
- * They are kanso-ui-core's `.kui-theme-daily` class in a form that follows a
+ * It is kanso-ui-core's `.kui-theme-daily` class in a form that follows a
  * pinned scheme. That class, from `tokens.css`, switches on
  * `prefers-color-scheme` alone, so on a page pinned to dark against a light
- * OS it draws Daily's light primary on dark grounds. `ThemeScope` takes the
- * same choice as its `product` prop, beside `scheme`.
+ * OS it draws Daily's light primary on dark grounds; and a page loading
+ * `tokens.css` keeps the base's colours under this class, for the reason
+ * {@link colorScheme} gives. `ThemeScope` takes the same choice as its
+ * `product` prop.
  *
- * Shaped like `colorScheme`: each name is several classes separated by
- * spaces, and a `--kui-*` override still applies under any of them.
+ * Each name is several classes separated by spaces, and a `--kui-*` override
+ * still applies under it.
  */
-const productScheme = {
-  daily: {
-    dark:
-      stylex.props(
-        tokenScope,
-        colorDefaultsDailyDarkTheme,
-        shadowDefaultsDarkTheme,
-        pinnedScheme.dark,
-      ).className ?? '',
-    light:
-      stylex.props(
-        tokenScope,
-        colorDefaultsDailyLightTheme,
-        shadowDefaultsLightTheme,
-        pinnedScheme.light,
-      ).className ?? '',
-    system: stylex.props(tokenScope, colorDefaultsDailyTheme).className ?? '',
-  },
+const productTheme: Record<ThemeProduct, string> = {
+  daily: stylex.props(tokenScope, colorDefaultsDailyTheme).className ?? '',
 }
 
-export { colorScheme, productScheme, themeScope }
+export type { ThemeProduct }
+
+export { colorScheme, productTheme, themeScope }

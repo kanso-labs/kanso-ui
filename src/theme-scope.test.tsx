@@ -518,6 +518,62 @@ describe('theme scope', () => {
       expect(colourOf(view.getByTestId('probe'))).toBe('rgb(46, 70, 192)')
     })
 
+    // A product scope without `scheme` takes the one pinned around it, on a
+    // class or a scope alike. The runner's OS asks for light, which is the
+    // case that drew Daily's light primary on the dark surface, about 2.5:1.
+    it.each([
+      ['a scope', 'scope'],
+      ['a class', 'class'],
+    ] as const)(
+      'follows a dark scheme pinned around it by %s',
+      (_, pinnedBy) => {
+        const inner = (
+          <ThemeScope product="daily">
+            <Probe />
+          </ThemeScope>
+        )
+        const view = render(
+          pinnedBy === 'scope' ? (
+            <ThemeScope data-testid="pin" scheme="dark">
+              {inner}
+            </ThemeScope>
+          ) : (
+            <div className={colorScheme.dark} data-testid="pin">
+              {inner}
+            </div>
+          ),
+        )
+        const primary = colourOf(view.getByTestId('probe'))
+
+        expect(primary).toBe('rgb(159, 176, 255)')
+        expect(
+          contrastOf(
+            primary,
+            getComputedStyle(view.getByTestId('pin')).backgroundColor,
+          ),
+        ).toBeGreaterThanOrEqual(4.5)
+      },
+    )
+
+    // A scheme pinned inside a product keeps the product's colours.
+    it.each([
+      ['light', 'dark', 'rgb(46, 70, 192)'],
+      ['dark', 'light', 'rgb(159, 176, 255)'],
+    ] as const)(
+      'keeps Daily under a %s scope inside a %s one',
+      (inner, outer, primary) => {
+        const view = render(
+          <ThemeScope product="daily" scheme={outer}>
+            <ThemeScope scheme={inner}>
+              <Probe />
+            </ThemeScope>
+          </ThemeScope>,
+        )
+
+        expect(colourOf(view.getByTestId('probe'))).toBe(primary)
+      },
+    )
+
     it('keeps an override under a product', () => {
       const view = render(
         <ThemeScope product="daily" scheme="dark" style={OVERRIDE}>

@@ -1,18 +1,17 @@
 import { daily, dark, light } from '@kanso-labs/kanso-ui-core'
 import css from '@kanso-labs/kanso-ui-core/tokens.css?raw'
-import * as stylex from '@stylexjs/stylex'
 import { describe, expect, it } from 'vitest'
 
+import { colorScheme, productTheme } from '../color-scheme'
 import {
-  colorDefaults,
-  colorDefaultsDailyDarkTheme,
-  colorDefaultsDailyLightTheme,
-  colorDefaultsDailyTheme,
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
-  shadowDefaults,
-  shadowDefaultsDarkTheme,
-  shadowDefaultsLightTheme,
+  colors,
+  motion,
+  radii,
+  shadows,
+  sizing,
+  spacing,
+  stateLayerOpacity,
+  typography,
 } from './design.tokens.stylex'
 
 // The generated StyleX theme as text. A glob rather than a `?raw` import,
@@ -39,51 +38,120 @@ function propertiesIn(source: string, pattern: RegExp) {
 
 const DECLARATION = /^\s*(--kui-[\w-]+):/gmu
 
-// The defaults group and key a per-scheme property is generated under:
-// `--kui-color-kanso-surface` is `colorDefaults.kansoSurface`, and
-// `--kui-shadow-kanso-1` is `shadowDefaults.kanso1`.
-const SCHEMED = [
-  ['--kui-color-', colorDefaults],
-  ['--kui-shadow-', shadowDefaults],
+// Every group a component reads, under the prefix of the custom properties it
+// falls back through: `colors.onSurface` is `--kui-color-on-surface`, and
+// `spacing.kanso2xs` is `--kui-spacing-kanso-2xs`.
+const GROUPS = [
+  ['--kui-color-', colors],
+  ['--kui-motion-', motion],
+  ['--kui-radius-', radii],
+  ['--kui-shadow-', shadows],
+  ['--kui-sizing-', sizing],
+  ['--kui-spacing-', spacing],
+  ['--kui-state-layer-opacity-', stateLayerOpacity],
+  ['--kui-typography-', typography],
 ] as const
 
+// The families with a value per scheme, which kanso-ui-core's `dark` map and
+// its products' maps restate.
+const SCHEMED = ['--kui-color-', '--kui-shadow-']
+
+/** Whether a property has a value per scheme. */
+function isSchemed(name: string) {
+  return SCHEMED.some((prefix) => name.startsWith(prefix))
+}
+
+// The CSS property each family is computed through, so a value is compared
+// by what the browser makes of it: the stylesheet writes `rgba(0, 0, 0,
+// 0.06)` as `#0000000f`, `500ms` as `.5s` and an alias as a `var()`, and the
+// maps write neither.
+const PROPERTIES: [RegExp, string][] = [
+  [/^--kui-color-/u, 'color'],
+  [/^--kui-shadow-/u, 'box-shadow'],
+  [/^--kui-radius-/u, 'border-top-left-radius'],
+  [/^--kui-(?:sizing|spacing)-/u, 'width'],
+  [/^--kui-state-layer-opacity-/u, 'opacity'],
+  [/^--kui-motion-duration-/u, 'transition-duration'],
+  [/^--kui-motion-easing-/u, 'transition-timing-function'],
+  [/^--kui-typography-(?:font-family-|.*-font$)/u, 'font-family'],
+  [/^--kui-typography-(?:weight-|.*-weight$)/u, 'font-weight'],
+  [/^--kui-typography-.*-size$/u, 'font-size'],
+  [/^--kui-typography-.*-line-height$/u, 'line-height'],
+  [/^--kui-typography-.*-tracking$/u, 'letter-spacing'],
+]
+
+type Scheme = 'dark' | 'light'
+
 /**
- * A colour or a shadow as the browser computes it, since the stylesheet
- * writes `rgba(0, 0, 0, 0.06)` as `#0000000f` and the maps do not.
+ * What `value` computes to as `name`'s property, on a probe inside `parent`,
+ * in `scheme` where one is given and in the scheme around it where not. A
+ * value the property rejects is an error rather than an empty string, which
+ * would match any other rejected value.
  */
-function computed(name: string, value: string) {
-  const property = name.startsWith('--kui-shadow-') ? 'box-shadow' : 'color'
+function computed(
+  name: string,
+  value: string,
+  scheme?: Scheme,
+  parent: HTMLElement = document.body,
+) {
+  const property = propertyFor(name)
   const probe = document.createElement('div')
+  if (scheme !== undefined) probe.style.colorScheme = scheme
   probe.style.setProperty(property, value)
-  document.body.append(probe)
+  if (probe.style.getPropertyValue(property) === '') {
+    throw new Error(`${property} rejects ${name}'s value, ${value}`)
+  }
+  parent.append(probe)
   const result = getComputedStyle(probe).getPropertyValue(property)
   probe.remove()
   return result
 }
 
-/** The per-scheme half of one of kanso-ui-core's maps. */
-function schemedIn(map: Record<string, string | undefined>) {
+/** A map of kanso-ui-core's, computed, and only its per-scheme half if asked. */
+function computedMap(
+  map: Record<string, string | undefined>,
+  scheme: Scheme,
+  schemedOnly = false,
+) {
   return Object.fromEntries(
     Object.entries(map)
-      .filter(([name]) => SCHEMED.some(([prefix]) => name.startsWith(prefix)))
-      .map(([name, value = '']) => [name, computed(name, value)]),
+      .filter(([name]) => !schemedOnly || isSchemed(name))
+      .map(([name, value = '']) => [name, computed(name, value, scheme)]),
   )
 }
 
-/** The value each per-scheme property takes on an element given `className`. */
-function schemedValues(className = '') {
+/** The custom property each key of a group falls back through. */
+function nameOf(prefix: string, key: string) {
+  const kebab = key.replaceAll(/[A-Z]/gu, (m) => `-${m.toLowerCase()}`)
+  return `${prefix}${kebab.replace(/^kanso(?=\d)/u, 'kanso-')}`
+}
+
+/** The CSS property `name` is computed through. */
+function propertyFor(name: string) {
+  const property = PROPERTIES.find(([pattern]) => pattern.test(name))?.[1]
+  if (property === undefined) {
+    throw new Error(`no CSS property to compute ${name} through`)
+  }
+  return property
+}
+
+/**
+ * What each property the theme reads computes to inside an element given
+ * `className`, as a component there would read it: in whatever scheme the
+ * class pins, or none.
+ */
+function themeValues(className: string, schemedOnly = false) {
   const element = document.createElement('div')
   element.className = className
   document.body.append(element)
-  const style = getComputedStyle(element)
   const values: Record<string, string> = {}
-  for (const [prefix, group] of SCHEMED) {
+  for (const [prefix, group] of GROUPS) {
+    if (schemedOnly && !isSchemed(prefix)) continue
     for (const [key, reference] of Object.entries(group)) {
       // StyleX's own key for the group, not a token.
       if (key.startsWith('__')) continue
-      const name = /var\((--[\w-]+)/u.exec(String(reference))?.[1] ?? ''
-      const property = `${prefix}${key.replaceAll(/[A-Z]|(?<=kanso)\d/gu, (m) => `-${m.toLowerCase()}`)}`
-      values[property] = computed(property, style.getPropertyValue(name))
+      const name = nameOf(prefix, key)
+      values[name] = computed(name, String(reference), undefined, element)
     }
   }
   element.remove()
@@ -118,7 +186,7 @@ describe('the StyleX theme', () => {
       blockAt('@media (prefers-color-scheme: dark) {\n  :root {'),
       DECLARATION,
     )
-    const schemed = new Set(Object.keys(schemedValues()))
+    const schemed = new Set(Object.keys(themeValues('', true)))
 
     expect(redeclared.size).toBeGreaterThan(0)
     expect([...redeclared].filter((name) => !schemed.has(name))).toEqual([])
@@ -126,40 +194,37 @@ describe('the StyleX theme', () => {
 })
 
 // The values themselves, against the maps kanso-ui-core publishes beside
-// tokens.css and holds to it.
-describe('the scheme themes', () => {
-  it.each([
-    ['light', light, [colorDefaultsLightTheme, shadowDefaultsLightTheme]],
-    ['dark', dark, [colorDefaultsDarkTheme, shadowDefaultsDarkTheme]],
-  ] as const)('pin the %s colours and shadows', (_, map, classes) => {
-    expect(schemedValues(stylex.props(classes).className)).toEqual(
-      schemedIn(map),
+// tokens.css and holds to it. Each is read as a component reads it, through
+// the group every component uses, so a value the generator wrote wrong — a
+// wrong path, a wrong alias, a literal `undefined` — fails here whether or not
+// a component reads that token yet.
+describe('the theme values', () => {
+  // Every property, light being the map that states all of them; the
+  // runner's OS asks for light.
+  it('match the light map in every property', () => {
+    const values = themeValues('')
+
+    expect(new Set(Object.keys(values))).toEqual(new Set(Object.keys(light)))
+    expect(values).toEqual(computedMap(light, 'light'))
+  })
+
+  it('match the dark map under a dark pin', () => {
+    expect(themeValues(colorScheme.dark, true)).toEqual(
+      computedMap(dark, 'dark', true),
     )
   })
 
-  // Daily's colours over each pinned scheme, the shadows being the scheme's
-  // own: Daily changes colours alone.
+  // Daily's colours over each scheme, the shadows being the scheme's own:
+  // Daily changes colours alone.
   it.each([
-    ['light', daily.light, colorDefaultsDailyLightTheme, light],
-    ['dark', daily.dark, colorDefaultsDailyDarkTheme, dark],
-  ] as const)("pin Daily's %s colours", (scheme, map, product, base) => {
-    const shadows =
-      scheme === 'dark' ? shadowDefaultsDarkTheme : shadowDefaultsLightTheme
+    ['light', daily.light, light],
+    ['dark', daily.dark, dark],
+  ] as const)("match Daily's %s map", (scheme, map, base) => {
+    const className = `${productTheme.daily} ${colorScheme[scheme]}`
 
-    expect(schemedValues(stylex.props(product, shadows).className)).toEqual(
-      schemedIn(map),
+    expect(themeValues(className, true)).toEqual(computedMap(map, scheme, true))
+    expect(computedMap(map, scheme, true)).not.toEqual(
+      computedMap(base, scheme, true),
     )
-    expect(schemedIn(map)).not.toEqual(schemedIn(base))
-  })
-
-  // The runner's OS asks for light, so the theme that follows it has to draw
-  // Daily's light half.
-  it("follow the OS with Daily's colours in", () => {
-    expect(
-      schemedValues(
-        stylex.props(colorDefaultsDailyTheme, shadowDefaultsLightTheme)
-          .className,
-      ),
-    ).toEqual(schemedIn(daily.light))
   })
 })

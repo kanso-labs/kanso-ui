@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, productScheme, themeScope } from './color-scheme'
+import { colorScheme, productTheme, themeScope } from './color-scheme'
 import {
   colors,
   motion,
@@ -52,6 +52,24 @@ function primaryUnder(outer: string, inner = '', style = {}) {
       </div>
     </div>,
   )
+  const colour = getComputedStyle(view.getByTestId('probe')).color
+  view.unmount()
+  return colour
+}
+
+/**
+ * The primary colour and first elevation a probe reads inside a chain of
+ * elements, the first class outermost.
+ */
+function readThrough(...classNames: string[]) {
+  const probe = (
+    <span data-testid="probe" {...stylex.props(probeStyles.colors)} />
+  )
+  const tree = classNames.reduceRight(
+    (inner, className) => <div className={className}>{inner}</div>,
+    probe,
+  )
+  const view = render(tree)
   const colour = getComputedStyle(view.getByTestId('probe')).color
   view.unmount()
   return colour
@@ -199,50 +217,59 @@ describe('colorScheme', () => {
   )
 })
 
-describe('productScheme', () => {
-  it('names three classes for Daily, apart from the base', () => {
-    const { dark, light, system } = productScheme.daily
-
+describe('productTheme', () => {
+  it('names a class for Daily, apart from the pins', () => {
     expect(
-      new Set([colorScheme.dark, colorScheme.light, dark, light, system]),
-    ).toHaveLength(5)
+      new Set([colorScheme.dark, colorScheme.light, productTheme.daily]),
+    ).toHaveLength(3)
   })
 
   // The runner's OS asks for light.
   it("follows the OS with Daily's colours in", () => {
-    expect(primaryUnder(productScheme.daily.system)).toBe(DAILY_PRIMARY.light)
+    expect(readThrough(productTheme.daily)).toBe(DAILY_PRIMARY.light)
   })
 
-  // What the `.kui-theme-daily` class in tokens.css cannot do: it follows
-  // the OS alone, and draws Daily's light primary on a dark pinned page.
-  it("pins Daily's dark scheme against a light OS", () => {
-    expect(primaryUnder(productScheme.daily.dark)).toBe(DAILY_PRIMARY.dark)
-    expect(shadowUnder(productScheme.daily.dark)).toBe(ELEVATION1.dark)
-  })
-
-  it("pins Daily's light scheme inside a dark one", () => {
-    expect(primaryUnder(colorScheme.dark, productScheme.daily.light)).toBe(
-      DAILY_PRIMARY.light,
+  // What the `.kui-theme-daily` class in tokens.css cannot do: it follows the
+  // OS alone, and draws Daily's light primary on a dark pinned page.
+  it('follows a dark pin around it against a light OS', () => {
+    expect(readThrough(colorScheme.dark, productTheme.daily)).toBe(
+      DAILY_PRIMARY.dark,
     )
   })
 
-  it.each(['dark', 'light'] as const)(
-    'paints the %s surface as colorScheme does',
-    (scheme) => {
-      const view = render(
-        <div className={productScheme.daily[scheme]} data-testid="pinned" />,
-      )
-      const style = getComputedStyle(view.getByTestId('pinned'))
+  it('follows a pin on its own element', () => {
+    expect(readThrough(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
+      DAILY_PRIMARY.dark,
+    )
+    expect(shadowUnder(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
+      ELEVATION1.dark,
+    )
+  })
 
-      expect(style.colorScheme).toBe(scheme)
-      expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    },
-  )
+  // A pin names no colour, so one inside the product keeps it, whichever way
+  // the schemes nest.
+  it.each([
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const)('keeps Daily under a %s pin inside a %s one', (inner, outer) => {
+    expect(
+      readThrough(
+        `${productTheme.daily} ${colorScheme[outer]}`,
+        colorScheme[inner],
+      ),
+    ).toBe(DAILY_PRIMARY[inner])
+  })
+
+  it('keeps Daily under a scope inside it', () => {
+    expect(
+      readThrough(`${productTheme.daily} ${colorScheme.dark}`, themeScope),
+    ).toBe(DAILY_PRIMARY.dark)
+  })
 
   it('keeps an app override', () => {
-    expect(primaryUnder(productScheme.daily.dark, '', OVERRIDE)).toBe(
-      'rgb(1, 2, 3)',
-    )
+    expect(
+      primaryUnder(`${productTheme.daily} ${colorScheme.dark}`, '', OVERRIDE),
+    ).toBe('rgb(1, 2, 3)')
   })
 })
 

@@ -28,8 +28,8 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // Every one of these is portalled to the end of the body, which is why each
 // component takes a `container` prop and documents the same caveat: an app
 // that scopes its StyleX theme to a subtree has to point the portal inside it,
-// or the surface renders outside the theme and falls back to the tokens'
-// `prefers-color-scheme` default.
+// or the surface renders outside the theme and falls back to the page's
+// scheme and tokens.
 //
 // Portalled to the end of the body, an element with no `z-index` paints level
 // with the page's own unlayered content, so a modal's scrim takes a layer

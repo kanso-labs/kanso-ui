@@ -288,6 +288,32 @@ check('dist/styles.css mirrors on dir rather than on lang', () => {
   }
 })
 
+// The colours follow `color-scheme`, so the stylesheet has to set it on the
+// root and keep `light-dark()` as written; see ROOT_RULE in tsdown.config.ts
+// and colorDefaultsBlock in scripts/build-tokens.mjs. Lowered, the colours
+// resolve on `:root` and no pinned scheme takes; without the root rule, a page
+// pinning nothing draws light on a dark OS.
+check('dist/styles.css follows color-scheme from the root', () => {
+  const css = readFileSync(
+    new URL('../dist/styles.css', import.meta.url),
+    'utf8',
+  )
+
+  if (
+    !/^@layer kanso\.root \{\s*:root \{\s*color-scheme: light dark;/u.test(css)
+  ) {
+    throw new Error(
+      'dist/styles.css does not open with the kanso.root rule setting color-scheme: light dark on :root',
+    )
+  }
+
+  if (!css.includes('light-dark(') || css.includes('--lightningcss-')) {
+    throw new Error(
+      'light-dark() was lowered or dropped, so a pinned scheme would not reach the colours',
+    )
+  }
+})
+
 // The layer an app orders the library by. Its name is a public contract:
 // the README tells a Tailwind v4 app to declare `@layer theme, base, kanso,
 // components, utilities`, and every rule outside it would sit in a layer of
