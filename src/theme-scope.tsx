@@ -14,7 +14,7 @@ import { useRender } from './render/useRender'
 import { mergeStyles } from './styles/merge'
 import { pinnedScheme } from './styles/scheme'
 import {
-  colorDefaultsDailyTheme,
+  productDailyTheme,
   shadowDefaultsDarkTheme,
   shadowDefaultsLightTheme,
   tokenScope,
@@ -83,7 +83,7 @@ const styles = stylex.create({
 // Each product's colours. A product names no scheme, and a scheme no colour,
 // so the two are applied apart and either may come from around the scope.
 const productThemes = {
-  daily: colorDefaultsDailyTheme,
+  daily: productDailyTheme,
 } satisfies Record<ThemeProduct, unknown>
 
 const shadowThemes = {

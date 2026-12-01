@@ -285,6 +285,11 @@ Adding a browser instance to `vite.config.ts` therefore means naming it in
 `prepare` and in the Playwright cache key in `test.yaml` too, or the run fails
 on a browser nothing ever downloaded.
 
+`Build` needs Chromium as well, for the one check in `npm run package:check`
+that runs a browser: it loads the stylesheet a consumer's Vite build emits,
+which lowers `light-dark()`, and probes the scheme pins in it. That job skips
+`prepare` and installs Chromium in a step of its own, under the same cache key.
+
 Stories are documentation, and Chromatic snapshots each one **twice** — once per
 mode in `.storybook/modes.ts`, currently light and dark — so keep them to states
 a consumer would want to look at. Exhaustive behavioural permutations belong in

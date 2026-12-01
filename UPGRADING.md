@@ -263,6 +263,13 @@ display, headline and title-large roles at weight 300.
   `prefers-color-scheme`. In a browser without `light-dark()`, before Chrome
   123, Safari 17.5 and Firefox 120, the colours follow the OS whatever is
   pinned, as every colour did before this release; the shadows follow the pin.
+  The pins hold in a consumer's production build that lowers `light-dark()`, as
+  Vite's does by default, so nothing has to keep it as written; only an override
+  of your own written as `light-dark()` on `:root` then follows a pin on
+  `<html>` alone. Set your own `color-scheme` unlayered or in a layer after
+  `kanso`: one in an earlier layer, such as Tailwind's `base`, loses to the
+  library's on `:root`. A `light-dark()` override needs an `@supports not`
+  fallback for those browsers; see "Pinning light or dark" in the README.
 - **A product colour is a class, not an override.** Daily's ai comes from
   `productTheme.daily`, beside any `colorScheme` class, or from
   `<ThemeScope product="daily">`; see "A product's colours" in the README.

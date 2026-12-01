@@ -280,8 +280,11 @@ describe('themeScope', () => {
 
   // The list above is the test's half of the generator's SCOPED_GROUPS, so a
   // group added there without a probe here fails rather than passing unread.
+  // The one more is the colour defaults, which take no override of their own:
+  // what declaring them again is for, a pin below `:root` reaching them once
+  // `light-dark()` is lowered, is probed by scripts/check-package.mjs.
   it('has a probe for every group it declares again', () => {
-    expect(tokenScope).toHaveLength(GROUP_PROBES.length)
+    expect(tokenScope).toHaveLength(GROUP_PROBES.length + 1)
   })
 
   // The override sits on the element around the scope, the harder of the

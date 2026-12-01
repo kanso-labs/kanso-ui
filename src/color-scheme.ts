@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import { pinnedScheme } from './styles/scheme'
 import {
-  colorDefaultsDailyTheme,
+  productDailyTheme,
   shadowDefaultsDarkTheme,
   shadowDefaultsLightTheme,
   tokenScope,
@@ -85,10 +85,13 @@ type ThemeProduct = 'daily'
  * one on the `<html>` element beside a {@link colorScheme} class, or alone to
  * follow the OS. Each is also a {@link themeScope}.
  *
- * A product names colours and no scheme, so it composes with any pin: the
- * one on its own element, one around it, and one inside it, which keeps the
- * product's colours. Swapping the scheme is swapping the `colorScheme` class
- * alone.
+ * A product is a switch the colours read, inherited like the scheme, and
+ * it names no scheme, so it composes with any pin: the one on its own
+ * element, one around it, and one inside it, which keeps the product's
+ * colours. On `<html>`, swapping the scheme is swapping the `colorScheme`
+ * class alone. On a smaller element, use `ThemeScope` instead: the two
+ * classes share the scope's own, so removing a pin's from that element
+ * strips the product's scope with it, which `<html>` never needs.
  *
  * It is kanso-ui-core's `.kui-theme-daily` class in a form that follows a
  * pinned scheme. That class, from `tokens.css`, switches on
@@ -102,7 +105,7 @@ type ThemeProduct = 'daily'
  * still applies under it.
  */
 const productTheme: Record<ThemeProduct, string> = {
-  daily: stylex.props(tokenScope, colorDefaultsDailyTheme).className ?? '',
+  daily: stylex.props(tokenScope, productDailyTheme).className ?? '',
 }
 
 export type { ThemeProduct }

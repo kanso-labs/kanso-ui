@@ -49,6 +49,7 @@ export const TOKENS_SOURCE = fileURLToPath(
  * @typedef {import('style-dictionary/types').TransformedToken} TransformedToken
  * @typedef {[name: string, value: string]} Entry
  * @typedef {[name: string, light: string, dark: string]} ThemedEntry
+ * @typedef {{ name: string, light: string, dark: string, products: [product: string, light: string, dark: string][] }} ColorRole
  * @typedef {{ offsetX: string, offsetY: string, blur: string, spread: string, color: string }} ShadowLayer
  * @typedef {[x1: number, y1: number, x2: number, y2: number]} CubicBezier
  */
@@ -273,45 +274,133 @@ export { ${exportName} }`
 // still inherited from around it. The same holds for `shadowDefaults`.
 //
 // The two pairs carry their scheme differently. A colour default is
-// `light-dark(<light>, <dark>)`, which a custom property holds as written: it
-// is resolved where a component's own property uses it, against that
-// element's `color-scheme`. So the scheme a colour takes is the `color-scheme`
-// around the component — the OS's, through the `color-scheme: light dark` the
-// stylesheet puts on `:root` (see tsdown.config.ts), or whatever a pin sets —
-// and pinning a scheme is setting `color-scheme`, which leaves the colour
-// defaults alone. A product's colours are then a theme over those defaults
-// that any pin composes with, and that a pin inside it keeps: nothing a pin
-// declares names a colour. `light-dark()` takes colours alone, so the shadows
-// stay a media query with a createTheme() pair a pin applies beside its
-// `color-scheme`.
+// `light-dark(<light>, <dark>)`, resolved against the `color-scheme` of the
+// element using it, so the scheme a colour takes is the `color-scheme` around
+// the component — the OS's, through the `color-scheme: light dark` the
+// stylesheet puts on `:root` (see tsdown.config.ts), or whatever a pin sets.
+// Pinning a scheme is setting `color-scheme`. `light-dark()` takes colours
+// alone, so the shadows stay a media query with a createTheme() pair a pin
+// applies beside its `color-scheme`.
 //
-// lightningcss is told not to lower `light-dark()` (Features.LightDark, in
-// both configs). Lowered, it becomes a `var()` of two switches, which a custom
-// property substitutes on the element declaring it — `:root` — so every pin
-// below it would draw the OS's scheme. A browser without `light-dark()` takes
-// the `@supports not` branch instead: the literal per scheme, under
-// prefers-color-scheme, as before 0.53.0. It follows the OS whatever is
-// pinned, which is the one thing it loses.
+// That has to hold whether or not `light-dark()` reaches the browser as
+// written. lightningcss lowers it for any target older than Chrome 123 — the
+// library's own build is told not to (Features.LightDark), but a consumer's
+// Vite build minifies with lightningcss against targets of its own, and
+// lowers it there — into a `var()` of two switches, `--lightningcss-light`
+// and `--lightningcss-dark`, which it sets wherever it meets `color-scheme`.
+// A custom property substitutes its `var()`s on the element declaring it, so
+// the colour defaults are declared again on every pin and scope: `tokenScope`
+// below takes `colorDefaults` among its groups, and on a pinned element the
+// defaults read the switches that element's own `color-scheme` sets. Written
+// once on `:root`, they would read the root's switches, and a pin below it
+// would draw the OS's scheme. scripts/check-package.mjs lowers the published
+// stylesheet as Vite does and probes the pins in a browser.
+//
+// A product, declared again with the defaults, would be lost to any pin inside
+// it, since the pin restates the base's defaults. So a product names no
+// colour either: it is a switch, inherited like `color-scheme`. Each default
+// carries every product's pair beside the base's, each behind a space toggle
+// — `var(--kanso-ui-product-daily, <Daily's>) var(--kanso-ui-product-base,
+// <the base's>)` — and exactly one toggle is the guaranteed-invalid `initial`,
+// which takes its fallback, while the rest are a space, which substitute
+// nothing. `productSwitches` holds them, the base's on by default, and each
+// product's theme turns its own on and every other off. The toggles are
+// spelled out rather than hashed, since a `var()` here needs a custom
+// property's bare name; they are internal, and no `--kui-*` name.
+//
+// A browser without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox
+// 120, takes the `@supports not` branch: the literals per scheme, under
+// prefers-color-scheme, still behind the product toggles. It follows the OS
+// whatever is pinned, which is the one thing it loses; the product applies.
 /** @param {string} light @param {string} dark @returns {string} */
-function lightDarkValue(light, dark) {
-  if (light === dark) return JSON.stringify(light)
-  return `{ [LEGACY]: { [DARK]: ${JSON.stringify(dark)}, default: ${JSON.stringify(light)} }, default: ${JSON.stringify(`light-dark(${light}, ${dark})`)} }`
+function lightDark(light, dark) {
+  return light === dark ? light : `light-dark(${light}, ${dark})`
 }
 
-/** @param {ThemedEntry[]} entries @returns {string[]} */
-function lightDarkLines(entries) {
-  return entries
-    .map(([name, light, dark]) => `  ${name}: ${lightDarkValue(light, dark)},`)
+/** @param {string} product @returns {string} */
+function productToggle(product) {
+  return `--kanso-ui-product-${kebabCase(product)}`
+}
+
+/**
+ * One role's default: each product's value behind its toggle, then the
+ * base's. `pick` turns a light and a dark value into the one written.
+ * @param {ColorRole} role @param {(light: string, dark: string) => string} pick
+ * @returns {string}
+ */
+function behindToggles(role, pick) {
+  const parts = role.products.map(
+    ([product, light, dark]) =>
+      `var(${productToggle(product)}, ${pick(light, dark)})`,
+  )
+  const base = pick(role.light, role.dark)
+  return parts.length === 0
+    ? base
+    : `${parts.join(' ')} var(${productToggle('base')}, ${base})`
+}
+
+/** @param {ColorRole} role @returns {string} */
+function colorDefaultValue(role) {
+  // A role no product changes needs no toggle. One that any product changes
+  // carries every product's value, since the base's toggle is off under each.
+  const changed = role.products.some(
+    ([, light, dark]) => light !== role.light || dark !== role.dark,
+  )
+    ? role
+    : { ...role, products: [] }
+  const modern = behindToggles(changed, lightDark)
+  const schemed =
+    changed.light !== changed.dark ||
+    changed.products.some(([, light, dark]) => light !== dark)
+  if (!schemed) return JSON.stringify(modern)
+  const legacyLight = behindToggles(changed, (light) => light)
+  const legacyDark = behindToggles(changed, (_, dark) => dark)
+  return `{ [LEGACY]: { [DARK]: ${JSON.stringify(legacyDark)}, default: ${JSON.stringify(legacyLight)} }, default: ${JSON.stringify(modern)} }`
+}
+
+/** @param {ColorRole[]} roles @returns {string} */
+function colorDefaultsBlock(roles) {
+  const lines = roles
+    .map((role) => `  ${role.name}: ${colorDefaultValue(role)},`)
     .toSorted((a, b) => a.trim().localeCompare(b.trim()))
-}
-
-/** @param {ThemedEntry[]} entries @returns {string} */
-function colorDefaultsBlock(entries) {
   return `const colorDefaults = stylex.defineVars({
-${lightDarkLines(entries).join('\n')}
+${lines.join('\n')}
 })
 
 export { colorDefaults }`
+}
+
+// The product toggles, the base's on, and one theme per product turning its
+// own on and every other off, so a product inside another takes over from it.
+// Never declared again by a scope: a product is inherited, like the scheme.
+/** @param {string[]} products @returns {string} */
+function productSwitchesBlock(products) {
+  /** @param {string} on @returns {string} */
+  const lines = (on) =>
+    ['base', ...products]
+      .map(
+        (product) =>
+          `  '${productToggle(product)}': '${product === on ? 'initial' : ' '}',`,
+      )
+      .toSorted((a, b) => a.trim().localeCompare(b.trim()))
+      .join('\n')
+  const themes = products.map(
+    (
+      product,
+    ) => `const product${pascalCase(product)}Theme = stylex.createTheme(productSwitches, {
+${lines(product)}
+})
+
+export { product${pascalCase(product)}Theme }`,
+  )
+  return [
+    `const productSwitches = stylex.defineVars({
+${lines('base')}
+})
+
+export { productSwitches }`,
+    ...themes,
+  ].join('\n\n')
 }
 
 // The shadows' defaults: the light shadow, or the dark one under
@@ -380,33 +469,16 @@ export { ${themeExportName} }`
 ${build('dark', 1)}`
 }
 
-// A product's colours, as a theme over `colorDefaults` rather than as the
-// `.kui-theme-<product>` class tokens.css declares. That class sets the
-// `--kui-color-*` properties under prefers-color-scheme alone, so on a page
-// that pins its scheme it draws the OS's half on the pinned grounds — Daily's
-// light primary on a dark page, about 2.5:1. Over the defaults, each role is
-// `light-dark()` as the base's are, so `colorDefaultsDailyTheme` takes
-// whichever scheme is pinned around it or on it, and a pin inside it keeps
-// the product. It states every role, since a theme leaves the roles it omits
-// at their defaults, and a consumer's `--kui-color-*` override still wins.
-/** @param {string} product @param {ThemedEntry[]} entries @returns {string} */
-function productThemeBlock(product, entries) {
-  const themeExportName = `colorDefaults${pascalCase(product)}Theme`
-  return `const ${themeExportName} = stylex.createTheme(colorDefaults, {
-${lightDarkLines(entries).join('\n')}
-})
-
-export { ${themeExportName} }`
-}
-
 // The groups a subtree declares again to take the custom properties in scope
-// there, which is every var group but the colour and shadow defaults — those
-// carry the product's colours and the scheme's shadows, and a scope inherits
-// both from around it unless something sets them on it.
+// there, and the scheme its `color-scheme` sets: every var group but the
+// shadow defaults, which a pin sets by a theme of its own, and the product
+// toggles, which a scope inherits from around it unless something sets them on
+// it. `colorDefaults` is among them for the reason colorDefaultsBlock gives.
 // Spelled out rather than derived from the blocks above, so a group added
 // there is a decision made here too; src/color-scheme.test.tsx probes every
 // group in this list.
 const SCOPED_GROUPS = [
+  'colorDefaults',
   'colors',
   'motion',
   'radii',
@@ -501,13 +573,23 @@ function productValue(allTokens, product, path) {
   return String(byPath(allTokens, ...path))
 }
 
-/** @param {TransformedToken[]} allTokens @param {string} product @returns {ThemedEntry[]} */
-function productThemedEntries(allTokens, product) {
-  return colorKeys(allTokens).map((key) => [
-    key,
-    productValue(allTokens, product, ['semantic', 'light', key]),
-    productValue(allTokens, product, ['semantic', 'dark', key]),
-  ])
+// Every role with the base's value per scheme and each product's.
+/** @param {TransformedToken[]} allTokens @returns {ColorRole[]} */
+function colorRoles(allTokens) {
+  const products = productNames(allTokens)
+  return colorThemedEntries(allTokens).map(([name, light, dark]) => ({
+    dark,
+    light,
+    name,
+    products: products.map(
+      /** @returns {[string, string, string]} */
+      (product) => [
+        product,
+        productValue(allTokens, product, ['semantic', 'light', name]),
+        productValue(allTokens, product, ['semantic', 'dark', name]),
+      ],
+    ),
+  }))
 }
 
 // The full 15-style type scale (display/headline/title/body/label ×
@@ -993,15 +1075,11 @@ const DARK = '@media (prefers-color-scheme: dark)'
 // What a browser without light-dark() reads instead; see colorDefaultsBlock.
 const LEGACY = '@supports not (color: light-dark(#000, #fff))'
 
-${colorDefaultsBlock(themedEntries)}
+${productSwitchesBlock(productNames(allTokens))}
+
+${colorDefaultsBlock(colorRoles(allTokens))}
 
 ${themedVarsBlock('colors', 'colorDefaults', themedEntries)}
-
-${productNames(allTokens)
-  .map((product) =>
-    productThemeBlock(product, productThemedEntries(allTokens, product)),
-  )
-  .join('\n\n')}
 
 ${themedDefaultsBlock('shadowDefaults', shadowEntries)}
 

@@ -34,10 +34,33 @@ jobs:
       # Skips the prepare script, which downloads Playwright's browsers. Only
       # the Test job needs those; here they are a few hundred megabytes to
       # build a library with.
+      # package:check probes the pins in Chromium, in the stylesheet a
+      # consumer's Vite build emits, so this job needs the browser the Test
+      # job does. The version and the cache key are the Test job's, read the
+      # same way, so the two share one archive.
+      - name: Resolve the Playwright version
+        id: playwright
+        run: |
+          version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key:
+            ${{ runner.os }}-playwright-chromium-${{
+            steps.playwright.outputs.version }}
+
       - name: Set up Node
         uses: kanso-labs/actions/setup-node@v4.8.1
         with:
           ignore-scripts: true
+
+      # Chromium alone and without --with-deps, for the reason "Testing" in
+      # AGENTS.md gives: the runner image already carries its libraries.
+      - name: Install Chromium
+        run: npx playwright install chromium
 
       # CODECOV_TOKEN is what switches the bundle-analysis plugin on — see the
       # comment beside it in tsdown.config.ts. It is an organisation secret, so

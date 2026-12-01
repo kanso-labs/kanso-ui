@@ -722,14 +722,52 @@ page has mounted, which keeps the first client render matching the server's. The
 first paint follows the OS until then.
 
 A pin is `color-scheme` and the scheme's shadows, since Kanso draws them deeper
-in dark: it names no colour. So an app that sets `color-scheme` itself, on
-`<html>` or anywhere below, already has the library's colours follow it; only
-the shadows need the class or the scope. Pins nest either way round, and each
-holds for everything inside it.
+in dark: it names no colour. So an app that sets `color-scheme` itself on
+`<html>` already has the library's colours follow it; only the shadows need the
+class. Below `<html>`, pin with the class or `ThemeScope`, which also declare
+the colours again on their element. Pins nest either way round, and each holds
+for everything inside it.
+
+Set your own `color-scheme` unlayered, or in a cascade layer ordered after
+`kanso`. The stylesheet's `color-scheme: light dark` on `:root` sits in
+`kanso.root`, so one set in an earlier layer, such as Tailwind's `base`, loses
+to it, and a light-only page turns dark on a dark OS.
+
+This holds whatever your bundler does with `light-dark()`. Vite's production
+build lowers it for its default targets, and the library declares its colours
+again on every pin and scope so that a lowered colour still resolves on the
+pinned element; you do not need to keep `light-dark()` as written. The one case
+that does is an override of your own written as `light-dark()` and declared on
+`:root`: lowered, it resolves there, so it follows a pin on `<html>` but not one
+below it. Declare it on the pinned element, or through `ThemeScope`'s `theme`,
+to have it follow a pin there.
 
 A `--kui-color-*` override on `:root` still applies under a pinned scheme. To
 give one scheme a value of its own, write it as `light-dark(<light>, <dark>)`,
-which follows the pin as the library's own colours do.
+which follows the pin as the library's own colours do. Pair it with a fallback
+for browsers without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox
+120: there the override is invalid where it is read, and the role drops to the
+inherited or initial colour rather than to the library's default.
+
+```css
+:root {
+  --kui-color-primary: light-dark(#7d5260, #ffb1c8);
+}
+
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --kui-color-primary: #7d5260;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --kui-color-primary: #ffb1c8;
+    }
+  }
+}
+```
+
+The fallback follows the OS, as the library's own colours do in those browsers.
 
 Pins do not apply on a page that loads `tokens.css`, which overrides every
 colour and shadow under `prefers-color-scheme`; see [Theming](#theming).
@@ -762,7 +800,9 @@ root.classList.remove(...colorScheme.dark.split(' '))
 
 The class names are several separated by spaces, so they go through `classList`
 one at a time, as above. Setting `className` outright replaces every other class
-the element has.
+the element has. The toggle is for `<html>`: the two classes share the scope's
+own, so removing a pin's from a smaller element strips the product's scope with
+it. Theme a subtree with `ThemeScope` instead.
 
 `ThemeScope` takes the same choice as `product`, with or without `scheme`: a
 product scope follows the scheme pinned around it, and a scheme pinned inside it
