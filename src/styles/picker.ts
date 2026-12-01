@@ -26,8 +26,10 @@ import { overlay } from './overlay'
 // Geometry belonging to one picker alone stays with that picker.
 
 // The scrim a picker's surface casts below the breakpoint, as a spread shadow
-// added to its elevation — see `popover`.
-const SCRIM = `0 0 0 100vmax color-mix(in srgb, ${colors.scrim} 32%, transparent)`
+// added to its elevation — see `popover`. The colour is drawn at full
+// strength, since the scrim token carries its own alpha: 0.4 in light and 0.6
+// in dark.
+const SCRIM = `0 0 0 100vmax ${colors.scrim}`
 
 // The least a press may be, from the text fields page, whose trailing icon
 // takes a 48dp target around its 40dp button.
@@ -64,7 +66,7 @@ const picker = stylex.create({
   // it, centred in the window with room around it and over a scrim, which is
   // what the page's modal picker is — the date pickers page puts the picker
   // in a dialog on a compact window, and the dialogs page draws a dialog over
-  // the scrim role at the 32% Sheet and Dialog paint.
+  // the scrim role, which Sheet and Dialog paint too.
   //
   // **React Aria places the surface with inline styles**, `position`, `left`,
   // `top` and `max-height` from where the field sits, and an inline style

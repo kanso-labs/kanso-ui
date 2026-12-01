@@ -441,7 +441,8 @@ Four things follow from where that boundary falls.
 
 - **The React Aria utilities the package re-exports are client-only** —
   `I18nProvider`, `useListData`, `parseColor` and the rest. `collectionSizes`,
-  `colorScheme` and `themeScope` are plain values and work on either side.
+  `colorScheme`, `productScheme` and `themeScope` are plain values and work on
+  either side.
 - **A server-rendered app wraps its tree in `I18nProvider`** with the request's
   locale. React Aria reads the browser's locale on the client and has none on
   the server, so without it a date or a number can render differently on the two
@@ -713,6 +714,37 @@ first paint follows the OS until then.
 A `--kui-color-*` override on `:root` still applies under a pinned scheme. To
 give one scheme a value of its own, key the override on an attribute your switch
 sets beside the class, since the class names are generated.
+
+The shadows follow the pinned scheme as well: Kanso draws them deeper in dark.
+
+### A product's colours
+
+The base draws in ink on paper, with no colour of its own. A product brings one:
+Daily's is ai, an indigo, which takes the accent and every role that follows it
+— `primary`, the focus ring, the containers and the spotlight. `productScheme`
+holds the classes that draw it, shaped like `colorScheme`, and Daily switches by
+putting one on the `<html>` element:
+
+```tsx
+import { productScheme } from '@kanso-labs/kanso-ui'
+
+// Follows the reader's OS, as the library does with no class at all.
+document.documentElement.className = productScheme.daily.system
+
+// Pins a scheme with Daily's colours in. Use these in place of
+// `colorScheme.light` and `colorScheme.dark`, never beside them.
+document.documentElement.className = productScheme.daily.dark
+```
+
+With a provider like next-themes, hand `ThemeScope` the product beside the
+scheme, `<ThemeScope product="daily" scheme={scheme}>`. A product scope without
+`scheme` follows the OS rather than a scheme pinned around it, so pass the
+scheme wherever one is pinned.
+
+`tokens.css` declares the same colours as the `.kui-theme-daily` class, which
+switches on `prefers-color-scheme` alone. On a page that pins a scheme against
+the OS it draws the OS's half on the pinned grounds, so use `productScheme` or
+`ThemeScope` there rather than the class.
 
 ### For StyleX consumers
 

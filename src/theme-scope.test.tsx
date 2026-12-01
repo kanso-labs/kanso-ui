@@ -18,14 +18,14 @@ import { colors } from './tokens/design.tokens.stylex'
 
 // The scheme's primary in tokens.json, light and dark — the runner's
 // OS asks for light — and a value well clear of both, set as an override.
-const LIGHT_PRIMARY = 'rgb(103, 80, 164)'
-const DARK_PRIMARY = 'rgb(208, 188, 255)'
+const LIGHT_PRIMARY = 'rgb(26, 26, 26)'
+const DARK_PRIMARY = 'rgb(236, 236, 236)'
 const OVERRIDDEN = 'rgb(1, 2, 3)'
 
 // Each scheme's surface and on surface, which a pinned scope paints itself in.
 const PAINT = {
-  dark: { background: 'rgb(20, 18, 24)', text: 'rgb(230, 224, 233)' },
-  light: { background: 'rgb(254, 247, 255)', text: 'rgb(29, 27, 32)' },
+  dark: { background: 'rgb(18, 18, 18)', text: 'rgb(236, 236, 236)' },
+  light: { background: 'rgb(250, 250, 250)', text: 'rgb(26, 26, 26)' },
 }
 
 /** WCAG's contrast ratio between two `rgb()` colours. */
@@ -478,6 +478,49 @@ describe('theme scope', () => {
     it('keeps an override under a pinned scheme', () => {
       const view = render(
         <ThemeScope scheme="dark" style={OVERRIDE}>
+          <Probe />
+        </ThemeScope>,
+      )
+
+      expect(colourOf(view.getByTestId('probe'))).toBe(OVERRIDDEN)
+    })
+  })
+
+  // Daily's accent, which primary follows: kanso-ui-core's `daily` maps.
+  describe('product', () => {
+    it.each([
+      ['dark', 'rgb(159, 176, 255)'],
+      ['light', 'rgb(46, 70, 192)'],
+    ] as const)(
+      "draws Daily's %s colours in a pinned scheme",
+      (scheme, primary) => {
+        const view = render(
+          <ThemeScope data-testid="scope" product="daily" scheme={scheme}>
+            <Probe />
+          </ThemeScope>,
+        )
+
+        expect(colourOf(view.getByTestId('probe'))).toBe(primary)
+        expect(
+          getComputedStyle(view.getByTestId('scope')).backgroundColor,
+        ).toBe(PAINT[scheme].background)
+      },
+    )
+
+    // The runner's OS asks for light.
+    it("follows the OS with Daily's colours when given no scheme", () => {
+      const view = render(
+        <ThemeScope product="daily">
+          <Probe />
+        </ThemeScope>,
+      )
+
+      expect(colourOf(view.getByTestId('probe'))).toBe('rgb(46, 70, 192)')
+    })
+
+    it('keeps an override under a product', () => {
+      const view = render(
+        <ThemeScope product="daily" scheme="dark" style={OVERRIDE}>
           <Probe />
         </ThemeScope>,
       )

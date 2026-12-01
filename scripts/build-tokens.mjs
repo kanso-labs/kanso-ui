@@ -121,9 +121,15 @@ function quoteIfNeeded(fontName) {
   return fontName.includes(' ') ? `'${fontName}'` : fontName
 }
 
+// Kanso's steps sit under a `kanso` segment of their family, and some of
+// them open with a digit — `spacing.kanso.2xs`, `shadow.kanso.light.1` —
+// which a camelCase key cannot mark with a capital. `kanso2xs` here is
+// `--kui-spacing-kanso-2xs` there, so the digit takes the hyphen a capital
+// would have.
 /** @param {string} group @param {string} key @returns {string} */
 function cssVarName(group, key) {
-  return `--${CSS_VAR_PREFIX}-${CSS_CATEGORY[group]}-${kebabCase(key)}`
+  const name = kebabCase(key).replace(/^kanso(?=\d)/u, 'kanso-')
+  return `--${CSS_VAR_PREFIX}-${CSS_CATEGORY[group]}-${name}`
 }
 
 // Rewrites a category's defineVars entries so each value falls back through
@@ -251,11 +257,15 @@ ${lines.join('\n')}
 export { ${exportName} }`
 }
 
-// Colours are the one group with a value per scheme, and they are split in
-// two so that the scheme and an override can each be decided where they apply.
+// Colours and shadows are the groups with a value per scheme, and each is split
+// in two so that the scheme and an override can each be decided where they apply.
 // `colorDefaults` holds the literal each role takes — the light one, or the
 // dark one under prefers-color-scheme — and `colors`, the group every component
 // reads, is the role's `--kui-color-*` custom property falling back to it.
+// `shadowDefaults` and `shadows` are the same pair for the elevation shadows,
+// which Kanso draws deeper in dark: a shadow held in one group, as the colours
+// once were, would follow the OS under a pinned scheme and draw the light
+// shadow on a dark page.
 //
 // The split is what lets a subtree be themed without losing the scheme around
 // it. A custom property's var() is substituted on the element that declares
@@ -265,7 +275,7 @@ export { ${exportName} }`
 // scope at that element instead, while `colorDefaults`, not declared again, is
 // still inherited from whatever pinned a scheme above it, or from the OS. One
 // group holding both, as it did before the split, made a scope choose between
-// the OS's scheme and none.
+// the OS's scheme and none. The same holds for `shadowDefaults`.
 /** @param {string} exportName @param {ThemedEntry[]} entries @returns {string} */
 function themedDefaultsBlock(exportName, entries) {
   const lines = entries
@@ -290,7 +300,7 @@ function themedVarsBlock(exportName, defaultsName, entries) {
   const lines = entries
     .map(
       ([name]) =>
-        `  ${name}: \`var(${cssVarName('colors', name)}, \${${defaultsName}.${name}})\`,`,
+        `  ${name}: \`var(${cssVarName(exportName, name)}, \${${defaultsName}.${name}})\`,`,
     )
     .toSorted((a, b) => a.trim().localeCompare(b.trim()))
   return `const ${exportName} = stylex.defineVars({
@@ -300,9 +310,10 @@ ${lines.join('\n')}
 export { ${exportName} }`
 }
 
-// A stylex.createTheme() pair over the colour defaults: overrideable classes
+// A stylex.createTheme() pair over a group of defaults: overrideable classes
 // that pin every role to its light or its dark literal, regardless of the
-// OS-level prefers-color-scheme media query tokens.css defaults to.
+// OS-level prefers-color-scheme media query tokens.css defaults to. A pinned
+// scheme applies the colour pair and the shadow pair together.
 // An app's own scheme switch — the package exports these as `colorScheme`,
 // and Storybook's Theme control uses them too — needs both directions:
 // forcing dark isn't enough on its own, since forcing *light* against a dark
@@ -312,8 +323,11 @@ export { ${exportName} }`
 // They set the defaults alone, so a consumer's `--kui-color-*` override
 // still wins under a pinned scheme: `colors` reads the override first, and
 // falls back to these only where none is set.
-/** @param {string} exportName @param {ThemedEntry[]} entries @returns {string} */
-function themeOverrideBlocks(exportName, entries) {
+//
+// `variant` names a product's pair, `colorDefaultsDailyLightTheme`, which is
+// the same pin with the product's colours in; see productThemeBlocks.
+/** @param {string} exportName @param {ThemedEntry[]} entries @param {string} [variant] @returns {string} */
+function themeOverrideBlocks(exportName, entries, variant = '') {
   /** @param {'light' | 'dark'} mode @param {0 | 1} valueIndex @returns {string} */
   const build = (mode, valueIndex) => {
     const lines = entries
@@ -322,7 +336,7 @@ function themeOverrideBlocks(exportName, entries) {
           `  ${name}: ${JSON.stringify(values[valueIndex])},`,
       )
       .toSorted((a, b) => a.trim().localeCompare(b.trim()))
-    const themeExportName = `${exportName}${pascalCase(mode)}Theme`
+    const themeExportName = `${exportName}${variant}${pascalCase(mode)}Theme`
     return `const ${themeExportName} = stylex.createTheme(${exportName}, {
 ${lines.join('\n')}
 })
@@ -334,9 +348,39 @@ export { ${themeExportName} }`
 ${build('dark', 1)}`
 }
 
+// A product's colours, as themes over `colorDefaults` rather than as the
+// `.kui-theme-<product>` class tokens.css declares. That class sets the
+// `--kui-color-*` properties under prefers-color-scheme alone, so on a page
+// that pins its scheme it draws the OS's half on the pinned grounds — Daily's
+// light primary on a dark page, about 2.5:1. Over the defaults, a product is
+// the layer a pinned scheme already is: `colorDefaultsDailyLightTheme` and
+// `colorDefaultsDailyDarkTheme` pin a scheme with the product's colours in,
+// and `colorDefaultsDailyTheme` follows the OS the way the defaults do. Each
+// states every role, since a theme leaves the roles it omits at their
+// defaults rather than at whatever pinned a scheme around it, and a
+// consumer's `--kui-color-*` override still wins over all three.
+/** @param {string} product @param {ThemedEntry[]} entries @returns {string} */
+function productThemeBlocks(product, entries) {
+  const lines = entries
+    .map(
+      ([name, light, dark]) =>
+        `  ${name}: { [DARK]: ${JSON.stringify(dark)}, default: ${JSON.stringify(light)} },`,
+    )
+    .toSorted((a, b) => a.trim().localeCompare(b.trim()))
+  const themeExportName = `colorDefaults${pascalCase(product)}Theme`
+  return `const ${themeExportName} = stylex.createTheme(colorDefaults, {
+${lines.join('\n')}
+})
+
+export { ${themeExportName} }
+
+${themeOverrideBlocks('colorDefaults', entries, pascalCase(product))}`
+}
+
 // The groups a subtree declares again to take the custom properties in scope
-// there, which is every var group but the colour defaults — those carry the
-// scheme, and a scope inherits the one around it unless something pins it.
+// there, which is every var group but the colour and shadow defaults — those
+// carry the scheme, and a scope inherits the one around it unless something
+// pins it.
 // Spelled out rather than derived from the blocks above, so a group added
 // there is a decision made here too; src/color-scheme.test.tsx probes every
 // group in this list.
@@ -400,8 +444,55 @@ function colorThemedEntries(allTokens) {
   ])
 }
 
+// The products tokens.json names under `product` — Daily, today — each a
+// colour per scheme for some of the roles.
+/** @param {TransformedToken[]} allTokens @returns {string[]} */
+function productNames(allTokens) {
+  return [
+    ...new Set(
+      allTokens.filter((t) => t.path[0] === 'product').map((t) => t.path[1]),
+    ),
+  ]
+}
+
+// A role's value with a product's colours in. A product states only the
+// roles it replaces, Kanso's accent family, and every role that aliases one
+// of them follows: `primary` is `{semantic.light.accent}`, so Daily's
+// primary is Daily's accent. So the alias is followed one step at a time, and
+// the product's own value taken wherever the chain reaches a role it states.
+// The chain may cross schemes — dark's `inverseError` is light's `critical` —
+// and the product's value for the scheme the chain is in is the one taken.
+/** @param {TransformedToken[]} allTokens @param {string} product @param {string[]} path @returns {string} */
+function productValue(allTokens, product, path) {
+  const [, scheme, key] = path
+  const own = allTokens.find(
+    (t) =>
+      t.path.length === 4 &&
+      t.path[0] === 'product' &&
+      t.path[1] === product &&
+      t.path[2] === scheme &&
+      t.path[3] === key,
+  )
+  if (own) return String(own.$value)
+  const alias = aliasOf(allTokens, ...path)
+  if (alias?.[0] === 'semantic') return productValue(allTokens, product, alias)
+  return String(byPath(allTokens, ...path))
+}
+
+/** @param {TransformedToken[]} allTokens @param {string} product @returns {ThemedEntry[]} */
+function productThemedEntries(allTokens, product) {
+  return colorKeys(allTokens).map((key) => [
+    key,
+    productValue(allTokens, product, ['semantic', 'light', key]),
+    productValue(allTokens, product, ['semantic', 'dark', key]),
+  ])
+}
+
 // The full 15-style type scale (display/headline/title/body/label ×
-// large/medium/small) — see typography.scale in tokens.json.
+// large/medium/small) — see typography.scale in tokens.json. Kanso's own
+// styles, typography.style, follow them, read off the file rather than
+// listed, since each is the same five fields: `tHero` there is `tHeroFont`
+// through `tHeroWeight` here, and `--kui-typography-t-hero-*` in tokens.css.
 const SCALE_STYLES = [
   'displayLarge',
   'displayMedium',
@@ -420,11 +511,22 @@ const SCALE_STYLES = [
   'labelSmall',
 ]
 
+/** @param {TransformedToken[]} allTokens @returns {string[]} */
+function kansoStyles(allTokens) {
+  return [
+    ...new Set(
+      allTokens
+        .filter((t) => t.path[0] === 'typography' && t.path[1] === 'style')
+        .map((t) => t.path[2]),
+    ),
+  ]
+}
+
 /** @param {TransformedToken[]} allTokens @returns {Entry[]} */
 function typographyEntries(allTokens) {
   /** @type {Entry[]} */
   const entries = []
-  for (const key of ['brand', 'plain', 'mono']) {
+  for (const key of ['brand', 'plain', 'mono', 'voice']) {
     /** @type {unknown} */
     const value = byPath(allTokens, 'typography', 'fontFamily', key)
     if (!isStringArray(value)) {
@@ -435,7 +537,7 @@ function typographyEntries(allTokens) {
       `"${value.map(quoteIfNeeded).join(', ')}"`,
     ])
   }
-  for (const key of ['regular', 'medium', 'bold']) {
+  for (const key of ['light', 'regular', 'medium', 'semibold', 'bold']) {
     entries.push([
       `weight${pascalCase(key)}`,
       `'${byPath(allTokens, 'typography', 'fontWeight', key)}'`,
@@ -448,43 +550,65 @@ function typographyEntries(allTokens) {
   // consumer setting `--kui-typography-font-family-brand` on `:root` changes
   // every style that uses the brand face, where flattening the alias to its
   // literal had left that var read by nothing.
-  /** @param {string} style @param {string} field @param {string} group @param {string} value @returns {string} */
-  const throughAlias = (style, field, group, value) => {
-    const alias = aliasOf(allTokens, 'typography', 'scale', style, field)
+  /** @param {string} set @param {string} style @param {string} field @param {string} group @param {string} value @returns {string} */
+  const throughAlias = (set, style, field, group, value) => {
+    const alias = aliasOf(allTokens, 'typography', set, style, field)
     if (alias?.[0] !== 'typography' || alias[1] !== group || !alias[2]) {
       return value
     }
     const key = `${group === 'fontFamily' ? 'fontFamily' : 'weight'}${pascalCase(alias[2])}`
     return `var(${cssVarName('typography', key)}, ${value})`
   }
-  for (const style of SCALE_STYLES) {
+  const styles = [
+    ...SCALE_STYLES.map((style) => ['scale', style]),
+    ...kansoStyles(allTokens).map((style) => ['style', style]),
+  ]
+  for (const [set, style] of styles) {
     /** @type {unknown} */
-    const font = byPath(allTokens, 'typography', 'scale', style, 'font')
+    const font = byPath(allTokens, 'typography', set, style, 'font')
     if (!isStringArray(font)) {
       throw new TypeError(
-        `Expected string[] for typography.scale.${style}.font`,
+        `Expected string[] for typography.${set}.${style}.font`,
       )
     }
     const stack = font.map(quoteIfNeeded).join(', ')
     entries.push([
       `${style}Font`,
-      `"${throughAlias(style, 'font', 'fontFamily', stack)}"`,
+      `"${throughAlias(set, style, 'font', 'fontFamily', stack)}"`,
     ])
     for (const field of ['size', 'lineHeight', 'tracking']) {
       entries.push([
         `${style}${pascalCase(field)}`,
-        `'${byPath(allTokens, 'typography', 'scale', style, field)}'`,
+        `'${byPath(allTokens, 'typography', set, style, field)}'`,
       ])
     }
-    const weight = String(
-      byPath(allTokens, 'typography', 'scale', style, 'weight'),
-    )
+    const weight = String(byPath(allTokens, 'typography', set, style, 'weight'))
     entries.push([
       `${style}Weight`,
-      `'${throughAlias(style, 'weight', 'fontWeight', weight)}'`,
+      `'${throughAlias(set, style, 'weight', 'fontWeight', weight)}'`,
     ])
   }
   return entries
+}
+
+// Kanso's steps of a family, `spacing.kanso.2xs` and the rest, read off the
+// file in its order. They sit beside the Material Design steps rather than in
+// place of them, under a `kanso` prefix, because several step names are in
+// both with different values — Kanso's `radius-xl` is 20px, the Material
+// Design one 28px — and the components move to them family by family.
+/** @param {TransformedToken[]} allTokens @param {string} group @returns {Entry[]} */
+function kansoEntries(allTokens, group) {
+  const steps = [
+    ...new Set(
+      allTokens
+        .filter((t) => t.path[0] === group && t.path[1] === 'kanso')
+        .map((t) => t.path[2]),
+    ),
+  ]
+  return steps.map((step) => [
+    `kanso${pascalCase(step)}`,
+    `'${byPath(allTokens, group, 'kanso', step)}'`,
+  ])
 }
 
 /** @param {TransformedToken[]} allTokens @returns {Entry[]} */
@@ -545,26 +669,53 @@ function radiiEntries(allTokens) {
   ])
 }
 
-// Elevation shadows render as a fixed black in both light and dark schemes
-// — dark mode instead conveys elevation via the surface-container tones in
-// semantic.*, not a shadow-opacity shift. So unlike colors, shadows need no
-// light/dark split.
-/** @param {TransformedToken[]} allTokens @param {string} level @returns {string} */
-function shadowLayersAt(allTokens, level) {
+// Shadows take a value per scheme, as colours do: Kanso draws them deeper in
+// dark, where a light-scheme shadow barely reads against the ground. The
+// elevation levels are `shadow.<level>` in light and `shadow.dark.<level>` in
+// dark, and Kanso's own three are `shadow.kanso.<scheme>.<level>`, so each
+// pair goes through the same defaults-and-vars split the colours do.
+/** @param {TransformedToken[]} allTokens @param {...string} path @returns {string} */
+function shadowLayersAt(allTokens, ...path) {
   /** @type {unknown} */
-  const value = byPath(allTokens, 'shadow', level)
+  const value = byPath(allTokens, ...path)
   if (!isShadowLayerArray(value)) {
-    throw new TypeError(`Expected ShadowLayer[] for shadow.${level}`)
+    throw new TypeError(`Expected ShadowLayer[] for ${path.join('.')}`)
   }
   return serializeShadowLayers(value)
 }
 
-/** @param {TransformedToken[]} allTokens @returns {Entry[]} */
-function shadowsEntries(allTokens) {
-  return ['1', '2', '3', '4', '5'].map((level) => [
-    `elevation${level}`,
-    `'${shadowLayersAt(allTokens, level)}'`,
-  ])
+/** @param {TransformedToken[]} allTokens @returns {ThemedEntry[]} */
+function shadowThemedEntries(allTokens) {
+  const kansoLevels = [
+    ...new Set(
+      allTokens
+        .filter(
+          (t) =>
+            t.path[0] === 'shadow' &&
+            t.path[1] === 'kanso' &&
+            t.path[2] === 'light',
+        )
+        .map((t) => t.path[3]),
+    ),
+  ]
+  return [
+    ...['1', '2', '3', '4', '5'].map(
+      /** @returns {ThemedEntry} */
+      (level) => [
+        `elevation${level}`,
+        shadowLayersAt(allTokens, 'shadow', level),
+        shadowLayersAt(allTokens, 'shadow', 'dark', level),
+      ],
+    ),
+    ...kansoLevels.map(
+      /** @returns {ThemedEntry} */
+      (level) => [
+        `kanso${level}`,
+        shadowLayersAt(allTokens, 'shadow', 'kanso', 'light', level),
+        shadowLayersAt(allTokens, 'shadow', 'kanso', 'dark', level),
+      ],
+    ),
+  ]
 }
 
 // Flattened to durationShort2 / easingStandard rather than kept nested,
@@ -812,6 +963,7 @@ async function prettify(filename, source) {
 /** @param {TransformedToken[]} allTokens @returns {string} */
 function stylexSource(allTokens) {
   const themedEntries = colorThemedEntries(allTokens)
+  const shadowEntries = shadowThemedEntries(allTokens)
   return `${STYLEX_BANNER}import * as stylex from '@stylexjs/stylex'
 
 const DARK = '@media (prefers-color-scheme: dark)'
@@ -822,25 +974,53 @@ ${themedVarsBlock('colors', 'colorDefaults', themedEntries)}
 
 ${themeOverrideBlocks('colorDefaults', themedEntries)}
 
+${productNames(allTokens)
+  .map((product) =>
+    productThemeBlocks(product, productThemedEntries(allTokens, product)),
+  )
+  .join('\n\n')}
+
+${themedDefaultsBlock('shadowDefaults', shadowEntries)}
+
+${themedVarsBlock('shadows', 'shadowDefaults', shadowEntries)}
+
+${themeOverrideBlocks('shadowDefaults', shadowEntries)}
+
 ${defineVarsBlock(
   'typography',
   withCssVarFallback('typography', typographyEntries(allTokens)),
 )}
 
-${defineVarsBlock('spacing', withCssVarFallback('spacing', spacingEntries(allTokens)))}
-
-${defineVarsBlock('radii', withCssVarFallback('radii', radiiEntries(allTokens)))}
-
-${defineVarsBlock('sizing', withCssVarFallback('sizing', sizingEntries(allTokens)))}
+${defineVarsBlock(
+  'spacing',
+  withCssVarFallback('spacing', [
+    ...spacingEntries(allTokens),
+    ...kansoEntries(allTokens, 'spacing'),
+  ]),
+)}
 
 ${defineVarsBlock(
-  'shadows',
-  withCssVarFallback('shadows', shadowsEntries(allTokens)),
+  'radii',
+  withCssVarFallback('radii', [
+    ...radiiEntries(allTokens),
+    ...kansoEntries(allTokens, 'radii'),
+  ]),
+)}
+
+${defineVarsBlock(
+  'sizing',
+  withCssVarFallback('sizing', [
+    ...sizingEntries(allTokens),
+    ...kansoEntries(allTokens, 'sizing'),
+  ]),
 )}
 
 ${defineVarsBlock(
   'stateLayerOpacity',
-  withCssVarFallback('stateLayerOpacity', stateLayerOpacityEntries(allTokens)),
+  withCssVarFallback('stateLayerOpacity', [
+    ...stateLayerOpacityEntries(allTokens),
+    ...kansoEntries(allTokens, 'stateLayerOpacity'),
+  ]),
 )}
 
 ${defineVarsBlock('motion', withCssVarFallback('motion', motionEntries(allTokens)))}

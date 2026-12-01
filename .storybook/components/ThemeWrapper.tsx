@@ -11,6 +11,8 @@ import {
   colorDefaultsDarkTheme,
   colorDefaultsLightTheme,
   colors,
+  shadowDefaultsDarkTheme,
+  shadowDefaultsLightTheme,
   typography,
 } from '../../src/tokens/design.tokens.stylex'
 
@@ -69,9 +71,10 @@ const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
 // the same thing.
 //
 // A demo scheme is kanso-ui-core's `--kui-*` map, handed to the scope's
-// `theme` prop as a consumer would hand one. It states every colour, so the
-// colour defaults are never consulted under it. The library's own two take
-// the class pinning those defaults instead, and both directions need it, not
+// `theme` prop as a consumer would hand one. It states every colour and every
+// shadow, so the defaults of neither are consulted under it. The library's own two take
+// the classes pinning those defaults instead, the colours' and the shadows',
+// and both directions need them, not
 // just dark: our tokens default to the OS-level prefers-color-scheme media
 // query, which a toolbar toggle can't override on its own, so picking "light"
 // against a dark OS preference would otherwise fall through to the media
@@ -91,8 +94,8 @@ function ThemeWrapper({ children, fill, name }: ThemeWrapperProps) {
         {...stylex.props(
           demo === undefined &&
             (name === 'dark'
-              ? colorDefaultsDarkTheme
-              : colorDefaultsLightTheme),
+              ? [colorDefaultsDarkTheme, shadowDefaultsDarkTheme]
+              : [colorDefaultsLightTheme, shadowDefaultsLightTheme]),
           styles.canvas,
           fill && styles.fill,
         )}

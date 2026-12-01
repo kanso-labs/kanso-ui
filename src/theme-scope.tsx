@@ -13,8 +13,13 @@ import { useRender } from './render/useRender'
 import { mergeStyles } from './styles/merge'
 import { pinnedScheme } from './styles/scheme'
 import {
+  colorDefaultsDailyDarkTheme,
+  colorDefaultsDailyLightTheme,
+  colorDefaultsDailyTheme,
   colorDefaultsDarkTheme,
   colorDefaultsLightTheme,
+  shadowDefaultsDarkTheme,
+  shadowDefaultsLightTheme,
   tokenScope,
 } from './tokens/design.tokens.stylex'
 
@@ -77,12 +82,36 @@ const styles = stylex.create({
   },
 })
 
-const schemes = {
-  dark: colorDefaultsDarkTheme,
-  light: colorDefaultsLightTheme,
+// The colour theme for each product and scheme, `system` being the one that
+// follows the scheme around the scope. The base needs none there: the scope
+// inherits the colour defaults from around it as they are.
+const colorThemes = {
+  base: { dark: colorDefaultsDarkTheme, light: colorDefaultsLightTheme },
+  daily: {
+    dark: colorDefaultsDailyDarkTheme,
+    light: colorDefaultsDailyLightTheme,
+    system: colorDefaultsDailyTheme,
+  },
 }
 
-type ThemeScopeProps = RenderComponentProps<'div'> & {
+const shadowThemes = {
+  dark: shadowDefaultsDarkTheme,
+  light: shadowDefaultsLightTheme,
+}
+
+type ThemeScopeProps = {
+  /**
+   * Draws everything inside in a product's colours — Daily's ai, an indigo,
+   * in place of the base's ink — in whichever scheme the scope is in. Left
+   * unset, the scope draws the base's colours.
+   *
+   * Without `scheme`, a product scope follows the reader's OS, whatever an
+   * enclosing scope or `colorScheme` class pins: the product restates every
+   * colour, and it has no way to read which scheme was pinned around it. On
+   * a page that pins one, pass that `scheme` as well, or pin the page with
+   * `productScheme` rather than `colorScheme`.
+   */
+  product?: 'daily' | undefined
   /**
    * Pins the scope to the library's light or dark scheme, whatever the
    * reader's OS asks for. A pinned scope paints its own surface and text in
@@ -102,7 +131,7 @@ type ThemeScopeProps = RenderComponentProps<'div'> & {
    * keep two maps and hand the scope the one for the scheme in use.
    */
   theme?: KuiTheme | undefined
-}
+} & RenderComponentProps<'div'>
 
 // The container's class, the one thing it carries: it is made with
 // `createElement`, which takes no props.
@@ -163,6 +192,7 @@ function makeContainer() {
  */
 function ThemeScope({
   children,
+  product,
   render,
   scheme,
   theme,
@@ -205,7 +235,10 @@ function ThemeScope({
         stylex.props(
           styles.root,
           tokenScope,
-          scheme !== undefined && schemes[scheme],
+          product === undefined
+            ? scheme !== undefined && colorThemes.base[scheme]
+            : colorThemes[product][scheme ?? 'system'],
+          scheme !== undefined && shadowThemes[scheme],
           scheme !== undefined && pinnedScheme[scheme],
         ),
         theme === undefined

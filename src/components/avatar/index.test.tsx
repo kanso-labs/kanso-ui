@@ -4,6 +4,7 @@ import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Avatar from '.'
+import { tokensApart } from '../../styles/tokens.testing'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
 
 // Compared against elements styled straight from the tokens rather than hex
@@ -303,6 +304,7 @@ describe('avatar', () => {
     )
 
     it('tints with the container and on-container pair of its tone', () => {
+      tokensApart('primary-container', 'tertiary-container')
       const probe = render(
         <div>
           <div

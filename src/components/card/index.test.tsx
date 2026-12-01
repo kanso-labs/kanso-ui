@@ -13,6 +13,7 @@ import {
   rulesReaching,
   transitionOf,
 } from '../../styles/stylesheet.testing'
+import { tokensApart } from '../../styles/tokens.testing'
 import {
   colors,
   radii,
@@ -629,6 +630,7 @@ describe('card', () => {
       ['filled', 'secondary'],
       ['outlined', 'onSurface'],
     ] as const)('rings a focused %s card in %s', (variant, role) => {
+      tokensApart('on-surface', 'primary', 'secondary')
       const expected = {
         onSurface: probe(
           <div

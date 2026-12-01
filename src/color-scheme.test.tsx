@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, themeScope } from './color-scheme'
+import { colorScheme, productScheme, themeScope } from './color-scheme'
 import {
   colors,
   motion,
@@ -17,8 +17,8 @@ import {
 
 // The scheme's primary in tokens.json, light and dark, which are what
 // a pinned scheme has to land on whatever the OS asks for.
-const LIGHT_PRIMARY = 'rgb(103, 80, 164)'
-const DARK_PRIMARY = 'rgb(208, 188, 255)'
+const LIGHT_PRIMARY = 'rgb(26, 26, 26)'
+const DARK_PRIMARY = 'rgb(236, 236, 236)'
 
 const probeStyles = stylex.create({
   colors: { color: colors.primary },
@@ -33,6 +33,16 @@ const probeStyles = stylex.create({
 
 const OVERRIDE = { '--kui-color-primary': 'rgb(1, 2, 3)' }
 
+// Daily's primary, its accent, in each scheme: kanso-ui-core's `daily` maps.
+const DAILY_PRIMARY = { dark: 'rgb(159, 176, 255)', light: 'rgb(46, 70, 192)' }
+
+// The first elevation in each scheme, which Kanso draws deeper in dark.
+const ELEVATION1 = {
+  dark: 'rgba(0, 0, 0, 0.5) 0px 1px 2px 0px',
+  light:
+    'rgba(0, 0, 0, 0.06) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 8px 0px',
+}
+
 /** The primary colour a probe reads inside `outer`, and `inner` within it. */
 function primaryUnder(outer: string, inner = '', style = {}) {
   const view = render(
@@ -45,6 +55,20 @@ function primaryUnder(outer: string, inner = '', style = {}) {
   const colour = getComputedStyle(view.getByTestId('probe')).color
   view.unmount()
   return colour
+}
+
+/** The first elevation a probe reads inside `outer`, and `inner` within it. */
+function shadowUnder(outer: string, inner = '') {
+  const view = render(
+    <div className={outer}>
+      <div className={inner}>
+        <span data-testid="probe" {...stylex.props(probeStyles.shadows)} />
+      </div>
+    </div>,
+  )
+  const shadow = getComputedStyle(view.getByTestId('probe')).boxShadow
+  view.unmount()
+  return shadow
 }
 
 // One custom property per var group the scope declares again, each moved
@@ -115,11 +139,23 @@ describe('colorScheme', () => {
     )
   })
 
+  // The shadows take a value per scheme too, so a pinned dark page draws the
+  // dark ones rather than the OS's light ones.
+  it('pins the dark shadows against a light OS', () => {
+    expect(shadowUnder(colorScheme.dark)).toBe(ELEVATION1.dark)
+  })
+
+  it('pins the light shadows inside a dark scheme', () => {
+    expect(shadowUnder(colorScheme.dark, colorScheme.light)).toBe(
+      ELEVATION1.light,
+    )
+  })
+
   // The same paint and `color-scheme` as ThemeScope with `scheme` set, since
   // they are the same classes in two forms.
   it.each([
-    ['dark', 'rgb(20, 18, 24)', 'rgb(230, 224, 233)'],
-    ['light', 'rgb(254, 247, 255)', 'rgb(29, 27, 32)'],
+    ['dark', 'rgb(18, 18, 18)', 'rgb(236, 236, 236)'],
+    ['light', 'rgb(250, 250, 250)', 'rgb(26, 26, 26)'],
   ] as const)(
     'paints the %s surface and sets its color-scheme',
     (scheme, background, text) => {
@@ -161,6 +197,53 @@ describe('colorScheme', () => {
       )
     },
   )
+})
+
+describe('productScheme', () => {
+  it('names three classes for Daily, apart from the base', () => {
+    const { dark, light, system } = productScheme.daily
+
+    expect(
+      new Set([colorScheme.dark, colorScheme.light, dark, light, system]),
+    ).toHaveLength(5)
+  })
+
+  // The runner's OS asks for light.
+  it("follows the OS with Daily's colours in", () => {
+    expect(primaryUnder(productScheme.daily.system)).toBe(DAILY_PRIMARY.light)
+  })
+
+  // What the `.kui-theme-daily` class in tokens.css cannot do: it follows
+  // the OS alone, and draws Daily's light primary on a dark pinned page.
+  it("pins Daily's dark scheme against a light OS", () => {
+    expect(primaryUnder(productScheme.daily.dark)).toBe(DAILY_PRIMARY.dark)
+    expect(shadowUnder(productScheme.daily.dark)).toBe(ELEVATION1.dark)
+  })
+
+  it("pins Daily's light scheme inside a dark one", () => {
+    expect(primaryUnder(colorScheme.dark, productScheme.daily.light)).toBe(
+      DAILY_PRIMARY.light,
+    )
+  })
+
+  it.each(['dark', 'light'] as const)(
+    'paints the %s surface as colorScheme does',
+    (scheme) => {
+      const view = render(
+        <div className={productScheme.daily[scheme]} data-testid="pinned" />,
+      )
+      const style = getComputedStyle(view.getByTestId('pinned'))
+
+      expect(style.colorScheme).toBe(scheme)
+      expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    },
+  )
+
+  it('keeps an app override', () => {
+    expect(primaryUnder(productScheme.daily.dark, '', OVERRIDE)).toBe(
+      'rgb(1, 2, 3)',
+    )
+  })
 })
 
 describe('themeScope', () => {

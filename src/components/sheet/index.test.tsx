@@ -24,7 +24,7 @@ const probeStyles = stylex.create({
   handleBar: { backgroundColor: colors.onSurfaceVariant },
   headline: { color: colors.onSurfaceVariant },
   scrim: {
-    backgroundColor: `color-mix(in srgb, ${colors.scrim} 32%, transparent)`,
+    backgroundColor: colors.scrim,
   },
   surface: { backgroundColor: colors.surfaceContainerLow },
 })

@@ -323,6 +323,7 @@ describe('package entry point', () => {
       'isFileDropItem',
       'isTextDropItem',
       'parseColor',
+      'productScheme',
       'themeScope',
       'useAppBarScroll',
       'useAsyncList',
