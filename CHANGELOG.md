@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.52.4](https://github.com/kanso-labs/kanso-ui/compare/v0.52.3...v0.52.4) (2026-12-01)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.86 ([#2376](https://github.com/kanso-labs/kanso-ui/issues/2376)) ([c3965f3](https://github.com/kanso-labs/kanso-ui/commit/c3965f37397c6dd661f91271727c726c57ba5b3b))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.87 ([#2383](https://github.com/kanso-labs/kanso-ui/issues/2383)) ([bf8f699](https://github.com/kanso-labs/kanso-ui/commit/bf8f6995c1c5c648a34fd202cec2f1a518df957f))
+* update node.js to v26.14.0 ([#2378](https://github.com/kanso-labs/kanso-ui/issues/2378)) ([054d019](https://github.com/kanso-labs/kanso-ui/commit/054d0193dcf6563c8486bf55cf4752979e9bc026))
+* update storybook to v10.6.10 ([#2384](https://github.com/kanso-labs/kanso-ui/issues/2384)) ([493fd1f](https://github.com/kanso-labs/kanso-ui/commit/493fd1fcfee8838913d89eb8dbe08718ba933ca5))
+
 ## [0.52.3](https://github.com/kanso-labs/kanso-ui/compare/v0.52.2...v0.52.3) (2026-11-29)
 
 
