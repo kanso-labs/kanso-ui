@@ -230,6 +230,28 @@ Three props that predated the library's shared prop vocabularies now use them.
 <ProgressIndicator diameter="24px" />
 ```
 
+### After 0.52.4: Kanso's tokens are the base
+
+kanso-ui builds on `@kanso-labs/kanso-ui-core` 0.5.0, which gives every colour
+role, shadow and type role Kanso's value. Nothing fails to compile, and no
+`--kui-*` property is removed, but every component looks different: ink on paper
+in place of the violet primary, softer shadows that are deeper in dark, and the
+display, headline and title-large roles at weight 300.
+
+- **An override of a role still applies**, since every role kept its name. One
+  written against Material Design's values may now clash with the grounds around
+  it, so check it in both schemes.
+- **The scrim carries its own alpha**, `rgba(0, 0, 0, 0.4)` in light and `0.6`
+  in dark, and the overlays draw it at full strength. An override of
+  `--kui-color-scrim` written as an opaque colour, as the old `#000000` was, now
+  draws an opaque scrim: give it an alpha.
+- **A `--kui-shadow-*` override applies in both schemes**, where the library's
+  own shadows now differ between them. Give each scheme its value, as a colour
+  override does.
+- **A product colour is a class, not an override.** Daily's ai comes from
+  `productScheme.daily` or `<ThemeScope product="daily">`; see "A product's
+  colours" in the README.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against
