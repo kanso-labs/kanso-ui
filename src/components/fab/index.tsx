@@ -171,7 +171,8 @@ function Fab({
 // The FAB's classes, from React Aria's render state: the layers from what it
 // reports rather than from `:hover` and `:active`, for Button's reasons — see
 // its header. The flat pressed layer draws only where the ripple does not,
-// with `disableRipple` or a key held down, so a press is one 12% layer.
+// with `disableRipple` or a key held down, and the hover layer gives way to
+// a press, so a press is one 12% layer.
 // Built by a call rather than written inline at the prop, which
 // is what react-perf's no-new-function-as-prop is after.
 function fabClasses(
@@ -187,7 +188,7 @@ function fabClasses(
       fabTones[variant][tone],
       isExtended ? fabStyles.labelled : fabStyles.iconOnly,
       isExtended && fabStyles.extended,
-      state.isHovered && stateLayers.hovered,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && fabStyles.pressed,

@@ -451,7 +451,9 @@ function FabMenuItem({
 
 // An action's classes, from React Aria's render state: the tone's action
 // pair, and the layers over it, the flat pressed one only where the ripple
-// does not draw the press. Built by a call rather than written inline at
+// does not draw the press. The hover and focus layers give way to a press:
+// an action is focused whenever a pointer is over it, so either would lie
+// under the ripple otherwise. Built by a call rather than written inline at
 // the prop, which is what react-perf's no-new-function-as-prop is after.
 function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
   return (state: MenuItemRenderProps) =>
@@ -459,8 +461,8 @@ function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
       styles.item,
       isScoped && tokenScope,
       actionTones[tone],
-      state.isHovered && stateLayers.hovered,
-      state.isFocused && stateLayers.focused,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
+      state.isFocused && !state.isPressed && stateLayers.focused,
       state.isFocusVisible && styles.itemFocused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isDisabled && styles.itemDisabled,
@@ -493,7 +495,7 @@ function triggerClasses(isOpen: boolean, tone: FabTone, ripples: boolean) {
       styles.trigger,
       fabTones.filled[tone],
       isOpen ? styles.closeButton : fabStyles.iconOnly,
-      state.isHovered && stateLayers.hovered,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       // Fab's pressed corner while the FAB is still the FAB; the close

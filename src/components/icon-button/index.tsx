@@ -68,7 +68,8 @@ import {
 // the background so one style serves every container. The ripple draws a
 // pointer's press at the same 12%, so the flat pressed layer is drawn only
 // where it does not, with `disableRipple` or a key held down, as Button's
-// is; drawn under the ripple too, the two stacked to about 23%. Taken from React
+// is, and the hover layer gives way to a press; drawn under the ripple too,
+// either one stacked with it. Taken from React
 // Aria's render state rather than the pseudo-classes, for Button's reasons —
 // see its header. Focus is Kanso's ring, 2px in the `focus-ring` role, 2px
 // outside — see src/styles/focus.ts.
@@ -603,7 +604,7 @@ function iconButtonClasses(
       styles[variant],
       sizes[size],
       roundShapes[size],
-      state.isHovered && stateLayers.hovered,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
@@ -636,7 +637,7 @@ function toggleStyleProps(
       variant === 'standard' && isSelected && styles.standardToggleSelected,
       sizes[size],
       roundShapes[size],
-      state.isHovered && stateLayers.hovered,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],

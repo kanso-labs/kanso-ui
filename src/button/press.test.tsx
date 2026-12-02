@@ -186,10 +186,14 @@ describe('the actions family’s press ripple', () => {
   )
 
   it.each(HOSTS)(
-    'draws no flat pressed layer on $name while the ripple draws the press',
+    'draws no flat layer on $name while the ripple draws the press',
     ({ element, host }) => {
       render(element(false))
       const target = host()
+      // A mouse is over what it presses, so the hover layer has to give way
+      // as well, or it lies under the ripple as the pressed one did.
+      firePointer(target, 'pointerover')
+      expect(getComputedStyle(target).backgroundImage).not.toBe('none')
       firePointer(target, 'pointerdown', { buttons: 1 })
 
       expect(isPressed(target)).toBe(true)
