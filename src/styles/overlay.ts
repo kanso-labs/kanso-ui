@@ -28,8 +28,8 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // Every one of these is portalled to the end of the body, which is why each
 // component takes a `container` prop and documents the same caveat: an app
 // that scopes its StyleX theme to a subtree has to point the portal inside it,
-// or the surface renders outside the theme and falls back to the tokens'
-// `prefers-color-scheme` default.
+// or the surface renders outside the theme and falls back to the page's
+// scheme and tokens.
 //
 // Portalled to the end of the body, an element with no `z-index` paints level
 // with the page's own unlayered content, so a modal's scrim takes a layer
@@ -77,7 +77,7 @@ const overlay = stylex.create({
     animationDuration: motion.durationShort2,
     animationName: fadeIn,
     animationTimingFunction: motion.easingStandard,
-    backgroundColor: `color-mix(in srgb, ${colors.scrim} 32%, transparent)`,
+    backgroundColor: colors.scrim,
     boxSizing: 'border-box',
   },
   fromBottom: { transformOrigin: 'bottom center' },
@@ -174,7 +174,8 @@ const overlay = stylex.create({
     flexDirection: 'column',
     gap: spacing.sm,
   },
-  // Material Design's scrim is the scrim role at 32%, not a colour of its own.
+  // The scrim is the scrim role as it is: the token carries its own alpha, 0.4
+  // in light and 0.6 in dark, so it is not mixed down again here.
   //
   // Every modal draws one, a modal opened over another included, and that is
   // deliberate: each dims what is behind it, so the modal beneath is set back
@@ -191,7 +192,7 @@ const overlay = stylex.create({
     animationDuration: motion.durationShort2,
     animationName: fadeIn,
     animationTimingFunction: motion.easingStandard,
-    backgroundColor: `color-mix(in srgb, ${colors.scrim} 32%, transparent)`,
+    backgroundColor: colors.scrim,
     boxSizing: 'border-box',
     inset: 0,
     position: 'fixed',

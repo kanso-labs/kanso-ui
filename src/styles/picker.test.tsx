@@ -11,6 +11,7 @@ import DateRangePicker from '../components/date-range-picker'
 import { CalendarDate } from '../date'
 import { colors, shadows } from '../tokens/design.tokens.stylex'
 import { atFootOfWindow, originOf } from './overlay.testing'
+import { tokensApart } from './tokens.testing'
 
 // One pixel either side of the medium breakpoint the three pickers swap at,
 // so a query written with the wrong comparison fails here rather than passing
@@ -32,7 +33,7 @@ afterAll(async () => {
 const probeStyles = stylex.create({
   elevation2: { boxShadow: shadows.elevation2 },
   elevation3: { boxShadow: shadows.elevation3 },
-  scrim: { color: `color-mix(in srgb, ${colors.scrim} 32%, transparent)` },
+  scrim: { color: colors.scrim },
   surfaceContainerHigh: { backgroundColor: colors.surfaceContainerHigh },
 })
 
@@ -266,6 +267,7 @@ describe("a date picker's surface", () => {
   )
 
   it('leaves the colour picker on the menu surface', async () => {
+    tokensApart('surface-container-high', 'surface-container')
     await page.viewport(MEDIUM, 900)
     const surface = surfaceOf(
       <ColorPicker defaultOpen defaultValue="#6750A4" label="Label" />,

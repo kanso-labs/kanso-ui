@@ -4,10 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Calendar from '.'
 import { CalendarDate, getLocalTimeZone, today } from '../../date'
+import { pinnedScheme } from '../../styles/scheme'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
   colors,
   stateLayerOpacity,
   tokenScope,
@@ -141,8 +140,8 @@ const SEPTEMBER = new CalendarDate(2026, 9, 15)
 
 // The library's two schemes, pinned as the Storybook toolbar pins them.
 const SCHEMES: [string, stylex.CompiledStyles[]][] = [
-  ['light', [...tokenScope, colorDefaultsLightTheme]],
-  ['dark', [...tokenScope, colorDefaultsDarkTheme]],
+  ['light', [...tokenScope, pinnedScheme.light]],
+  ['dark', [...tokenScope, pinnedScheme.dark]],
 ]
 const DECEMBER = new CalendarDate(2026, 12, 15)
 

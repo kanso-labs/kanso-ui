@@ -993,22 +993,45 @@ export type KeycapProps = RenderComponentProps<'kbd'>;
 
 // @public
 export type KuiTheme = {
+    readonly '--kui-color-accent'?: string;
+    readonly '--kui-color-accent-on-ink'?: string;
+    readonly '--kui-color-accent-soft'?: string;
     readonly '--kui-color-background'?: string;
+    readonly '--kui-color-caution'?: string;
+    readonly '--kui-color-caution-soft'?: string;
+    readonly '--kui-color-caution-stripe'?: string;
+    readonly '--kui-color-container'?: string;
+    readonly '--kui-color-critical'?: string;
+    readonly '--kui-color-critical-soft'?: string;
+    readonly '--kui-color-divider'?: string;
     readonly '--kui-color-error'?: string;
     readonly '--kui-color-error-container'?: string;
+    readonly '--kui-color-focus-ring'?: string;
+    readonly '--kui-color-ink'?: string;
+    readonly '--kui-color-ink-muted'?: string;
     readonly '--kui-color-inverse-error'?: string;
     readonly '--kui-color-inverse-on-surface'?: string;
     readonly '--kui-color-inverse-primary'?: string;
     readonly '--kui-color-inverse-surface'?: string;
+    readonly '--kui-color-kanso-surface'?: string;
     readonly '--kui-color-negative'?: string;
     readonly '--kui-color-negative-container'?: string;
+    readonly '--kui-color-negative-soft'?: string;
+    readonly '--kui-color-on-accent'?: string;
+    readonly '--kui-color-on-accent-soft'?: string;
     readonly '--kui-color-on-background'?: string;
+    readonly '--kui-color-on-caution-soft'?: string;
+    readonly '--kui-color-on-critical'?: string;
+    readonly '--kui-color-on-critical-soft'?: string;
     readonly '--kui-color-on-error'?: string;
     readonly '--kui-color-on-error-container'?: string;
+    readonly '--kui-color-on-ink'?: string;
     readonly '--kui-color-on-negative'?: string;
     readonly '--kui-color-on-negative-container'?: string;
+    readonly '--kui-color-on-negative-soft'?: string;
     readonly '--kui-color-on-positive'?: string;
     readonly '--kui-color-on-positive-container'?: string;
+    readonly '--kui-color-on-positive-soft'?: string;
     readonly '--kui-color-on-primary'?: string;
     readonly '--kui-color-on-primary-container'?: string;
     readonly '--kui-color-on-primary-fixed'?: string;
@@ -1017,6 +1040,9 @@ export type KuiTheme = {
     readonly '--kui-color-on-secondary-container'?: string;
     readonly '--kui-color-on-secondary-fixed'?: string;
     readonly '--kui-color-on-secondary-fixed-variant'?: string;
+    readonly '--kui-color-on-spotlight'?: string;
+    readonly '--kui-color-on-spotlight-button'?: string;
+    readonly '--kui-color-on-spotlight-muted'?: string;
     readonly '--kui-color-on-surface'?: string;
     readonly '--kui-color-on-surface-variant'?: string;
     readonly '--kui-color-on-tertiary'?: string;
@@ -1025,8 +1051,10 @@ export type KuiTheme = {
     readonly '--kui-color-on-tertiary-fixed-variant'?: string;
     readonly '--kui-color-outline'?: string;
     readonly '--kui-color-outline-variant'?: string;
+    readonly '--kui-color-paper'?: string;
     readonly '--kui-color-positive'?: string;
     readonly '--kui-color-positive-container'?: string;
+    readonly '--kui-color-positive-soft'?: string;
     readonly '--kui-color-primary'?: string;
     readonly '--kui-color-primary-container'?: string;
     readonly '--kui-color-primary-fixed'?: string;
@@ -1037,6 +1065,10 @@ export type KuiTheme = {
     readonly '--kui-color-secondary-fixed'?: string;
     readonly '--kui-color-secondary-fixed-dim'?: string;
     readonly '--kui-color-shadow'?: string;
+    readonly '--kui-color-spotlight'?: string;
+    readonly '--kui-color-spotlight-button'?: string;
+    readonly '--kui-color-spotlight-line'?: string;
+    readonly '--kui-color-spotlight-tonal'?: string;
     readonly '--kui-color-surface'?: string;
     readonly '--kui-color-surface-bright'?: string;
     readonly '--kui-color-surface-container'?: string;
@@ -1045,6 +1077,7 @@ export type KuiTheme = {
     readonly '--kui-color-surface-container-low'?: string;
     readonly '--kui-color-surface-container-lowest'?: string;
     readonly '--kui-color-surface-dim'?: string;
+    readonly '--kui-color-surface-sunken'?: string;
     readonly '--kui-color-surface-tint'?: string;
     readonly '--kui-color-surface-variant'?: string;
     readonly '--kui-color-tertiary'?: string;
@@ -1067,6 +1100,14 @@ export type KuiTheme = {
     readonly '--kui-motion-easing-spring-slow'?: string;
     readonly '--kui-motion-easing-standard'?: string;
     readonly '--kui-radius-circle'?: string;
+    readonly '--kui-radius-kanso-2xl'?: string;
+    readonly '--kui-radius-kanso-3xl'?: string;
+    readonly '--kui-radius-kanso-lg'?: string;
+    readonly '--kui-radius-kanso-md'?: string;
+    readonly '--kui-radius-kanso-pill'?: string;
+    readonly '--kui-radius-kanso-sm'?: string;
+    readonly '--kui-radius-kanso-xl'?: string;
+    readonly '--kui-radius-kanso-xs'?: string;
     readonly '--kui-radius-lg'?: string;
     readonly '--kui-radius-md'?: string;
     readonly '--kui-radius-none'?: string;
@@ -1079,6 +1120,9 @@ export type KuiTheme = {
     readonly '--kui-shadow-elevation3'?: string;
     readonly '--kui-shadow-elevation4'?: string;
     readonly '--kui-shadow-elevation5'?: string;
+    readonly '--kui-shadow-kanso-1'?: string;
+    readonly '--kui-shadow-kanso-2'?: string;
+    readonly '--kui-shadow-kanso-3'?: string;
     readonly '--kui-sizing-control-lg'?: string;
     readonly '--kui-sizing-control-md'?: string;
     readonly '--kui-sizing-control-sm'?: string;
@@ -1090,10 +1134,33 @@ export type KuiTheme = {
     readonly '--kui-sizing-icon-sm'?: string;
     readonly '--kui-sizing-icon-xl'?: string;
     readonly '--kui-sizing-icon-xs'?: string;
+    readonly '--kui-sizing-kanso-avatar-lg'?: string;
+    readonly '--kui-sizing-kanso-avatar-md'?: string;
+    readonly '--kui-sizing-kanso-avatar-sm'?: string;
+    readonly '--kui-sizing-kanso-control-lg'?: string;
+    readonly '--kui-sizing-kanso-control-md'?: string;
+    readonly '--kui-sizing-kanso-control-sm'?: string;
+    readonly '--kui-sizing-kanso-control-xl'?: string;
+    readonly '--kui-sizing-kanso-icon-lg'?: string;
+    readonly '--kui-sizing-kanso-icon-md'?: string;
+    readonly '--kui-sizing-kanso-icon-sm'?: string;
+    readonly '--kui-sizing-kanso-icon-xl'?: string;
+    readonly '--kui-sizing-kanso-row'?: string;
+    readonly '--kui-sizing-kanso-row-compact'?: string;
     readonly '--kui-sizing-row-lg'?: string;
     readonly '--kui-sizing-row-md'?: string;
     readonly '--kui-sizing-row-sm'?: string;
     readonly '--kui-sizing-row-xs'?: string;
+    readonly '--kui-spacing-kanso-2xl'?: string;
+    readonly '--kui-spacing-kanso-2xs'?: string;
+    readonly '--kui-spacing-kanso-3xl'?: string;
+    readonly '--kui-spacing-kanso-4xl'?: string;
+    readonly '--kui-spacing-kanso-5xl'?: string;
+    readonly '--kui-spacing-kanso-lg'?: string;
+    readonly '--kui-spacing-kanso-md'?: string;
+    readonly '--kui-spacing-kanso-sm'?: string;
+    readonly '--kui-spacing-kanso-xl'?: string;
+    readonly '--kui-spacing-kanso-xs'?: string;
     readonly '--kui-spacing-lg'?: string;
     readonly '--kui-spacing-lg-plus'?: string;
     readonly '--kui-spacing-md'?: string;
@@ -1109,6 +1176,11 @@ export type KuiTheme = {
     readonly '--kui-state-layer-opacity-dragged'?: string;
     readonly '--kui-state-layer-opacity-focus'?: string;
     readonly '--kui-state-layer-opacity-hover'?: string;
+    readonly '--kui-state-layer-opacity-kanso-disabled-container'?: string;
+    readonly '--kui-state-layer-opacity-kanso-disabled-content'?: string;
+    readonly '--kui-state-layer-opacity-kanso-focus'?: string;
+    readonly '--kui-state-layer-opacity-kanso-hover'?: string;
+    readonly '--kui-state-layer-opacity-kanso-pressed'?: string;
     readonly '--kui-state-layer-opacity-pressed'?: string;
     readonly '--kui-typography-body-large-font'?: string;
     readonly '--kui-typography-body-large-line-height'?: string;
@@ -1143,6 +1215,7 @@ export type KuiTheme = {
     readonly '--kui-typography-font-family-brand'?: string;
     readonly '--kui-typography-font-family-mono'?: string;
     readonly '--kui-typography-font-family-plain'?: string;
+    readonly '--kui-typography-font-family-voice'?: string;
     readonly '--kui-typography-headline-large-font'?: string;
     readonly '--kui-typography-headline-large-line-height'?: string;
     readonly '--kui-typography-headline-large-size'?: string;
@@ -1173,6 +1246,81 @@ export type KuiTheme = {
     readonly '--kui-typography-label-small-size'?: string;
     readonly '--kui-typography-label-small-tracking'?: string;
     readonly '--kui-typography-label-small-weight'?: string;
+    readonly '--kui-typography-t-body-font'?: string;
+    readonly '--kui-typography-t-body-large-font'?: string;
+    readonly '--kui-typography-t-body-large-line-height'?: string;
+    readonly '--kui-typography-t-body-large-size'?: string;
+    readonly '--kui-typography-t-body-large-tracking'?: string;
+    readonly '--kui-typography-t-body-large-weight'?: string;
+    readonly '--kui-typography-t-body-line-height'?: string;
+    readonly '--kui-typography-t-body-size'?: string;
+    readonly '--kui-typography-t-body-small-font'?: string;
+    readonly '--kui-typography-t-body-small-line-height'?: string;
+    readonly '--kui-typography-t-body-small-size'?: string;
+    readonly '--kui-typography-t-body-small-tracking'?: string;
+    readonly '--kui-typography-t-body-small-weight'?: string;
+    readonly '--kui-typography-t-body-strong-font'?: string;
+    readonly '--kui-typography-t-body-strong-line-height'?: string;
+    readonly '--kui-typography-t-body-strong-size'?: string;
+    readonly '--kui-typography-t-body-strong-tracking'?: string;
+    readonly '--kui-typography-t-body-strong-weight'?: string;
+    readonly '--kui-typography-t-body-tracking'?: string;
+    readonly '--kui-typography-t-body-weight'?: string;
+    readonly '--kui-typography-t-caption-font'?: string;
+    readonly '--kui-typography-t-caption-line-height'?: string;
+    readonly '--kui-typography-t-caption-size'?: string;
+    readonly '--kui-typography-t-caption-tracking'?: string;
+    readonly '--kui-typography-t-caption-weight'?: string;
+    readonly '--kui-typography-t-display-font'?: string;
+    readonly '--kui-typography-t-display-line-height'?: string;
+    readonly '--kui-typography-t-display-size'?: string;
+    readonly '--kui-typography-t-display-tracking'?: string;
+    readonly '--kui-typography-t-display-weight'?: string;
+    readonly '--kui-typography-t-figure-font'?: string;
+    readonly '--kui-typography-t-figure-large-font'?: string;
+    readonly '--kui-typography-t-figure-large-line-height'?: string;
+    readonly '--kui-typography-t-figure-large-size'?: string;
+    readonly '--kui-typography-t-figure-large-tracking'?: string;
+    readonly '--kui-typography-t-figure-large-weight'?: string;
+    readonly '--kui-typography-t-figure-line-height'?: string;
+    readonly '--kui-typography-t-figure-size'?: string;
+    readonly '--kui-typography-t-figure-small-font'?: string;
+    readonly '--kui-typography-t-figure-small-line-height'?: string;
+    readonly '--kui-typography-t-figure-small-size'?: string;
+    readonly '--kui-typography-t-figure-small-tracking'?: string;
+    readonly '--kui-typography-t-figure-small-weight'?: string;
+    readonly '--kui-typography-t-figure-tracking'?: string;
+    readonly '--kui-typography-t-figure-weight'?: string;
+    readonly '--kui-typography-t-headline-font'?: string;
+    readonly '--kui-typography-t-headline-line-height'?: string;
+    readonly '--kui-typography-t-headline-size'?: string;
+    readonly '--kui-typography-t-headline-tracking'?: string;
+    readonly '--kui-typography-t-headline-weight'?: string;
+    readonly '--kui-typography-t-hero-font'?: string;
+    readonly '--kui-typography-t-hero-line-height'?: string;
+    readonly '--kui-typography-t-hero-size'?: string;
+    readonly '--kui-typography-t-hero-tracking'?: string;
+    readonly '--kui-typography-t-hero-weight'?: string;
+    readonly '--kui-typography-t-label-font'?: string;
+    readonly '--kui-typography-t-label-line-height'?: string;
+    readonly '--kui-typography-t-label-size'?: string;
+    readonly '--kui-typography-t-label-strong-font'?: string;
+    readonly '--kui-typography-t-label-strong-line-height'?: string;
+    readonly '--kui-typography-t-label-strong-size'?: string;
+    readonly '--kui-typography-t-label-strong-tracking'?: string;
+    readonly '--kui-typography-t-label-strong-weight'?: string;
+    readonly '--kui-typography-t-label-tracking'?: string;
+    readonly '--kui-typography-t-label-weight'?: string;
+    readonly '--kui-typography-t-section-font'?: string;
+    readonly '--kui-typography-t-section-line-height'?: string;
+    readonly '--kui-typography-t-section-size'?: string;
+    readonly '--kui-typography-t-section-tracking'?: string;
+    readonly '--kui-typography-t-section-weight'?: string;
+    readonly '--kui-typography-t-title-font'?: string;
+    readonly '--kui-typography-t-title-line-height'?: string;
+    readonly '--kui-typography-t-title-size'?: string;
+    readonly '--kui-typography-t-title-tracking'?: string;
+    readonly '--kui-typography-t-title-weight'?: string;
     readonly '--kui-typography-title-large-font'?: string;
     readonly '--kui-typography-title-large-line-height'?: string;
     readonly '--kui-typography-title-large-size'?: string;
@@ -1189,8 +1337,10 @@ export type KuiTheme = {
     readonly '--kui-typography-title-small-tracking'?: string;
     readonly '--kui-typography-title-small-weight'?: string;
     readonly '--kui-typography-weight-bold'?: string;
+    readonly '--kui-typography-weight-light'?: string;
     readonly '--kui-typography-weight-medium'?: string;
     readonly '--kui-typography-weight-regular'?: string;
+    readonly '--kui-typography-weight-semibold'?: string;
 };
 
 // @public
@@ -1676,6 +1826,9 @@ export type ProductIconProps = Omit<RenderComponentProps<'span'>, 'children'> & 
     src?: string;
     tone?: 'negative' | 'positive' | 'primary' | 'secondary' | 'tertiary';
 };
+
+// @public
+export const productTheme: Record<ThemeProduct, string>;
 
 // @public
 export function ProgressIndicator(input: ProgressIndicatorProps & RefAttributes<HTMLDivElement>): JSX;
@@ -2337,16 +2490,20 @@ export type TextProps = {
 } & RenderComponentProps<'span'>;
 
 // @public
+export type ThemeProduct = 'daily';
+
+// @public
 export function ThemeScope(input: ThemeScopeProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public
 export const themeScope: string;
 
 // @public (undocumented)
-export type ThemeScopeProps = RenderComponentProps<'div'> & {
+export type ThemeScopeProps = {
+    product?: ThemeProduct | undefined;
     scheme?: 'dark' | 'light' | undefined;
     theme?: KuiTheme | undefined;
-};
+} & RenderComponentProps<'div'>;
 
 // @public
 export function TimeField<T extends TimeValue>(input: RefAttributes<HTMLDivElement> & TimeFieldProps<T>): JSX;

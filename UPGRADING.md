@@ -230,6 +230,50 @@ Three props that predated the library's shared prop vocabularies now use them.
 <ProgressIndicator diameter="24px" />
 ```
 
+### 0.53.0: Kanso's tokens are the base
+
+kanso-ui builds on `@kanso-labs/kanso-ui-core` 0.5.0, which gives every colour
+role, shadow and type role Kanso's value. Nothing fails to compile, and no
+`--kui-*` property is removed, but every component looks different: ink on paper
+in place of the violet primary, softer shadows that are deeper in dark, and the
+display, headline and title-large roles at weight 300.
+
+- **An override of a role still applies**, since every role kept its name. One
+  written against Material Design's values may now clash with the grounds around
+  it, so check it in both schemes.
+- **The scrim carries its own alpha**, `rgba(0, 0, 0, 0.4)` in light and `0.6`
+  in dark, and the overlays draw it at full strength. An override of
+  `--kui-color-scrim` written as an opaque colour, as the old `#000000` was, now
+  draws an opaque scrim behind every dialog, sheet and modal picker, hiding the
+  page: give it an alpha, or drop the override and take Kanso's.
+- **Adopt it in a pull request of its own.** Every component changes how it
+  looks, so a product moves to this release deliberately, with its own overrides
+  read against Kanso in both schemes and the scrim above checked, rather than
+  through an automatic dependency update.
+- **A `--kui-shadow-*` override applies in both schemes**, where the library's
+  own shadows now differ between them. Give each scheme its value, as a colour
+  override does.
+- **The colours follow `color-scheme`.** Each is `light-dark()`, and the
+  stylesheet sets `color-scheme: light dark` on `:root`, so on a dark OS a page
+  that pins nothing now has the browser's dark canvas, scrollbars and form
+  controls as well as dark components. `colorScheme` pins by setting
+  `color-scheme` and the scheme's shadows, and an app that sets `color-scheme`
+  itself has the colours follow it. Pins have no effect on a page that loads
+  `tokens.css`, which overrides every colour and shadow under
+  `prefers-color-scheme`. In a browser without `light-dark()`, before Chrome
+  123, Safari 17.5 and Firefox 120, the colours follow the OS whatever is
+  pinned, as every colour did before this release; the shadows follow the pin.
+  The pins hold in a consumer's production build that lowers `light-dark()`, as
+  Vite's does by default, so nothing has to keep it as written; only an override
+  of your own written as `light-dark()` on `:root` then follows a pin on
+  `<html>` alone. Set your own `color-scheme` unlayered or in a layer after
+  `kanso`: one in an earlier layer, such as Tailwind's `base`, loses to the
+  library's on `:root`. A `light-dark()` override needs an `@supports not`
+  fallback for those browsers; see "Pinning light or dark" in the README.
+- **A product colour is a class, not an override.** Daily's ai comes from
+  `productTheme.daily`, beside any `colorScheme` class, or from
+  `<ThemeScope product="daily">`; see "A product's colours" in the README.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

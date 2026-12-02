@@ -285,6 +285,11 @@ Adding a browser instance to `vite.config.ts` therefore means naming it in
 `prepare` and in the Playwright cache key in `test.yaml` too, or the run fails
 on a browser nothing ever downloaded.
 
+`Build` needs Chromium as well, for the one check in `npm run package:check`
+that runs a browser: it loads the stylesheet a consumer's Vite build emits,
+which lowers `light-dark()`, and probes the scheme pins in it. That job skips
+`prepare` and installs Chromium in a step of its own, under the same cache key.
+
 Stories are documentation, and Chromatic snapshots each one **twice** — once per
 mode in `.storybook/modes.ts`, currently light and dark — so keep them to states
 a consumer would want to look at. Exhaustive behavioural permutations belong in
@@ -599,7 +604,12 @@ CSS asset already in the graph, and with none there it falls back to writing
 It throws rather than shipping silently if that file is missing, and runs in
 `closeBundle` rather than `writeBundle` because rollup runs `writeBundle` hooks
 in parallel — ours could otherwise read the file before the StyleX plugin had
-written it.
+written it. It also puts the one rule StyleX cannot write in front of the
+compiled ones, `color-scheme: light dark` on `:root` in a `kanso.root` layer,
+which is what has a page that pins nothing follow the OS: every colour is
+`light-dark()`, which reads light under the initial `color-scheme`. See
+`ROOT_RULE` in `tsdown.config.ts`; `npm run package:check` fails a stylesheet
+without it.
 
 **`sideEffects` in `package.json` names `./dist/index.js` beside the
 stylesheets.** Left to the stylesheets alone, the field calls the entry free of
@@ -861,16 +871,17 @@ value of theirs reaches `dist`.
 Four things about them are worth knowing before adding another:
 
 - **A scheme states every colour, and they are changed in kanso-ui-core.**
-  Colour is the one token group whose defaults are a `prefers-color-scheme`
-  pair, so a `--kui-color-*` property a map leaves out falls through to
-  whichever half the reader's OS asks for — a dark scheme missing one renders
-  that role in its light value on a light machine, and the two Chromatic modes
-  then disagree for reasons nothing in the map explains. Typography, spacing,
-  radii, shadows, motion and the state-layer opacities carry no media query, so
-  partial overrides of those are read the same way everywhere. kanso-ui-core's
-  own tests hold every scheme to that and to properties `tokens.css` declares,
-  and a scheme changed there reaches this Storybook as the Renovate bump of the
-  package.
+  Colours and shadows are the token groups with a default per scheme — a colour
+  as `light-dark()`, a shadow under `prefers-color-scheme` — so a
+  `--kui-color-*` or `--kui-shadow-*` property a map leaves out falls through to
+  a half the map never chose: a dark scheme missing a colour renders that role
+  in its light value, and one missing a shadow follows the machine's OS, so the
+  two Chromatic modes then disagree for reasons nothing in the map explains.
+  Typography, spacing, radii, motion and the state-layer opacities have one
+  value, so partial overrides of those are read the same way everywhere.
+  kanso-ui-core's own tests hold every scheme to that and to properties
+  `tokens.css` declares, and a scheme changed there reaches this Storybook as
+  the Renovate bump of the package.
 - **Every pair a component renders has to clear WCAG AA**, since `a11y.test` is
   `'error'` and a scheme that cannot be read is not worth demonstrating. The
   library's own tokens hold to 4.5:1 for text and about 3:1 for the outline

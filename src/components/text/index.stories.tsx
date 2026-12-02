@@ -46,9 +46,12 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacing.sm,
   },
-  // A colour on an ancestor, so `inherit` has something to inherit.
+  // A colour on an ancestor, so `inherit` has something to inherit. One no
+  // tone draws, so the sample shows it came from around the Text, and one
+  // that holds 4.5:1 on the ground in both schemes: Kanso's tertiary is a
+  // container fill, 1.16:1 as text on paper.
   inherited: {
-    color: colors.tertiary,
+    color: colors.onCautionSoft,
   },
   // A measure for the prose samples: what makes a line hard to read is how
   // many characters the eye has to track back across.

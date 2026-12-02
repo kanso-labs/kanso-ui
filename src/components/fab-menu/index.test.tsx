@@ -14,14 +14,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { KuiTheme } from '../../theme-scope'
 
 import FabMenu from '.'
+import { pinnedScheme } from '../../styles/scheme'
 import {
   declarationsHeld,
   reducedMotionOf,
 } from '../../styles/stylesheet.testing'
 import { ThemeScope } from '../../theme-scope'
 import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
   colors,
   spacing,
   tokenScope,
@@ -32,8 +31,8 @@ const FORCED_COLORS = 'forced-colors: active'
 
 // The library's two schemes, pinned as the Storybook toolbar pins them.
 const SCHEMES: [string, stylex.CompiledStyles[]][] = [
-  ['light', [...tokenScope, colorDefaultsLightTheme]],
-  ['dark', [...tokenScope, colorDefaultsDarkTheme]],
+  ['light', [...tokenScope, pinnedScheme.light]],
+  ['dark', [...tokenScope, pinnedScheme.dark]],
 ]
 
 // Each pair compared by what it resolves to, so a test pins the role rather

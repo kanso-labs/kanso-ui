@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Fab from '.'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { tokensApart } from '../../styles/tokens.testing'
 import {
   colors,
   radii,
@@ -305,6 +306,9 @@ describe('FAB', () => {
 
   describe('elevation and layers', () => {
     it('rests on the level 3 shadow and lifts to level 4 under a pointer', () => {
+      // Kanso's base draws levels 3 to 5 as one shadow, so the two are set
+      // apart for the test to tell which level the FAB reaches for.
+      tokensApart('--kui-shadow-elevation3', '--kui-shadow-elevation4')
       const rest = resolved(probeStyles.liftThree).shadow
       const lifted = resolved(probeStyles.liftFour).shadow
       expect(rest).not.toBe(lifted)

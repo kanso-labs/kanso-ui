@@ -7,18 +7,21 @@ import { useCallback, useState } from 'react'
 import { UNSAFE_PortalProvider as PortalProvider } from 'react-aria/PortalProvider'
 import { useIsSSR } from 'react-aria/SSRProvider'
 
+import type { ThemeProduct } from './color-scheme'
 import type { RenderComponentProps } from './render/useRender'
 
 import { useRender } from './render/useRender'
 import { mergeStyles } from './styles/merge'
 import { pinnedScheme } from './styles/scheme'
 import {
-  colorDefaultsDarkTheme,
-  colorDefaultsLightTheme,
+  productDailyTheme,
+  shadowDefaultsDarkTheme,
+  shadowDefaultsLightTheme,
   tokenScope,
 } from './tokens/design.tokens.stylex'
 
-// The component form of `themeScope` and `colorScheme` in ./color-scheme.ts:
+// The component form of `themeScope`, `colorScheme` and `productTheme` in
+// ./color-scheme.ts:
 // the same classes, on an element of its own, plus the one thing a class
 // cannot do — take the overlays along. A pinned scheme paints the scope's
 // surface and sets its `color-scheme` too; see src/styles/scheme.ts.
@@ -77,17 +80,32 @@ const styles = stylex.create({
   },
 })
 
-const schemes = {
-  dark: colorDefaultsDarkTheme,
-  light: colorDefaultsLightTheme,
+// Each product's colours. A product names no scheme, and a scheme no colour,
+// so the two are applied apart and either may come from around the scope.
+const productThemes = {
+  daily: productDailyTheme,
+} satisfies Record<ThemeProduct, unknown>
+
+const shadowThemes = {
+  dark: shadowDefaultsDarkTheme,
+  light: shadowDefaultsLightTheme,
 }
 
-type ThemeScopeProps = RenderComponentProps<'div'> & {
+type ThemeScopeProps = {
+  /**
+   * Draws everything inside in a product's colours — Daily's ai, an indigo,
+   * in place of the base's ink — in whichever scheme the scope is in: its own
+   * `scheme`, or else the one pinned around it, or else the OS's. A scheme
+   * pinned inside it keeps the product. Left unset, the scope keeps the
+   * colours around it.
+   */
+  product?: ThemeProduct | undefined
   /**
    * Pins the scope to the library's light or dark scheme, whatever the
-   * reader's OS asks for. A pinned scope paints its own surface and text in
-   * that scheme and sets `color-scheme` for the native controls inside, so
-   * it reads on any page. Left unset, the scope paints nothing and keeps the
+   * reader's OS asks for. A pinned scope sets `color-scheme`, which every
+   * colour inside follows, as do native controls, and takes the scheme's
+   * shadows; it paints its own surface and text in that scheme too, so it
+   * reads on any page. Left unset, the scope paints nothing and keeps the
    * scheme around it: the one an enclosing scope or a `colorScheme` class
    * pins, on the `<html>` element or nearer, or else the OS's.
    */
@@ -102,7 +120,7 @@ type ThemeScopeProps = RenderComponentProps<'div'> & {
    * keep two maps and hand the scope the one for the scheme in use.
    */
   theme?: KuiTheme | undefined
-}
+} & RenderComponentProps<'div'>
 
 // The container's class, the one thing it carries: it is made with
 // `createElement`, which takes no props.
@@ -163,6 +181,7 @@ function makeContainer() {
  */
 function ThemeScope({
   children,
+  product,
   render,
   scheme,
   theme,
@@ -205,7 +224,8 @@ function ThemeScope({
         stylex.props(
           styles.root,
           tokenScope,
-          scheme !== undefined && schemes[scheme],
+          product !== undefined && productThemes[product],
+          scheme !== undefined && shadowThemes[scheme],
           scheme !== undefined && pinnedScheme[scheme],
         ),
         theme === undefined

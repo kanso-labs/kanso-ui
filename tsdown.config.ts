@@ -10,8 +10,8 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmdirSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,19 @@ import {
 } from './scripts/build-tokens.mjs'
 
 let writtenOutput = false
+
+// The rule the compiled stylesheet opens with: the root follows the reader's
+// OS. Every colour token is `light-dark()`, which resolves to its light half
+// under the initial `color-scheme`, `normal`, so without this a page that pins
+// nothing would draw light whatever the OS asks for. It is the one rule StyleX
+// cannot write, having no selector for `:root`, so `emit-stylex-css` below puts
+// it in front of the compiled rules. In `kanso.root`, the first layer the
+// stylesheet names, it sits below every rule of the library's own: a
+// `colorScheme` class on `<html>` wins over it. Storybook and the tests pin a
+// scheme on every story and probe, so neither reads it, and
+// scripts/check-package.mjs checks that it reached dist/styles.css.
+const ROOT_RULE =
+  '@layer kanso.root {\n  :root {\n    color-scheme: light dark;\n  }\n}\n\n'
 
 // Where an unbundled build would put a module of @kanso-labs/kanso-ui-core.
 const CORE_MODULES = 'node_modules/@kanso-labs/kanso-ui-core/dist/'
@@ -84,7 +97,17 @@ export default defineConfig({
       // are `color-mix()`, from Chrome 111. `vite.config.ts` excludes it too,
       // so the tests and Storybook read the rule a consumer gets, and
       // `scripts/check-package.mjs` checks that it reached dist/styles.css.
-      lightningcssOptions: { exclude: Features.DirSelector },
+      //
+      // `light-dark()` is kept as written for a reason of its own. Every colour
+      // default is one, held in a custom property, and lowered it becomes a
+      // `var()` of two switches that the custom property substitutes on the
+      // element declaring it, `:root` — so a pinned scheme further down would
+      // draw the OS's colours. A browser without it reads the `@supports not`
+      // branch the generator writes beside each one instead; see
+      // colorDefaultsBlock in scripts/build-tokens.mjs.
+      lightningcssOptions: {
+        exclude: Features.DirSelector | Features.LightDark,
+      },
       runtimeInjection: false,
       // The library's rules land in `kanso.priority1` onward rather than in
       // bare `priorityN` layers, so an app whose own CSS is layered can order
@@ -176,7 +199,7 @@ export default defineConfig({
     // 38KB of compiled CSS in the tarball that no consumer could reach, so
     // every component rendered unstyled.
     //
-    // Moving it to dist/styles.css is what makes the `import './styles.css'`
+    // Moving it to dist/styles.css, behind ROOT_RULE, is what makes the `import './styles.css'`
     // in src/index.ts resolve in the published package, and what the
     // `./styles.css` entry in the exports map points at.
     //
@@ -206,7 +229,11 @@ export default defineConfig({
           )
         }
 
-        renameSync(compiled, 'dist/styles.css')
+        writeFileSync(
+          'dist/styles.css',
+          ROOT_RULE + readFileSync(compiled, 'utf8'),
+        )
+        rmSync(compiled)
 
         if (readdirSync('dist/assets').length === 0) {
           rmdirSync('dist/assets')

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ColorSwatchPicker from '.'
 import { focus } from '../../styles/focus'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { tokensApart } from '../../styles/tokens.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 const PALETTE = ['#6750A4', '#625B71', '#7D5260']
@@ -205,6 +206,7 @@ describe('color swatch picker', () => {
   // colour, as it is on every other control, kept at 2px; the selection ring
   // is heavier and in on-surface, so the two differ in colour and in weight.
   it('tells the focused swatch from the chosen one', () => {
+    tokensApart('on-surface', 'secondary')
     const view = render(picker())
     const listbox = view.getByRole('listbox')
     const [first, second] = view.getAllByRole('option')

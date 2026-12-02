@@ -1,5 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite'
 
+import path from 'node:path'
+
 // Where React Aria declares the props its components take: its own packages,
 // and the `@react-types` ones they share.
 const REACT_ARIA_PACKAGES =
@@ -30,6 +32,13 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {},
   },
+  // Kanso's faces, which fonts.ts registers. An annotation of its own rather
+  // than an import in preview.tsx, where an import kept for its side effect
+  // alone is one the linter rejects.
+  previewAnnotations: (entries = []) => [
+    ...entries,
+    path.join(import.meta.dirname, 'fonts.ts'),
+  ],
   // The logo and favicons manager.ts and Storybook itself use. Relative to
   // this directory.
   staticDirs: ['./public'],

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the nine things about the built package that publint and attw
+// Checks the ten things about the built package that publint and attw
 // cannot see.
 //
 // publint reads package.json and the packed file list, so it catches an
@@ -66,11 +66,19 @@
 // holding a field, and a field that reached React Aria's `Select` module
 // made its overlays a static dependency of every page with a text field.
 // The package's own tests never bundle, so only a consumer's bundle shows it.
+//
+// The tenth is the scheme a colour takes. Every colour is `light-dark()`, read
+// against `color-scheme`, so the stylesheet has to open with the rule setting
+// it on `:root` and keep `light-dark()` as written; and since a consumer's own
+// Vite build lowers it anyway, the pins have to resolve in that build as well,
+// which only a browser reading the consumer's stylesheet shows. That one needs
+// Chromium, which the Build job installs for it.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
 import { build } from 'vite'
 
 const require = createRequire(import.meta.url)
@@ -287,6 +295,287 @@ check('dist/styles.css mirrors on dir rather than on lang', () => {
     )
   }
 })
+
+// The colours follow `color-scheme`, so the stylesheet has to set it on the
+// root and keep `light-dark()` as written; see ROOT_RULE in tsdown.config.ts
+// and colorDefaultsBlock in scripts/build-tokens.mjs. Lowered, the colours
+// resolve on `:root` and no pinned scheme takes; without the root rule, a page
+// pinning nothing draws light on a dark OS.
+check('dist/styles.css follows color-scheme from the root', () => {
+  const css = readFileSync(
+    new URL('../dist/styles.css', import.meta.url),
+    'utf8',
+  )
+
+  if (
+    !/^@layer kanso\.root \{\s*:root \{\s*color-scheme: light dark;/u.test(css)
+  ) {
+    throw new Error(
+      'dist/styles.css does not open with the kanso.root rule setting color-scheme: light dark on :root',
+    )
+  }
+
+  if (!css.includes('light-dark(') || css.includes('--lightningcss-')) {
+    throw new Error(
+      'light-dark() was lowered or dropped, so a pinned scheme would not reach the colours',
+    )
+  }
+})
+
+// The same, in the stylesheet a consumer actually ships. Vite minifies CSS
+// with lightningcss against targets of its own — `baseline-widely-available`
+// by default, none of which has `light-dark()` — so an app's production build
+// lowers every colour default into `--lightningcss-light` and `-dark`
+// switches. Those resolve where a default is declared, and the library
+// declares the defaults again on every pin and scope (see colorDefaultsBlock
+// in scripts/build-tokens.mjs) so that a pin below `:root` still reaches them.
+// Neither the dev server, the tests nor Storybook minify that way, so this is
+// the only place that sees it: a consumer bundle built with Vite's defaults,
+// loaded into Chromium beside the package's real classes, and the primary a
+// probe reads in each arrangement of pins, products and scopes, on each OS
+// scheme. The unlowered stylesheet is probed the same way beside it.
+const CONSUMER_STYLES = '\0consumer-styles'
+
+/** @returns {Promise<string>} the CSS a consumer's default Vite build emits */
+async function consumerStylesheet() {
+  const result = await build({
+    build: { rolldownOptions: { input: 'consumer-styles' }, write: false },
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [
+      {
+        load: (id) =>
+          id === CONSUMER_STYLES
+            ? `import { colorScheme } from '@kanso-labs/kanso-ui'\nglobalThis.colorScheme = colorScheme\n`
+            : null,
+        name: 'consumer-styles',
+        resolveId: (id) => (id === 'consumer-styles' ? CONSUMER_STYLES : null),
+      },
+    ],
+    root: fileURLToPath(new URL('..', import.meta.url)),
+  })
+  if (!Array.isArray(result) && !('output' in result)) {
+    throw new TypeError('the build started a watcher rather than bundling')
+  }
+  const css = (Array.isArray(result) ? result : [result])
+    .flatMap((bundle) => bundle.output)
+    .find((file) => file.type === 'asset' && file.fileName.endsWith('.css'))
+  if (css?.type !== 'asset') {
+    throw new Error('the consumer bundle emitted no stylesheet')
+  }
+  return String(css.source)
+}
+
+/**
+ * The string at `keys` inside a module read from dist, which has no types
+ * this script can see.
+ * @param {unknown} value @param {string[]} keys @returns {string}
+ */
+function stringAt(value, ...keys) {
+  let at = value
+  for (const key of keys) {
+    at =
+      typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined
+  }
+  if (typeof at !== 'string') {
+    throw new TypeError(`dist has no string at ${keys.join('.')}`)
+  }
+  return at
+}
+
+/** @type {unknown} */
+const schemeModule = await import(
+  new URL('../dist/color-scheme.js', import.meta.url).href
+)
+/** @type {unknown} */
+const tokensModule = await import(
+  new URL('../dist/tokens/design.tokens.stylex.js', import.meta.url).href
+)
+const colorScheme = {
+  dark: stringAt(schemeModule, 'colorScheme', 'dark'),
+  light: stringAt(schemeModule, 'colorScheme', 'light'),
+}
+const productTheme = { daily: stringAt(schemeModule, 'productTheme', 'daily') }
+const themeScope = stringAt(schemeModule, 'themeScope')
+const primaryToken = stringAt(tokensModule, 'colors', 'primary')
+const {
+  daily,
+  dark: coreDark,
+  light: coreLight,
+} = await import('@kanso-labs/kanso-ui-core')
+
+/** @param {Record<string, string | undefined>} map @returns {string} */
+function primaryIn(map) {
+  return map['--kui-color-primary'] ?? ''
+}
+
+const BASE = { dark: primaryIn(coreDark), light: primaryIn(coreLight) }
+const DAILY = { dark: primaryIn(daily.dark), light: primaryIn(daily.light) }
+const DAILY_DARK = `${productTheme.daily} ${colorScheme.dark}`
+
+/**
+ * Each arrangement: its name, the classes on `<html>`, the classes of the
+ * elements inside it from the outermost in, and the primary the innermost
+ * reads on a light OS and on a dark one. The classes are the ones
+ * `ThemeScope` applies too, for the same props.
+ * @type {[name: string, root: string, chain: string[], wanted: { dark: string, light: string }][]}
+ */
+const PIN_CASES = [
+  ['nothing pinned', '', [], BASE],
+  [
+    'a dark pin below <html>',
+    '',
+    [colorScheme.dark],
+    { dark: BASE.dark, light: BASE.dark },
+  ],
+  [
+    'a light pin below <html>',
+    '',
+    [colorScheme.light],
+    { dark: BASE.light, light: BASE.light },
+  ],
+  [
+    'a light pin inside a dark one on <html>',
+    colorScheme.dark,
+    [colorScheme.light],
+    { dark: BASE.light, light: BASE.light },
+  ],
+  [
+    'a dark pin inside a light one',
+    '',
+    [colorScheme.light, colorScheme.dark],
+    { dark: BASE.dark, light: BASE.dark },
+  ],
+  ['a product on its own', '', [productTheme.daily], DAILY],
+  [
+    'a product under a dark pin',
+    colorScheme.dark,
+    [productTheme.daily],
+    { dark: DAILY.dark, light: DAILY.dark },
+  ],
+  [
+    'a light pin inside a dark product on <html>',
+    DAILY_DARK,
+    [colorScheme.light],
+    { dark: DAILY.light, light: DAILY.light },
+  ],
+  [
+    'a scope inside a light pin inside a dark product',
+    '',
+    [productTheme.daily, colorScheme.dark, colorScheme.light, themeScope],
+    { dark: DAILY.light, light: DAILY.light },
+  ],
+]
+
+/**
+ * Every case that reads wrong under `css` on an OS scheme, as a line saying
+ * what it read and what it should have.
+ * @param {import('playwright').Browser} browser @param {string} css
+ * @param {'dark' | 'light'} os @returns {Promise<string[]>}
+ */
+async function wrongPinsOn(browser, css, os) {
+  const page = await browser.newPage({ colorScheme: os })
+  await page.setContent(
+    `<!DOCTYPE html><html><head><style>${css}</style></head><body></body></html>`,
+  )
+  // The page's half as source text, since this script is linted without the
+  // DOM's types: it builds each arrangement, paints a probe in the primary
+  // and a reference in the colour wanted, and reads both back.
+  const arrangements = PIN_CASES.map(([, root, chain, wanted]) => ({
+    chain,
+    root,
+    wanted: wanted[os],
+  }))
+  /** @type {unknown} */
+  const read =
+    await page.evaluate(`(${JSON.stringify(arrangements)}).map(({ chain, root, wanted }) => {
+      document.documentElement.className = root
+      let parent = document.body
+      for (const className of chain) {
+        const element = document.createElement('div')
+        element.className = className
+        parent.append(element)
+        parent = element
+      }
+      const probe = document.createElement('span')
+      probe.style.color = ${JSON.stringify(primaryToken)}
+      parent.append(probe)
+      const reference = document.createElement('span')
+      reference.style.color = wanted
+      document.body.append(reference)
+      const pair = [getComputedStyle(probe).color, getComputedStyle(reference).color]
+      document.body.replaceChildren()
+      return pair
+    })`)
+  await page.close()
+  return PIN_CASES.flatMap(([name], index) => {
+    const pair = Array.isArray(read)
+      ? /** @type {unknown} */ (read[index])
+      : undefined
+    const got = stringAt(pair, '0')
+    const expected = stringAt(pair, '1')
+    return got === expected
+      ? []
+      : [`${name}, ${os} OS: ${got}, wanted ${expected}`]
+  })
+}
+
+/**
+ * @param {import('playwright').Browser} browser @param {string} css
+ * @returns {Promise<string[]>}
+ */
+async function wrongPins(browser, css) {
+  const [light, dark] = await Promise.all([
+    wrongPinsOn(browser, css, 'light'),
+    wrongPinsOn(browser, css, 'dark'),
+  ])
+  return [...light, ...dark]
+}
+
+/** @returns {Promise<Error | { lowered: boolean, published: string[], shipped: string[] }>} */
+async function probePins() {
+  try {
+    const shipped = await consumerStylesheet()
+    const browser = await chromium.launch()
+    try {
+      return {
+        lowered: shipped.includes('--lightningcss-light'),
+        published: await wrongPins(
+          browser,
+          readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8'),
+        ),
+        shipped: await wrongPins(browser, shipped),
+      }
+    } finally {
+      await browser.close()
+    }
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}
+
+const pins = await probePins()
+
+check('pins and products resolve in the published stylesheet', () => {
+  if (pins instanceof Error) throw pins
+  if (pins.published.length > 0) throw new Error(pins.published.join('; '))
+})
+
+check(
+  "pins and products resolve once a consumer's Vite build lowers light-dark()",
+  () => {
+    if (pins instanceof Error) throw pins
+    // Without the lowering this would pass for the wrong reason. Should Vite's
+    // defaults stop lowering it, lower it here instead, at the oldest targets
+    // an app may still ask for.
+    if (!pins.lowered) {
+      throw new Error(
+        "Vite's default build no longer lowers light-dark(), so this probes nothing",
+      )
+    }
+    if (pins.shipped.length > 0) throw new Error(pins.shipped.join('; '))
+  },
+)
 
 // The layer an app orders the library by. Its name is a public contract:
 // the README tells a Tailwind v4 app to declare `@layer theme, base, kanso,

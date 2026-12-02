@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, themeScope } from './color-scheme'
+import { colorScheme, productTheme, themeScope } from './color-scheme'
 import {
   colors,
   motion,
@@ -17,8 +17,8 @@ import {
 
 // The scheme's primary in tokens.json, light and dark, which are what
 // a pinned scheme has to land on whatever the OS asks for.
-const LIGHT_PRIMARY = 'rgb(103, 80, 164)'
-const DARK_PRIMARY = 'rgb(208, 188, 255)'
+const LIGHT_PRIMARY = 'rgb(26, 26, 26)'
+const DARK_PRIMARY = 'rgb(236, 236, 236)'
 
 const probeStyles = stylex.create({
   colors: { color: colors.primary },
@@ -33,6 +33,16 @@ const probeStyles = stylex.create({
 
 const OVERRIDE = { '--kui-color-primary': 'rgb(1, 2, 3)' }
 
+// Daily's primary, its accent, in each scheme: kanso-ui-core's `daily` maps.
+const DAILY_PRIMARY = { dark: 'rgb(159, 176, 255)', light: 'rgb(46, 70, 192)' }
+
+// The first elevation in each scheme, which Kanso draws deeper in dark.
+const ELEVATION1 = {
+  dark: 'rgba(0, 0, 0, 0.5) 0px 1px 2px 0px',
+  light:
+    'rgba(0, 0, 0, 0.06) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 8px 0px',
+}
+
 /** The primary colour a probe reads inside `outer`, and `inner` within it. */
 function primaryUnder(outer: string, inner = '', style = {}) {
   const view = render(
@@ -45,6 +55,38 @@ function primaryUnder(outer: string, inner = '', style = {}) {
   const colour = getComputedStyle(view.getByTestId('probe')).color
   view.unmount()
   return colour
+}
+
+/**
+ * The primary colour and first elevation a probe reads inside a chain of
+ * elements, the first class outermost.
+ */
+function readThrough(...classNames: string[]) {
+  const probe = (
+    <span data-testid="probe" {...stylex.props(probeStyles.colors)} />
+  )
+  const tree = classNames.reduceRight(
+    (inner, className) => <div className={className}>{inner}</div>,
+    probe,
+  )
+  const view = render(tree)
+  const colour = getComputedStyle(view.getByTestId('probe')).color
+  view.unmount()
+  return colour
+}
+
+/** The first elevation a probe reads inside `outer`, and `inner` within it. */
+function shadowUnder(outer: string, inner = '') {
+  const view = render(
+    <div className={outer}>
+      <div className={inner}>
+        <span data-testid="probe" {...stylex.props(probeStyles.shadows)} />
+      </div>
+    </div>,
+  )
+  const shadow = getComputedStyle(view.getByTestId('probe')).boxShadow
+  view.unmount()
+  return shadow
 }
 
 // One custom property per var group the scope declares again, each moved
@@ -115,11 +157,23 @@ describe('colorScheme', () => {
     )
   })
 
+  // The shadows take a value per scheme too, so a pinned dark page draws the
+  // dark ones rather than the OS's light ones.
+  it('pins the dark shadows against a light OS', () => {
+    expect(shadowUnder(colorScheme.dark)).toBe(ELEVATION1.dark)
+  })
+
+  it('pins the light shadows inside a dark scheme', () => {
+    expect(shadowUnder(colorScheme.dark, colorScheme.light)).toBe(
+      ELEVATION1.light,
+    )
+  })
+
   // The same paint and `color-scheme` as ThemeScope with `scheme` set, since
   // they are the same classes in two forms.
   it.each([
-    ['dark', 'rgb(20, 18, 24)', 'rgb(230, 224, 233)'],
-    ['light', 'rgb(254, 247, 255)', 'rgb(29, 27, 32)'],
+    ['dark', 'rgb(18, 18, 18)', 'rgb(236, 236, 236)'],
+    ['light', 'rgb(250, 250, 250)', 'rgb(26, 26, 26)'],
   ] as const)(
     'paints the %s surface and sets its color-scheme',
     (scheme, background, text) => {
@@ -163,6 +217,62 @@ describe('colorScheme', () => {
   )
 })
 
+describe('productTheme', () => {
+  it('names a class for Daily, apart from the pins', () => {
+    expect(
+      new Set([colorScheme.dark, colorScheme.light, productTheme.daily]),
+    ).toHaveLength(3)
+  })
+
+  // The runner's OS asks for light.
+  it("follows the OS with Daily's colours in", () => {
+    expect(readThrough(productTheme.daily)).toBe(DAILY_PRIMARY.light)
+  })
+
+  // What the `.kui-theme-daily` class in tokens.css cannot do: it follows the
+  // OS alone, and draws Daily's light primary on a dark pinned page.
+  it('follows a dark pin around it against a light OS', () => {
+    expect(readThrough(colorScheme.dark, productTheme.daily)).toBe(
+      DAILY_PRIMARY.dark,
+    )
+  })
+
+  it('follows a pin on its own element', () => {
+    expect(readThrough(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
+      DAILY_PRIMARY.dark,
+    )
+    expect(shadowUnder(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
+      ELEVATION1.dark,
+    )
+  })
+
+  // A pin names no colour, so one inside the product keeps it, whichever way
+  // the schemes nest.
+  it.each([
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const)('keeps Daily under a %s pin inside a %s one', (inner, outer) => {
+    expect(
+      readThrough(
+        `${productTheme.daily} ${colorScheme[outer]}`,
+        colorScheme[inner],
+      ),
+    ).toBe(DAILY_PRIMARY[inner])
+  })
+
+  it('keeps Daily under a scope inside it', () => {
+    expect(
+      readThrough(`${productTheme.daily} ${colorScheme.dark}`, themeScope),
+    ).toBe(DAILY_PRIMARY.dark)
+  })
+
+  it('keeps an app override', () => {
+    expect(
+      primaryUnder(`${productTheme.daily} ${colorScheme.dark}`, '', OVERRIDE),
+    ).toBe('rgb(1, 2, 3)')
+  })
+})
+
 describe('themeScope', () => {
   it('names a class', () => {
     expect(themeScope).not.toBe('')
@@ -170,8 +280,11 @@ describe('themeScope', () => {
 
   // The list above is the test's half of the generator's SCOPED_GROUPS, so a
   // group added there without a probe here fails rather than passing unread.
+  // The one more is the colour defaults, which take no override of their own:
+  // what declaring them again is for, a pin below `:root` reaching them once
+  // `light-dark()` is lowered, is probed by scripts/check-package.mjs.
   it('has a probe for every group it declares again', () => {
-    expect(tokenScope).toHaveLength(GROUP_PROBES.length)
+    expect(tokenScope).toHaveLength(GROUP_PROBES.length + 1)
   })
 
   // The override sits on the element around the scope, the harder of the

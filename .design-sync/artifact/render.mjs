@@ -23,10 +23,13 @@ function tokensCss(t) {
   const cv = (v) => (v.startsWith('{') ? `var(--${v.slice(1, -1)})` : v);
   const of = (v, th) => (typeof v === 'string' ? (th === themes[0] ? v : undefined) : v[th]);
   const out = [];
-  const first = [...t.color.tokens.map((x) => `--${x.name}: ${cv(of(x.value, themes[0]))};`), ...(t.shadow?.tokens ?? []).map((x) => `--${x.name}: ${x.value};`)];
+  // A colour, and since kanso-ui-core 0.5.0 a shadow, is one value or one per
+  // theme, `{ light, dark }`; a shadow from an older file is one value alone.
+  const schemed = [...t.color.tokens, ...(t.shadow?.tokens ?? [])];
+  const first = schemed.map((x) => `--${x.name}: ${cv(of(x.value, themes[0]))};`);
   out.push(`:root, [data-theme="${themes[0]}"] { ${first.join(' ')} }`);
   for (const th of themes.slice(1)) {
-    const decl = t.color.tokens.filter((x) => of(x.value, th)).map((x) => `--${x.name}: ${cv(of(x.value, th))};`);
+    const decl = schemed.filter((x) => of(x.value, th)).map((x) => `--${x.name}: ${cv(of(x.value, th))};`);
     out.push(`[data-theme="${th}"] { ${decl.join(' ')} }`);
   }
   const rest = [];

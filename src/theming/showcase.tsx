@@ -485,9 +485,11 @@ type ShowcaseProps = {
   /**
    * Which scheme the page names — the same one its story pins the toolbar
    * to. `dark` is the library's own dark theme, which the accessibility
-   * check renders the page in; see `dark.stories.tsx`.
+   * check renders the page in; see `dark.stories.tsx`. `daily-light` and
+   * `daily-dark` are Daily's colours over the library's two schemes; see
+   * `daily.stories.tsx`.
    */
-  name: 'dark' | DemoThemeName
+  name: 'daily-dark' | 'daily-light' | 'dark' | DemoThemeName
 }
 
 // Where the second half starts: a section whose title sorts before this is in
@@ -501,12 +503,24 @@ const HALF_BOUNDARY = 'M'
 // it, so the page stays a plain list of sections.
 const HalfContext = createContext<ShowcaseHalf | undefined>(undefined)
 
-// What the page says about the library's own dark theme, which is no demo
-// scheme and so has no entry beside them.
-const LIBRARY_DARK = {
-  description:
-    "The library's own dark theme: the default tokens' dark half, with nothing overridden.",
-  label: 'Dark',
+// What the page says about the library's own themes, which are no demo
+// schemes and so have no entry beside them.
+const LIBRARY_THEMES = {
+  'daily-dark': {
+    description:
+      "Daily's colours over the library's dark scheme: ai, an indigo, takes the accent and every role that follows it, with nothing overridden.",
+    label: 'Daily dark',
+  },
+  'daily-light': {
+    description:
+      "Daily's colours over the library's light scheme: ai, an indigo, takes the accent and every role that follows it, with nothing overridden.",
+    label: 'Daily light',
+  },
+  dark: {
+    description:
+      "The library's own dark theme: the default tokens' dark half, with nothing overridden.",
+    label: 'Dark',
+  },
 }
 
 function DetailPane() {
@@ -608,7 +622,9 @@ function Showcase({ half, name }: ShowcaseProps) {
 // section through context while the page stays a plain list of them.
 function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
   const { description, label } =
-    name === 'dark' ? LIBRARY_DARK : demoThemes[name]
+    name === 'dark' || name === 'daily-dark' || name === 'daily-light'
+      ? LIBRARY_THEMES[name]
+      : demoThemes[name]
 
   return (
     <div {...stylex.props(styles.page)}>

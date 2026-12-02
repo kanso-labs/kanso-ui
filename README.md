@@ -35,9 +35,9 @@ function Example() {
 
 Components render correctly with no further setup. Importing from the package
 pulls in the stylesheet the library compiles, every design token has a built-in
-default, in both light and dark (respecting the OS-level
-`prefers-color-scheme`), and every component sizes itself with
-`box-sizing: border-box` rather than leaving that to a reset you supply.
+default, in both light and dark (following the OS unless the app pins a scheme),
+and every component sizes itself with `box-sizing: border-box` rather than
+leaving that to a reset you supply.
 
 A bundler is what resolves that stylesheet, so the package always loads through
 one. The main entry imports `./styles.css` itself and Node has no loader for
@@ -441,7 +441,8 @@ Four things follow from where that boundary falls.
 
 - **The React Aria utilities the package re-exports are client-only** —
   `I18nProvider`, `useListData`, `parseColor` and the rest. `collectionSizes`,
-  `colorScheme` and `themeScope` are plain values and work on either side.
+  `colorScheme`, `productTheme` and `themeScope` are plain values and work on
+  either side.
 - **A server-rendered app wraps its tree in `I18nProvider`** with the request's
   locale. React Aria reads the browser's locale on the client and has none on
   the server, so without it a date or a number can render differently on the two
@@ -535,6 +536,14 @@ names, not required at runtime (components already carry their defaults inline):
 ```ts
 import '@kanso-labs/kanso-ui/tokens.css'
 ```
+
+Loading it at runtime does more than document, though: it declares every
+`--kui-color-*` and `--kui-shadow-*` on `:root` under `prefers-color-scheme`,
+and a declared property is an override. On a page that loads it, the colours and
+shadows follow the OS whatever `colorScheme`, `productTheme` or `ThemeScope`
+pins, so a page with a scheme switch or a product's colours leaves it out. A
+later kanso-ui-core is to write those colours as `light-dark()`, which pins
+reach, and this changes then.
 
 The tokens themselves, as the
 [W3C Design Tokens (DTCG)](https://design-tokens.github.io/community-group/format/)
@@ -665,8 +674,10 @@ tokens, since nothing tells them otherwise.
 
 ### Pinning light or dark
 
-The colours follow the reader's OS through `prefers-color-scheme` unless the app
-says otherwise. An app with a theme switch of its own pins a scheme with
+The library follows the reader's OS unless the app says otherwise. Every colour
+is `light-dark()`, so it takes the `color-scheme` of the element it is drawn on,
+and the stylesheet sets `color-scheme: light dark` on `:root`, in the library's
+own cascade layer. An app with a theme switch of its own pins a scheme with
 `colorScheme`: put `colorScheme.light` or `colorScheme.dark` on the `<html>`
 element, and remove it to follow the OS again. The `<html>` element is the place
 for it, since overlays are portalled to the body and still sit inside it. Either
@@ -710,9 +721,103 @@ The server cannot know the stored choice, so the scope takes it only once the
 page has mounted, which keeps the first client render matching the server's. The
 first paint follows the OS until then.
 
+A pin is `color-scheme` and the scheme's shadows, since Kanso draws them deeper
+in dark: it names no colour. So an app that sets `color-scheme` itself on
+`<html>` already has the library's colours follow it; only the shadows need the
+class. Below `<html>`, pin with the class or `ThemeScope`, which also declare
+the colours again on their element. Pins nest either way round, and each holds
+for everything inside it.
+
+Set your own `color-scheme` unlayered, or in a cascade layer ordered after
+`kanso`. The stylesheet's `color-scheme: light dark` on `:root` sits in
+`kanso.root`, so one set in an earlier layer, such as Tailwind's `base`, loses
+to it, and a light-only page turns dark on a dark OS.
+
+This holds whatever your bundler does with `light-dark()`. Vite's production
+build lowers it for its default targets, and the library declares its colours
+again on every pin and scope so that a lowered colour still resolves on the
+pinned element; you do not need to keep `light-dark()` as written. The one case
+that does is an override of your own written as `light-dark()` and declared on
+`:root`: lowered, it resolves there, so it follows a pin on `<html>` but not one
+below it. Declare it on the pinned element, or through `ThemeScope`'s `theme`,
+to have it follow a pin there. A lowered build also keys its colours on the
+`color-scheme` its stylesheets declare, so one set inline or from script, as
+next-themes does on `<html>`, does not reach them: pin with the class or
+`ThemeScope` instead.
+
 A `--kui-color-*` override on `:root` still applies under a pinned scheme. To
-give one scheme a value of its own, key the override on an attribute your switch
-sets beside the class, since the class names are generated.
+give one scheme a value of its own, write it as `light-dark(<light>, <dark>)`,
+which follows the pin as the library's own colours do. Pair it with a fallback
+for browsers without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox
+120: there the override is invalid where it is read, and the role drops to the
+inherited or initial colour rather than to the library's default.
+
+```css
+:root {
+  --kui-color-primary: light-dark(#7d5260, #ffb1c8);
+}
+
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --kui-color-primary: #7d5260;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --kui-color-primary: #ffb1c8;
+    }
+  }
+}
+```
+
+The fallback follows the OS, as the library's own colours do in those browsers.
+
+Pins do not apply on a page that loads `tokens.css`, which overrides every
+colour and shadow under `prefers-color-scheme`; see [Theming](#theming).
+
+In a browser without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox
+120, the colours follow the OS whatever is pinned, and the shadows follow the
+pin.
+
+### A product's colours
+
+The base draws in ink on paper, with no colour of its own. A product brings one:
+Daily's is ai, an indigo, which takes the accent and every role that follows it
+— `primary`, the focus ring, the containers and the spotlight.
+`productTheme.daily` is the class that draws it. It names colours and no scheme,
+so it goes beside a `colorScheme` class, or alone to follow the OS, and it takes
+whichever scheme is pinned on its element, around it or inside it:
+
+```tsx
+import { colorScheme, productTheme } from '@kanso-labs/kanso-ui'
+
+const root = document.documentElement
+
+// Daily's colours, following the reader's OS.
+root.classList.add(...productTheme.daily.split(' '))
+
+// Pinned to dark, and back to the OS: only the scheme's class changes.
+root.classList.add(...colorScheme.dark.split(' '))
+root.classList.remove(...colorScheme.dark.split(' '))
+```
+
+The class names are several separated by spaces, so they go through `classList`
+one at a time, as above. Setting `className` outright replaces every other class
+the element has. The toggle is for `<html>`: the two classes share the scope's
+own, so removing a pin's from a smaller element strips the product's scope with
+it. Theme a subtree with `ThemeScope` instead.
+
+`ThemeScope` takes the same choice as `product`, with or without `scheme`: a
+product scope follows the scheme pinned around it, and a scheme pinned inside it
+keeps the product, so `<ThemeScope product="daily">` around an app pinned with a
+provider like next-themes is all it needs. The type of the prop is
+`ThemeProduct`.
+
+`tokens.css` declares the same colours as the `.kui-theme-daily` class, which
+switches on `prefers-color-scheme` alone, so on a page pinned against the OS it
+draws the OS's half on the pinned grounds. Use `productTheme` or `ThemeScope`
+rather than the class, and leave `tokens.css` unloaded: on a page that loads it,
+its `:root` declarations override the product's colours as they do the scheme's.
 
 ### For StyleX consumers
 

@@ -30,6 +30,7 @@ import {
 } from '../../hooks/useRipple.testing'
 import { rowStyles } from '../../row/styles'
 import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
+import { tokensApart } from '../../styles/tokens.testing'
 import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 
 const probeStyles = stylex.create({
@@ -279,6 +280,7 @@ describe('navigation tree', () => {
     })
 
     it('draws it on the page own container, not the list one', () => {
+      tokensApart('secondary-container', 'primary-container')
       const view = render(<Basic />)
       const [, child] = view.getAllByRole('row')
 

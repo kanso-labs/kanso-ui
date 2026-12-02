@@ -21,7 +21,7 @@ const probeStyles = stylex.create({
   body: { color: colors.onSurfaceVariant },
   elevation3: { boxShadow: shadows.elevation3 },
   scrim: {
-    backgroundColor: `color-mix(in srgb, ${colors.scrim} 32%, transparent)`,
+    backgroundColor: colors.scrim,
   },
   surface: { backgroundColor: colors.surfaceContainerHigh },
 })
