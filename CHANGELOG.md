@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.53.0](https://github.com/kanso-labs/kanso-ui/compare/v0.52.4...v0.53.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tokens:** kanso-ui now builds on @kanso-labs/kanso-ui-core 0.5.0, so every component draws Kanso's values: ink on paper in place of the violet primary, Kanso's shadows (deeper in dark, and one shadow for levels 3 to 5), display, headline and title-large at weight 300, and a scrim of 40% black in light and 60% in dark. No `--kui-*` property is removed. Recheck any role override in both schemes. Give a `--kui-color-scrim` override an alpha, since the overlays now draw it at full strength. Give a `--kui-shadow-*` override a value per scheme. Colours are now `light-dark()` and follow `color-scheme`, which the stylesheet sets to `light dark` on `:root`; `colorScheme` pins by setting it, and has no effect where `tokens.css` is loaded. For Daily's colour, use `productTheme.daily` beside any `colorScheme` class, or `<ThemeScope product="daily">`.
+
+### Features
+
+* **tokens:** move to kanso-ui-core 0.5.0, the Kanso tokens base ([#2386](https://github.com/kanso-labs/kanso-ui/issues/2386)) ([ebb8ec4](https://github.com/kanso-labs/kanso-ui/commit/ebb8ec46342e87edf42f6065388e447b47ec3709))
+
+
+### Dependencies
+
+* update dependency @chromatic-com/storybook to v5.6.1 ([#2389](https://github.com/kanso-labs/kanso-ui/issues/2389)) ([0fbb4d6](https://github.com/kanso-labs/kanso-ui/commit/0fbb4d62b5d01b5611137c8c8d7363762f43e205))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.88 ([#2390](https://github.com/kanso-labs/kanso-ui/issues/2390)) ([2f36100](https://github.com/kanso-labs/kanso-ui/commit/2f36100a1d1acc0f9bc055f62b04fa934b30245f))
+* update storybook to v10.6.10 ([#2391](https://github.com/kanso-labs/kanso-ui/issues/2391)) ([164920f](https://github.com/kanso-labs/kanso-ui/commit/164920ff6a9a2fbb1346119ddae16c024ac5cb20))
+
 ## [0.52.4](https://github.com/kanso-labs/kanso-ui/compare/v0.52.3...v0.52.4) (2026-12-01)
 
 
