@@ -21,26 +21,30 @@ import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import {
   colors,
-  motion,
   radii,
   stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
-// No Material Design page draws an inline link. The nearest component is the
-// text button, whose label is the same primary role on no container, and this
-// takes that, with the disabled treatment every page gives content: on
-// surface at the disabled-content opacity. What belongs to a control standing
-// on its own is left out — the button's height, padding, type and state
-// layer. A link takes its size and face from the sentence it sits in, and
-// says it can be followed with its underline instead, which is this
-// component's own: a 1px rule in 70% of the primary role, or in the outline
-// role under `inherit`, turning fully primary on hover.
+// Kanso's link, from its Link page and the `k-link` classes: underlined text
+// that takes people to another place, inside a sentence or in supporting
+// text. It takes its size and face from the sentence it sits in.
 //
-// 70% is the least that keeps the rule at 3:1 against the surface in every
-// scheme the library is shown in — Nordic, the closest, comes to 3.15:1. The
-// rule is what separates a link from its sentence, since the primary role
-// sits as close as 1.3:1 to body text in the dark theme, and at the 45% it
-// was drawn in before it measured 2:1 on the light surface.
+// - `primary` is Kanso's link, in `accent`, the product's colour: 7.3:1 on
+//   paper in Daily's light scheme and 9.0:1 in its dark. A page with no
+//   product colour draws its accent in ink, as Kanso's product page says, so
+//   there the underline is what tells the link from its sentence.
+// - `inherit` is Kanso's quiet link, in the colour of the text around it,
+//   for supporting lines and captions where the accent would compete with
+//   the screen's one highlighted action.
+//
+// The underline is 1px, 3px below the text, in the link's own colour, and it
+// is there in every state, so colour is never the only cue that text is a
+// link: hover thickens it to 2px, and the colour stays. A visited link does
+// not change. Focus is Kanso's ring, 2px in the `focus-ring` role, 2px
+// outside, with corners softened to `radius-kanso-xs`. `underline="hover"`
+// and `underline="none"` are deprecated, since Kanso keeps the underline in
+// every state; they keep working as they did.
+// Kanso's link has no motion, so nothing about it transitions.
 //
 // Hover is React Aria's render state rather than `:hover`, as Button's and
 // Tabs' are. A tap leaves a touch screen's emulated pointer over what was
@@ -52,19 +56,16 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 const styles = stylex.create({
   base: {
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    borderRadius: radii.xs,
+    borderRadius: radii.kansoXs,
     boxSizing: 'border-box',
     cursor: 'pointer',
     // A long address breaks rather than widening the page. `anywhere`, which
     // also lowers the link's min-content width, so a link that is a flex
     // item — a footer's row of links — gives way as well.
     overflowWrap: 'anywhere',
+    textDecorationColor: 'currentColor',
     textDecorationThickness: '1px',
-    textUnderlineOffset: '0.2em',
-    transitionDuration: motion.durationShort2,
-    transitionProperty: 'color, text-decoration-color',
-    transitionTimingFunction: motion.easingStandard,
+    textUnderlineOffset: '3px',
   },
   // React Aria renders a disabled link as a span, which no `:disabled`
   // matches, so the state is applied from the render state — the same reason
@@ -77,12 +78,12 @@ const styles = stylex.create({
   // disabled control here does.
   disabled: {
     color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
       [FORCED_COLORS]: 'GrayText',
     },
     cursor: 'not-allowed',
     textDecorationColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+      default: 'currentColor',
       [FORCED_COLORS]: 'GrayText',
     },
   },
@@ -91,11 +92,9 @@ const styles = stylex.create({
 const tones = stylex.create({
   inherit: {
     color: 'inherit',
-    textDecorationColor: colors.outline,
   },
   primary: {
-    color: colors.primary,
-    textDecorationColor: `color-mix(in srgb, ${colors.primary} 70%, transparent)`,
+    color: colors.accent,
   },
 })
 
@@ -111,13 +110,11 @@ const underlines = stylex.create({
   },
 })
 
-// Under a pointer, from the render state — see the comment at the top. Either
-// tone turns its text and its rule fully primary, and a rule held back until
-// hover is drawn.
+// Under a pointer, from the render state — see the comment at the top. The
+// rule thickens to 2px, and a rule held back until hover is drawn.
 const hovered = stylex.create({
-  tone: {
-    color: colors.primary,
-    textDecorationColor: colors.primary,
+  rule: {
+    textDecorationThickness: '2px',
   },
   underline: {
     textDecorationLine: 'underline',
@@ -141,30 +138,30 @@ type LinkDOMProps = Omit<
 > &
   Pick<DOMAttributes<HTMLElement>, GlobalEventKey>
 
-type LinkProps = {
-  children?: ReactNode
-  /** A function may compute the class from the link's render state. */
-  className?: ClassNameOrFunction<LinkRenderProps>
-  /** A function may compute the style from the link's render state. */
-  style?: StyleOrFunction<LinkRenderProps>
-  /**
-   * Which colour role to render in. `primary` marks the link out from the
-   * text around it; `inherit` takes the surrounding colour and leans on the
-   * underline alone, for a link in a place already understood to be links —
-   * a footer, a breadcrumb, a nav.
-   * @default 'primary'
-   */
-  tone?: LinkTone
-  /**
-   * When to draw the rule. Leave it at `always` in prose: without it, colour
-   * is the only thing separating the link from the sentence, which some
-   * readers cannot see. `hover` and `none` are for links whose position
-   * already announces them, such as a row of footer links.
-   * @default 'always'
-   */
-  underline?: LinkUnderline
-} & AriaAttributes &
-  LinkDOMProps
+type LinkProps = AriaAttributes &
+  LinkDOMProps & {
+    children?: ReactNode
+    /** A function may compute the class from the link's render state. */
+    className?: ClassNameOrFunction<LinkRenderProps>
+    /** A function may compute the style from the link's render state. */
+    style?: StyleOrFunction<LinkRenderProps>
+    /**
+     * Which colour to render in. `primary` is Kanso's link, in the product's
+     * accent; `inherit` is its quiet link, in the colour of the text around
+     * it, for supporting lines and captions where the accent would compete
+     * with the screen's one highlighted action.
+     * @default 'primary'
+     */
+    tone?: LinkTone
+    /**
+     * When to draw the rule. `always` is Kanso's link, underlined in every
+     * state, so colour is never the only thing separating it from the
+     * sentence. `hover` and `none` are deprecated, since Kanso never drops
+     * the underline; for a calmer line, use `tone="inherit"` instead.
+     * @default 'always'
+     */
+    underline?: LinkUnderline
+  }
 
 type LinkTone = 'inherit' | 'primary'
 
@@ -205,10 +202,10 @@ function Link({
         (state: LinkRenderProps) =>
           stylex.props(
             styles.base,
-            focus.ring,
+            focus.kansoRing,
             tones[tone],
             underlines[underline],
-            state.isHovered && hovered.tone,
+            state.isHovered && hovered.rule,
             state.isHovered && underline === 'hover' && hovered.underline,
             state.isDisabled && styles.disabled,
           ),

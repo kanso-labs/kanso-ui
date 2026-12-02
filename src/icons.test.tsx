@@ -53,8 +53,9 @@ const BUTTON_SIZES = [
   ['xs', 20],
   ['md', 24],
   ['lg', 24],
-  ['xl', 32],
-  ['xxl', 40],
+  // Deprecated, and drawn at `lg`.
+  ['xl', 24],
+  ['xxl', 24],
 ] as const
 
 describe('the icon sizing contract', () => {

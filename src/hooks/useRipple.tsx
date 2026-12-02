@@ -9,7 +9,9 @@ import type {
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { rippleStyles } from '../styles/ripple'
+import type { RippleOpacity } from '../styles/ripple'
+
+import { rippleOpacity, rippleStyles } from '../styles/ripple'
 import { motionDurationMs, motionEasing, spacingPx } from '../tokens/values'
 
 // Every timing this file drives is a motion token, spent at the point of use
@@ -123,6 +125,11 @@ function prefersReducedMotion() {
  * other way. A checkbox calls it for a key, which reaches its input rather
  * than the label its ripple listens on.
  *
+ * `opacity` is how far a press fades in: `standard`, the library's pressed
+ * state layer, unless the host names `kanso`, Kanso's — see
+ * src/styles/ripple.ts. A host drawing a flat pressed layer of its own passes
+ * the opacity that layer uses, so the two read alike.
+ *
  * Pass `centred` for a host whose presses land beside its surface as well as
  * on it: a checkbox, whose label runs the width of its row. Every press then
  * grows from the middle of the surface, as a key's does. Following the
@@ -142,6 +149,7 @@ function useRipple<HostElement extends Element = Element>(
   externalHandlers: ReleaseHandlers<HostElement>,
   endsOnRelease: true,
   centred?: boolean,
+  opacity?: RippleOpacity,
 ): {
   handlers: ReleaseHandlers<HostElement>
   play: () => void
@@ -152,6 +160,7 @@ function useRipple<HostElement extends Element = Element>(
   externalHandlers?: RippleEventHandlers<HostElement>,
   endsOnRelease?: false,
   centred?: boolean,
+  opacity?: RippleOpacity,
 ): {
   handlers: RippleEventHandlers<HostElement>
   play: () => void
@@ -162,6 +171,7 @@ function useRipple<HostElement extends Element = Element>(
   externalHandlers: RippleEventHandlers<HostElement> = {},
   endsOnRelease = false,
   centred = false,
+  opacity: RippleOpacity = 'standard',
 ): {
   handlers: RippleEventHandlers<HostElement>
   play: () => void
@@ -604,11 +614,14 @@ function useRipple<HostElement extends Element = Element>(
       <span aria-hidden="true" {...surfaceProps}>
         <span
           ref={rippleRef}
-          {...stylex.props(rippleStyles.press, pressed && rippleStyles.pressed)}
+          {...stylex.props(
+            rippleStyles.press,
+            pressed && [rippleStyles.pressed, rippleOpacity[opacity]],
+          )}
         />
       </span>
     ),
-    [pressed],
+    [opacity, pressed],
   )
 
   // Two separate memos rather than one branching on `enabled`, so that

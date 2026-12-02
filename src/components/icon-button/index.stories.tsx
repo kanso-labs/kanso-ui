@@ -15,27 +15,27 @@ const styles = stylex.create({
   // One variant's pair, unchosen beside chosen.
   pair: {
     display: 'flex',
-    gap: spacing.sm,
+    gap: spacing.kansoSm,
   },
   // Centred, so a row of the five sizes lines up on their middles.
   row: {
     alignItems: 'center',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
   },
   // Rows a story draws one under the other.
   rows: {
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
   },
 })
 
 // From the most weight to the least.
 const VARIANTS = ['filled', 'tonal', 'outlined', 'standard'] as const
 
-const SIZES = ['xs', 'md', 'lg', 'xl', 'xxl'] as const
+const SIZES = ['xs', 'md', 'lg'] as const
 
 // A plain glyph rather than an icon set, so the stories stay a demonstration
 // of the button alone.
@@ -120,9 +120,8 @@ const TogglePending: Story = {
   },
 }
 
-// Each variant disabled, unchosen beside chosen. The corner is what tells
-// the two apart, so each chosen one keeps a container for it to show on: a
-// standard toggle's is a departure from the page, drawn so the pair differ.
+// Each variant disabled, off beside on. The corner is what tells the two
+// apart, so each one that is on keeps a faint container for it to show on.
 const ToggleDisabled: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
@@ -176,9 +175,8 @@ const Variants: Story = {
   ),
 }
 
-// The five sizes, filled over outlined. The icon grows with the container,
-// `md` and `lg` sharing one, and the outlined rule thickens as the button
-// grows.
+// The three sizes, filled over outlined. The icon is 20px at `xs` and 24px
+// above, and the outlined ring is 1px at every size.
 const Sizes: Story = {
   render: () => (
     <div {...stylex.props(styles.rows)}>
@@ -200,9 +198,10 @@ const Sizes: Story = {
   ),
 }
 
-// Each variant as a toggle, unchosen beside chosen. A chosen toggle takes its
-// variant's second pair of colours and rests at its size's pressed corner
-// rather than round. ToggleDisabled draws the same pairs disabled.
+// Each variant as a toggle, off beside on. A toggle that is on fills ink —
+// or, tonal, lifts to the surface inside an ink edge, and standard turns its
+// icon from ink-muted to ink — and rests at the rounded square a press
+// morphs to. ToggleDisabled draws the same pairs disabled.
 const ToggleVariants: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>

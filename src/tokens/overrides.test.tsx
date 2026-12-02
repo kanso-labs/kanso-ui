@@ -27,6 +27,11 @@ const wideControls = stylex.createTheme(sizing, {
   controlXl: '112px',
   controlXs: '44px',
   controlXxl: '152px',
+  // Kanso's controls, which the actions family draws from: its 32, 40 and
+  // 56 moved to the same steps as the scale above.
+  kansoControlMd: '52px',
+  kansoControlSm: '44px',
+  kansoControlXl: '72px',
 })
 
 const slowMotion = stylex.createTheme(motion, {
@@ -45,8 +50,9 @@ describe('a control sized from a token a consumer moved', () => {
     ['xs', '44px'],
     ['md', '52px'],
     ['lg', '72px'],
-    ['xl', '112px'],
-    ['xxl', '152px'],
+    // Deprecated, and drawn at `lg`.
+    ['xl', '72px'],
+    ['xxl', '72px'],
   ] as const)('keeps the %s icon button square', (size, expected) => {
     const view = render(
       <div {...stylex.props(wideControls)}>

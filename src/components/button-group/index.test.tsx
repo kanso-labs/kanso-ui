@@ -1,8 +1,11 @@
 import type { ComponentProps } from 'react'
 
+import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
+
+import type { ButtonVariant } from '../button'
 
 import ButtonGroup from '.'
 import { hasRipple } from '../../hooks/useRipple.testing'
@@ -30,13 +33,30 @@ function cornersOf(element: HTMLElement) {
   }
 }
 
+// Wider than three buttons with Kanso's padding side by side, which the
+// test page's own width is not: there the buttons shrank to fit, and a press
+// widened one by less than its share.
+const frameStyles = stylex.create({
+  wide: { inlineSize: '800px' },
+})
+
+// Where each radio in the group sits and how wide it is.
+function boxes() {
+  return screen
+    .getAllByRole('radio')
+    .map((radio) => radio.getBoundingClientRect())
+    .map(({ left, width }) => ({ left, width }))
+}
+
 function Group(props: Partial<ComponentProps<typeof ButtonGroup>>) {
   return (
-    <ButtonGroup aria-label="Label" {...props}>
-      <Button id="first">First item</Button>
-      <Button id="second">Second item</Button>
-      <Button id="third">Third item</Button>
-    </ButtonGroup>
+    <div {...stylex.props(frameStyles.wide)}>
+      <ButtonGroup aria-label="Label" {...props}>
+        <Button id="first">First item</Button>
+        <Button id="second">Second item</Button>
+        <Button id="third">Third item</Button>
+      </ButtonGroup>
+    </div>
   )
 }
 
@@ -343,8 +363,17 @@ describe('button group', () => {
   })
 
   describe('size', () => {
+    // Short labels, as the test page is 414px wide: three of the longer
+    // ones at `lg`'s 16px and weight 600 overflow it, and the buttons shrink
+    // and wrap rather than spill out.
     it('hands its size to the buttons in it', () => {
-      render(<Group size="lg" />)
+      render(
+        <ButtonGroup aria-label="Label" size="lg">
+          <Button>First</Button>
+          <Button>Second</Button>
+          <Button>Third</Button>
+        </ButtonGroup>,
+      )
       for (const button of screen.getAllByRole('button')) {
         expect(button.getBoundingClientRect().height).toBe(56)
       }
@@ -375,8 +404,8 @@ describe('button group', () => {
 
   describe('standard', () => {
     it.each([
-      ['xs', 18],
-      ['md', 12],
+      ['xs', 8],
+      ['md', 8],
       ['lg', 8],
       ['xxl', 8],
     ] as const)('sets %s buttons %ipx apart', (size, gap) => {
@@ -415,11 +444,13 @@ describe('button group', () => {
     // same, or every button it touches jumps by twice the rule.
     it('widens an outlined button by the same share', () => {
       render(
-        <ButtonGroup aria-label="Label">
-          <Button variant="outlined">First item</Button>
-          <Button variant="outlined">Second item</Button>
-          <Button variant="outlined">Third item</Button>
-        </ButtonGroup>,
+        <div {...stylex.props(frameStyles.wide)}>
+          <ButtonGroup aria-label="Label">
+            <Button variant="outlined">First item</Button>
+            <Button variant="outlined">Second item</Button>
+            <Button variant="outlined">Third item</Button>
+          </ButtonGroup>
+        </div>,
       )
       const buttons = screen.getAllByRole('button')
       const before = widthsOf(buttons)
@@ -494,8 +525,9 @@ describe('button group', () => {
 
     it.each([
       ['xs', '4px'],
-      ['xl', '16px'],
-      ['xxl', '20px'],
+      ['lg', '8px'],
+      ['xl', '8px'],
+      ['xxl', '8px'],
     ] as const)('gives %s buttons a %s inner corner', (size, corner) => {
       render(<Group size={size} variant="connected" />)
       const [first] = screen.getAllByRole('button')
@@ -538,7 +570,7 @@ describe('button group', () => {
     // ends and a selected button follow them rather than staying round.
     it('rounds its ends no more than the pill', () => {
       const root = document.documentElement.style
-      root.setProperty('--kui-radius-pill', '2px')
+      root.setProperty('--kui-radius-kanso-pill', '2px')
       try {
         render(
           <>
@@ -558,7 +590,7 @@ describe('button group', () => {
         expect(cornersOf(third).right).toBe('2px')
         expect(cornersOf(alone).left).toBe('2px')
       } finally {
-        root.removeProperty('--kui-radius-pill')
+        root.removeProperty('--kui-radius-kanso-pill')
       }
     })
 
@@ -585,4 +617,98 @@ describe('button group', () => {
       }
     })
   })
+})
+
+// Kanso's states guide shows a selection two ways. An `accent`, `critical` or
+// `text` button takes no toggle of its own, so in a selecting group it draws
+// its selection by the group's corner and a bold label, and a `text` button,
+// whose corner has no container to show on, by an underline beside the bold.
+describe('a selection in a selecting group', () => {
+  const VARIANTS: ButtonVariant[] = [
+    'accent',
+    'critical',
+    'filled',
+    'outlined',
+    'text',
+    'tonal',
+  ]
+
+  it.each(VARIANTS)('turns a selected %s button’s label bold', (variant) => {
+    render(
+      <ButtonGroup
+        aria-label="Label"
+        defaultSelectedKeys={FIRST}
+        selectionMode="single"
+      >
+        <Button id="first" variant={variant}>
+          First item
+        </Button>
+        <Button id="second" variant={variant}>
+          Second item
+        </Button>
+      </ButtonGroup>,
+    )
+    const selected = screen.getByRole('radio', { name: 'First item' })
+    const unselected = screen.getByRole('radio', { name: 'Second item' })
+
+    expect(getComputedStyle(selected).fontWeight).toBe('700')
+    expect(getComputedStyle(unselected).fontWeight).not.toBe('700')
+  })
+
+  it('underlines a selected text button, and only the selected one', () => {
+    render(
+      <ButtonGroup
+        aria-label="Label"
+        defaultSelectedKeys={FIRST}
+        selectionMode="single"
+      >
+        <Button id="first" variant="text">
+          First item
+        </Button>
+        <Button id="second" variant="text">
+          Second item
+        </Button>
+      </ButtonGroup>,
+    )
+    const selected = screen.getByRole('radio', { name: 'First item' })
+    const unselected = screen.getByRole('radio', { name: 'Second item' })
+
+    expect(getComputedStyle(selected).textDecorationLine).toBe('underline')
+    expect(getComputedStyle(unselected).textDecorationLine).toBe('none')
+  })
+
+  // The bold that marks a selection would widen the label by a pixel or two
+  // and move every button after it; each label is held at its bold width
+  // instead, so selecting one moves nothing.
+  it.each(['connected', 'standard'] as const)(
+    'keeps every button’s width and place in a %s group as the selection moves',
+    (variant) => {
+      const group = (keys: Set<string>) => (
+        <ButtonGroup
+          aria-label="Label"
+          selectedKeys={keys}
+          selectionMode="single"
+          variant={variant}
+        >
+          <Button id="first">First item</Button>
+          <Button id="second">Second item</Button>
+          <Button id="third">Third item</Button>
+        </ButtonGroup>
+      )
+      const view = render(group(new Set(['second'])))
+      const before = boxes()
+      expect(
+        getComputedStyle(screen.getByRole('radio', { name: 'First item' }))
+          .fontWeight,
+      ).not.toBe('700')
+
+      view.rerender(group(new Set(['first'])))
+
+      expect(
+        getComputedStyle(screen.getByRole('radio', { name: 'First item' }))
+          .fontWeight,
+      ).toBe('700')
+      expect(boxes()).toEqual(before)
+    },
+  )
 })

@@ -12,20 +12,24 @@ import {
 } from 'react-aria-components'
 
 import type { ButtonState } from '../../button'
-import type { ButtonGroupItem, GroupSize } from '../../button/context'
+import type { ButtonGroupItem } from '../../button/context'
+import type { DrawnSize } from '../../button/size'
 import type { ButtonShape, ButtonSize } from '../button'
 
 import { ButtonGroupItemContext } from '../../button/context'
+import { drawnSize } from '../../button/size'
 import { mergeStyles } from '../../styles/merge'
 import { toggleGroupRenderer } from '../../toggle-group'
 import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 
-// The button groups page's two groups, around Buttons and IconButtons placed
-// inside: the standard group, buttons set apart by the page's 18dp, 12dp, 8dp,
-// 8dp and 8dp across the sizes, and the connected group, buttons 2dp apart
-// whose inner corners square off — 4dp, 8dp, 8dp, 16dp and 20dp — while the
-// group's two ends keep the buttons' own round. A square connected group
-// takes the same corner at its ends. The group draws nothing itself; it
+// Kanso's button group, from its ButtonGroup page, with Material Design's
+// expressive group's shapes and press around Buttons and IconButtons placed
+// inside: the standard group, buttons set apart by Kanso's `space-kanso-sm`,
+// 8px, across and down when the row wraps, and the connected group, buttons
+// `space-kanso-2xs`, 2px, apart whose inner corners tighten — 4px at `xs` and
+// 8px above — while the group's two ends keep the buttons' own round. A
+// square connected group takes the same corner at its ends. The deprecated
+// `xl` and `xxl` draw `lg`, as Button's do — see src/button/size.ts. The group draws nothing itself; it
 // hands each button its size, its corners and its part in the press
 // interaction through src/button/context.ts.
 //
@@ -34,16 +38,16 @@ import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 // and its neighbours narrow to make the room, so the group's width holds:
 // both neighbours by half the gain each, or the one neighbour of a button at
 // the group's end by all of it. Button takes the change as inline padding
-// and IconButton as width, and both ease it over the motion tokens' short
-// duration.
+// and IconButton as width, and both move it on the emphasized curve. Kanso's own
+// page asks a group not to change its buttons' size; this is Material
+// Design's expressive press, kept as the shape and motion Kanso takes from
+// it.
 //
 // **A connected group answers a press and a selection in the corner
 // instead.** Its buttons stay where they are; a pressed one's inner corners
-// tighten, and a selected one's round off entirely. The page gives the
-// pressed corner for its small group alone, 4dp against the 8dp it rests at;
-// the other sizes press to half their resting corner the same way. The page
-// also gives XS and S buttons in a connected group a 48dp minimum width,
-// which is their touch target.
+// tighten to half their resting corner, and a selected one's round off
+// entirely. Buttons under 48px in a connected group keep a 48px minimum
+// width, which is their touch target.
 //
 // Given `selectionMode` the group is React Aria's `ToggleButtonGroup`, which
 // makes every button in it a toggle and reports the selection by the
@@ -71,21 +75,17 @@ const styles = stylex.create({
     display: 'inline-flex',
     flexWrap: 'nowrap',
   },
-  // The touch target XS and S buttons keep in a connected group.
+  // The touch target `xs` and `md` buttons keep in a connected group.
   minimum: {
     minInlineSize: '48px',
   },
 })
 
-// The space between buttons, by variant and size. The standard group's 18dp
-// at XS falls between two steps of the spacing scale and is written out.
+// The space between buttons, by variant: Kanso's 8px at every size, and 2px
+// in a connected group.
 const gaps = stylex.create({
-  connected: { gap: spacing.xxs },
-  lg: { gap: spacing.sm },
-  md: { gap: spacing.md },
-  xl: { gap: spacing.sm },
-  xs: { gap: '18px' },
-  xxl: { gap: spacing.sm },
+  connected: { gap: spacing.kanso2xs },
+  standard: { gap: spacing.kansoSm, rowGap: spacing.kansoSm },
 })
 
 // A connected button's corners on each side, set from the button's place in
@@ -99,15 +99,13 @@ const corners = stylex.create({
   }),
 })
 
-// The inner corner each size rests at, and the corner it presses to. The 20dp
-// at XL falls between two steps of the radius scale, and the two halves that
-// are not steps of it are written out too.
+// The inner corner each size rests at, and the corner it presses to, half
+// of it. The 2px at `xs` is not a step of the radius scale and is written
+// out.
 const INNER = {
-  lg: radii.sm,
-  md: radii.sm,
-  xl: radii.lg,
-  xs: radii.xs,
-  xxl: '20px',
+  lg: radii.kansoSm,
+  md: radii.kansoSm,
+  xs: radii.kansoXs,
 }
 
 // The round end at each size: half the button's height, or the pill where
@@ -119,19 +117,15 @@ const INNER = {
 // pill squares the group's ends with its Buttons. A label that wraps makes a
 // button taller than this, and its ends a little less than round.
 const ROUND = {
-  lg: `min(${radii.pill}, calc(${sizing.controlLg} / 2))`,
-  md: `min(${radii.pill}, calc(${sizing.controlSm} / 2))`,
-  xl: `min(${radii.pill}, calc(${sizing.controlXl} / 2))`,
-  xs: `min(${radii.pill}, calc(${sizing.controlXs} / 2))`,
-  xxl: `min(${radii.pill}, calc(${sizing.controlXxl} / 2))`,
+  lg: `min(${radii.kansoPill}, calc(${sizing.kansoControlXl} / 2))`,
+  md: `min(${radii.kansoPill}, calc(${sizing.kansoControlMd} / 2))`,
+  xs: `min(${radii.kansoPill}, calc(${sizing.kansoControlSm} / 2))`,
 }
 
 const INNER_PRESSED = {
-  lg: radii.xs,
-  md: radii.xs,
-  xl: radii.sm,
+  lg: radii.kansoXs,
+  md: radii.kansoXs,
   xs: '2px',
-  xxl: '10px',
 }
 
 type ButtonGroupProps = Omit<
@@ -170,15 +164,16 @@ type ButtonGroupProps = Omit<
     shape?: ButtonShape
     /**
      * The size every button in the group takes, unless it names its own, and
-     * the size the group spaces and shapes them for.
+     * the size the group shapes them for. `xl` and `xxl` are deprecated and
+     * render at `lg`, as Button's do.
      * @default 'md'
      */
     size?: ButtonSize
     /** The style for the group's own element. */
     style?: CSSProperties
     /**
-     * `standard` sets the buttons apart and widens a pressed one; `connected`
-     * sets them 2dp apart with square inner corners.
+     * `standard` sets the buttons 8px apart and widens a pressed one;
+     * `connected` sets them 2px apart with tighter inner corners.
      * @default 'standard'
      */
     variant?: ButtonGroupVariant
@@ -219,14 +214,11 @@ function ButtonGroup({
 }: ButtonGroupProps) {
   const [press, setPress] = useState<null | Press>(null)
   const items = Children.toArray(children).filter(isValidElement)
-  const sized = size ?? 'md'
-  const groupProps = mergeStyles(
-    stylex.props(
-      styles.group,
-      variant === 'connected' ? gaps.connected : gaps[sized],
-    ),
-    { className, style },
-  )
+  const drawn = drawnSize(size ?? 'md', 'ButtonGroup')
+  const groupProps = mergeStyles(stylex.props(styles.group, gaps[variant]), {
+    className,
+    style,
+  })
   const endPress = useCallback(() => {
     setPress(null)
   }, [])
@@ -241,7 +233,7 @@ function ButtonGroup({
         press,
         setPress,
         shape,
-        size,
+        size: size === undefined ? undefined : drawn,
         variant,
       })}
     >
@@ -289,7 +281,7 @@ function ButtonGroup({
 function connectedStyles(
   index: number,
   count: number,
-  size: GroupSize,
+  size: DrawnSize,
   shape: ButtonShape,
   state: ButtonState,
 ) {
@@ -326,7 +318,7 @@ function itemFor({
   press: null | Press
   setPress: (press: Press) => void
   shape: ButtonShape
-  size: GroupSize | undefined
+  size: DrawnSize | undefined
   variant: ButtonGroupVariant
 }): ButtonGroupItem {
   const sized = size ?? 'md'

@@ -10,7 +10,7 @@ import { colors } from '../../tokens/design.tokens.stylex'
 import Menu from '../menu'
 
 const probeStyles = stylex.create({
-  tonal: { backgroundColor: colors.secondaryContainer },
+  tonal: { backgroundColor: colors.container },
 })
 
 // The trailing half's chevron.
@@ -147,8 +147,9 @@ describe('split button', () => {
       ['xs', ['12px', '10px'], '22px'],
       ['md', ['16px', '12px'], '22px'],
       ['lg', ['24px', '24px'], '26px'],
-      ['xl', ['48px', '48px'], '38px'],
-      ['xxl', ['64px', '64px'], '50px'],
+      // Deprecated, and drawn at `lg`, Kanso's largest.
+      ['xl', ['24px', '24px'], '26px'],
+      ['xxl', ['24px', '24px'], '26px'],
     ] as const)(
       'pads the %s action %j and draws the chevron at %s',
       (size, padding, chevron) => {
@@ -185,8 +186,9 @@ describe('split button', () => {
     })
 
     it.each([
-      ['xl', '8px'],
-      ['xxl', '12px'],
+      ['lg', '4px'],
+      ['xl', '4px'],
+      ['xxl', '4px'],
     ] as const)('gives the %s pair a %s inner corner', (size, corner) => {
       render(<Split size={size} />)
       expect(cornersOf(halves().action).right).toBe(corner)

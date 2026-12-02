@@ -16,7 +16,7 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     justifyContent: 'flex-end',
-    padding: spacing.lg,
+    padding: spacing.kansoLg,
   },
   icon: {
     blockSize: '1em',
@@ -100,37 +100,40 @@ const ACTIONS = [
   </FabMenu.Item>,
 ]
 
-// The container pair of one part of an app, as an app hands one action the
-// colours of the part it opens: a map per scheme, as ThemeScope's own docs
-// ask, the story taking the one for the scheme in the toolbar. The demo
-// schemes take the light map, which states both colours of its pair and so
-// reads on any of them.
+// The pair one part of an app draws an ink action in, as an app hands one
+// action the colours of the part it opens: a map per scheme, as ThemeScope's
+// own docs ask, the story taking the one for the scheme in the toolbar. The
+// demo schemes take the light map, which states both colours of its pair and
+// so reads on any of them.
 const PART_THEMES: Record<'dark' | 'light', KuiTheme> = {
   dark: {
-    '--kui-color-on-primary-container': '#89f8c7',
-    '--kui-color-primary-container': '#005139',
+    '--kui-color-ink': '#89f8c7',
+    '--kui-color-kanso-surface': '#005139',
   },
   light: {
-    '--kui-color-on-primary-container': '#002113',
-    '--kui-color-primary-container': '#89f8c7',
+    '--kui-color-ink': '#002113',
+    '--kui-color-kanso-surface': '#89f8c7',
   },
 }
 
-// Four actions, each in a colour of its own: two of the page's other tones,
-// one under a theme of its own, and one left in the menu's.
+// Three actions in an accent menu, each in a colour of its own: one in ink,
+// one in ink under a theme of its own, and one left in the menu's accent.
 function tonedActions(partTheme: KuiTheme) {
   return [
-    <FabMenu.Item icon={CIRCLE} id="first" key="first" tone="secondary">
+    <FabMenu.Item icon={CIRCLE} id="first" key="first" tone="ink">
       First item
     </FabMenu.Item>,
-    <FabMenu.Item icon={SQUARE} id="second" key="second" tone="tertiary">
+    <FabMenu.Item
+      icon={SQUARE}
+      id="second"
+      key="second"
+      theme={partTheme}
+      tone="ink"
+    >
       Second item
     </FabMenu.Item>,
-    <FabMenu.Item icon={TRIANGLE} id="third" key="third" theme={partTheme}>
+    <FabMenu.Item icon={TRIANGLE} id="third" key="third">
       Third item
-    </FabMenu.Item>,
-    <FabMenu.Item icon={CIRCLE} id="fourth" key="fourth">
-      Fourth item
     </FabMenu.Item>,
   ]
 }
@@ -164,10 +167,12 @@ const Open: Story = {
 }
 
 // Each action in a colour of its own, while the close button keeps the
-// menu's tone.
+// menu's accent. With no product colour on the page the accent is ink; under
+// Daily it is ai.
 const ItemTones: Story = {
   args: {
     defaultOpen: true,
+    tone: 'accent',
   },
   parameters: { docs: { story: { height: '420px', inline: false } } },
   render: (args, context) => (

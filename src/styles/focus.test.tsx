@@ -28,10 +28,14 @@ import { focus } from './focus'
 // the control; what it draws is read at the end of the file instead.
 const RING = classesOf(stylex.props(focus.ring))
 
+// Kanso's form, which the actions family draws.
+const KANSO_RING = classesOf(stylex.props(focus.kansoRing))
+
 // A colour over the ring, as Card lays its own over it — on surface, which
 // an outlined Card takes, since the elevated and filled ones take the ring's
 // own secondary. `secondary` is the role the ring itself is read against.
 const colourStyles = stylex.create({
+  focusRing: { outlineColor: colors.focusRing },
   over: { outlineColor: colors.onSurface },
   secondary: { outlineColor: colors.secondary },
 })
@@ -48,7 +52,12 @@ const CASES: ReadonlyArray<{
   ring?: string[]
   role: string
 }> = [
-  { element: <Button>Label</Button>, name: 'Button', role: 'button' },
+  {
+    element: <Button>Label</Button>,
+    name: 'Button',
+    ring: KANSO_RING,
+    role: 'button',
+  },
   { element: <Chip>Label</Chip>, name: 'Chip', role: 'button' },
   {
     element: (
@@ -57,9 +66,15 @@ const CASES: ReadonlyArray<{
       </IconButton>
     ),
     name: 'IconButton',
+    ring: KANSO_RING,
     role: 'button',
   },
-  { element: <Link href="#first">Label</Link>, name: 'Link', role: 'link' },
+  {
+    element: <Link href="#first">Label</Link>,
+    name: 'Link',
+    ring: KANSO_RING,
+    role: 'link',
+  },
   // The cards page gives a card's ring colours of its own, which Card lays
   // over the shared ring, so the rest of the ring is what reaches it.
   {
@@ -74,15 +89,17 @@ function classesOf({ className }: ReturnType<typeof stylex.props>) {
   return (className ?? '').split(' ').filter(Boolean)
 }
 
-// The role's colour as the browser resolves it, to compare a computed
-// outline colour against.
-function secondary() {
-  const view = render(
-    <span data-testid="probe" {...stylex.props(colourStyles.secondary)} />,
-  )
+// A role's colour as the browser resolves it, to compare a computed outline
+// colour against.
+function resolved(style: stylex.StyleXStyles) {
+  const view = render(<span data-testid="probe" {...stylex.props(style)} />)
   const colour = getComputedStyle(view.getByTestId('probe')).outlineColor
   view.unmount()
   return colour
+}
+
+function secondary() {
+  return resolved(colourStyles.secondary)
 }
 
 describe('the shared focus ring', () => {
@@ -90,6 +107,7 @@ describe('the shared focus ring', () => {
     // An empty list would make every case below pass for the wrong reason,
     // since `every` is true of nothing.
     expect(RING.length).toBeGreaterThan(0)
+    expect(KANSO_RING.length).toBeGreaterThan(0)
     // One class, the colour's, is all a colour laid over it takes away.
     expect(RING_BUT_COLOUR).toHaveLength(RING.length - 1)
   })
@@ -108,7 +126,7 @@ describe('the shared focus ring', () => {
 describe('the focus ring itself', () => {
   it('draws 3px in secondary, 2px out, on a Tab', async () => {
     const colour = secondary()
-    const view = render(<Button>Label</Button>)
+    const view = render(<Chip>Label</Chip>)
     await userEvent.tab()
 
     const button = view.getByRole('button')
@@ -129,6 +147,25 @@ describe('the focus ring itself', () => {
 
     expect(style.outlineStyle).toBe('solid')
     expect(style.outlineWidth).toBe('3px')
+    expect(style.outlineOffset).toBe('2px')
+    expect(style.outlineColor).toBe(colour)
+  })
+})
+
+// Kanso's ring, which the actions family draws: 2px in the `focus-ring`
+// role, 2px outside. The role is the product's, so a Daily page rings in ai
+// where the Material Design ring stays in secondary.
+describe("Kanso's focus ring", () => {
+  it('draws 2px in focus-ring, 2px out, on a Tab', async () => {
+    const colour = resolved(colourStyles.focusRing)
+    const view = render(<Button>Label</Button>)
+    await userEvent.tab()
+
+    const button = view.getByRole('button')
+    expect(document.activeElement).toBe(button)
+    const style = getComputedStyle(button)
+    expect(style.outlineStyle).toBe('solid')
+    expect(style.outlineWidth).toBe('2px')
     expect(style.outlineOffset).toBe('2px')
     expect(style.outlineColor).toBe(colour)
   })

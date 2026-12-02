@@ -18,66 +18,109 @@ import type {
   ButtonState,
 } from '../../button'
 import type { ButtonGroupItem } from '../../button/context'
+import type { DrawnSize } from '../../button/size'
 
 import { ButtonBase, ToggleButtonBase } from '../../button'
 import { ButtonGroupItemContext } from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
-import { useSelection } from '../../button/hooks'
+import { useButtonRipples, useSelection } from '../../button/hooks'
+import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
   radii,
+  shadows,
   sizing,
   stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
-// Each variant composites an 'on-color' over its own container at the
-// interaction state's opacity, rather than swapping in a separate hover
-// color. The pairs are the icon buttons spec page's: filled on primary,
-// tonal on secondary container, outlined with an outline variant border and
-// an on-surface-variant icon, standard on surface variant over nothing.
-// calc(<opacity> * 100%) turns the token's unitless 0-1 ratio into the
-// percentage color-mix() takes. Inlined at each property rather than factored
-// into a helper: @stylexjs/babel-plugin only statically recognizes
-// expressions written directly as property values.
+// Kanso's icon button, from its IconButton page and the `k-iconbtn`
+// classes: a circle holding an icon, under the variant names this library
+// already gave them.
 //
-// **The outlined rule is faint on purpose.** Outline variant sits at about
-// 1.6:1 against the surface in the light theme and 2:1 in the dark, under the
-// 3:1 WCAG asks of a boundary that identifies a control. The rule is not that
-// boundary: the icon identifies the button, in on-surface-variant at about
-// 9:1, and the rule only shows how far the button reaches. Button's outlined
-// variant draws its rule in the same role for the same reason.
+// - `standard` is Kanso's plain icon button: an `ink` icon over nothing, for
+//   app bars, rows and toolbars. What it sits in can name another colour
+//   through `--icon-button-standard-color`, as an AppBar's leading slot does.
+//   A custom property rather than a React context because it follows the
+//   page rather than the component tree: a sheet or a menu opened from that
+//   slot is portalled out of it, and its buttons keep their own colour.
+// - `tonal` is the `ink` icon on `container`.
+// - `filled` is Kanso's ink icon button: `on-ink` on `ink`.
+// - `outlined` is the `ink` icon inside a 1px `outline` ring, the role Kanso
+//   gives every control boundary: 3.3:1 on paper in light and 5.6:1 in dark.
 //
-// Disabled is a style of its own per variant rather than a `:disabled`
-// branch inside each property, for the reason Button's comment gives: given
-// `href` this renders as a link, which React Aria turns into a <span> while
-// disabled, and neither matches the pseudo-class. Applied last from the
-// render state, the disabled styles replace each property whole, hover and
-// pressed branches included.
+// **The sizes and the shapes are Material Design's expressive icon
+// button's**, drawn in Kanso's colours, as Button's are: `xs` 32px, `md`
+// 40px and `lg` 56px, the same heights `Button` uses, so the two line up
+// beside each other in a row. The icon is Kanso's 20px at `xs` and its 24px
+// standing-alone size above. Kanso's own page gives 48px and 32px; the scale
+// stops at its largest control, 56px, so `xl` and `xxl` are deprecated and
+// draw `lg` — see src/button/size.ts. The two sizes under Kanso's 48px touch
+// target each carry a transparent `::before` out to it, which takes the
+// press because a pseudo-element is part of the element it belongs to, and
+// moves nothing because it is out of flow.
 //
-// **The outlined border thickens with the size, and the widths are Button's
-// rather than this page's.** The icon buttons page keeps them in a size token
-// set its widget will not open to a script, and the two components already
-// share their five heights on purpose — a 96dp icon button beside a 96dp
-// outlined button with a different border weight would read as a mistake.
+// **The layers are the icon's colour over the container** at Kanso's 8%,
+// 10% and 12% for hover, keyboard focus and a press, drawn as an image over
+// the background so one style serves every container. The ripple draws a
+// pointer's press at the same 12%, so the flat pressed layer is drawn only
+// where it does not, with `disableRipple` or a key held down, as Button's
+// is, and the hover layer gives way to a press; drawn under the ripple too,
+// either one stacked with it. Taken from React
+// Aria's render state rather than the pseudo-classes, for Button's reasons —
+// see its header. Focus is Kanso's ring, 2px in the `focus-ring` role, 2px
+// outside — see src/styles/focus.ts.
+//
+// **The corner morphs.** It softens from the circle to a rounded square
+// while pressed — 8px at the two small sizes, 12px at `lg` — which is
+// Material Design's expressive shape morph, kept where Kanso's own page has
+// the button stay a circle. It softens for a press alone: a trigger whose
+// menu, popover or dialog is open rests round, though React Aria reports it
+// pressed throughout — see src/button. The corner and a group's change of
+// width move on the emphasized curve and the colours on the standard one,
+// all of them at once for a reader who asks for reduced motion.
 //
 // **A toggle is the same button reporting a state.** Given `isSelected`,
 // `defaultSelected` or `onChange` it is React Aria's `ToggleButton` instead
-// of its `Button`, which announces the state through `aria-pressed` rather
-// than a role of its own — every variant and size still applies. The page
-// gives each style a second pair of colour roles for it, and they are not
-// the plain button's: a filled toggle rests on surface container with an
-// on-surface-variant icon and takes primary once chosen, a tonal one rests
-// on secondary container and takes secondary, and a standard one is
-// transparent throughout with the icon going from on-surface-variant to
-// primary, and an outlined one swaps its border for the inverse surface
-// pair. So a chosen filled toggle looks like a plain filled button, and an
-// unchosen one does not.
+// of its `Button`, which announces the state through `aria-pressed`. Kanso
+// draws a toggle that is on with an `ink` fill and an `on-ink` icon, and asks
+// for the icon to fill as well, so the state is not told by colour alone.
+// The icon is the call site's, so the library cannot fill it; it sets the
+// `FILL` axis of a variable icon font, which fills a Material Symbols glyph
+// drawn as text, and rests at the size's pressed corner rather than the
+// circle, Material Design's round-to-square toggle, which every icon shows.
+// So a selected toggle differs from an unselected one in its container, or
+// for a standard one its icon, and its shape.
+//
+// - `filled` fills `ink` once on, Kanso's toggle. It rests on `container`,
+//   since at rest in `ink` it would already look on.
+// - `standard` keeps no container once on, Material Design's standard
+//   toggle: its icon rests in `ink-muted` while off and turns `ink` once on,
+//   and the button takes the tighter corner, which shows in its hover and
+//   press layers. So a selection shows at rest, without a hover or a press,
+//   in the icon's colour as well as the corner, and does with an SVG icon,
+//   which ignores `FILL`. Filling it `ink` as well made it the same square
+//   as a filled toggle that is on. Where a bar names the standard colour
+//   through `--icon-button-standard-color`, both states take it, so its
+//   contrast holds on the bar's own container and the corner and the glyph
+//   tell them apart there.
+// - `outlined` stays the edged button once on, as Button's outlined toggle
+//   does: its ring turns `ink` around a `container` fill, so an outlined and
+//   a filled toggle side by side still read as the two variants they are.
+// - `tonal` lifts to `kanso-surface` once on, inside a 1px `ink` edge at
+//   `shadow-kanso-1`, the selected segment's state, as Button's tonal toggle
+//   does; the edge is drawn transparent at rest so the toggle keeps its size.
 //
 // A toggle is never a link. React Aria's `ToggleButton` takes no `href`, and
 // a link goes somewhere rather than reporting which of two states it is in.
+// **Give a toggle a filled glyph for its selected state.** It is the second
+// cue beside the corner, and the one that does not rest on colour: a
+// Material Symbols glyph fills through the `FILL` axis set here, and an SVG
+// icon fills only if the call site passes a filled one while `isSelected`.
+//
 // A toggle may be pending, though, for a state saved somewhere slow — a
 // favourite, a mute. On its own it is the plain button given `aria-pressed`,
 // so it goes pending as that button does: the ring takes the icon's place,
@@ -86,59 +129,28 @@ import {
 // `ToggleButton`, which has no pending state, so there `isPending` only keeps
 // the ripple off.
 //
-// The corner softens from a circle to a rounded square while pressed, which
-// is the shape morph the icon buttons spec page gives this control, at the
-// pressed corner its size token set names: 8 for the two small sizes, 12 at
-// medium, 16 at the two large. Each size carries its own pressed radius, since
-// StyleX replaces the property whole. The transitioned properties take two
-// curves — the container, icon and rule colours the standard one, the corner
-// and a group's change of width the emphasized one — so the timing functions
-// are a matching comma list rather than one value. All of them move at once
-// for a reader who asks for reduced motion. It softens for a press alone: a
-// trigger whose menu, popover or dialog is open rests round, though React
-// Aria reports it pressed throughout — see src/button.
-//
-// A chosen toggle rests at that same pressed corner, which is the page's
-// shape morph: a toggle icon button moves from round while unchosen to
-// square once chosen. The square shape's own corner sits in a token set the
-// page keeps behind its size menu, but the page also says both shapes press
-// to the same radius — so the size's pressed corner is the value it already
-// assigns to that size, used here at rest rather than invented.
+// **Disabled is Kanso's**: an `ink` icon at 38% over nothing, and an
+// outlined button's ring at 12%. Kanso would rather the button were left out
+// than disabled. A disabled toggle that is on keeps a container, `ink` at
+// 12%, so its tighter corner still shows which state it is in. Disabled is a
+// style of its own applied last from the render state rather than a
+// `:disabled` branch, for the reason Button's header gives: given `href`
+// this renders as a link, which React Aria turns into a <span> while
+// disabled.
 //
 // The circle is half the button's edge as a length, not the pill token's
-// 9999px. The browser draws a corner no larger than half the box but eases
-// the value as written, so from 9999px a press spent all but the last frame
-// or two of its 150ms above the 20dp a medium button can show: the corner
-// held round and then jumped. Nor is it 50%, which a standard ButtonGroup
-// would stretch into an ellipse as it narrows the buttons beside a pressed
-// one, where a length still draws their ends round.
+// 999px, so the corner eases into its tight shape rather than holding round
+// and jumping; nor is it 50%, which a standard ButtonGroup would stretch into
+// an ellipse as it narrows the buttons beside a pressed one.
 //
-// **Under forced colours a container is drawn as a rule, and a chosen toggle
-// as the mode's own chosen pair.** That mode paints author backgrounds in a
-// system colour and forces the icon's, which left a filled or tonal icon
-// button as an icon with nothing round it and a chosen toggle the same as an
-// unchosen one. `base` draws a 1px `ButtonText` border there, as Button's
-// does. Outlined keeps its own rule, and standard stays without one, as the
-// page draws it. A chosen toggle of any style is filled `Highlight` with its
-// icon in `HighlightText`. A disabled button's icon and edge are `GrayText`,
-// for the reason Button's comment gives: the browser greys a disabled
-// `<button>` there, but not the `<span>` a disabled link is.
-//
-// **A disabled toggle keeps an edge for its corner to show on.** Disabled,
-// every variant takes one grey, so the corner it rests at is what tells a
-// chosen toggle from an unchosen one, and a corner shows only where
-// something is drawn round it. Filled and tonal keep their disabled
-// container, and an unchosen outlined toggle its disabled rule. A chosen
-// outlined toggle trades its rule for a container, which the disabled style
-// cleared, so it takes on-surface at the disabled-container opacity, where
-// Material Design's own tokens give that state a faint on-surface container
-// too. A chosen standard
-// toggle takes the same faint container over nothing. That departs from the
-// page, which draws a standard toggle with no container in any state, and
-// it is the one way the two states of a disabled standard toggle differ at
-// all. Under forced colours, which paint both containers over, the chosen
-// outlined toggle keeps its `GrayText` rule and the chosen standard one
-// draws one, in place of the rule its variant otherwise goes without.
+// **Under forced colours a container is drawn as a rule, and a toggle that
+// is on as the mode's own chosen pair.** That mode paints author backgrounds
+// in a system colour and forces the icon's, which left a filled or tonal
+// icon button as an icon with nothing round it and a toggle that is on the
+// same as one that is off. `base` draws a 1px `ButtonText` border there, as
+// Button's does. Outlined keeps its own rule, and standard stays without
+// one. A toggle that is on, of any style, is filled `Highlight` with its icon
+// in `HighlightText`. A disabled button's icon and edge are `GrayText`.
 //
 // What every button does past its own styles — the ripple, the link and
 // toggle forms, the pending ring, a parent's disabled state — is
@@ -151,12 +163,19 @@ import {
 const FORCED_COLORS = '@media (forced-colors: active)'
 
 /**
- * The press area the page requires of its two smallest sizes. A literal
- * rather than `sizing.controlMd`, which holds the same number: that is a step
- * of the control scale, and a consumer resizing their medium controls should
- * not shrink a target the page states as a floor.
+ * Kanso's touch target, which the two smaller sizes are drawn under. A
+ * literal rather than `sizing.kansoControlLg`, which holds the same number:
+ * that is a step of the control scale, and a consumer resizing their
+ * controls should not shrink a target stated as a floor.
  */
 const TARGET_SIZE = '48px'
+
+// The colour a standard button's icon rests in — see the header.
+const STANDARD_COLOR = `var(--icon-button-standard-color, ${colors.ink})`
+
+// The colour a standard toggle's icon rests in while it is off — see the
+// header.
+const STANDARD_OFF_COLOR = `var(--icon-button-standard-color, ${colors.inkMuted})`
 
 const styles = stylex.create({
   base: {
@@ -165,6 +184,7 @@ const styles = stylex.create({
     borderColor: { default: null, [FORCED_COLORS]: 'ButtonText' },
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: 0, [FORCED_COLORS]: '1px' },
+    boxShadow: 'none',
     boxSizing: 'border-box',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -172,381 +192,177 @@ const styles = stylex.create({
     justifyContent: 'center',
     padding: 0,
     position: 'relative',
-    // `href` makes a button an <a>, and an <a> arrives underlined. Reset
-    // here rather than per variant, since every variant sets a colour of
-    // its own but none of them touches the rule. Card does the same for the
-    // same reason; without it the two disagreed about what a
-    // link-as-control looks like.
+    // `href` makes a button an <a>, and an <a> arrives underlined.
     textDecoration: 'none',
+    // The colours fade on the standard curve, and the corner and a group's
+    // change of width move on the emphasized one — see the header.
     transitionDuration: {
       '@media (prefers-reduced-motion: reduce)': '0s',
-      default: `${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}`,
+      default: `${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}, ${motion.durationShort2}`,
     },
     transitionProperty:
-      'background-color, border-color, border-radius, color, inline-size',
-    transitionTimingFunction: `${motion.easingStandard}, ${motion.easingStandard}, ${motion.easingEmphasized}, ${motion.easingStandard}, ${motion.easingEmphasized}`,
+      'background-color, border-color, border-radius, box-shadow, color, inline-size',
+    transitionTimingFunction: `${motion.easingStandard}, ${motion.easingStandard}, ${motion.easingEmphasized}, ${motion.easingStandard}, ${motion.easingStandard}, ${motion.easingEmphasized}`,
   },
+  // Kanso's disabled icon button — see the header.
   disabled: {
+    backgroundColor: 'transparent',
+    backgroundImage: 'none',
+    borderColor: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+    boxShadow: 'none',
+    color: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
     cursor: 'not-allowed',
   },
+  // A disabled toggle that is on keeps a container — see the header.
+  disabledSelected: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
+    // The edge drawn clear at every variant, so a disabled outlined toggle
+    // keeps its width, and drawn in GrayText under forced colours, where
+    // the container it shows on is painted over.
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
+    borderStyle: { default: 'solid', [FORCED_COLORS]: 'solid' },
+    borderWidth: { default: '1px', [FORCED_COLORS]: '1px' },
+  },
   filled: {
-    backgroundColor: colors.primary,
-    color: colors.onPrimary,
+    backgroundColor: colors.ink,
+    color: colors.onInk,
   },
-  filledDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-  },
-  // The filled toggle's unchosen container, which is not the plain filled
-  // button's: the page rests it on surface container with the muted icon and
-  // gives it primary only once it is chosen.
+  // The filled toggle at rest: `container`, since in `ink` it would already
+  // look on.
   filledToggle: {
-    backgroundColor: colors.surfaceContainer,
-    color: colors.onSurfaceVariant,
+    backgroundColor: colors.container,
+    color: colors.ink,
   },
-  // The filled toggle once chosen: the plain filled button's colours, and a
-  // style of its own only for the forced-colours pair, which the plain button
-  // must not take.
-  filledToggleSelected: {
-    backgroundColor: {
-      default: colors.primary,
-      [FORCED_COLORS]: 'Highlight',
-    },
-    color: { default: colors.onPrimary, [FORCED_COLORS]: 'HighlightText' },
-  },
-  // Square, so one number sets both edges. The five sizes are the icon
-  // buttons spec page's, XS to XL, from its size token sets: the container,
-  // the icon it holds and the corner it presses to. The font size is the
-  // icon's size, since an icon drawn in `em` follows it: 20, 24, 24, 32 and
-  // 40, which is why the two middle sizes share one icon and the container
-  // alone grows between them.
-  //
-  // Two of them are drawn smaller than a press may be: the page says under
-  // its measurements that the extra-small and small buttons "must have a
-  // target size of 48x48dp or larger to be accessible", and this library's
-  // `xs` and `md` are those two at 32 and 40. Each carries a transparent
-  // `::before` out to the 48, which takes the press because a pseudo-element
-  // is part of the element it belongs to, and moves nothing because the box
-  // is out of flow. The larger three are already over it.
-  //
-  // Two of these side by side end up with targets that meet, since neither
-  // container is half the target wide. The page's own answer is to space
-  // them, which is a call for the layout around the button rather than for
-  // the button — and an overlap is what the sizes already had, with the
-  // difference that the reachable half was unreachable instead.
-  lg: {
-    blockSize: sizing.controlLg,
-    fontSize: '24px',
-    inlineSize: sizing.controlLg,
-  },
-  // The page requires a 48dp target of the two smallest sizes, and both are
-  // under it: a transparent box reaches the 4dp either side. See TARGET_SIZE.
-  md: {
-    '::before': {
-      content: '""',
-      inset: `calc((${sizing.controlSm} - ${TARGET_SIZE}) / 2)`,
-      position: 'absolute',
-    },
-    blockSize: sizing.controlSm,
-    fontSize: '24px',
-    inlineSize: sizing.controlSm,
-  },
-  // Transparent with a rule around it: the page's outlined icon button. The
-  // border width comes from the size, since the page thickens it as the
-  // control grows.
   outlined: {
     backgroundColor: 'transparent',
-    borderColor: colors.outlineVariant,
+    borderColor: colors.outline,
     borderStyle: 'solid',
-    color: colors.onSurfaceVariant,
-  },
-  outlinedDisabled: {
-    backgroundColor: 'transparent',
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-  },
-  // A chosen outlined toggle drops its rule for a container: the page moves
-  // it to the inverse surface pair, which is the one place a toggle here
-  // inverts rather than tints.
-  outlinedToggleSelected: {
-    backgroundColor: {
-      default: colors.inverseSurface,
-      [FORCED_COLORS]: 'Highlight',
-    },
-    borderColor: { default: 'transparent', [FORCED_COLORS]: 'Highlight' },
-    color: {
-      default: colors.inverseOnSurface,
-      [FORCED_COLORS]: 'HighlightText',
-    },
-  },
-  // A chosen outlined toggle, disabled: the disabled container in place of
-  // the inverse surface pair. Its rule under forced colours is the disabled
-  // outlined one's `GrayText` — see the header.
-  outlinedToggleSelectedDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
+    borderWidth: '1px',
+    color: colors.ink,
   },
   // The progress cursor while pending, as Button's; see there.
   pending: {
     cursor: 'progress',
   },
-  // Transparent, so it tints whatever it is sitting on rather than carrying a
-  // container of its own, as ListItem's rows do. The tint is its icon's
-  // on-surface-variant, which is this variant's state layer on the page,
-  // where a row's is the on-surface its headline is drawn in.
-  //
-  // The icon is on surface variant unless what the button sits in names
-  // another role through `--icon-button-standard-color`, as an AppBar's
-  // leading slot does with the on surface the app bar page gives its leading
-  // icon. A custom property rather than a React context because it follows
-  // the page rather than the component tree: a sheet or a menu opened from
-  // that slot is portalled out of it, and its buttons keep their own colour.
-  // Read here, with the role as its fallback, so it resolves in the theme
-  // the button is drawn in. The hover, focus and pressed layers read it too,
-  // since a standard button's state layer is the colour its icon rests in.
+  // An outlined toggle that is on: its ring turns ink around a `container`
+  // fill — see the header.
+  selectedEdged: {
+    backgroundColor: {
+      default: colors.container,
+      [FORCED_COLORS]: 'Highlight',
+    },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'ButtonText' },
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
+  // A toggle that is on, in `ink` — see the header. The `FILL` axis fills a
+  // variable icon font's glyph; an SVG icon ignores it.
+  selectedInk: {
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    // ButtonText under forced colours, the edge every bounded control
+    // draws there, round the Highlight that says the toggle is on.
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'ButtonText' },
+    color: { default: colors.onInk, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
+  // A tonal toggle that is on, lifted inside an ink edge — see the header.
+  selectedLifted: {
+    backgroundColor: {
+      default: colors.kansoSurface,
+      [FORCED_COLORS]: 'Highlight',
+    },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'ButtonText' },
+    boxShadow: shadows.kanso1,
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
+  // A standard toggle that is on: an ink icon, filled, over no container —
+  // see the header. In the standard button's colour, which is `ink` unless a
+  // bar around it names its own, so it keeps its contrast there. Forced
+  // colours still fill it `Highlight`, as every toggle that is on is filled
+  // there.
+  selectedStandard: {
+    backgroundColor: { default: 'transparent', [FORCED_COLORS]: 'Highlight' },
+    color: { default: STANDARD_COLOR, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
   standard: {
     backgroundColor: 'transparent',
     // No rule under forced colours either, which replaces `base`'s whole.
     borderWidth: 0,
-    color: `var(--icon-button-standard-color, ${colors.onSurfaceVariant})`,
+    color: STANDARD_COLOR,
   },
-  standardDisabled: {
-    backgroundColor: 'transparent',
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+  // A standard toggle that is off: its icon in `ink-muted`, so one that is
+  // on, in `ink`, differs from it at rest — see the header.
+  standardToggle: {
+    color: STANDARD_OFF_COLOR,
   },
-  // A standard toggle keeps no container either way; what changes is the
-  // icon, which the page moves from the muted role to primary once chosen.
-  // Under forced colours, where that colour is forced, the chosen one is
-  // filled instead — see the header.
+  // A standard toggle that is on keeps a rule under forced colours, as every
+  // other toggle does there.
   standardToggleSelected: {
-    backgroundColor: {
-      default: 'transparent',
-      [FORCED_COLORS]: 'Highlight',
-    },
-    borderWidth: 0,
-    color: { default: colors.primary, [FORCED_COLORS]: 'HighlightText' },
-  },
-  // A chosen standard toggle, disabled: a faint container over nothing, which
-  // the page does not draw, and a `GrayText` rule under forced colours — see
-  // the header.
-  standardToggleSelectedDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: 0, [FORCED_COLORS]: '1px' },
   },
   tonal: {
-    backgroundColor: colors.secondaryContainer,
-    color: colors.onSecondaryContainer,
+    backgroundColor: colors.container,
+    color: colors.ink,
   },
-  tonalDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
+  // The tonal toggle's edge, transparent at rest — see the header.
+  tonalToggle: {
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'ButtonText' },
+    borderStyle: { default: 'solid', [FORCED_COLORS]: 'solid' },
+    borderWidth: { default: '1px', [FORCED_COLORS]: '1px' },
+  },
+})
+
+// The layers are Kanso's, in the icon's own colour, shared with the rest of
+// the family — see src/styles/state-layer.ts.
+
+// Square, so one number sets both edges, with the icon's size as the font
+// size an icon drawn in `em` follows — see the header.
+const sizes = stylex.create({
+  lg: {
+    blockSize: sizing.kansoControlXl,
+    fontSize: sizing.kansoIconLg,
+    inlineSize: sizing.kansoControlXl,
+  },
+  // Under the 48px target, so a transparent box reaches 4px either side.
+  md: {
+    '::before': {
+      content: '""',
+      inset: `calc((${sizing.kansoControlMd} - ${TARGET_SIZE}) / 2)`,
+      position: 'absolute',
     },
+    blockSize: sizing.kansoControlMd,
+    fontSize: sizing.kansoIconLg,
+    inlineSize: sizing.kansoControlMd,
   },
-  // The tonal toggle's chosen container: the page moves it from the
-  // secondary container pair to secondary itself, which is the one place a
-  // toggle's chosen state is darker than the plain button's.
-  tonalToggleSelected: {
-    backgroundColor: {
-      default: colors.secondary,
-      [FORCED_COLORS]: 'Highlight',
-    },
-    color: { default: colors.onSecondary, [FORCED_COLORS]: 'HighlightText' },
-  },
-  xl: {
-    blockSize: sizing.controlXl,
-    fontSize: '32px',
-    inlineSize: sizing.controlXl,
-  },
-  // The smaller of the two the page requires a 48dp target of, so its box
-  // reaches 8dp either side. See TARGET_SIZE.
+  // Under the 48px target, so a transparent box reaches 8px either side.
   xs: {
     '::before': {
       content: '""',
-      inset: `calc((${sizing.controlXs} - ${TARGET_SIZE}) / 2)`,
+      inset: `calc((${sizing.kansoControlSm} - ${TARGET_SIZE}) / 2)`,
       position: 'absolute',
     },
-    blockSize: sizing.controlXs,
-    fontSize: '20px',
-    inlineSize: sizing.controlXs,
+    blockSize: sizing.kansoControlSm,
+    fontSize: sizing.kansoIconMd,
+    inlineSize: sizing.kansoControlSm,
   },
-  xxl: {
-    blockSize: sizing.controlXxl,
-    fontSize: '40px',
-    inlineSize: sizing.controlXxl,
-  },
-})
-
-// The hover, focus and pressed layers, one style per container, applied from
-// React Aria's render state rather than from `:hover`, `:focus-visible` and
-// `:active`, for Button's reasons — see its header: a hover layer stayed on
-// after a tap, and no pressed layer or corner showed for a press made from
-// the keyboard. In the order they are applied, so where two hold the later
-// wins, as the page draws one layer at a time: focus over hover, and a press
-// over both. A chosen toggle's layer keeps its forced-colours `Highlight`,
-// since a later style replaces the property whole.
-const hovered = stylex.create({
-  filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.hover} * 100%), ${colors.primary})`,
-  },
-  filledToggle: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.hover} * 100%), ${colors.surfaceContainer})`,
-  },
-  filledToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.hover} * 100%), ${colors.primary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  outlined: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  outlinedToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.inverseOnSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.inverseSurface})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  standard: {
-    backgroundColor: `color-mix(in srgb, var(--icon-button-standard-color, ${colors.onSurfaceVariant}) calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  standardToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  tonal: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.hover} * 100%), ${colors.secondaryContainer})`,
-  },
-  tonalToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSecondary} calc(${stateLayerOpacity.hover} * 100%), ${colors.secondary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-})
-
-const focused = stylex.create({
-  filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.focus} * 100%), ${colors.primary})`,
-  },
-  filledToggle: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.focus} * 100%), ${colors.surfaceContainer})`,
-  },
-  filledToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.focus} * 100%), ${colors.primary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  outlined: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  outlinedToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.inverseOnSurface} calc(${stateLayerOpacity.focus} * 100%), ${colors.inverseSurface})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  standard: {
-    backgroundColor: `color-mix(in srgb, var(--icon-button-standard-color, ${colors.onSurfaceVariant}) calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  standardToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  tonal: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondaryContainer})`,
-  },
-  tonalToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSecondary} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-})
-
-const pressed = stylex.create({
-  filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.pressed} * 100%), ${colors.primary})`,
-  },
-  filledToggle: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainer})`,
-  },
-  filledToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.pressed} * 100%), ${colors.primary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  outlined: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  outlinedToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.inverseOnSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.inverseSurface})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  standard: {
-    backgroundColor: `color-mix(in srgb, var(--icon-button-standard-color, ${colors.onSurfaceVariant}) calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  standardToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  tonal: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), ${colors.secondaryContainer})`,
-  },
-  tonalToggleSelected: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSecondary} calc(${stateLayerOpacity.pressed} * 100%), ${colors.secondary})`,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-})
-
-// The outlined border thickens with the size, as Button's does: 1dp up to M,
-// 2dp at XL, 3dp at XXL. A style per size rather than a value in the size
-// style, since a border on a filled button would draw in the icon's colour.
-const outlineWidths = stylex.create({
-  lg: { borderWidth: '1px' },
-  md: { borderWidth: '1px' },
-  xl: { borderWidth: '2px' },
-  xs: { borderWidth: '1px' },
-  xxl: { borderWidth: '3px' },
 })
 
 // Each size's edge again, for the one place it is read at runtime: a standard
 // ButtonGroup widening a pressed button by adding to it. The size styles
 // above write the same values.
 const EDGES = {
-  lg: sizing.controlLg,
-  md: sizing.controlSm,
-  xl: sizing.controlXl,
-  xs: sizing.controlXs,
-  xxl: sizing.controlXxl,
+  lg: sizing.kansoControlXl,
+  md: sizing.kansoControlMd,
+  xs: sizing.kansoControlSm,
 }
 
 // The width a standard group sets while it widens or narrows the button.
@@ -555,75 +371,46 @@ const shifted = stylex.create({
 })
 
 // The circle each size rests at: half its edge, written as a length rather
-// than as the pill token's 9999px or as 50% — see the header. `min()` leaves
-// the pill token in charge below that, so a scheme that sets
-// `--kui-radius-pill` small still draws its icon buttons at that corner.
-// Applied after the size's style, and again for a disabled button, which
-// keeps its circle whether or not a press is still held.
+// than as the pill token's 999px or as 50% — see the header. `min()` leaves
+// the pill token in charge below that, so a scheme that sets it small still
+// draws its icon buttons at that corner. Applied after the size's style, and
+// again for a disabled button, which keeps its circle whether or not a press
+// is still held.
 const roundShapes = stylex.create({
-  lg: { borderRadius: `min(${radii.pill}, calc(${sizing.controlLg} / 2))` },
-  md: { borderRadius: `min(${radii.pill}, calc(${sizing.controlSm} / 2))` },
-  xl: { borderRadius: `min(${radii.pill}, calc(${sizing.controlXl} / 2))` },
-  xs: { borderRadius: `min(${radii.pill}, calc(${sizing.controlXs} / 2))` },
-  xxl: { borderRadius: `min(${radii.pill}, calc(${sizing.controlXxl} / 2))` },
+  lg: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlXl} / 2))`,
+  },
+  md: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlMd} / 2))`,
+  },
+  xs: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlSm} / 2))`,
+  },
 })
 
-// The corner each size presses to, which is the page's round-to-square
-// morph, and the corner a chosen toggle rests at. A style per size rather than
-// a value inside each size style, since StyleX replaces the property whole:
-// it comes after the size's circle while pressed, and after a disabled
-// button's circle too for a chosen toggle, which keeps its corner disabled.
+// The corner each size presses to, which is the round-to-square morph, and
+// the corner a toggle that is on rests at: `radius-kanso-sm`, 8px, and
+// `radius-kanso-md`, 12px, at `lg`. A style per size rather than a value
+// inside each size style, since StyleX replaces the property whole: it comes
+// after the size's circle while pressed, and after a disabled button's
+// circle too for a toggle that is on, which keeps its corner disabled.
 const selectedShapes = stylex.create({
-  lg: { borderRadius: radii.md },
-  md: { borderRadius: radii.sm },
-  xl: { borderRadius: radii.lg },
-  xs: { borderRadius: radii.sm },
-  xxl: { borderRadius: radii.lg },
+  lg: { borderRadius: radii.kansoMd },
+  md: { borderRadius: radii.kansoSm },
+  xs: { borderRadius: radii.kansoSm },
 })
 
-// Which container a toggle draws, chosen and not. Two of the six are the
-// plain button's own styles: an unchosen tonal or standard toggle is the
-// tonal or standard button. A chosen filled toggle takes the filled button's
-// colours from a style of its own, which adds the forced-colours pair.
+// Which container a toggle draws, on and off. Outlined and tonal rest as the
+// plain button does; a filled toggle rests on `container`, and a standard
+// one's icon in `ink-muted` — see the header.
 const toggleStyles = {
-  filled: {
-    selected: styles.filledToggleSelected,
-    unselected: styles.filledToggle,
-  },
-  outlined: {
-    selected: styles.outlinedToggleSelected,
-    unselected: styles.outlined,
-  },
+  filled: { selected: styles.selectedInk, unselected: styles.filledToggle },
+  outlined: { selected: styles.selectedEdged, unselected: styles.outlined },
   standard: {
-    selected: styles.standardToggleSelected,
-    unselected: styles.standard,
+    selected: styles.selectedStandard,
+    unselected: styles.standardToggle,
   },
-  tonal: { selected: styles.tonalToggleSelected, unselected: styles.tonal },
-}
-
-// The same containers by name, for the layers above.
-const toggleContainers = {
-  filled: { selected: 'filledToggleSelected', unselected: 'filledToggle' },
-  outlined: { selected: 'outlinedToggleSelected', unselected: 'outlined' },
-  standard: { selected: 'standardToggleSelected', unselected: 'standard' },
-  tonal: { selected: 'tonalToggleSelected', unselected: 'tonal' },
-} as const
-
-const disabledStyles = {
-  filled: styles.filledDisabled,
-  outlined: styles.outlinedDisabled,
-  standard: styles.standardDisabled,
-  tonal: styles.tonalDisabled,
-}
-
-// What a chosen toggle adds once disabled, over its variant's disabled style,
-// so its corner keeps an edge to show on — see the header. Filled and tonal
-// add nothing, since their disabled container already is one.
-const selectedDisabledStyles = {
-  filled: null,
-  outlined: styles.outlinedToggleSelectedDisabled,
-  standard: styles.standardToggleSelectedDisabled,
-  tonal: null,
+  tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 }
 
 type IconButtonProps = {
@@ -642,8 +429,8 @@ type IconButtonProps = {
   /** A function may compute the class from the button's render state. */
   className?: ClassNameOrFunction<IconButtonState>
   /**
-   * Disables the press ripple. The hover and pressed state layers are
-   * unaffected.
+   * Disables the press ripple, and draws the flat pressed layer in its
+   * place. The hover layer is unaffected.
    * @default false
    */
   disableRipple?: boolean
@@ -660,25 +447,26 @@ type IconButtonProps = {
    */
   render?: DOMRenderFunction<'button', IconButtonState>
   /**
-   * Control size: `xs` 32px, `md` 40px, `lg` 56px, `xl` 96px, `xxl` 136px —
-   * the icon buttons spec page's XS to XL, and the same heights `Button`
-   * uses, so the two line up beside each other in a row. The icon is 20px,
-   * 24px, 24px, 32px and 40px in turn.
+   * Control size: `xs` 32px, `md` 40px, `lg` 56px, the same heights
+   * `Button` uses, so the two line up beside each other in a row. The icon
+   * is 20px at `xs` and 24px above. `xl` and `xxl` are deprecated and render
+   * at `lg`, Kanso's largest, with a warning in development; use `lg`.
    * @default 'md'
    */
   size?: IconButtonSize
   /** A function may compute the style from the button's render state. */
   style?: StyleOrFunction<IconButtonState>
   /**
-   * `standard` is transparent and tints what it sits on; `outlined` is
-   * transparent with a rule around it; `filled` and `tonal` carry a container
-   * of their own.
+   * `standard` is an ink icon over nothing; `outlined` is inside a 1px
+   * ring; `filled` sits on ink and `tonal` on a container.
    * @default 'standard'
    */
   variant?: IconButtonVariant
 } & ButtonForm &
   Omit<ButtonDOMProps, 'aria-label' | 'render'>
 
+// Spelled out rather than named from src/button, so the public type reads
+// as its steps; `xl` and `xxl` are deprecated — see `size`.
 type IconButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
 
 // The render state a call site's `className`, `style` or `render` function is
@@ -693,7 +481,7 @@ type IconButtonVariant = 'filled' | 'outlined' | 'standard' | 'tonal'
 // would be, and the standard group's widening or narrowing as extra width.
 function groupStyles(
   group: ButtonGroupItem | null,
-  size: IconButtonSize,
+  size: DrawnSize,
   state: ButtonState,
 ) {
   if (group === null) {
@@ -707,20 +495,32 @@ function groupStyles(
 }
 
 /**
- * A button that is an icon, at five control heights. Given `href` it is a
+ * Kanso's icon button, at three control heights. Given `href` it is a
  * link with the same appearance. Every `aria-*` prop is forwarded to the
  * element; React Aria alone would keep only the labelling ones.
  *
  * Given `isSelected`, `defaultSelected` or `onChange` it is a toggle, which
- * reports its state through `aria-pressed` and draws the page's second pair
- * of colour roles for its variant. The three forms are exclusive, so a toggle
- * given `href` does not compile. A toggle may be pending, for a state saved
- * somewhere slow: the ring replaces its icon and a press changes nothing
- * until it clears.
+ * reports its state through `aria-pressed` and, once on, fills ink or lifts
+ * inside an ink edge and rests at a tighter corner; a standard toggle keeps
+ * no container and turns its icon from `ink-muted` to `ink`. The three forms
+ * are exclusive, so a toggle given `href` does not compile. A toggle may be
+ * pending, for a state saved somewhere slow: the ring replaces its icon and
+ * a press changes nothing until it clears.
+ *
+ * Give a toggle a filled glyph for its selected state, which is recommended:
+ * it is the second cue beside the corner, and one that does not rest on
+ * colour. A Material Symbols glyph drawn as text fills on its own, through
+ * the `FILL` axis the toggle sets; an SVG icon ignores that axis, so pass a
+ * filled SVG while the toggle is selected.
  *
  * ```tsx
- * <IconButton aria-label="Label" defaultSelected variant="tonal">
- *   <StarIcon />
+ * <IconButton
+ *   aria-label="Label"
+ *   isSelected={isSelected}
+ *   onChange={setSelected}
+ *   variant="standard"
+ * >
+ *   {isSelected ? <StarFilledIcon /> : <StarIcon />}
  * </IconButton>
  * ```
  *
@@ -755,9 +555,20 @@ function IconButton({
   // group's inner edges and the press interaction, as it does Button's; see
   // src/button/context.ts. A size named here still wins.
   const group = useContext(ButtonGroupItemContext)
-  const size = ownSize ?? group?.size ?? 'md'
+  const size = drawnSize(ownSize ?? group?.size ?? 'md', 'IconButton')
   const inSelectingGroup = useContext(ToggleGroupStateContext) !== null
-  const press = groupPressHandlers(group, props.onPressStart, props.onPressEnd)
+  const grouped = groupPressHandlers(
+    group,
+    props.onPressStart,
+    props.onPressEnd,
+  )
+  // Whether the ripple draws the press, so the flat pressed layer stays off
+  // — see src/button/hooks.ts.
+  const { press, ripples } = useButtonRipples(
+    props.disableRipple,
+    grouped.onPressStart ?? props.onPressStart,
+    grouped.onPressEnd ?? props.onPressEnd,
+  )
   const selection = useSelection({ defaultSelected, isSelected, onChange })
 
   // A selecting ButtonGroup around it makes it React Aria's ToggleButton, to
@@ -768,7 +579,7 @@ function IconButton({
       <ToggleButtonBase
         {...props}
         {...press}
-        classes={toggleStyleProps(size, variant, group)}
+        classes={toggleStyleProps(size, variant, group, ripples)}
         isPending={isPending}
       />
     )
@@ -792,8 +603,8 @@ function IconButton({
       {...press}
       classes={
         isToggle
-          ? toggleStyleProps(size, variant, group)
-          : iconButtonClasses(size, variant, group)
+          ? toggleStyleProps(size, variant, group, ripples)
+          : iconButtonClasses(size, variant, group, ripples)
       }
       href={href}
       isPending={isPending}
@@ -808,76 +619,66 @@ function IconButton({
   )
 }
 
-// The plain button's classes, from React Aria's render state — see the hover
-// and pressed layers above for why that and not the pseudo-classes. Built by
-// a call rather than written inline at the prop, which is what react-perf's
+// The plain button's classes, from React Aria's render state — see the
+// header for why that and not the pseudo-classes. Built by a call rather than
+// written inline at the prop, which is what react-perf's
 // no-new-function-as-prop is after; the React Compiler memoises the result on
 // its inputs.
 function iconButtonClasses(
-  size: IconButtonSize,
+  size: DrawnSize,
   variant: IconButtonVariant,
   group: ButtonGroupItem | null,
+  ripples: boolean,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
       styles.base,
-      focus.ring,
+      focus.kansoRing,
       styles[variant],
-      styles[size],
+      sizes[size],
       roundShapes[size],
-      variant === 'outlined' && outlineWidths[size],
-      state.isHovered && hovered[variant],
-      state.isFocusVisible && focused[variant],
-      state.isPressed && pressed[variant],
+      state.isHovered && !state.isPressed && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && roundShapes[size],
-      state.isDisabled && disabledStyles[variant],
       groupStyles(group, size, state),
     )
 }
 
-// A toggle's styles, from React Aria's render state. The chosen shape is
-// applied after the disabled styles so it survives them: which of the two
-// states a disabled toggle is in should still be readable, and the disabled
-// style otherwise forces the circle back. A chosen toggle's disabled edge
-// comes after them for the same reason.
+// A toggle's styles, from React Aria's render state. The shape a toggle that
+// is on rests at is applied after the disabled styles so it survives them:
+// which of the two states a disabled toggle is in should still be readable,
+// and the disabled style otherwise forces the circle back. Its disabled
+// container comes after them for the same reason.
 function toggleStyleProps(
-  size: IconButtonSize,
+  size: DrawnSize,
   variant: IconButtonVariant,
   group: ButtonGroupItem | null,
+  ripples: boolean,
 ) {
   return (state: ButtonClassesState) => {
-    const container =
-      toggleContainers[variant][
-        state.isSelected === true ? 'selected' : 'unselected'
-      ]
+    const isSelected = state.isSelected === true
     return stylex.props(
       styles.base,
-      focus.ring,
-      state.isSelected === true
-        ? toggleStyles[variant].selected
-        : toggleStyles[variant].unselected,
-      styles[size],
+      focus.kansoRing,
+      styles[variant],
+      variant === 'tonal' && styles.tonalToggle,
+      toggleStyles[variant][isSelected ? 'selected' : 'unselected'],
+      variant === 'standard' && isSelected && styles.standardToggleSelected,
+      sizes[size],
       roundShapes[size],
-      // A chosen outlined toggle has a container rather than a rule, so the
-      // width goes on only while it is unchosen.
-      variant === 'outlined' &&
-        state.isSelected !== true &&
-        outlineWidths[size],
-      state.isHovered && hovered[container],
-      state.isFocusVisible && focused[container],
-      state.isPressed && pressed[container],
+      state.isHovered && !state.isPressed && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && roundShapes[size],
-      state.isDisabled && disabledStyles[variant],
-      state.isDisabled &&
-        state.isSelected === true &&
-        selectedDisabledStyles[variant],
-      state.isSelected === true && selectedShapes[size],
+      state.isDisabled && isSelected && styles.disabledSelected,
+      isSelected && selectedShapes[size],
       groupStyles(group, size, state),
     )
   }

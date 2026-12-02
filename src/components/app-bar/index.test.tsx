@@ -1346,6 +1346,9 @@ describe('content measure', () => {
 
 // The colours the page gives a bar's icons, read off probes drawn in them.
 const roleStyles = stylex.create({
+  // A standard IconButton's own colour, Kanso's ink, which the trailing
+  // slot leaves it in.
+  ink: { color: colors.ink },
   onSurface: { color: colors.onSurface },
   onSurfaceVariant: { color: colors.onSurfaceVariant },
 })
@@ -1632,7 +1635,7 @@ describe('align', () => {
 // The page gives a bar's leading icon on surface, and its trailing icons the
 // on surface variant a standard icon button draws in anyway.
 describe('slot colours', () => {
-  it('draws the leading icon on surface and the trailing on surface variant', () => {
+  it("draws the leading icon on surface and the trailing in IconButton's ink", () => {
     const view = render(
       <AppBar
         headline="Headline"
@@ -1642,16 +1645,12 @@ describe('slot colours', () => {
     )
     const [back, edit, more] = view.getAllByRole('button')
 
-    expect(colourOf('onSurface')).not.toBe(colourOf('onSurfaceVariant'))
     expect(getComputedStyle(back).color).toBe(colourOf('onSurface'))
     expect(getComputedStyle(back.parentElement!).color).toBe(
       colourOf('onSurface'),
     )
     for (const button of [edit, more]) {
-      expect(getComputedStyle(button).color).toBe(colourOf('onSurfaceVariant'))
-      expect(getComputedStyle(button.parentElement!).color).toBe(
-        colourOf('onSurfaceVariant'),
-      )
+      expect(getComputedStyle(button).color).toBe(colourOf('ink'))
     }
   })
 
@@ -1688,7 +1687,7 @@ describe('slot colours', () => {
 
     expect(
       getComputedStyle(view.getByRole('button', { name: 'Close' })).color,
-    ).toBe(colourOf('onSurfaceVariant'))
+    ).toBe(colourOf('ink'))
   })
 })
 

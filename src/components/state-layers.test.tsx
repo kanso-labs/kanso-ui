@@ -79,9 +79,11 @@ function settled(element: HTMLElement, property: Property) {
 }
 
 const CASES: Record<string, Case> = {
+  // Kanso's layer is an image over the container, and nothing lifts on
+  // hover, so the deprecated elevated button reads its layer there too.
   'Button, elevated': {
     press: false,
-    property: 'boxShadow',
+    property: 'backgroundImage',
     setup: () => ({
       target: render(<Button variant="elevated">Label</Button>).getByRole(
         'button',
@@ -90,7 +92,7 @@ const CASES: Record<string, Case> = {
   },
   'Button, filled': {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => ({
       target: render(<Button variant="filled">Label</Button>).getByRole(
         'button',

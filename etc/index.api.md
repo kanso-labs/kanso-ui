@@ -283,7 +283,7 @@ export type ButtonGroupVariant = 'connected' | 'standard';
 //
 // @public (undocumented)
 export type ButtonProps = ButtonDOMProps & (ButtonLinkForm | ButtonPressForm | (ButtonToggleForm & {
-    variant?: Exclude<ButtonVariant, 'text'>;
+    variant?: Exclude<ButtonVariant, 'accent' | 'critical' | 'text'>;
 })) & {
     children?: ReactNode;
     className?: ClassNameOrFunction<ButtonState>;
@@ -303,7 +303,7 @@ export type ButtonShape = 'round' | 'square';
 export type ButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl';
 
 // @public (undocumented)
-export type ButtonVariant = 'elevated' | 'filled' | 'outlined' | 'text' | 'tonal';
+export type ButtonVariant = 'accent' | 'critical' | 'elevated' | 'filled' | 'outlined' | 'text' | 'tonal';
 
 // @public
 export function Calendar<T extends DateValue>(input: CalendarProps<T> & RefAttributes<HTMLDivElement>): JSX;
@@ -888,7 +888,7 @@ export type FabMenuProps = {
 } & RefAttributes<HTMLButtonElement>;
 
 // @public (undocumented)
-export type FabProps = {
+export type FabProps = Omit<ButtonDOMProps, 'aria-label' | 'isPending'> & {
     'aria-label'?: string;
     children?: ReactNode;
     className?: ClassNameOrFunction<ButtonState>;
@@ -901,13 +901,13 @@ export type FabProps = {
     target?: string;
     tone?: FabTone;
     variant?: FabVariant;
-} & Omit<ButtonDOMProps, 'aria-label' | 'isPending'>;
+};
 
 // @public (undocumented)
 export type FabSize = 'lg' | 'md' | 'xl';
 
 // @public (undocumented)
-export type FabTone = 'primary' | 'secondary' | 'tertiary';
+export type FabTone = 'accent' | 'ink' | 'primary' | 'secondary' | 'tertiary';
 
 // @public (undocumented)
 export type FabVariant = 'filled' | 'tonal';
@@ -1349,13 +1349,13 @@ export function Link(input: LinkProps & RefAttributes<HTMLAnchorElement>): JSX;
 // Warning: (ae-forgotten-export) The symbol "LinkDOMProps" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type LinkProps = {
+export type LinkProps = AriaAttributes & LinkDOMProps & {
     children?: ReactNode;
     className?: ClassNameOrFunction<LinkRenderProps>;
     style?: StyleOrFunction<LinkRenderProps>;
     tone?: LinkTone;
     underline?: LinkUnderline;
-} & AriaAttributes & LinkDOMProps;
+};
 
 // @public (undocumented)
 export type LinkTone = 'inherit' | 'primary';

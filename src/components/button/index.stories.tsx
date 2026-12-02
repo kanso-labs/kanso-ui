@@ -6,6 +6,7 @@ import { expect, waitFor } from 'storybook/test'
 import Button from '.'
 import { rippleStyles } from '../../styles/ripple'
 import { spacing } from '../../tokens/design.tokens.stylex'
+import Text from '../text'
 
 // The classes StyleX generates for the pressed state are the observable signal
 // that the hook considers itself pressed, without reaching into React.
@@ -33,7 +34,7 @@ const styles = stylex.create({
   column: {
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
     inlineSize: '240px',
     maxInlineSize: '100%',
   },
@@ -41,13 +42,13 @@ const styles = stylex.create({
     alignItems: 'flex-end',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
   },
   narrow: {
     alignItems: 'flex-start',
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
     inlineSize: '240px',
     maxInlineSize: '100%',
   },
@@ -57,7 +58,13 @@ const styles = stylex.create({
     alignItems: 'flex-start',
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.sm,
+    gap: spacing.kansoSm,
+  },
+  // Disabled buttons over the line that says why.
+  withReason: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacing.kansoSm,
   },
 })
 
@@ -85,18 +92,29 @@ function PlusIcon() {
 // no-jsx-as-prop is after.
 const PLUS = <PlusIcon />
 
-const SIZES = ['xs', 'md', 'lg', 'xl', 'xxl'] as const
+const SIZES = ['xs', 'md', 'lg'] as const
 
-// The default first, then by how much weight each pulls, rather than the
-// order the type spells them in.
-const VARIANTS = ['filled', 'tonal', 'elevated', 'outlined', 'text'] as const
+// The default first, then Kanso's highlight, then by how much weight each
+// pulls, with the destructive one last, rather than the order the type
+// spells them in. `elevated` is deprecated and left out.
+const VARIANTS = [
+  'filled',
+  'accent',
+  'tonal',
+  'outlined',
+  'text',
+  'critical',
+] as const
+
+// The variants a toggle takes, each shown off and on.
+const TOGGLE_VARIANTS = ['filled', 'tonal', 'outlined'] as const
 
 const meta = {
   args: {
     children: 'Button',
   },
   argTypes: {
-    variant: { options: VARIANTS },
+    variant: { options: [...VARIANTS, 'elevated'] },
   },
   component: Button,
   title: 'Components/Button',
@@ -161,10 +179,6 @@ const Pending: Story = {
   },
 }
 
-const Elevated: Story = {
-  args: { variant: 'elevated' },
-}
-
 // Its own story because it takes a narrow container as well as a long label: a
 // label too long for the row wraps, as a translation often does at a phone's
 // width, and the container grows to hold every line rather than keeping its
@@ -202,7 +216,7 @@ const FullWidth: Story = {
 }
 
 // A filled button over an outlined one with the same label at each size,
-// which come out one width: the outlined rule is drawn inside the padding
+// which come out one width: the outlined edge is drawn inside the padding
 // rather than beside it, so a row or a group mixing the two lines up.
 const OutlinedBesideFilled: Story = {
   render: () => (
@@ -221,18 +235,32 @@ const OutlinedBesideFilled: Story = {
   ),
 }
 
-// A toggle, selected: the tonal pair moved to secondary, and the pill traded
-// for the square corner.
+// Each toggle off and then on. Selecting one changes its container and
+// trades the pill for the square corner: filled and outlined fill ink, and
+// tonal lifts to the surface inside an ink edge.
 const Toggle: Story = {
-  args: { defaultSelected: true, variant: 'tonal' },
+  render: () => (
+    <div {...stylex.props(styles.inline)}>
+      {TOGGLE_VARIANTS.map((variant) => (
+        <div key={variant} {...stylex.props(styles.pair)}>
+          <Button defaultSelected={false} variant={variant}>
+            Label
+          </Button>
+          <Button defaultSelected variant={variant}>
+            Label
+          </Button>
+        </div>
+      ))}
+    </div>
+  ),
 }
 
 const Square: Story = {
   args: { shape: 'square' },
 }
 
-// Every variant at rest, from the most weight to the least: a container of
-// the primary role, a tonal one, a lifted one, a rule, and none.
+// Every variant at rest: ink, the product's accent, a container, an edge, a
+// label alone, and the destructive red.
 const Variants: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
@@ -245,29 +273,45 @@ const Variants: Story = {
   ),
 }
 
-// Every variant disabled, then a selected toggle. Disabled is a style of its
-// own per variant: the three with a container take one faint on-surface mix
-// and the elevated one loses its shadow, the outlined rule fades with its
-// label, and the text button is its label alone. The toggle keeps the square
-// corner a round one rests at once selected.
+// Every variant disabled, then a selected toggle, with the reason they are
+// disabled beside them: Kanso's Button page asks for one, since a disabled
+// button that does not say why leaves a reader nothing to do. Each button
+// names the reason as its description, so a screen reader announces it with
+// the button. Disabled is Kanso's one look for every variant, ink at 12%
+// behind a label at 38%. The toggle keeps the tight corner it takes once
+// selected, which is how its state still reads.
 const Disabled: Story = {
   render: () => (
-    <div {...stylex.props(styles.inline)}>
-      {VARIANTS.map((variant) => (
-        <Button isDisabled key={variant} variant={variant}>
-          Label
+    <div {...stylex.props(styles.withReason)}>
+      <div {...stylex.props(styles.inline)}>
+        {VARIANTS.map((variant) => (
+          <Button
+            aria-describedby="disabled-reason"
+            isDisabled
+            key={variant}
+            variant={variant}
+          >
+            Save
+          </Button>
+        ))}
+        <Button
+          aria-describedby="disabled-reason"
+          defaultSelected
+          isDisabled
+          variant="tonal"
+        >
+          Save
         </Button>
-      ))}
-      <Button defaultSelected isDisabled variant="tonal">
-        Label
-      </Button>
+      </div>
+      <Text id="disabled-reason" tone="muted">
+        Add a title to save
+      </Text>
     </div>
   ),
 }
 
-// The five sizes without an icon, round over square, each at its own height,
-// padding, type and corner. The square corner steps up the radius scale as
-// the button grows.
+// The three sizes, 32px to 56px, round over square, each at its own height,
+// padding, type and corner.
 const Sizes: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
@@ -289,16 +333,14 @@ const Link: Story = {
   args: { href: '#label' },
 }
 
-// An icon before the label at each of the five sizes, where it takes the
-// page's icon size for that size and the gap the size sets before the label.
+// An icon before the label at each of the three sizes: Kanso's 20px, and
+// 24px at `lg`, with the size's gap before the label.
 const WithIcon: Story = {
   render: (args) => (
     <div {...stylex.props(styles.inline)}>
-      <Button {...args} icon={PLUS} size="xs" />
-      <Button {...args} icon={PLUS} size="md" />
-      <Button {...args} icon={PLUS} size="lg" />
-      <Button {...args} icon={PLUS} size="xl" />
-      <Button {...args} icon={PLUS} size="xxl" />
+      {SIZES.map((size) => (
+        <Button {...args} icon={PLUS} key={size} size={size} />
+      ))}
     </div>
   ),
 }
@@ -306,7 +348,6 @@ const WithIcon: Story = {
 export {
   Default,
   Disabled,
-  Elevated,
   FullWidth,
   Link,
   LongLabels,
