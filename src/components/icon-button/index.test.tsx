@@ -824,27 +824,33 @@ describe('icon button', () => {
         expect(unchosen.borderTopWidth).toBe('1px')
       })
 
-      // Kanso marks a chosen standard toggle by more than its icon: it fills
-      // with the ink pair, as filled does.
-      it('fills a chosen standard toggle with the ink pair', () => {
-        const expected = probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.onInk)} />,
-        ).color
-        const muted = probe(
+      // A chosen standard toggle is Material Design's standard toggle: an ink
+      // icon over no container, at the tighter corner, so it no longer reads
+      // as a chosen filled toggle, which fills ink.
+      it('draws a chosen standard toggle as an ink icon over no container, at the tighter corner', () => {
+        const ink = probe(
           <div data-testid="probe" {...stylex.props(probeStyles.inkText)} />,
         ).color
-        expect(expected).not.toBe(muted)
-
-        const fill = probe(
+        const inkFill = probe(
           <div data-testid="probe" {...stylex.props(probeStyles.ink)} />,
         ).background
+
         const selected = setup({ isSelected: true })
-        expect(getComputedStyle(selected.button).color).toBe(expected)
-        expect(getComputedStyle(selected.button).backgroundColor).toBe(fill)
+        const chosen = getComputedStyle(selected.button)
+        expect(chosen.color).toBe(ink)
+        expect(chosen.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+        expect(chosen.fontVariationSettings).toBe('"FILL" 1')
+        const chosenCorner = chosen.borderTopLeftRadius
         selected.unmount()
 
+        const filled = setup({ isSelected: true, variant: 'filled' })
+        expect(getComputedStyle(filled.button).backgroundColor).toBe(inkFill)
+        filled.unmount()
+
         const { button } = setup({ isSelected: false })
-        expect(getComputedStyle(button).color).toBe(muted)
+        const unchosen = getComputedStyle(button)
+        expect(unchosen.fontVariationSettings).toBe('normal')
+        expect(unchosen.borderTopLeftRadius).not.toBe(chosenCorner)
       })
     })
 

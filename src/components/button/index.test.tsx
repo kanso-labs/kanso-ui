@@ -432,10 +432,11 @@ describe('appearance', () => {
     }
   })
 
-  // The elevated pair is the page's own, and not the tonal one: a low
-  // surface with a primary label. It is the only variant whose shadow is part
-  // of its identity, so the resting lift is asserted beside the colours.
-  it('paints the elevated variant with a low surface and a primary label', () => {
+  // The deprecated elevated variant keeps Kanso's raised layer, and not the
+  // tonal pair: an ink label on Kanso's surface. It is the only variant whose
+  // shadow is part of its identity, so the resting lift is asserted beside the
+  // colours.
+  it('paints the elevated variant with Kanso’s surface and an ink label', () => {
     const probe = render(
       <div
         data-testid="probe"
@@ -1484,6 +1485,31 @@ describe('a button wider than its label', () => {
 // React Aria's ToggleButton instead of its Button, which reports the state
 // through `aria-pressed` rather than a role of its own.
 describe('toggle', () => {
+  // A selected toggle's label turns bold, and is held at that width either
+  // way, so selecting it moves nothing after it.
+  it('is as wide selected as it was before', () => {
+    const { button } = setup({ defaultSelected: false })
+    const before = button.getBoundingClientRect().width
+    expect(getComputedStyle(button).fontWeight).not.toBe('700')
+
+    fireEvent.click(button)
+
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(getComputedStyle(button).fontWeight).toBe('700')
+    expect(button.getBoundingClientRect().width).toBe(before)
+  })
+
+  // A plain button takes its own label's width, with no bold copy beside it:
+  // only a button that can be selected holds one.
+  it('holds the bold width only for a button that can be selected', () => {
+    const plain = setup()
+    expect(plain.button.textContent).toBe('Button')
+    plain.unmount()
+
+    const toggle = setup({ defaultSelected: false })
+    expect(toggle.button.textContent).toBe('ButtonButton')
+  })
+
   it('reports no state until one of the three props makes it a toggle', () => {
     const { button } = setup()
     expect(button.hasAttribute('aria-pressed')).toBe(false)

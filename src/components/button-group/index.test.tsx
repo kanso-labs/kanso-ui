@@ -40,6 +40,14 @@ const frameStyles = stylex.create({
   wide: { inlineSize: '800px' },
 })
 
+// Where each radio in the group sits and how wide it is.
+function boxes() {
+  return screen
+    .getAllByRole('radio')
+    .map((radio) => radio.getBoundingClientRect())
+    .map(({ left, width }) => ({ left, width }))
+}
+
 function Group(props: Partial<ComponentProps<typeof ButtonGroup>>) {
   return (
     <div {...stylex.props(frameStyles.wide)}>
@@ -668,4 +676,39 @@ describe('a selection in a selecting group', () => {
     expect(getComputedStyle(selected).textDecorationLine).toBe('underline')
     expect(getComputedStyle(unselected).textDecorationLine).toBe('none')
   })
+
+  // The bold that marks a selection would widen the label by a pixel or two
+  // and move every button after it; each label is held at its bold width
+  // instead, so selecting one moves nothing.
+  it.each(['connected', 'standard'] as const)(
+    'keeps every button’s width and place in a %s group as the selection moves',
+    (variant) => {
+      const group = (keys: Set<string>) => (
+        <ButtonGroup
+          aria-label="Label"
+          selectedKeys={keys}
+          selectionMode="single"
+          variant={variant}
+        >
+          <Button id="first">First item</Button>
+          <Button id="second">Second item</Button>
+          <Button id="third">Third item</Button>
+        </ButtonGroup>
+      )
+      const view = render(group(new Set(['second'])))
+      const before = boxes()
+      expect(
+        getComputedStyle(screen.getByRole('radio', { name: 'First item' }))
+          .fontWeight,
+      ).not.toBe('700')
+
+      view.rerender(group(new Set(['first'])))
+
+      expect(
+        getComputedStyle(screen.getByRole('radio', { name: 'First item' }))
+          .fontWeight,
+      ).toBe('700')
+      expect(boxes()).toEqual(before)
+    },
+  )
 })

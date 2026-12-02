@@ -3,12 +3,11 @@
 import type { ReactNode, RefAttributes } from 'react'
 import type {
   ClassNameOrFunction,
-  PressEvent,
   StyleOrFunction,
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import { ToggleGroupStateContext } from 'react-aria-components'
 
 import type {
@@ -25,7 +24,7 @@ import type { DrawnSize } from '../../button/size'
 import { ButtonBase, ToggleButtonBase } from '../../button'
 import { ButtonGroupItemContext } from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
-import { useSelection } from '../../button/hooks'
+import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
@@ -131,7 +130,9 @@ import {
 //
 // The fill, or the ink edge, is what clears 3:1 against the ground; the bold
 // label and the corner are the cues a reader who cannot tell the colours
-// apart still sees. `accent`, `critical` and `text` take no toggle of their
+// apart still sees. A button that can be selected holds its label at the
+// bold width whether or not it is, so turning bold moves nothing: neither
+// the toggle nor its neighbours in a ButtonGroup shift as it is selected. `accent`, `critical` and `text` take no toggle of their
 // own: in a selecting `ButtonGroup` they toggle for the group's sake, and
 // draw their selection by the group's corner and the bold label, and a
 // `text` button, whose corner has no container to show it, by an underline
@@ -270,6 +271,24 @@ const styles = stylex.create({
   // every list, so a button both disabled and pending reads as disabled.
   pending: {
     cursor: 'progress',
+  },
+  // The label of a button that can be selected, as two copies in one grid
+  // cell: the one read and seen, and beside it a hidden copy in bold, which
+  // holds the cell at the bold width. So the label's weight changes as the
+  // button is selected and its width does not, and a ButtonGroup's buttons
+  // keep their places. `visibility: hidden` takes the copy out of the
+  // accessibility tree as well as out of sight, so the name is read once;
+  // it is not `aria-hidden` as well, which would make it look like the
+  // ripple's surface to anything finding that by the attribute.
+  reserved: {
+    display: 'inline-grid',
+  },
+  reservedBold: {
+    fontWeight: typography.weightBold,
+    visibility: 'hidden',
+  },
+  reservedCell: {
+    gridArea: '1 / 1',
   },
   // A selected outlined toggle: its edge turns ink around a `container` fill,
   // so it stays the edged button — see the header.
@@ -625,30 +644,50 @@ function Button({
   const onPressEnd = grouped.onPressEnd ?? props.onPressEnd
   const onPressStart = grouped.onPressStart ?? props.onPressStart
   const selection = useSelection({ defaultSelected, isSelected, onChange })
-  // Whether a key holds the button down, which the ripple does not draw
-  // until the key is released, so the pressed layer draws in its place.
-  const [keyHeld, setKeyHeld] = useState(false)
-  const press = {
-    onPressEnd: (event: PressEvent) => {
-      setKeyHeld(false)
-      onPressEnd?.(event)
-    },
-    onPressStart: (event: PressEvent) => {
-      setKeyHeld(event.pointerType === 'keyboard')
-      onPressStart?.(event)
-    },
-  }
-  const ripples = props.disableRipple !== true && !keyHeld
+  // Whether the ripple draws the press, so the flat pressed layer stays off
+  // — see src/button/hooks.ts.
+  const { press, ripples } = useButtonRipples(
+    props.disableRipple,
+    onPressStart,
+    onPressEnd,
+  )
+
+  // The three props that make this a toggle on its own, read as IconButton
+  // reads them, and on the same component as the plain button so a toggle
+  // whose `isSelected` is still loading stays one element when it arrives.
+  // The types keep them off a `text` button; the check here keeps a call
+  // site that slipped past them a plain button, as it always was.
+  const toggleVariant = isToggleVariant(variant) ? variant : null
+  const isToggle =
+    toggleVariant !== null &&
+    (defaultSelected !== undefined ||
+      isSelected !== undefined ||
+      onChange !== undefined)
+
+  // A button that can be selected holds its label at the bold width either
+  // way, so the bold that marks a selection moves nothing beside it — see
+  // `reserved`. A plain button keeps the width of its own label.
+  const label =
+    (isToggle || inSelectingGroup) && children != null ? (
+      <span {...stylex.props(styles.reserved)}>
+        <span {...stylex.props(styles.reservedCell)}>{children}</span>
+        <span {...stylex.props(styles.reservedCell, styles.reservedBold)}>
+          {children}
+        </span>
+      </span>
+    ) : (
+      children
+    )
 
   // The icon goes in with the label, inside what ButtonBase hides while the
   // button is pending, so the ring takes the place of both.
   const content =
     icon === undefined ? (
-      children
+      label
     ) : (
       <>
         <span {...stylex.props(styles.icon, iconSizes[size])}>{icon}</span>
-        {children}
+        {label}
       </>
     )
 
@@ -672,18 +711,6 @@ function Button({
       </ToggleButtonBase>
     )
   }
-
-  // The three props that make this a toggle on its own, read as IconButton
-  // reads them, and on the same component as the plain button so a toggle
-  // whose `isSelected` is still loading stays one element when it arrives.
-  // The types keep them off a `text` button; the check here keeps a call
-  // site that slipped past them a plain button, as it always was.
-  const toggleVariant = isToggleVariant(variant) ? variant : null
-  const isToggle =
-    toggleVariant !== null &&
-    (defaultSelected !== undefined ||
-      isSelected !== undefined ||
-      onChange !== undefined)
 
   return (
     <ButtonBase

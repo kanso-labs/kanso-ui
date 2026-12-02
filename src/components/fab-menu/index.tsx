@@ -24,6 +24,7 @@ import type { KuiTheme } from '../../theme-scope'
 import type { FabSize, FabTone } from '../fab'
 
 import { ButtonBase } from '../../button'
+import { useButtonRipples, usePressType } from '../../button/hooks'
 import { warnDeprecatedSize } from '../../button/size'
 import { textOf } from '../../collection/text'
 import { fabStyles, fabTones } from '../../fab/styles'
@@ -337,6 +338,9 @@ function FabMenu({
   if (size !== 'md') {
     warnDeprecatedSize('FabMenu', size, 'md')
   }
+  // Whether the ripple draws the FAB's press, so its flat pressed layer
+  // stays off — see src/button/hooks.ts.
+  const { press, ripples } = useButtonRipples(false, undefined, undefined)
   const [ownOpen, setOwnOpen] = useState(defaultOpen)
   const open = isOpen ?? ownOpen
   const changeOpen = useCallback(
@@ -353,8 +357,9 @@ function FabMenu({
     <ToneContext value={tone}>
       <RACMenuTrigger isOpen={open} onOpenChange={changeOpen}>
         <ButtonBase
+          {...press}
           aria-label={label}
-          classes={triggerClasses(open, tone)}
+          classes={triggerClasses(open, tone, ripples)}
           className={className}
           ref={ref}
           style={style}
@@ -412,14 +417,24 @@ function FabMenuItem({
     // Kanso's pressed opacity, as the FAB and the rest of the family press.
     'kanso',
   )
+  // A pointer's press is the ripple's; a key or a screen reader's press
+  // reaches the action as no pointer at all, and the ripple, which ends on
+  // the release, draws nothing for it, so the flat layer draws that one.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
+  const ripples =
+    pressType === 'mouse' || pressType === 'pen' || pressType === 'touch'
 
   return (
     <RACMenuItem
       textValue={textValue ?? textOf(children)}
       {...ripple.handlers}
       {...props}
+      {...press}
       {...mergeStatefulStyles(
-        itemClasses(ownTone ?? menuTone, theme !== undefined),
+        itemClasses(ownTone ?? menuTone, theme !== undefined, ripples),
         theme === undefined
           ? props
           : { ...props, style: themed(theme, props.style) },
@@ -435,9 +450,10 @@ function FabMenuItem({
 }
 
 // An action's classes, from React Aria's render state: the tone's action
-// pair, and the layers over it. Built by a call rather than written inline at
+// pair, and the layers over it, the flat pressed one only where the ripple
+// does not draw the press. Built by a call rather than written inline at
 // the prop, which is what react-perf's no-new-function-as-prop is after.
-function itemClasses(tone: FabTone, isScoped: boolean) {
+function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
   return (state: MenuItemRenderProps) =>
     stylex.props(
       styles.item,
@@ -446,7 +462,7 @@ function itemClasses(tone: FabTone, isScoped: boolean) {
       state.isHovered && stateLayers.hovered,
       state.isFocused && stateLayers.focused,
       state.isFocusVisible && styles.itemFocused,
-      state.isPressed && stateLayers.pressed,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isDisabled && styles.itemDisabled,
     )
 }
@@ -467,8 +483,9 @@ function themed(
 // The FAB's classes: Fab's own while the menu is closed, the close button's
 // while it is open. The press layer is a press's alone: React Aria reports
 // the FAB pressed for as long as its menu is open, and ButtonBase hands these
-// classes `isPressed` only while the FAB is actually being pressed.
-function triggerClasses(isOpen: boolean, tone: FabTone) {
+// classes `isPressed` only while the FAB is actually being pressed. The flat
+// pressed layer draws only where the ripple does not, as Fab's does.
+function triggerClasses(isOpen: boolean, tone: FabTone, ripples: boolean) {
   return (state: ButtonState) =>
     stylex.props(
       fabStyles.base,
@@ -478,7 +495,7 @@ function triggerClasses(isOpen: boolean, tone: FabTone) {
       isOpen ? styles.closeButton : fabStyles.iconOnly,
       state.isHovered && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
-      state.isPressed && stateLayers.pressed,
+      state.isPressed && !ripples && stateLayers.pressed,
       // Fab's pressed corner while the FAB is still the FAB; the close
       // button it becomes stays the circle.
       state.isPressed && !isOpen && fabStyles.pressed,

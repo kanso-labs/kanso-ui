@@ -39,7 +39,12 @@ import Menu from '../menu'
 // out to 8px at `xs` and 12px above while either half is hovered, focused or
 // pressed. Kanso has no split button of its own, so the shapes follow
 // Material Design's split button tokens, and the colours, type, focus ring
-// and edges are Kanso's Button's. The paddings that are not steps of the
+// and edges are Kanso's Button's. So are its paddings: the halves take
+// Material Design's split button paddings, tighter than Kanso's Button's 16,
+// 20 and 32px. With no Kanso split button to follow, the nearest counterpart's
+// metrics are the ones a component takes, and that page sizes each half for
+// a pair 2px apart: Kanso's wider padding would draw two lone buttons side by
+// side rather than one control. The paddings that are not steps of the
 // spacing scale are written out.
 //
 // **The leading half is a Button**, with an icon, a label or both, and the
@@ -92,7 +97,7 @@ const styles = stylex.create({
     alignItems: 'center',
     boxSizing: 'border-box',
     display: 'inline-flex',
-    gap: spacing.xxs,
+    gap: spacing.kanso2xs,
   },
 })
 

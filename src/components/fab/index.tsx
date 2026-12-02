@@ -11,6 +11,7 @@ import * as stylex from '@stylexjs/stylex'
 import type { ButtonDOMProps, ButtonState } from '../../button'
 
 import { ButtonBase } from '../../button'
+import { useButtonRipples } from '../../button/hooks'
 import { warnDeprecatedSize } from '../../button/size'
 import { fabStyles, fabTones } from '../../fab/styles'
 import { useClippedTitle } from '../../hooks/useClippedTitle'
@@ -66,7 +67,8 @@ type FabProps = Omit<ButtonDOMProps, 'aria-label' | 'isPending'> & {
   /** A function may compute the class from the FAB's render state. */
   className?: ClassNameOrFunction<ButtonState>
   /**
-   * Disables the press ripple. The state layers are unaffected.
+   * Disables the press ripple, and draws the flat pressed layer in its
+   * place. The hover and focus layers are unaffected.
    * @default false
    */
   disableRipple?: boolean
@@ -140,11 +142,19 @@ function Fab({
     warnDeprecatedSize('Fab', size, 'md')
   }
   const clipped = useClippedTitle(label)
+  // Whether the ripple draws the press, so the flat pressed layer stays off
+  // — see src/button/hooks.ts.
+  const { press, ripples } = useButtonRipples(
+    props.disableRipple,
+    props.onPressStart,
+    props.onPressEnd,
+  )
 
   return (
     <ButtonBase
       {...props}
-      classes={fabClasses(label !== undefined, tone, variant)}
+      {...press}
+      classes={fabClasses(label !== undefined, tone, variant, ripples)}
     >
       {children === undefined ? null : (
         <span {...stylex.props(fabStyles.icon)}>{children}</span>
@@ -160,9 +170,16 @@ function Fab({
 
 // The FAB's classes, from React Aria's render state: the layers from what it
 // reports rather than from `:hover` and `:active`, for Button's reasons — see
-// its header. Built by a call rather than written inline at the prop, which
+// its header. The flat pressed layer draws only where the ripple does not,
+// with `disableRipple` or a key held down, so a press is one 12% layer.
+// Built by a call rather than written inline at the prop, which
 // is what react-perf's no-new-function-as-prop is after.
-function fabClasses(isExtended: boolean, tone: FabTone, variant: FabVariant) {
+function fabClasses(
+  isExtended: boolean,
+  tone: FabTone,
+  variant: FabVariant,
+  ripples: boolean,
+) {
   return (state: ButtonState) =>
     stylex.props(
       fabStyles.base,
@@ -172,7 +189,7 @@ function fabClasses(isExtended: boolean, tone: FabTone, variant: FabVariant) {
       isExtended && fabStyles.extended,
       state.isHovered && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
-      state.isPressed && stateLayers.pressed,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && fabStyles.pressed,
       state.isDisabled && fabStyles.disabled,
     )

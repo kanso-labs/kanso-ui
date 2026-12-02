@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import type { FocusableElement } from 'react-aria-components'
+import type { FocusableElement, PressEvent } from 'react-aria-components'
 
 import { useState } from 'react'
 import { ButtonContext, useSlottedContext } from 'react-aria-components'
@@ -115,6 +115,24 @@ function useButtonBase<Props extends ButtonBaseInput>(
 }
 
 /**
+ * Whether a button's ripple draws the press in progress, which is when its
+ * flat pressed layer stays off: the ripple is on and no key holds the button
+ * down, since the ripple answers a key only once it is released. Shared by
+ * every button in the actions family, so each presses at one 12% layer.
+ */
+function useButtonRipples(
+  disableRipple: boolean | undefined,
+  onPressStart: ((event: PressEvent) => void) | undefined,
+  onPressEnd: ((event: PressEvent) => void) | undefined,
+) {
+  const { press, pressType } = usePressType(onPressStart, onPressEnd)
+  return {
+    press,
+    ripples: disableRipple !== true && pressType !== 'keyboard',
+  }
+}
+
+/**
  * Whether the button is being pressed right now, by a pointer or a key, as
  * opposed to reported pressed. React Aria's `DialogTrigger` and
  * `MenuTrigger` hand their trigger `isPressed` through its press context for
@@ -135,6 +153,37 @@ function useOwnPress(
       setPressing(isPressed)
       onPressChange?.(isPressed)
     },
+  }
+}
+
+/**
+ * How the press in progress was made, and the handlers that follow it, for a
+ * host that draws its flat pressed layer only where the ripple does not. The
+ * ripple grows under a pointer; a key, or a screen reader's virtual press,
+ * reaches it as no pointer at all, so those draw the flat layer in its place.
+ * Without this the two stacked under a pointer, two 12% layers reading as
+ * about 23%. The call site's own handlers are called as well.
+ */
+function usePressType(
+  onPressStart: ((event: PressEvent) => void) | undefined,
+  onPressEnd: ((event: PressEvent) => void) | undefined,
+) {
+  const [pressType, setPressType] = useState<null | PressEvent['pointerType']>(
+    null,
+  )
+
+  return {
+    press: {
+      onPressEnd: (event: PressEvent) => {
+        setPressType(null)
+        onPressEnd?.(event)
+      },
+      onPressStart: (event: PressEvent) => {
+        setPressType(event.pointerType)
+        onPressStart?.(event)
+      },
+    },
+    pressType,
   }
 }
 
@@ -167,4 +216,10 @@ function useSelection({
   }
 }
 
-export { useButtonBase, useOwnPress, useSelection }
+export {
+  useButtonBase,
+  useButtonRipples,
+  useOwnPress,
+  usePressType,
+  useSelection,
+}

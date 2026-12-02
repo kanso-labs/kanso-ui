@@ -196,7 +196,9 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
     it.each([
       ['filled', 'background'],
       ['outlined', 'border'],
-      ['standard', 'background'],
+      // A selected standard toggle has no container: its filled ink icon is
+      // the mark, as Material Design's standard toggle draws it.
+      ['standard', 'color'],
       ['tonal', 'border'],
     ] as const)('marks a selected %s IconButton', (variant, part) => {
       const style = drawn(

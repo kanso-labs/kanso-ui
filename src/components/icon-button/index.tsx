@@ -23,7 +23,7 @@ import type { DrawnSize } from '../../button/size'
 import { ButtonBase, ToggleButtonBase } from '../../button'
 import { ButtonGroupItemContext } from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
-import { useSelection } from '../../button/hooks'
+import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
@@ -65,7 +65,10 @@ import {
 //
 // **The layers are the icon's colour over the container** at Kanso's 8%,
 // 10% and 12% for hover, keyboard focus and a press, drawn as an image over
-// the background so one style serves every container, and taken from React
+// the background so one style serves every container. The ripple draws a
+// pointer's press at the same 12%, so the flat pressed layer is drawn only
+// where it does not, with `disableRipple` or a key held down, as Button's
+// is; drawn under the ripple too, the two stacked to about 23%. Taken from React
 // Aria's render state rather than the pseudo-classes, for Button's reasons —
 // see its header. Focus is Kanso's ring, 2px in the `focus-ring` role, 2px
 // outside — see src/styles/focus.ts.
@@ -88,12 +91,15 @@ import {
 // `FILL` axis of a variable icon font, which fills a Material Symbols glyph
 // drawn as text, and rests at the size's pressed corner rather than the
 // circle, Material Design's round-to-square toggle, which every icon shows.
-// So a selected toggle differs from an unselected one in its container and
-// its shape.
+// So a selected toggle differs from an unselected one in its container, or
+// for a standard one its icon, and its shape.
 //
-// - `standard` and `filled` fill `ink` once on, Kanso's toggle. A filled
-//   toggle rests on `container`, since at rest in `ink` it would already look
-//   on.
+// - `filled` fills `ink` once on, Kanso's toggle. It rests on `container`,
+//   since at rest in `ink` it would already look on.
+// - `standard` keeps no container once on, Material Design's standard
+//   toggle: its icon turns `ink` and fills, and the button takes the tighter
+//   corner, which shows in its hover and press layers. Filling it `ink` as
+//   well made it the same square as a filled toggle that is on.
 // - `outlined` stays the edged button once on, as Button's outlined toggle
 //   does: its ring turns `ink` around a `container` fill, so an outlined and
 //   a filled toggle side by side still read as the two variants they are.
@@ -260,6 +266,16 @@ const styles = stylex.create({
     color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
     fontVariationSettings: "'FILL' 1",
   },
+  // A standard toggle that is on: an ink icon, filled, over no container —
+  // see the header. In the standard button's colour, which is `ink` unless a
+  // bar around it names its own, so it keeps its contrast there. Forced
+  // colours still fill it `Highlight`, as every toggle that is on is filled
+  // there.
+  selectedStandard: {
+    backgroundColor: { default: 'transparent', [FORCED_COLORS]: 'Highlight' },
+    color: { default: STANDARD_COLOR, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
   standard: {
     backgroundColor: 'transparent',
     // No rule under forced colours either, which replaces `base`'s whole.
@@ -368,7 +384,10 @@ const selectedShapes = stylex.create({
 const toggleStyles = {
   filled: { selected: styles.selectedInk, unselected: styles.filledToggle },
   outlined: { selected: styles.selectedEdged, unselected: styles.outlined },
-  standard: { selected: styles.selectedInk, unselected: styles.standard },
+  standard: {
+    selected: styles.selectedStandard,
+    unselected: styles.standard,
+  },
   tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 }
 
@@ -388,8 +407,8 @@ type IconButtonProps = {
   /** A function may compute the class from the button's render state. */
   className?: ClassNameOrFunction<IconButtonState>
   /**
-   * Disables the press ripple. The hover and pressed state layers are
-   * unaffected.
+   * Disables the press ripple, and draws the flat pressed layer in its
+   * place. The hover layer is unaffected.
    * @default false
    */
   disableRipple?: boolean
@@ -504,7 +523,18 @@ function IconButton({
   const group = useContext(ButtonGroupItemContext)
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'IconButton')
   const inSelectingGroup = useContext(ToggleGroupStateContext) !== null
-  const press = groupPressHandlers(group, props.onPressStart, props.onPressEnd)
+  const grouped = groupPressHandlers(
+    group,
+    props.onPressStart,
+    props.onPressEnd,
+  )
+  // Whether the ripple draws the press, so the flat pressed layer stays off
+  // — see src/button/hooks.ts.
+  const { press, ripples } = useButtonRipples(
+    props.disableRipple,
+    grouped.onPressStart ?? props.onPressStart,
+    grouped.onPressEnd ?? props.onPressEnd,
+  )
   const selection = useSelection({ defaultSelected, isSelected, onChange })
 
   // A selecting ButtonGroup around it makes it React Aria's ToggleButton, to
@@ -515,7 +545,7 @@ function IconButton({
       <ToggleButtonBase
         {...props}
         {...press}
-        classes={toggleStyleProps(size, variant, group)}
+        classes={toggleStyleProps(size, variant, group, ripples)}
         isPending={isPending}
       />
     )
@@ -539,8 +569,8 @@ function IconButton({
       {...press}
       classes={
         isToggle
-          ? toggleStyleProps(size, variant, group)
-          : iconButtonClasses(size, variant, group)
+          ? toggleStyleProps(size, variant, group, ripples)
+          : iconButtonClasses(size, variant, group, ripples)
       }
       href={href}
       isPending={isPending}
@@ -564,6 +594,7 @@ function iconButtonClasses(
   size: DrawnSize,
   variant: IconButtonVariant,
   group: ButtonGroupItem | null,
+  ripples: boolean,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
@@ -574,7 +605,7 @@ function iconButtonClasses(
       roundShapes[size],
       state.isHovered && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
-      state.isPressed && stateLayers.pressed,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
@@ -592,6 +623,7 @@ function toggleStyleProps(
   size: DrawnSize,
   variant: IconButtonVariant,
   group: ButtonGroupItem | null,
+  ripples: boolean,
 ) {
   return (state: ButtonClassesState) => {
     const isSelected = state.isSelected === true
@@ -606,7 +638,7 @@ function toggleStyleProps(
       roundShapes[size],
       state.isHovered && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,
-      state.isPressed && stateLayers.pressed,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
