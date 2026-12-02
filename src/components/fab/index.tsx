@@ -11,45 +11,40 @@ import * as stylex from '@stylexjs/stylex'
 import type { ButtonDOMProps, ButtonState } from '../../button'
 
 import { ButtonBase } from '../../button'
-import {
-  extendedFabSizes,
-  fabIconSizes,
-  fabSizes,
-  fabStyles,
-  fabTones,
-} from '../../fab/styles'
+import { warnDeprecatedSize } from '../../button/size'
+import { fabStyles, fabTones } from '../../fab/styles'
 import { useClippedTitle } from '../../hooks/useClippedTitle'
 import { focus } from '../../styles/focus'
 
-// The FAB page's floating action button, and the extended FAB page's form of
-// it with a label: a screen's primary action, raised over the content on the
-// pages' level 3 shadow and lifted to level 4 under a hovering pointer.
+// Kanso's floating action button, from its Fab page and the `k-fab`
+// classes: the one action people take most on a phone screen, raised over
+// the content on `shadow-kanso-2`, the level Kanso gives what floats. It is
+// 56px tall with a `radius-kanso-lg` corner and a 24px icon; given a label
+// it is the extended FAB, the label in `t-label-strong` at 16px after the
+// icon, 16px in from the start and 20px from the end. Kanso has one size, so
+// `lg` and `xl` are deprecated and draw it too.
 //
-// Three sizes, the pages' FAB, medium FAB and large FAB: `md` is 56dp with a
-// 24dp icon and a 16dp corner, `lg` 80dp with 28dp and 20dp, and `xl` 96dp
-// with 36dp and 28dp. The extended form keeps the size's height and corner
-// and sets a label after the icon in the size's type role — title medium,
-// title large and headline small — with 16dp, 26dp and 28dp of padding and
-// 8dp, 12dp and 16dp before the label. The 80dp size, the 20dp corner and
-// the 26dp and 28dp paddings fall between steps of their scales and are
-// written out. The pages' small FAB is gone from the newer set, so there is
-// no `xs`.
+// The label stays on one line. One wider than the box the FAB is placed in
+// is cut short with an ellipsis rather than wrapped onto lines the fixed
+// height has no room for, and the FAB keeps inside that box. Its full text
+// stays the button's name, and shows in the browser's tooltip on hover once
+// it is cut short — see `useClippedTitle`.
 //
-// The label stays on one line, as the pages draw it. One wider than the box
-// the FAB is placed in is cut short with an ellipsis rather than wrapped onto
-// lines the fixed height has no room for, and the FAB keeps inside that box.
-// Its full text stays the button's name, and shows in the browser's tooltip
-// on hover once it is cut short — see `useClippedTitle`.
+// The colours, by `tone` and `variant`: `filled` draws the tone itself,
+// Kanso's `ink` FAB by default or its `accent` one, and `tonal` the tone's
+// quieter pair, `container` or `accent-soft`. The accent FAB is for a screen
+// whose one highlighted action it is, with no spotlight card and no accent
+// button beside it. `primary`, `secondary` and `tertiary` are deprecated —
+// see src/fab/styles.ts for what they draw.
 //
-// Six colour pairs, by `tone` and `variant`: `tonal` draws the tone's
-// container pair — primary container is the pages' default — and `filled`
-// the tone itself, as Button's two variants of those names do.
-//
-// The hover, focus and pressed layers are the label colour at the usual 8%,
-// 10% and 10%, drawn as an image over the container, as the row module draws
-// its layers, so one style serves all six pairs. The pages give no disabled
-// FAB; a disabled one takes the 12% and 38% every disabled container takes,
-// and drops its shadow.
+// The hover, focus and pressed layers are the label colour at Kanso's 8%,
+// 10% and 12%, drawn as an image over the container, so one style serves
+// every pair. Nothing lifts on hover. A press is the layer alone, as
+// Material Design's FAB has it: Kanso's page shrinks a pressed FAB to 96%,
+// which this one leaves out, as Button leaves out Kanso's 98%. Focus is
+// Kanso's ring, 2px in the `focus-ring` role, 2px outside. Kanso gives no
+// disabled FAB; a disabled one takes the disabled look every Kanso button
+// takes, `ink` at 12% behind a label at 38%, and drops its shadow.
 //
 // Under forced colours the shadow goes and the container is painted over, so
 // the button is drawn as a 1px `ButtonText` rule, as Button's are.
@@ -58,14 +53,14 @@ import { focus } from '../../styles/focus'
 // parent's disabled state — is `src/button`'s, shared with Button and
 // IconButton. The styles below are `src/fab`'s, shared with FabMenu's FAB.
 
-type FabProps = {
+type FabProps = Omit<ButtonDOMProps, 'aria-label' | 'isPending'> & {
   /**
    * What the FAB does, in words. A FAB without a `label` is an icon alone,
    * which has no name of its own, so give it this; with a `label` the label
    * is its name.
    */
   'aria-label'?: string
-  /** The FAB's icon, drawn at the size's icon size. */
+  /** The FAB's icon, drawn at Kanso's 24px. */
   children?: ReactNode
   /** A function may compute the class from the FAB's render state. */
   className?: ClassNameOrFunction<ButtonState>
@@ -89,8 +84,8 @@ type FabProps = {
   /** The link's `rel`, when `href` is set. */
   rel?: string
   /**
-   * The pages' three sizes: `md` the FAB at 56px, `lg` the medium FAB at
-   * 80px and `xl` the large FAB at 96px.
+   * Kanso's one size, `md`, 56px. `lg` and `xl` are deprecated and draw it
+   * too.
    * @default 'md'
    */
   size?: FabSize
@@ -99,21 +94,24 @@ type FabProps = {
   /** The link's `target`, when `href` is set. */
   target?: string
   /**
-   * The colour role the FAB is drawn in.
-   * @default 'primary'
+   * The colour the FAB is drawn in: `ink`, Kanso's FAB, or `accent`, the
+   * product's colour, for a screen whose one highlighted action it is.
+   * `primary` is deprecated and draws `accent`; `secondary` and `tertiary`
+   * are deprecated and draw `ink`.
+   * @default 'ink'
    */
   tone?: FabTone
   /**
-   * `tonal` draws the tone's container pair, the pages' default; `filled`
-   * draws the tone itself.
-   * @default 'tonal'
+   * `filled` draws the tone itself, Kanso's FAB; `tonal` draws its quieter
+   * pair, `container` for ink and `accent-soft` for accent.
+   * @default 'filled'
    */
   variant?: FabVariant
-} & Omit<ButtonDOMProps, 'aria-label' | 'isPending'>
+}
 
 type FabSize = 'lg' | 'md' | 'xl'
 
-type FabTone = 'primary' | 'secondary' | 'tertiary'
+type FabTone = 'accent' | 'ink' | 'primary' | 'secondary' | 'tertiary'
 
 type FabVariant = 'filled' | 'tonal'
 
@@ -131,22 +129,24 @@ type FabVariant = 'filled' | 'tonal'
 function Fab({
   children,
   label,
+  // Kanso has one size, so the deprecated two draw it too, with a warning.
   size = 'md',
-  tone = 'primary',
-  variant = 'tonal',
+  tone = 'ink',
+  variant = 'filled',
   ...props
 }: FabProps & RefAttributes<HTMLAnchorElement | HTMLButtonElement>) {
+  if (size !== 'md') {
+    warnDeprecatedSize('Fab', size, 'md')
+  }
   const clipped = useClippedTitle(label)
 
   return (
     <ButtonBase
       {...props}
-      classes={fabClasses(label !== undefined, size, tone, variant)}
+      classes={fabClasses(label !== undefined, tone, variant)}
     >
       {children === undefined ? null : (
-        <span {...stylex.props(fabStyles.icon, fabIconSizes[size])}>
-          {children}
-        </span>
+        <span {...stylex.props(fabStyles.icon)}>{children}</span>
       )}
       {label === undefined ? null : (
         <span {...clipped} {...stylex.props(fabStyles.label)}>
@@ -161,18 +161,13 @@ function Fab({
 // reports rather than from `:hover` and `:active`, for Button's reasons — see
 // its header. Built by a call rather than written inline at the prop, which
 // is what react-perf's no-new-function-as-prop is after.
-function fabClasses(
-  isExtended: boolean,
-  size: FabSize,
-  tone: FabTone,
-  variant: FabVariant,
-) {
+function fabClasses(isExtended: boolean, tone: FabTone, variant: FabVariant) {
   return (state: ButtonState) =>
     stylex.props(
       fabStyles.base,
-      focus.ring,
+      focus.kansoRing,
       fabTones[variant][tone],
-      isExtended ? extendedFabSizes[size] : fabSizes[size],
+      isExtended ? fabStyles.labelled : fabStyles.iconOnly,
       isExtended && fabStyles.extended,
       state.isHovered && fabStyles.hovered,
       state.isFocusVisible && fabStyles.focused,

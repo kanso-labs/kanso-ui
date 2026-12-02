@@ -576,23 +576,17 @@ function GettingStartedPage() {
           </Text>
         </div>
         <div {...stylex.props(styles.linkRow)}>
-          <Link
-            href="https://github.com/kanso-labs/kanso-ui"
-            underline="hover"
-            {...LINK_TARGET}
-          >
+          <Link href="https://github.com/kanso-labs/kanso-ui" {...LINK_TARGET}>
             GitHub
           </Link>
           <Link
             href="https://www.npmjs.com/package/@kanso-labs/kanso-ui"
-            underline="hover"
             {...LINK_TARGET}
           >
             npm
           </Link>
           <Link
             href="https://github.com/kanso-labs/kanso-ui/releases"
-            underline="hover"
             {...LINK_TARGET}
           >
             Releases

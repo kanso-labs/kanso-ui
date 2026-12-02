@@ -274,6 +274,42 @@ display, headline and title-large roles at weight 300.
   `productTheme.daily`, beside any `colorScheme` class, or from
   `<ThemeScope product="daily">`; see "A product's colours" in the README.
 
+### After 0.53.0: the actions family moves to Kanso
+
+Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link take Kanso's
+look: its colours, type, focus ring, boundaries and shadows, over Material
+Design's expressive shapes, sizes and motion. Every name and prop still
+compiles, but four defaults and sizes change what a call site draws:
+
+- **`Fab` and `FabMenu` default to ink.** `tone` defaults to `ink`, where it was
+  `primary`, and Fab's `variant` to `filled`, where it was `tonal`, as Kanso's
+  FAB is an ink button. Pass `tone="accent"` for the product's colour, or
+  `variant="tonal"` for the quieter container.
+- **The FAB has one size, 56px.** `size="lg"` (80px) and `size="xl"` (96px)
+  render at `md` and warn in development; drop the prop.
+- **Button and IconButton stop at 56px.** `size="xl"` (96px) and `size="xxl"`
+  (136px) render at `lg` and warn in development, on ButtonGroup and SplitButton
+  too; use `lg`.
+- **A standard ButtonGroup sets its buttons 8px apart at every size**, where it
+  was 18px at `xs` and 12px at `md`.
+
+What a reader sees changes too, with nothing to edit: a filled button is ink, a
+text button and a link take the product's accent, an outlined control's edge is
+the `outline` role, a selected toggle fills ink or lifts inside an ink edge,
+nothing lifts on hover, and the family's focus ring is 2px in the `focus-ring`
+role, which a Daily page draws in ai.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                           | What it draws now                      | Use instead                                                |
+| ---------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Button's and IconButton's `size="xl"`, `"xxl"`       | `lg`, 56px, with a development warning | `size="lg"`                                                |
+| Fab's and FabMenu's `size="lg"`, `"xl"`              | `md`, 56px, with a development warning | No `size`                                                  |
+| Fab's and FabMenu's `tone="primary"`                 | `accent`                               | `tone="accent"`                                            |
+| Fab's and FabMenu's `tone="secondary"`, `"tertiary"` | `ink`                                  | `tone="ink"`, the default                                  |
+| Button's `variant="elevated"`                        | Kanso's raised surface                 | `variant="tonal"` or `variant="outlined"`                  |
+| Link's `underline="hover"`, `"none"`                 | As before                              | The default underline; `tone="inherit"` for a quieter link |
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

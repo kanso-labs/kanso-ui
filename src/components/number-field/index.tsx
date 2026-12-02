@@ -106,10 +106,10 @@ const STEPPER_REACH = `calc((${typography.bodyLargeLineHeight} - ${sizing.contro
 // rather than taken from the spacing scale, so a theme that resizes either
 // keeps the two apart.
 const TARGET_SIZE = '48px'
-const STEPPER_GAP = `max(0px, calc(${TARGET_SIZE} - ${sizing.controlXs}))`
+const STEPPER_GAP = `max(0px, calc(${TARGET_SIZE} - ${sizing.kansoControlSm}))`
 
 const STACKED_INSET = `calc(32px - ${spacing.lg} + ${spacing.sm})`
-const INLINE_INSET = `calc(2 * ${sizing.controlXs} + ${STEPPER_GAP} + ${spacing.md} - ${spacing.lg} + ${spacing.sm})`
+const INLINE_INSET = `calc(2 * ${sizing.kansoControlSm} + ${STEPPER_GAP} + ${spacing.md} - ${spacing.lg} + ${spacing.sm})`
 
 // Each layout's inset, keyed by the prop. With no steppers there is nothing
 // for the label to stop short of, so the box's own default holds.

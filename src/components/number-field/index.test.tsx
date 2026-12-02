@@ -61,7 +61,7 @@ const longLineSpacing = stylex.createTheme(spacing, { lg: '26px', sm: '10px' })
 // defaults, as kanso-ui-core's Graphite has them: the gap the side-by-side
 // steppers need follows the button, and a gap taken from the scale would put
 // the two targets over each other again.
-const smallControls = stylex.createTheme(sizing, { controlXs: '24px' })
+const smallControls = stylex.createTheme(sizing, { kansoControlSm: '24px' })
 const tightSpacing = stylex.createTheme(spacing, { lg: '12px' })
 
 // A frame narrower than a long label, so it is cut short and where it ends

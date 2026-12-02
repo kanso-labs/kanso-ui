@@ -80,8 +80,8 @@ const styles = stylex.create({
     transform: { ':dir(rtl)': 'scaleX(-1)', default: 'none' },
   },
   // The chevron of a disabled trail, in the colour Link gives a disabled
-  // link: on surface at the disabled content opacity, mixed onto the surface
-  // rather than faded with `opacity`, as the label beside it is. In the
+  // link: Kanso's ink at its disabled content opacity, mixed with
+  // `color-mix` rather than faded with `opacity`, as the label beside it is. In the
   // row's muted role it would stand out between the faded labels, and the
   // trail would read as partly live. React Aria disables the whole trail or
   // none of it — an item takes its disabled state from the list — so the
@@ -94,7 +94,7 @@ const styles = stylex.create({
   // unforced, and the item's own colour is the mode's `CanvasText`.
   chevronDisabled: {
     color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
       [FORCED_COLORS]: 'GrayText',
     },
   },

@@ -12,7 +12,7 @@ const styles = stylex.create({
     alignItems: 'flex-start',
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
   },
   icon: {
     blockSize: '1em',

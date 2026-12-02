@@ -4,6 +4,7 @@ import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Toolbar from '.'
+import { tokensApart } from '../../styles/tokens.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Dialog from '../dialog'
@@ -28,13 +29,18 @@ const probeStyles = stylex.create({
 // colour: the icon at rest, and the hover and pressed layers the page lays in
 // that same colour.
 const vibrantStyles = stylex.create({
+  // IconButton's layers: its icon's own colour as an image over the
+  // container, so on the vibrant bar they follow the icon there.
   hovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimaryContainer} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    color: colors.onPrimaryContainer,
   },
   icon: { color: colors.onPrimaryContainer },
-  muted: { color: colors.onSurfaceVariant },
+  // A standard IconButton's own colour off the vibrant bar, Kanso's ink.
+  muted: { color: colors.ink },
   pressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimaryContainer} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
+    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    color: colors.onPrimaryContainer,
   },
 })
 
@@ -114,7 +120,7 @@ const OVERLAYS = [
 /** What a probe drawn in `style` computes, for one property. */
 function computedOf(
   style: stylex.StyleXStyles,
-  property: 'backgroundColor' | 'color',
+  property: 'backgroundColor' | 'backgroundImage' | 'color',
 ) {
   const view = render(<span {...stylex.props(style)} />)
   const probe = view.container.firstElementChild
@@ -469,6 +475,9 @@ describe('toolbar', () => {
     // otherwise keeps its own on surface variant, which on primary container
     // is a different colour from everything else the bar carries.
     it('draws a vibrant bar’s icon buttons in on primary container', () => {
+      // Under Kanso's base the two roles are one ink, so a scheme sets on
+      // primary container apart for the test to tell which the icons take.
+      tokensApart('--kui-color-on-primary-container', '--kui-color-ink')
       expect(computedOf(vibrantStyles.icon, 'color')).not.toBe(
         computedOf(vibrantStyles.muted, 'color'),
       )
@@ -500,12 +509,12 @@ describe('toolbar', () => {
       button.style.transition = 'none'
 
       fireEvent.pointerOver(button, { pointerType: 'mouse' })
-      expect(getComputedStyle(button).backgroundColor).toBe(
-        computedOf(vibrantStyles.hovered, 'backgroundColor'),
+      expect(getComputedStyle(button).backgroundImage).toBe(
+        computedOf(vibrantStyles.hovered, 'backgroundImage'),
       )
       fireEvent.keyDown(button, { key: ' ' })
-      expect(getComputedStyle(button).backgroundColor).toBe(
-        computedOf(vibrantStyles.pressed, 'backgroundColor'),
+      expect(getComputedStyle(button).backgroundImage).toBe(
+        computedOf(vibrantStyles.pressed, 'backgroundImage'),
       )
       fireEvent.keyUp(button, { key: ' ' })
     })

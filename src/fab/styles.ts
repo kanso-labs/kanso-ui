@@ -21,19 +21,15 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// The medium FAB's container and corner, between the steps of the control
-// and radius scales.
-const MEDIUM_SIZE = '80px'
-const MEDIUM_CORNER = '20px'
-
 const fabStyles = stylex.create({
   base: {
     alignItems: 'center',
-    // The container's rule under forced colours — see the header.
+    // The container's rule under forced colours — see Fab's header.
     borderColor: { default: null, [FORCED_COLORS]: 'ButtonText' },
+    borderRadius: radii.kansoLg,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: 0, [FORCED_COLORS]: '1px' },
-    boxShadow: shadows.elevation3,
+    boxShadow: shadows.kanso2,
     boxSizing: 'border-box',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -44,46 +40,72 @@ const fabStyles = stylex.create({
     // `href` makes a FAB an <a>, and an <a> arrives underlined.
     textDecoration: 'none',
   },
+  // Kanso gives no disabled FAB, since logging is always possible; one
+  // takes the disabled look every Kanso button takes, and drops its shadow.
   disabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
+      [FORCED_COLORS]: 'transparent',
+    },
     backgroundImage: 'none',
     borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
     boxShadow: 'none',
     color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
       [FORCED_COLORS]: 'GrayText',
     },
     cursor: 'not-allowed',
   },
-  // The extended FAB, kept inside the box it is placed in, so a label wider
-  // than that box is cut short rather than pushing the FAB past its edge.
+  // The extended FAB: Kanso's 16px at the start and 20px at the end around
+  // the icon and the label, its label in `t-label-strong` at 16px, and kept
+  // inside the box it is placed in, so a label wider than that box is cut
+  // short rather than pushing the FAB past its edge.
   extended: {
+    fontFamily: typography.tLabelStrongFont,
+    fontSize: '16px',
+    fontWeight: typography.tLabelStrongWeight,
+    gap: spacing.kansoSm,
+    letterSpacing: typography.tLabelStrongTracking,
+    lineHeight: typography.tLabelStrongLineHeight,
     maxInlineSize: '100%',
+    paddingInlineEnd: spacing.kansoXl,
+    paddingInlineStart: spacing.kansoLg,
   },
   // The layers, in the label's own colour over whatever the container is.
   // A gradient from one colour to itself is how a flat colour is laid over
   // a background colour rather than replacing it.
   focused: {
-    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * 100%), transparent))`,
+    backgroundImage: {
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
+      [FORCED_COLORS]: 'none',
+    },
   },
   hovered: {
-    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent))`,
-    boxShadow: shadows.elevation4,
+    backgroundImage: {
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+      [FORCED_COLORS]: 'none',
+    },
   },
-  // The slot the icon is drawn in. Its size is the font size `iconSizes`
-  // sets, which an icon drawn in `em` follows.
+  // The slot the icon is drawn in, at Kanso's 24px, which an icon drawn in
+  // `em` follows.
   icon: {
     alignItems: 'center',
     display: 'inline-flex',
     flexShrink: 0,
+    fontSize: sizing.kansoIconLg,
     justifyContent: 'center',
   },
-  // The extended FAB's label, on one line as the pages draw it: allowed to
-  // wrap, a long one broke onto lines the size's fixed height had no room
-  // for. Cut short across with an ellipsis instead, and never down, so a
-  // reader's wider text spacing keeps the bottom of the line, as
-  // src/navigation's labels are. `minInlineSize` lets it shrink below its
-  // text, which a flex item clipped by `clip` otherwise will not.
+  // The FAB with no label: Kanso's 56px rounded square.
+  iconOnly: {
+    blockSize: sizing.kansoControlXl,
+    inlineSize: sizing.kansoControlXl,
+  },
+  // The extended FAB's label, on one line: allowed to wrap, a long one broke
+  // onto lines the fixed height had no room for. Cut short across with an
+  // ellipsis instead, and never down, so a reader's wider text spacing keeps
+  // the bottom of the line, as src/navigation's labels are. `minInlineSize`
+  // lets it shrink below its text, which a flex item clipped by `clip`
+  // otherwise will not.
   label: {
     minInlineSize: 0,
     overflowX: 'clip',
@@ -91,98 +113,52 @@ const fabStyles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
+  // The extended FAB is as tall as the icon-only one, and as wide as what
+  // it holds.
+  labelled: {
+    blockSize: sizing.kansoControlXl,
+  },
   pressed: {
-    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.pressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.pressed} * 100%), transparent))`,
-    boxShadow: shadows.elevation3,
+    backgroundImage: {
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+      [FORCED_COLORS]: 'none',
+    },
   },
 })
 
-// The FAB on its own: a square of the size's edge, at its corner.
-const fabSizes = stylex.create({
-  lg: {
-    blockSize: MEDIUM_SIZE,
-    borderRadius: MEDIUM_CORNER,
-    inlineSize: MEDIUM_SIZE,
-  },
-  md: {
-    blockSize: sizing.controlLg,
-    borderRadius: radii.lg,
-    inlineSize: sizing.controlLg,
-  },
-  xl: {
-    blockSize: sizing.controlXl,
-    borderRadius: radii.xl,
-    inlineSize: sizing.controlXl,
-  },
-})
-
-// The extended form: the size's height and corner, with its padding, the gap
-// before the label and the label's type role.
-const extendedFabSizes = stylex.create({
-  lg: {
-    blockSize: MEDIUM_SIZE,
-    borderRadius: MEDIUM_CORNER,
-    fontFamily: typography.titleLargeFont,
-    fontSize: typography.titleLargeSize,
-    fontWeight: typography.titleLargeWeight,
-    gap: spacing.md,
-    letterSpacing: typography.titleLargeTracking,
-    lineHeight: typography.titleLargeLineHeight,
-    paddingInline: '26px',
-  },
-  md: {
-    blockSize: sizing.controlLg,
-    borderRadius: radii.lg,
-    fontFamily: typography.titleMediumFont,
-    fontSize: typography.titleMediumSize,
-    fontWeight: typography.titleMediumWeight,
-    gap: spacing.sm,
-    letterSpacing: typography.titleMediumTracking,
-    lineHeight: typography.titleMediumLineHeight,
-    paddingInline: spacing.lg,
-  },
-  xl: {
-    blockSize: sizing.controlXl,
-    borderRadius: radii.xl,
-    fontFamily: typography.headlineSmallFont,
-    fontSize: typography.headlineSmallSize,
-    fontWeight: typography.headlineSmallWeight,
-    gap: spacing.lg,
-    letterSpacing: typography.headlineSmallTracking,
-    lineHeight: typography.headlineSmallLineHeight,
-    paddingInline: '28px',
-  },
-})
-
-// The icon each size draws.
-const fabIconSizes = stylex.create({
-  lg: { fontSize: '28px' },
-  md: { fontSize: '24px' },
-  xl: { fontSize: '36px' },
-})
-
-// The six colour pairs: each tone's container pair, and the tone itself.
-const tonal = stylex.create({
-  primary: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
-  },
-  secondary: {
-    backgroundColor: colors.secondaryContainer,
-    color: colors.onSecondaryContainer,
-  },
-  tertiary: {
-    backgroundColor: colors.tertiaryContainer,
-    color: colors.onTertiaryContainer,
-  },
-})
-
+// The colour pairs, by variant and tone. Kanso's FAB is `ink`, or `accent`
+// where it is the screen's one highlighted action; `tonal` draws the tone's
+// quieter pair, `container` for ink and `accent-soft` for accent. The three
+// deprecated tones draw the Kanso tone nearest to what they meant: `primary`
+// the product's colour, `secondary` and `tertiary` ink.
 const filled = stylex.create({
-  primary: { backgroundColor: colors.primary, color: colors.onPrimary },
-  secondary: { backgroundColor: colors.secondary, color: colors.onSecondary },
-  tertiary: { backgroundColor: colors.tertiary, color: colors.onTertiary },
+  accent: { backgroundColor: colors.accent, color: colors.onAccent },
+  ink: { backgroundColor: colors.ink, color: colors.onInk },
 })
 
-const fabTones = { filled, tonal }
+const tonal = stylex.create({
+  accent: {
+    backgroundColor: colors.accentSoft,
+    color: colors.onAccentSoft,
+  },
+  ink: { backgroundColor: colors.container, color: colors.ink },
+})
 
-export { extendedFabSizes, fabIconSizes, fabSizes, fabStyles, fabTones }
+const fabTones = {
+  filled: {
+    accent: filled.accent,
+    ink: filled.ink,
+    primary: filled.accent,
+    secondary: filled.ink,
+    tertiary: filled.ink,
+  },
+  tonal: {
+    accent: tonal.accent,
+    ink: tonal.ink,
+    primary: tonal.accent,
+    secondary: tonal.ink,
+    tertiary: tonal.ink,
+  },
+}
+
+export { fabStyles, fabTones }

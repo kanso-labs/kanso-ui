@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Fab from '.'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import { tokensApart } from '../../styles/tokens.testing'
 import {
   colors,
   radii,
@@ -17,32 +16,18 @@ const FORCED_COLORS = 'forced-colors: active'
 // Each pair compared by what it resolves to, so a test pins the role rather
 // than the colour it happens to be today.
 const probeStyles = stylex.create({
-  extraLarge: { borderRadius: radii.xl },
-  filledPrimary: { backgroundColor: colors.primary, color: colors.onPrimary },
-  filledTertiary: {
-    backgroundColor: colors.tertiary,
-    color: colors.onTertiary,
+  accentFilled: { backgroundColor: colors.accent, color: colors.onAccent },
+  accentTonal: {
+    backgroundColor: colors.accentSoft,
+    color: colors.onAccentSoft,
   },
-  headlineSmall: { fontSize: typography.headlineSmallSize },
-  large: { borderRadius: radii.lg },
-  liftFour: { boxShadow: shadows.elevation4 },
-  liftThree: { boxShadow: shadows.elevation3 },
+  corner: { borderRadius: radii.kansoLg },
+  inkFilled: { backgroundColor: colors.ink, color: colors.onInk },
+  inkTonal: { backgroundColor: colors.container, color: colors.ink },
+  label: { fontSize: typography.tBodyStrongSize },
+  liftTwo: { boxShadow: shadows.kanso2 },
   // A container narrower than the long label below, as a phone's column is.
   narrow: { inlineSize: '200px' },
-  primaryContainer: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
-  },
-  secondaryContainer: {
-    backgroundColor: colors.secondaryContainer,
-    color: colors.onSecondaryContainer,
-  },
-  tertiaryContainer: {
-    backgroundColor: colors.tertiaryContainer,
-    color: colors.onTertiaryContainer,
-  },
-  titleLarge: { fontSize: typography.titleLargeSize },
-  titleMedium: { fontSize: typography.titleMediumSize },
 })
 
 // An icon as the README asks for one: `1em` square in `currentColor`, hidden
@@ -144,15 +129,25 @@ describe('FAB', () => {
     })
   })
 
-  // The pages' FAB, medium FAB and large FAB.
+  // Kanso's one FAB, 56px, which the deprecated sizes draw too.
   describe('sizes', () => {
-    it.each([
-      ['md', 56, 24, probeStyles.large],
-      ['lg', 80, 28, undefined],
-      ['xl', 96, 36, probeStyles.extraLarge],
-    ] as const)(
-      'draws the %s FAB %ipx square with a %ipx icon',
-      (size, edge, icon, corner) => {
+    // First, since the warning is given once per size for the page's life
+    // and the table below draws both deprecated sizes.
+    it('warns that a size other than md is deprecated', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(
+        <Fab aria-label="Label" size="xl">
+          {ICON}
+        </Fab>,
+      )
+      expect(warn.mock.calls.flat().join(' ')).toContain('deprecated')
+      warn.mockRestore()
+    })
+
+    it.each(['md', 'lg', 'xl'] as const)(
+      'draws a %s FAB 56px square with a 24px icon',
+      (size) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const view = render(
           <Fab aria-label="Label" size={size}>
             {ICON}
@@ -162,37 +157,29 @@ describe('FAB', () => {
         const box = button.getBoundingClientRect()
         const glyph = view.getByTestId('icon').getBoundingClientRect()
 
-        expect([box.width, box.height]).toEqual([edge, edge])
-        expect([glyph.width, glyph.height]).toEqual([icon, icon])
+        expect([box.width, box.height]).toEqual([56, 56])
+        expect([glyph.width, glyph.height]).toEqual([24, 24])
         expect(getComputedStyle(button).borderTopLeftRadius).toBe(
-          corner === undefined ? '20px' : resolved(corner).radius,
+          resolved(probeStyles.corner).radius,
         )
+        warn.mockRestore()
       },
     )
 
-    it.each([
-      ['md', 56, 16, 8, probeStyles.titleMedium],
-      ['lg', 80, 26, 12, probeStyles.titleLarge],
-      ['xl', 96, 28, 16, probeStyles.headlineSmall],
-    ] as const)(
-      'draws the %s extended FAB %ipx tall, %ipx in, %ipx before its label',
-      (size, height, padding, gap, type) => {
-        const view = render(
-          <Fab label="Label" size={size}>
-            {ICON}
-          </Fab>,
-        )
-        const button = view.getByRole('button')
-        const computed = getComputedStyle(button)
-        const icon = view.getByTestId('icon').getBoundingClientRect()
-        const label = textBox(view.getByText('Label'))
+    it('draws the extended FAB 56px tall, 16px in, 8px before its label', () => {
+      const view = render(<Fab label="Label">{ICON}</Fab>)
+      const button = view.getByRole('button')
+      const computed = getComputedStyle(button)
+      const icon = view.getByTestId('icon').getBoundingClientRect()
+      const label = textBox(view.getByText('Label'))
 
-        expect(button.getBoundingClientRect().height).toBe(height)
-        expect(computed.paddingLeft).toBe(`${padding}px`)
-        expect(label.left - icon.right).toBeCloseTo(gap, 0)
-        expect(computed.fontSize).toBe(resolved(type).fontSize)
-      },
-    )
+      expect(button.getBoundingClientRect().height).toBe(56)
+      expect(computed.paddingLeft).toBe('16px')
+      expect(computed.paddingRight).toBe('20px')
+      expect(label.left - icon.right).toBeCloseTo(8, 0)
+      expect(computed.fontSize).toBe(resolved(probeStyles.label).fontSize)
+      expect(computed.fontWeight).toBe('600')
+    })
 
     it('leads the label from the other side under right-to-left', () => {
       const view = render(
@@ -277,11 +264,14 @@ describe('FAB', () => {
 
   describe('colour', () => {
     it.each([
-      ['primary', 'tonal', probeStyles.primaryContainer],
-      ['secondary', 'tonal', probeStyles.secondaryContainer],
-      ['tertiary', 'tonal', probeStyles.tertiaryContainer],
-      ['primary', 'filled', probeStyles.filledPrimary],
-      ['tertiary', 'filled', probeStyles.filledTertiary],
+      ['ink', 'filled', probeStyles.inkFilled],
+      ['ink', 'tonal', probeStyles.inkTonal],
+      ['accent', 'filled', probeStyles.accentFilled],
+      ['accent', 'tonal', probeStyles.accentTonal],
+      // Deprecated: primary draws the accent, secondary and tertiary ink.
+      ['primary', 'filled', probeStyles.accentFilled],
+      ['secondary', 'filled', probeStyles.inkFilled],
+      ['tertiary', 'tonal', probeStyles.inkTonal],
     ] as const)('draws the %s tone %s', (tone, variant, pair) => {
       const expected = resolved(pair)
       const view = render(
@@ -295,23 +285,21 @@ describe('FAB', () => {
       expect(computed.color).toBe(expected.color)
     })
 
-    it('rests on primary container by default', () => {
-      const expected = resolved(probeStyles.primaryContainer)
+    it("is Kanso's ink FAB by default", () => {
+      const expected = resolved(probeStyles.inkFilled)
       const view = render(<Fab aria-label="Label">{ICON}</Fab>)
-      expect(getComputedStyle(view.getByRole('button')).backgroundColor).toBe(
-        expected.background,
-      )
+      const computed = getComputedStyle(view.getByRole('button'))
+      expect(computed.backgroundColor).toBe(expected.background)
+      expect(computed.color).toBe(expected.color)
     })
   })
 
   describe('elevation and layers', () => {
-    it('rests on the level 3 shadow and lifts to level 4 under a pointer', () => {
-      // Kanso's base draws levels 3 to 5 as one shadow, so the two are set
-      // apart for the test to tell which level the FAB reaches for.
-      tokensApart('--kui-shadow-elevation3', '--kui-shadow-elevation4')
-      const rest = resolved(probeStyles.liftThree).shadow
-      const lifted = resolved(probeStyles.liftFour).shadow
-      expect(rest).not.toBe(lifted)
+    // Kanso's FAB rests at its second shadow, and a pointer changes the
+    // layer alone, not the lift.
+    it('rests on shadow-kanso-2 and keeps it under a pointer', () => {
+      const rest = resolved(probeStyles.liftTwo).shadow
+      expect(rest).not.toBe('none')
 
       const view = render(<Fab aria-label="Label">{ICON}</Fab>)
       const button = view.getByRole('button')
@@ -319,7 +307,7 @@ describe('FAB', () => {
 
       fireEvent.pointerOver(button, { pointerType: 'mouse' })
 
-      expect(getComputedStyle(button).boxShadow).toBe(lifted)
+      expect(getComputedStyle(button).boxShadow).toBe(rest)
       expect(getComputedStyle(button).backgroundImage).not.toBe('none')
     })
 

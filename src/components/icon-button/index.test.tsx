@@ -25,55 +25,79 @@ const probeStyles = stylex.create({
   // A disabled container, opaque over the surface as filled and tonal draw
   // theirs, and the same faint layer over nothing.
   disabledContainer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
   disabledTint: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
-  // The hover and pressed tints, each the variant's icon colour over its
-  // container, written as the component writes them so they hash to the same
-  // atomic classes. Outlined and standard both draw the muted icon over
-  // nothing, and standard's reads it through the property a surface sets to
-  // give its icon buttons another role — see the component.
+  // The hover and pressed layers, Kanso's one gradient of the icon's own
+  // colour over whatever container the variant draws, written as the
+  // component writes them so they hash to the same atomic classes. Every
+  // variant names its own pair, though they are one style, so a variant that
+  // drifted to a layer of its own fails by name.
   hoverFilled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.hover} * 100%), ${colors.primary})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    },
   },
   hoverMuted: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    },
   },
   hoverStandard: {
-    backgroundColor: `color-mix(in srgb, var(--icon-button-standard-color, ${colors.onSurfaceVariant}) calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    },
   },
   hoverTonal: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.hover} * 100%), ${colors.secondaryContainer})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    },
   },
   inversePair: {
-    backgroundColor: colors.inverseSurface,
-    color: colors.inverseOnSurface,
+    backgroundColor: colors.ink,
+    color: colors.onInk,
   },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
-  outlineVariant: { borderColor: colors.outlineVariant },
-  pressedLarge: { borderRadius: radii.lg },
-  pressedMedium: { borderRadius: radii.md },
-  pressedSmall: { borderRadius: radii.sm },
+  onSurfaceVariant: { color: colors.ink },
+  outlineVariant: { borderColor: colors.outline },
+  pressedLarge: { borderRadius: radii.kansoMd },
+  pressedMedium: { borderRadius: radii.kansoMd },
+  pressedSmall: { borderRadius: radii.kansoSm },
   pressFilled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.pressed} * 100%), ${colors.primary})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    },
   },
   pressMuted: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    },
   },
   pressStandard: {
-    backgroundColor: `color-mix(in srgb, var(--icon-button-standard-color, ${colors.onSurfaceVariant}) calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    },
   },
   pressTonal: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), ${colors.secondaryContainer})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    },
   },
-  primary: { backgroundColor: colors.primary },
-  primaryText: { color: colors.primary },
-  radiusSmall: { borderRadius: radii.sm },
-  secondary: { backgroundColor: colors.secondary },
-  secondaryContainer: { backgroundColor: colors.secondaryContainer },
-  surfaceContainer: { backgroundColor: colors.surfaceContainer },
+  primary: { backgroundColor: colors.ink },
+  primaryText: { color: colors.onInk },
+  radiusSmall: { borderRadius: radii.kansoSm },
+  secondary: { backgroundColor: colors.kansoSurface },
+  secondaryContainer: { backgroundColor: colors.container },
+  surfaceContainer: { backgroundColor: colors.container },
 })
 
 // An empty list would make the `every` below vacuously true, so it is a
@@ -362,8 +386,9 @@ describe('icon button', () => {
         ['xs', '32px', '20px', probeStyles.pressedSmall],
         ['md', '40px', '24px', probeStyles.pressedSmall],
         ['lg', '56px', '24px', probeStyles.pressedMedium],
-        ['xl', '96px', '32px', probeStyles.pressedLarge],
-        ['xxl', '136px', '40px', probeStyles.pressedLarge],
+        // Deprecated, and drawn at `lg`, Kanso's largest.
+        ['xl', '56px', '24px', probeStyles.pressedMedium],
+        ['xxl', '56px', '24px', probeStyles.pressedMedium],
       ] as const
 
       for (const [size, edge, icon, pressed] of sizes) {
@@ -475,11 +500,14 @@ describe('icon button', () => {
       fireEvent.pointerDown(button, { pointerType: 'touch' })
       fireEvent.pointerUp(button, { pointerType: 'touch' })
 
-      expect(
-        classesOf(probeStyles.hoverFilled).some((name) =>
-          button.classList.contains(name),
-        ),
-      ).toBe(false)
+      // The hover layer's own class, without the forced-colours one every
+      // layer shares.
+      const pressClasses = new Set(classesOf(probeStyles.pressFilled))
+      const hoverOnly = classesOf(probeStyles.hoverFilled).filter(
+        (name) => !pressClasses.has(name),
+      )
+      expect(hoverOnly).toHaveLength(1)
+      expect(button.classList.contains(hoverOnly[0])).toBe(false)
     })
 
     // The page's outlined icon button: transparent with a rule around it and
@@ -514,8 +542,9 @@ describe('icon button', () => {
         ['xs', '1px'],
         ['md', '1px'],
         ['lg', '1px'],
-        ['xl', '2px'],
-        ['xxl', '3px'],
+        // Deprecated, and drawn at `lg`.
+        ['xl', '1px'],
+        ['xxl', '1px'],
       ] as const
 
       for (const [size, width] of widths) {
@@ -536,6 +565,7 @@ describe('icon button', () => {
         'background-color',
         'border-color',
         'border-radius',
+        'box-shadow',
         'color',
         'inline-size',
       ])
@@ -597,12 +627,12 @@ describe('icon button', () => {
     // it did while the button rested at the pill itself.
     it('takes a pill token set below half its edge', () => {
       const root = document.documentElement.style
-      root.setProperty('--kui-radius-pill', '2px')
+      root.setProperty('--kui-radius-kanso-pill', '2px')
       try {
         const { button } = setup()
         expect(getComputedStyle(button).borderTopLeftRadius).toBe('2px')
       } finally {
-        root.removeProperty('--kui-radius-pill')
+        root.removeProperty('--kui-radius-kanso-pill')
       }
     })
   })
@@ -774,7 +804,7 @@ describe('icon button', () => {
 
       // The one place a toggle here inverts rather than tints: the page
       // swaps the outlined rule for the inverse surface pair.
-      it('swaps a chosen outlined toggle for the inverse surface pair', () => {
+      it('fills a chosen outlined toggle with the ink pair, inside an edge of the same width', () => {
         const reference = render(
           <div
             data-testid="probe"
@@ -792,8 +822,10 @@ describe('icon button', () => {
         const style = getComputedStyle(selected.button)
         expect(style.backgroundColor).toBe(background)
         expect(style.color).toBe(color)
-        // The rule goes when the container arrives, or the two compete.
-        expect(style.borderTopWidth).toBe('0px')
+        // The edge stays, drawn in the fill's own ink, so selecting the
+        // toggle moves nothing beside it.
+        expect(style.borderTopWidth).toBe('1px')
+        expect(style.borderTopColor).toBe(background)
         expect(background).not.toBe('rgba(0, 0, 0, 0)')
         selected.unmount()
 
@@ -803,7 +835,9 @@ describe('icon button', () => {
         expect(unchosen.borderTopWidth).toBe('1px')
       })
 
-      it('moves a chosen standard toggle icon to primary, keeping no container', () => {
+      // Kanso marks a chosen standard toggle by more than its icon: it fills
+      // with the ink pair, as filled and outlined do.
+      it('fills a chosen standard toggle with the ink pair', () => {
         const expected = probe(
           <div
             data-testid="probe"
@@ -818,11 +852,12 @@ describe('icon button', () => {
         ).color
         expect(expected).not.toBe(muted)
 
+        const fill = probe(
+          <div data-testid="probe" {...stylex.props(probeStyles.primary)} />,
+        ).background
         const selected = setup({ isSelected: true })
         expect(getComputedStyle(selected.button).color).toBe(expected)
-        expect(getComputedStyle(selected.button).backgroundColor).toBe(
-          'rgba(0, 0, 0, 0)',
-        )
+        expect(getComputedStyle(selected.button).backgroundColor).toBe(fill)
         selected.unmount()
 
         const { button } = setup({ isSelected: false })
@@ -850,8 +885,10 @@ describe('icon button', () => {
         })
         const chosen = getComputedStyle(selected.button)
         expect(chosen.backgroundColor).toBe(expected)
-        // The rule stays traded for the container, as it is when enabled.
-        expect(chosen.borderTopWidth).toBe('0px')
+        // The edge keeps its width, drawn clear, so the corner and the
+        // container are what tell the two apart.
+        expect(chosen.borderTopWidth).toBe('1px')
+        expect(chosen.borderTopColor).toBe('rgba(0, 0, 0, 0)')
         selected.unmount()
 
         const { button } = setup({
@@ -1105,10 +1142,16 @@ describe('icon button', () => {
 // Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.focus} * 100%), ${colors.primary})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
+    },
   },
   filledToggle: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.focus} * 100%), ${colors.surfaceContainer})`,
+    backgroundImage: {
+      '@media (forced-colors: active)': 'none',
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
+    },
   },
 })
 

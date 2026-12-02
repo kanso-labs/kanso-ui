@@ -14,10 +14,12 @@ import {
 import { Group as RACGroup } from 'react-aria-components'
 
 import type { ButtonState } from '../../button'
-import type { ButtonGroupItem, GroupSize } from '../../button/context'
+import type { ButtonGroupItem } from '../../button/context'
+import type { DrawnSize } from '../../button/size'
 import type { ButtonProps, ButtonSize } from '../button'
 
 import { ButtonGroupItemContext } from '../../button/context'
+import { drawnSize } from '../../button/size'
 import { ChevronDownGlyph } from '../../glyphs'
 import { mergeStyles } from '../../styles/merge'
 import {
@@ -29,24 +31,25 @@ import {
 import Button from '../button'
 import Menu from '../menu'
 
-// The split button page's split button: an action and the menu of
+// Material Design's expressive split button in Kanso's colours and type: an
+// action and the menu of
 // alternatives beside it, drawn as two Buttons 2dp apart — the page calls it
 // a special connected button group. The outer ends keep the button's round,
-// and the two edges that meet take the inner corner the size gives them,
-// 4dp up to the page's M, 8dp at L and 12dp at XL, opening out to 8dp, 12dp
-// and 20dp while either half is hovered, focused or pressed. The values are
-// the page's size token sets, read from Material Design's own split button
-// tokens; the 20dp corner, and the paddings that are not steps of the
-// spacing scale, are written out.
+// and the two edges that meet take Kanso's `radius-kanso-xs`, 4px, opening
+// out to 8px at `xs` and 12px above while either half is hovered, focused or
+// pressed. Kanso has no split button of its own, so the shapes follow
+// Material Design's split button tokens, and the colours, type, focus ring
+// and edges are Kanso's Button's. The paddings that are not steps of the
+// spacing scale are written out.
 //
 // **The leading half is a Button**, with an icon, a label or both, and the
 // page's own padding either side of what it holds — 12dp and 10dp at XS, for
 // instance, where a lone Button takes 16dp on both.
 //
 // **The trailing half is the menu's trigger**: a Button holding the down
-// chevron at the size's icon size, 22dp up to 50dp, with the menu below its
-// end edge. The chevron sits a pixel or more toward the start while the menu
-// is closed — the page's optical centring, 1dp to 6dp by size — and centres
+// chevron at the size's icon size, 22px, and 26px at `lg`, with the menu
+// below its end edge. The chevron sits a pixel or two toward the start while
+// the menu is closed — the page's optical centring — and centres
 // once it opens, when the inner corners round off entirely.
 //
 // **The trailing half is selected while its menu is open**, as the page
@@ -105,20 +108,22 @@ const corners = stylex.create({
 
 // The leading half's padding either side of what it holds.
 const leading = stylex.create({
-  lg: { paddingInlineEnd: spacing.xl, paddingInlineStart: spacing.xl },
-  md: { paddingInlineEnd: spacing.md, paddingInlineStart: spacing.lg },
-  xl: { paddingInlineEnd: '48px', paddingInlineStart: '48px' },
-  xs: { paddingInlineEnd: '10px', paddingInlineStart: spacing.md },
-  xxl: { paddingInlineEnd: '64px', paddingInlineStart: '64px' },
+  lg: {
+    paddingInlineEnd: spacing.kanso2xl,
+    paddingInlineStart: spacing.kanso2xl,
+  },
+  md: {
+    paddingInlineEnd: spacing.kansoMd,
+    paddingInlineStart: spacing.kansoLg,
+  },
+  xs: { paddingInlineEnd: '10px', paddingInlineStart: spacing.kansoMd },
 })
 
 // The trailing half's chevron, at the size's icon size.
 const chevron = stylex.create({
   lg: { fontSize: '26px' },
   md: { fontSize: '22px' },
-  xl: { fontSize: '38px' },
   xs: { fontSize: '22px' },
-  xxl: { fontSize: '50px' },
 })
 
 // The trailing half's padding: centred once the menu is open, and moved
@@ -132,17 +137,15 @@ const trailing = stylex.create({
 
 // The trailing half's padding either side of the chevron, and how far the
 // chevron sits toward the start while the menu is closed.
-const TRAILING_PADDING = { lg: 15, md: 13, xl: 29, xs: 13, xxl: 43 }
-const CLOSED_OFFSET = { lg: 2, md: 1, xl: 3, xs: 1, xxl: 6 }
+const TRAILING_PADDING = { lg: 15, md: 13, xs: 13 }
+const CLOSED_OFFSET = { lg: 2, md: 1, xs: 1 }
 
 // The corner where the halves meet, at rest and while a half is hovered,
 // focused or pressed.
 const INNER = {
-  lg: radii.xs,
-  md: radii.xs,
-  xl: radii.sm,
-  xs: radii.xs,
-  xxl: radii.md,
+  lg: radii.kansoXs,
+  md: radii.kansoXs,
+  xs: radii.kansoXs,
 }
 
 // The round end at each size: half the button's height. Not the pill's
@@ -152,19 +155,15 @@ const INNER = {
 // written. A label that wraps makes a button taller than this, and its ends
 // a little less than round.
 const ROUND = {
-  lg: `calc(${sizing.controlLg} / 2)`,
-  md: `calc(${sizing.controlSm} / 2)`,
-  xl: `calc(${sizing.controlXl} / 2)`,
-  xs: `calc(${sizing.controlXs} / 2)`,
-  xxl: `calc(${sizing.controlXxl} / 2)`,
+  lg: `calc(${sizing.kansoControlXl} / 2)`,
+  md: `calc(${sizing.kansoControlMd} / 2)`,
+  xs: `calc(${sizing.kansoControlSm} / 2)`,
 }
 
 const INNER_ACTIVE = {
-  lg: radii.md,
-  md: radii.md,
-  xl: '20px',
-  xs: radii.sm,
-  xxl: '20px',
+  lg: radii.kansoMd,
+  md: radii.kansoMd,
+  xs: radii.kansoSm,
 }
 
 // Omitted form by form: ButtonProps is a union of the plain, link and toggle
@@ -212,7 +211,8 @@ type SplitButtonProps = RefAttributes<HTMLDivElement> & {
   /** The class for the group around the two halves. */
   className?: string
   /**
-   * The size both halves take, as Button's: `xs` to `xxl`.
+   * The size both halves take, as Button's: `xs`, `md` or `lg`. `xl` and
+   * `xxl` are deprecated and render at `lg`.
    * @default 'md'
    */
   size?: ButtonSize
@@ -229,7 +229,7 @@ type SplitButtonVariant = 'elevated' | 'filled' | 'outlined' | 'tonal'
 
 // What the root hands its two halves.
 const SplitButtonContext = createContext<{
-  size: GroupSize
+  size: DrawnSize
   variant: SplitButtonVariant
 }>({ size: 'md', variant: 'filled' })
 
@@ -241,7 +241,7 @@ function isActive(state: ButtonState) {
 
 // The leading half's part: its padding, its round start and the inner
 // corner at its end.
-function leadingItem(size: GroupSize): ButtonGroupItem {
+function leadingItem(size: DrawnSize): ButtonGroupItem {
   return {
     shift: 0,
     size,
@@ -279,7 +279,8 @@ function SplitButton({
   style,
   variant = 'filled',
 }: SplitButtonProps) {
-  const context = useMemo(() => ({ size, variant }), [size, variant])
+  const drawn = drawnSize(size, 'SplitButton')
+  const context = useMemo(() => ({ size: drawn, variant }), [drawn, variant])
 
   return (
     <SplitButtonContext value={context}>
@@ -358,7 +359,7 @@ function SplitButtonMenu({
 // The trailing half's part: its chevron and padding, the inner corner at its
 // start, and its round end — and while the menu is open, the chevron centred
 // and the inner corner rounded off.
-function trailingItem(size: GroupSize, isOpen: boolean): ButtonGroupItem {
+function trailingItem(size: DrawnSize, isOpen: boolean): ButtonGroupItem {
   const padding = TRAILING_PADDING[size]
   const offset = isOpen ? 0 : CLOSED_OFFSET[size]
 

@@ -43,76 +43,65 @@ const layoutProbeStyles = stylex.create({
 })
 
 const typeProbeStyles = stylex.create({
-  headlineLarge: {
-    fontFamily: typography.headlineLargeFont,
-    fontSize: typography.headlineLargeSize,
-    fontWeight: typography.headlineLargeWeight,
-  },
-  headlineSmall: {
-    fontFamily: typography.headlineSmallFont,
-    fontSize: typography.headlineSmallSize,
-    fontWeight: typography.headlineSmallWeight,
-  },
   labelLarge: {
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
+    fontFamily: typography.tLabelStrongFont,
+    fontSize: typography.tLabelStrongSize,
+    fontWeight: typography.tLabelStrongWeight,
   },
   titleMedium: {
-    fontFamily: typography.titleMediumFont,
-    fontSize: typography.titleMediumSize,
-    fontWeight: typography.titleMediumWeight,
+    fontFamily: typography.tBodyStrongFont,
+    fontSize: typography.tBodyStrongSize,
+    fontWeight: typography.tBodyStrongWeight,
   },
 })
 
 const tokenProbeStyles = stylex.create({
   elevatedPair: {
-    backgroundColor: colors.surfaceContainerLow,
-    color: colors.primary,
+    backgroundColor: colors.kansoSurface,
+    color: colors.ink,
   },
-  liftOne: { boxShadow: shadows.elevation1 },
+  liftOne: { boxShadow: shadows.kanso1 },
   outlinedPair: {
-    borderColor: colors.outlineVariant,
-    color: colors.onSurfaceVariant,
+    borderColor: colors.outline,
+    color: colors.ink,
   },
   tonalPair: {
-    backgroundColor: colors.secondaryContainer,
-    color: colors.onSecondaryContainer,
+    backgroundColor: colors.container,
+    color: colors.ink,
   },
 })
 
 // The pairs a toggle moves between, which are not the plain button's.
 const toggleProbeStyles = stylex.create({
-  inversePair: {
-    backgroundColor: colors.inverseSurface,
-    color: colors.inverseOnSurface,
-  },
-  primaryPair: { backgroundColor: colors.primary, color: colors.onPrimary },
+  inversePair: { backgroundColor: colors.ink, color: colors.onInk },
+  primaryPair: { backgroundColor: colors.ink, color: colors.onInk },
   secondaryPair: {
-    backgroundColor: colors.secondary,
-    color: colors.onSecondary,
+    backgroundColor: colors.kansoSurface,
+    color: colors.ink,
   },
   surfaceContainerPair: {
-    backgroundColor: colors.surfaceContainer,
-    color: colors.onSurfaceVariant,
+    backgroundColor: colors.container,
+    color: colors.ink,
   },
 })
 
-// A press at the pressed opacity: the ripple's, and the background a filled
-// button draws in its place with the ripple off, on primary over primary.
+// A press at the pressed opacity: the ripple's, and the layer a filled
+// button lays over its ink in its place with the ripple off, its label's
+// colour at Kanso's pressed opacity.
 const pressProbeStyles = stylex.create({
   filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onPrimary} calc(${stateLayerOpacity.pressed} * 100%), ${colors.primary})`,
+    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    color: colors.onInk,
   },
   ripple: { opacity: stateLayerOpacity.pressed },
 })
 
 // The corners the page's size token sets name, by the shape scale's steps.
 const shapeProbeStyles = stylex.create({
-  extraLarge: { borderRadius: radii.xl },
-  large: { borderRadius: radii.lg },
-  medium: { borderRadius: radii.md },
-  small: { borderRadius: radii.sm },
+  extraLarge: { borderRadius: radii.kansoLg },
+  large: { borderRadius: radii.kansoLg },
+  medium: { borderRadius: radii.kansoMd },
+  small: { borderRadius: radii.kansoSm },
 })
 
 // Named here for the waits below to read as intent, but derived from the same
@@ -252,6 +241,7 @@ function resolved(style: stylex.StyleXStyles) {
   const values = {
     background: computed.backgroundColor,
     color: computed.color,
+    image: computed.backgroundImage,
     radius: computed.borderTopLeftRadius,
   }
   view.unmount()
@@ -274,8 +264,11 @@ function settled(element: Element) {
     animation.finish()
   }
   const computed = getComputedStyle(element)
+  // Kanso's state layer is a gradient over the container, so what a state
+  // changes is the colour and the image together.
   return {
-    background: computed.backgroundColor,
+    background: `${computed.backgroundColor} ${computed.backgroundImage}`,
+    image: computed.backgroundImage,
     opacity: computed.opacity,
     shadow: computed.boxShadow,
   }
@@ -359,8 +352,9 @@ describe('appearance', () => {
       ['xs', '32px', '12px', '1px'],
       ['md', '40px', '16px', '1px'],
       ['lg', '56px', '24px', '1px'],
-      ['xl', '96px', '48px', '2px'],
-      ['xxl', '136px', '64px', '3px'],
+      // Deprecated, and drawn at `lg`, Kanso's largest.
+      ['xl', '56px', '24px', '1px'],
+      ['xxl', '56px', '24px', '1px'],
     ] as const
 
     for (const [size, height, padding, outline] of sizes) {
@@ -391,6 +385,8 @@ describe('appearance', () => {
       expect(filled).not.toBe(0)
 
       for (const variant of [
+        'accent',
+        'critical',
         'elevated',
         'outlined',
         'text',
@@ -408,8 +404,8 @@ describe('appearance', () => {
       ['xs', typeProbeStyles.labelLarge],
       ['md', typeProbeStyles.labelLarge],
       ['lg', typeProbeStyles.titleMedium],
-      ['xl', typeProbeStyles.headlineSmall],
-      ['xxl', typeProbeStyles.headlineLarge],
+      ['xl', typeProbeStyles.titleMedium],
+      ['xxl', typeProbeStyles.titleMedium],
     ] as const
 
     for (const [size, role] of roles) {
@@ -1131,7 +1127,7 @@ describe('the pressed layer', () => {
     ['with the ripple off', true],
     ['from a key', false],
   ] as const)('lays that layer at the pressed opacity %s', (_, off) => {
-    const expected = resolved(pressProbeStyles.filled).background
+    const expected = resolved(pressProbeStyles.filled).image
     const { button } = setup({ disableRipple: off })
     if (off) {
       firePointer(button, 'pointerdown', { buttons: 1 })
@@ -1139,7 +1135,7 @@ describe('the pressed layer', () => {
       fireEvent.keyDown(button, { key: ' ' })
     }
 
-    expect(settled(button).background).toBe(expected)
+    expect(settled(button).image).toBe(expected)
   })
 })
 
@@ -1293,10 +1289,11 @@ describe('pending', () => {
 // over the page and cannot be read.
 describe('a label longer than one line', () => {
   const LONG = 'A label long enough that it wraps onto more lines than one'
-  // The five sizes' container heights, which a label on one line still
-  // draws exactly — the outlined button's border included.
-  const HEIGHTS = { lg: 56, md: 40, xl: 96, xs: 32, xxl: 136 } as const
-  const SIZES = ['xs', 'md', 'lg', 'xl', 'xxl'] as const
+  // The three sizes' container heights, which a label on one line still
+  // draws exactly — the outlined button's border included. The deprecated
+  // `xl` and `xxl` draw `lg`, which the size table above pins.
+  const HEIGHTS = { lg: 56, md: 40, xs: 32 } as const
+  const SIZES = ['xs', 'md', 'lg'] as const
   const CASES = SIZES.flatMap((size) =>
     (['filled', 'outlined'] as const).map(
       (variant) => [size, variant, HEIGHTS[size]] as const,
@@ -1618,7 +1615,9 @@ describe('toggle', () => {
       expect(getComputedStyle(button).color).toBe(selectedPair.color)
     })
 
-    it('gives a selected elevated toggle primary, keeping its shadow', () => {
+    // The deprecated elevated toggle is on as filled is: the ink pair, its
+    // raised surface traded for the fill.
+    it('gives a selected elevated toggle the ink pair, in place of its shadow', () => {
       const selectedPair = resolved(toggleProbeStyles.primaryPair)
       const probe = render(
         <div data-testid="probe" {...stylex.props(tokenProbeStyles.liftOne)} />,
@@ -1629,15 +1628,15 @@ describe('toggle', () => {
       const { button } = setup({ isSelected: true, variant: 'elevated' })
       const style = getComputedStyle(button)
 
+      expect(lift).not.toBe('none')
       expect(style.backgroundColor).toBe(selectedPair.background)
       expect(style.color).toBe(selectedPair.color)
-      expect(style.boxShadow).toBe(lift)
+      expect(style.boxShadow).toBe('none')
     })
 
-    // The rule goes when the container arrives, but keeps its width, drawn
-    // transparent: a toggle that changed size as it was selected would move
-    // whatever sat beside it.
-    it('swaps a selected outlined toggle rule for the inverse surface pair, at the same width', () => {
+    // The edge keeps its width, drawn in the fill's own ink: a toggle that
+    // changed size as it was selected would move whatever sat beside it.
+    it('fills a selected outlined toggle with the ink pair, at the same width', () => {
       const selectedPair = resolved(toggleProbeStyles.inversePair)
 
       const unselected = setup({ isSelected: false, variant: 'outlined' })
@@ -1652,7 +1651,7 @@ describe('toggle', () => {
 
       expect(style.backgroundColor).toBe(selectedPair.background)
       expect(style.color).toBe(selectedPair.color)
-      expect(style.borderTopColor).toBe('rgba(0, 0, 0, 0)')
+      expect(style.borderTopColor).toBe(selectedPair.background)
       expect(button.getBoundingClientRect().width).toBe(unselectedWidth)
     })
 
@@ -1741,12 +1740,12 @@ describe('shape', () => {
   // as it did while the button rested at the pill itself.
   it('takes a pill token set below half its height', () => {
     const root = document.documentElement.style
-    root.setProperty('--kui-radius-pill', '2px')
+    root.setProperty('--kui-radius-kanso-pill', '2px')
     try {
       const { button } = setup()
       expect(getComputedStyle(button).borderTopLeftRadius).toBe('2px')
     } finally {
-      root.removeProperty('--kui-radius-pill')
+      root.removeProperty('--kui-radius-kanso-pill')
     }
   })
 
@@ -1772,8 +1771,8 @@ describe('shape', () => {
     ['xs', shapeProbeStyles.small],
     ['md', shapeProbeStyles.small],
     ['lg', shapeProbeStyles.medium],
-    ['xl', shapeProbeStyles.large],
-    ['xxl', shapeProbeStyles.large],
+    ['xl', shapeProbeStyles.medium],
+    ['xxl', shapeProbeStyles.medium],
   ] as const)(
     'tightens a %s button to its pressed corner, round or square',
     (size, corner) => {
@@ -1846,8 +1845,9 @@ describe('an icon', () => {
     ['xs', 20, 4],
     ['md', 20, 8],
     ['lg', 24, 8],
-    ['xl', 32, 12],
-    ['xxl', 40, 16],
+    // Deprecated, and drawn at `lg`.
+    ['xl', 24, 8],
+    ['xxl', 24, 8],
   ] as const
 
   it.each(SIZES)(

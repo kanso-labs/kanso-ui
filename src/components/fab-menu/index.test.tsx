@@ -53,23 +53,18 @@ const frameStyles = stylex.create({
 })
 
 const probeStyles = stylex.create({
-  primary: { backgroundColor: colors.primary, color: colors.onPrimary },
-  primaryContainer: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
+  accent: { backgroundColor: colors.accent, color: colors.onAccent },
+  // An accent menu's actions.
+  accentAction: {
+    backgroundColor: colors.accentSoft,
+    color: colors.onAccentSoft,
   },
-  secondary: { backgroundColor: colors.secondary, color: colors.onSecondary },
-  secondaryContainer: {
-    backgroundColor: colors.secondaryContainer,
-    color: colors.onSecondaryContainer,
-  },
+  focusRing: { backgroundColor: colors.focusRing },
+  ink: { backgroundColor: colors.ink, color: colors.onInk },
+  // An ink menu's actions, on Kanso's floating surface.
+  inkAction: { backgroundColor: colors.kansoSurface, color: colors.ink },
+  label: { fontSize: typography.tBodyStrongSize },
   surface: { backgroundColor: colors.surface },
-  tertiary: { backgroundColor: colors.tertiary, color: colors.onTertiary },
-  tertiaryContainer: {
-    backgroundColor: colors.tertiaryContainer,
-    color: colors.onTertiaryContainer,
-  },
-  titleMedium: { fontSize: typography.titleMediumSize },
 })
 
 // An icon as the README asks for one. Hoisted, since react-perf rejects an
@@ -123,11 +118,11 @@ function Menu(props: Partial<ComponentProps<typeof FabMenu>>) {
   )
 }
 
-// The primary pair of one part of an app, as an app hands one action its
-// colours.
+// The pair one part of an app draws an ink action in, as an app hands one
+// action its colours.
 const PART_THEME: KuiTheme = {
-  '--kui-color-on-primary-container': '#002113',
-  '--kui-color-primary-container': '#89f8c7',
+  '--kui-color-ink': '#002113',
+  '--kui-color-kanso-surface': '#89f8c7',
 }
 
 // What a probe style resolves to in the page, with the probe torn down again.
@@ -152,15 +147,16 @@ function settledFab() {
   return fab
 }
 
-// The secondary pair stated by a theme, for an action whose tone is secondary.
+// The accent's soft pair stated by a theme, for an action whose tone is
+// accent.
 const SECONDARY_THEME: KuiTheme = {
-  '--kui-color-on-secondary-container': '#002113',
-  '--kui-color-secondary-container': '#89f8c7',
+  '--kui-color-accent-soft': '#89f8c7',
+  '--kui-color-on-accent-soft': '#002113',
 }
 
 const Z_INDEX = { zIndex: 3 }
-// The primary container stated by an action's own style, over its theme's.
-const OVERRIDE_PROPERTY: string = '--kui-color-primary-container'
+// The surface stated by an action's own style, over its theme's.
+const OVERRIDE_PROPERTY: string = '--kui-color-kanso-surface'
 const OVERRIDE: CSSProperties = { [OVERRIDE_PROPERTY]: '#005139' }
 
 // A menu whose actions each take a colour of their own, and one that keeps
@@ -169,10 +165,10 @@ function TonedMenu() {
   return (
     <div {...stylex.props(frameStyles.frame)}>
       <FabMenu aria-label="Label" defaultOpen icon={ICON}>
-        <FabMenu.Item id="first" tone="secondary">
+        <FabMenu.Item id="first" tone="accent">
           First item
         </FabMenu.Item>
-        <FabMenu.Item id="second" tone="tertiary">
+        <FabMenu.Item id="second" tone="primary">
           Second item
         </FabMenu.Item>
         <FabMenu.Item id="third" theme={PART_THEME}>
@@ -247,24 +243,24 @@ describe('FAB menu', () => {
   })
 
   describe('the FAB', () => {
-    it('is Fab at its size while closed', () => {
-      const container = resolved(probeStyles.primaryContainer)
-      render(<Menu size="lg" />)
+    it("is Kanso's ink FAB while closed", () => {
+      const solid = resolved(probeStyles.ink)
+      render(<Menu />)
       const fab = screen.getByRole('button', { name: 'Label' })
       const box = fab.getBoundingClientRect()
 
-      expect([box.width, box.height]).toEqual([80, 80])
-      expect(getComputedStyle(fab).backgroundColor).toBe(container.background)
+      expect([box.width, box.height]).toEqual([56, 56])
+      expect(getComputedStyle(fab).backgroundColor).toBe(solid.background)
       expect(screen.getByTestId('fab-icon').getBoundingClientRect().width).toBe(
-        28,
+        24,
       )
     })
 
     // Read off the element once the transition has run, which the test
     // finishes rather than waits for.
     it('becomes the 56px close button in the tone itself while open', () => {
-      const solid = resolved(probeStyles.primary)
-      render(<Menu defaultOpen size="lg" />)
+      const solid = resolved(probeStyles.ink)
+      render(<Menu defaultOpen />)
       const fab = settledFab()
       const box = fab.getBoundingClientRect()
       const style = getComputedStyle(fab)
@@ -279,13 +275,15 @@ describe('FAB menu', () => {
       render(<Menu />)
       const fab = screen.getByRole('button', { name: 'Label' })
 
-      expect(getComputedStyle(fab).transitionProperty).toContain('inline-size')
+      expect(getComputedStyle(fab).transitionProperty).toContain(
+        'border-radius',
+      )
       expect(reducedMotionOf(fab, 'transition-duration').reduced).toBe('0s')
     })
   })
 
   describe('the actions', () => {
-    it("draws each as the page's 56px pill, 24px in, its icon 8px before the label", () => {
+    it("draws each as Kanso's 56px pill, 20px in, its icon 8px before the label", () => {
       render(<Menu defaultOpen />)
       const item = screen.getByRole('menuitem', { name: 'First item' })
       const style = getComputedStyle(item)
@@ -293,15 +291,15 @@ describe('FAB menu', () => {
       const label = within(item).getByText('First item').getBoundingClientRect()
 
       expect(item.getBoundingClientRect().height).toBe(56)
-      expect(style.paddingLeft).toBe('24px')
+      expect(style.paddingLeft).toBe('20px')
       expect([icon.width, icon.height]).toEqual([24, 24])
       expect(label.left - icon.right).toBeCloseTo(8, 0)
-      expect(style.fontSize).toBe(resolved(probeStyles.titleMedium).fontSize)
+      expect(style.fontSize).toBe(resolved(probeStyles.label).fontSize)
     })
 
     // Read once React Aria has placed the surface, which it measures and
     // moves after the first paint.
-    it('stands them 4px apart, lined up on the FAB trailing edge', async () => {
+    it('stands them 8px apart, lined up on the FAB trailing edge', async () => {
       render(<Menu defaultOpen />)
       const fab = screen.getByRole('button', { name: 'Label' })
 
@@ -310,7 +308,7 @@ describe('FAB menu', () => {
           .getAllByRole('menuitem')
           .map((item) => item.getBoundingClientRect())
 
-        expect(second.top - first.bottom).toBe(4)
+        expect(second.top - first.bottom).toBe(8)
         expect(first.right).toBeCloseTo(second.right, 0)
         expect(third.right).toBeCloseTo(fab.getBoundingClientRect().right, 0)
         expect(third.bottom).toBeLessThanOrEqual(
@@ -341,10 +339,10 @@ describe('FAB menu', () => {
       })
     })
 
-    it("draws them on the tone's container pair, the close button on the tone", () => {
-      const container = resolved(probeStyles.tertiaryContainer)
-      const solid = resolved(probeStyles.tertiary)
-      render(<Menu defaultOpen tone="tertiary" />)
+    it("draws them on the tone's soft pair, the close button on the tone", () => {
+      const container = resolved(probeStyles.accentAction)
+      const solid = resolved(probeStyles.accent)
+      render(<Menu defaultOpen tone="accent" />)
       const fab = settledFab()
       const item = screen.getByRole('menuitem', { name: 'First item' })
 
@@ -355,9 +353,10 @@ describe('FAB menu', () => {
   })
 
   describe("an action's own colours", () => {
-    it("draws an action in its own tone's container pair", () => {
-      const secondary = resolved(probeStyles.secondaryContainer)
-      const tertiary = resolved(probeStyles.tertiaryContainer)
+    // The second is deprecated `primary`, which draws the accent.
+    it("draws an action in its own tone's pair", () => {
+      const secondary = resolved(probeStyles.accentAction)
+      const tertiary = resolved(probeStyles.accentAction)
       render(<TonedMenu />)
       const first = getComputedStyle(
         screen.getByRole('menuitem', { name: 'First item' }),
@@ -387,8 +386,8 @@ describe('FAB menu', () => {
     })
 
     it("leaves an action with neither, and the close button, in the menu's tone", () => {
-      const container = resolved(probeStyles.primaryContainer)
-      const solid = resolved(probeStyles.primary)
+      const container = resolved(probeStyles.inkAction)
+      const solid = resolved(probeStyles.ink)
       render(<TonedMenu />)
       const fourth = screen.getByRole('menuitem', { name: 'Fourth item' })
 
@@ -404,7 +403,7 @@ describe('FAB menu', () => {
     it("reads an action's own tone out of its own theme", () => {
       render(
         <FabMenu aria-label="Label" defaultOpen icon={ICON}>
-          <FabMenu.Item id="first" theme={SECONDARY_THEME} tone="secondary">
+          <FabMenu.Item id="first" theme={SECONDARY_THEME} tone="accent">
             First item
           </FabMenu.Item>
         </FabMenu>,
@@ -507,9 +506,9 @@ describe('FAB menu', () => {
       expect(first).toHaveClass('first')
       expect(first.style.zIndex).toBe('3')
       expect(second.style.zIndex).toBe('4')
-      expect(
-        first.style.getPropertyValue('--kui-color-primary-container'),
-      ).toBe('#89f8c7')
+      expect(first.style.getPropertyValue('--kui-color-kanso-surface')).toBe(
+        '#89f8c7',
+      )
     })
   })
 
@@ -520,7 +519,7 @@ describe('FAB menu', () => {
   describe('a focused action', () => {
     // The scheme goes on the body, since the actions are portalled there and
     // a wrapper around the FAB would not reach them.
-    it.each(SCHEMES)('is ringed in secondary, %s', (_name, scheme) => {
+    it.each(SCHEMES)('is ringed in focus-ring, %s', (_name, scheme) => {
       const classes = (stylex.props(scheme).className ?? '')
         .split(' ')
         .filter(Boolean)
@@ -530,7 +529,7 @@ describe('FAB menu', () => {
           <>
             <span
               data-testid="secondary"
-              {...stylex.props(probeStyles.secondary)}
+              {...stylex.props(probeStyles.focusRing)}
             />
             <Menu defaultOpen />
           </>,

@@ -16,7 +16,7 @@ const styles = stylex.create({
   footer: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: spacing.xl,
+    gap: spacing.kansoXl,
   },
   prose: {
     maxInlineSize: '58ch',
@@ -51,16 +51,16 @@ const InProse: Story = {
   ),
 }
 
-// Its own story because a row of links needs no colour to be read as links, so
-// this pairs the inherit tone with a rule that waits for the pointer. The row
-// sits in muted body text, which is what the inherit tone takes its colour and
-// face from.
+// Its own story because a row of links needs no accent to be read as links:
+// Kanso's quiet link, the inherit tone, still underlined. The row sits in
+// muted body text, which is what the inherit tone takes its colour and face
+// from.
 const InFooter: Story = {
   render: () => (
     <Text render={BLOCK} tone="muted" variant="bodyMedium">
       <nav {...stylex.props(styles.footer)}>
         {FOOTER_LINKS.map((label) => (
-          <Link href="#first" key={label} tone="inherit" underline="hover">
+          <Link href="#first" key={label} tone="inherit">
             {label}
           </Link>
         ))}
@@ -70,7 +70,7 @@ const InFooter: Story = {
 }
 
 // Greyed in a sentence beside a live link, so the text around it is what the
-// grey reads against: on surface at the disabled-content opacity, the rule
+// grey reads against: ink at Kanso's disabled-content opacity, the rule
 // greyed with it. React Aria renders it as a span announced as a link, which
 // a pointer cannot follow and the tab order skips.
 const Disabled: Story = {

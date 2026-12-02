@@ -17,13 +17,10 @@ const probeStyles = stylex.create({
   // The same declaration the component writes for its disabled state, so it
   // hashes to the same atomic class — see chip/index.test.tsx for the pattern.
   disabledColor: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  primary: { color: colors.primary },
-  // The resting rule of the primary tone, read as a colour the same way.
-  restingRule: {
-    color: `color-mix(in srgb, ${colors.primary} 70%, transparent)`,
-  },
+  focusRing: { color: colors.focusRing },
+  primary: { color: colors.accent },
 })
 
 const harnessStyles = stylex.create({
@@ -267,14 +264,28 @@ describe('link', () => {
       expect(getComputedStyle(link).textDecorationLine).toBe('none')
     })
 
-    // The rule is what tells the link from its sentence, so it has to clear
-    // 3:1 against the surface; 70% of the primary role is what does that in
-    // every scheme the library is shown in.
-    it('draws the primary rule at rest in 70% of the primary role', () => {
+    // Kanso's rule: 1px, 3px under the text, in the link's own colour, so
+    // where the accent is ink the rule is what tells the link from its
+    // sentence, and it clears the contrast the text itself does.
+    it("draws Kanso's rule in the link's own colour", () => {
       const { link } = setup()
-      expect(getComputedStyle(link).textDecorationColor).toBe(
-        probeColor(probeStyles.restingRule),
+      const style = getComputedStyle(link)
+      expect(style.textDecorationColor).toBe(probeColor(probeStyles.primary))
+      expect(style.textDecorationThickness).toBe('1px')
+      expect(style.textUnderlineOffset).toBe('3px')
+    })
+
+    it('draws the rule in the surrounding colour when told to inherit', () => {
+      const view = render(
+        <div {...stylex.props(harnessStyles.prose)}>
+          <Link data-testid="link" href="#first" tone="inherit">
+            Label
+          </Link>
+        </div>,
       )
+      const style = getComputedStyle(view.getByTestId('link'))
+      expect(style.textDecorationLine).toBe('underline')
+      expect(style.textDecorationColor).toBe('rgb(10, 20, 30)')
     })
   })
 
@@ -282,27 +293,36 @@ describe('link', () => {
   // touch screen's emulated pointer over what was tapped, which kept a
   // tapped link lit until the next tap.
   describe('hover', () => {
-    it('lights the link and draws its rule under a mouse', () => {
+    // Kanso's hover thickens the rule and leaves the colour, so colour is
+    // never the only thing that changes.
+    it('thickens the rule under a mouse and keeps its colour', () => {
       const expected = primaryColor()
-      const { link } = setup({ tone: 'inherit', underline: 'hover' })
+      const { link } = setup()
 
       pointerOnto(link, 'mouse')
 
       const style = getComputedStyle(link)
       expect(style.textDecorationLine).toBe('underline')
+      expect(style.textDecorationThickness).toBe('2px')
       expect(style.color).toBe(expected)
-      expect(style.textDecorationColor).toBe(expected)
+    })
+
+    it('draws a rule held back until hover under a mouse', () => {
+      const { link } = setup({ tone: 'inherit', underline: 'hover' })
+
+      pointerOnto(link, 'mouse')
+
+      expect(getComputedStyle(link).textDecorationLine).toBe('underline')
     })
 
     it('stays at rest under a touch', () => {
-      const expected = primaryColor()
       const { link } = setup({ tone: 'inherit', underline: 'hover' })
 
       pointerOnto(link, 'touch')
 
       const style = getComputedStyle(link)
       expect(style.textDecorationLine).toBe('none')
-      expect(style.color).not.toBe(expected)
+      expect(style.textDecorationThickness).toBe('1px')
     })
 
     // Its cursor says it cannot be followed, and an underline coming on
@@ -340,8 +360,11 @@ describe('link', () => {
 
       link.focus()
       expect(document.activeElement).toBe(link)
-      expect(getComputedStyle(link).outlineStyle).toBe('solid')
-      expect(getComputedStyle(link).outlineWidth).toBe('3px')
+      const style = getComputedStyle(link)
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.outlineWidth).toBe('2px')
+      expect(style.outlineOffset).toBe('2px')
+      expect(style.outlineColor).toBe(probeColor(probeStyles.focusRing))
     })
   })
 })

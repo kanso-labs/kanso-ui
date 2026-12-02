@@ -343,8 +343,17 @@ describe('button group', () => {
   })
 
   describe('size', () => {
+    // Short labels, as the test page is 414px wide: three of the longer
+    // ones at `lg`'s 16px and weight 600 overflow it, and the buttons shrink
+    // and wrap rather than spill out.
     it('hands its size to the buttons in it', () => {
-      render(<Group size="lg" />)
+      render(
+        <ButtonGroup aria-label="Label" size="lg">
+          <Button>First</Button>
+          <Button>Second</Button>
+          <Button>Third</Button>
+        </ButtonGroup>,
+      )
       for (const button of screen.getAllByRole('button')) {
         expect(button.getBoundingClientRect().height).toBe(56)
       }
@@ -375,8 +384,8 @@ describe('button group', () => {
 
   describe('standard', () => {
     it.each([
-      ['xs', 18],
-      ['md', 12],
+      ['xs', 8],
+      ['md', 8],
       ['lg', 8],
       ['xxl', 8],
     ] as const)('sets %s buttons %ipx apart', (size, gap) => {
@@ -494,8 +503,9 @@ describe('button group', () => {
 
     it.each([
       ['xs', '4px'],
-      ['xl', '16px'],
-      ['xxl', '20px'],
+      ['lg', '8px'],
+      ['xl', '8px'],
+      ['xxl', '8px'],
     ] as const)('gives %s buttons a %s inner corner', (size, corner) => {
       render(<Group size={size} variant="connected" />)
       const [first] = screen.getAllByRole('button')
@@ -538,7 +548,7 @@ describe('button group', () => {
     // ends and a selected button follow them rather than staying round.
     it('rounds its ends no more than the pill', () => {
       const root = document.documentElement.style
-      root.setProperty('--kui-radius-pill', '2px')
+      root.setProperty('--kui-radius-kanso-pill', '2px')
       try {
         render(
           <>
@@ -558,7 +568,7 @@ describe('button group', () => {
         expect(cornersOf(third).right).toBe('2px')
         expect(cornersOf(alone).left).toBe('2px')
       } finally {
-        root.removeProperty('--kui-radius-pill')
+        root.removeProperty('--kui-radius-kanso-pill')
       }
     })
 
