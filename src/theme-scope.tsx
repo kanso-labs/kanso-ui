@@ -142,7 +142,9 @@ function makeContainer() {
  * A `--kui-*` override declared on the scope — through `theme`, `className`
  * or `style` — or on any element around it reaches every component inside,
  * where on any element but `<html>` it would otherwise reach none, since the
- * tokens resolve once on `:root`. Popovers, sheets, tooltips and toasts
+ * tokens resolve once on `:root`. On a scope given a `productTheme`, one
+ * from a class or from around it loses to the product for every colour that
+ * follows a product role; `theme` and `style` still win. Popovers, sheets, tooltips and toasts
  * opened inside portal into the scope rather than into the body, so they
  * follow it too. The rest of the page keeps its own tokens.
  *

@@ -391,11 +391,11 @@ ${build('dark', 1)}`
 }
 
 // The groups a subtree declares again to take the custom properties in scope
-// there, and the scheme its `color-scheme` sets: every var group but the
-// shadow defaults, which a pin sets by a theme of its own. `colorDefaults` is among them for the reason colorDefaultsBlock gives.
-// Spelled out rather than derived from the blocks above, so a group added
-// there is a decision made here too; src/color-scheme.test.tsx probes every
-// group in this list.
+// there, and the scheme its `color-scheme` sets: every var group but the shadow
+// defaults, which a pin sets by a theme of its own. `colorDefaults` is among
+// them for the reason colorDefaultsBlock gives. Spelled out rather than derived
+// from the blocks above, so a group added there is a decision made here too;
+// src/color-scheme.test.tsx probes every group in this list.
 const SCOPED_GROUPS = [
   'colorDefaults',
   'colors',

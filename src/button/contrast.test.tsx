@@ -15,11 +15,11 @@ import { colors } from '../tokens/design.tokens.stylex'
 
 // The actions family's colour pairs, read off what the browser draws in each
 // scheme the library is shown in: its own light and dark, and the sample
-// product colour, kanso-ui-core's violet, over each. Kanso's boundaries and state indicators clear 3:1 against the
-// page, and its labels 4.5:1 against their container, as WCAG 2.2 AA asks.
-// The pairs are read from the rendered components rather than from the
-// tokens, so a component that draws a pair in another role fails here even
-// when every token is fine.
+// product colour, kanso-ui-core's violet, over each. Kanso's boundaries and
+// state indicators clear 3:1 against the page, and its labels 4.5:1 against
+// their container, as WCAG 2.2 AA asks. The pairs are read from the rendered
+// components rather than from the tokens, so a component that draws a pair in
+// another role fails here even when every token is fine.
 
 /** The classes and the declarations a scheme puts on the element around. */
 type Scheme = { className: string; style?: CSSProperties }

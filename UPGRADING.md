@@ -270,8 +270,9 @@ display, headline and title-large roles at weight 300.
   `kanso`: one in an earlier layer, such as Tailwind's `base`, loses to the
   library's on `:root`. A `light-dark()` override needs an `@supports not`
   fallback for those browsers; see "Pinning light or dark" in the README.
-- **A product colour is a theme of its own, not an override of `primary`.** See
-  "A product brings its own colour" below for how a product sets one now.
+- **A product colour is a theme of its own, not an override of `primary`.** From
+  0.54.0 a product brings its own colour; see "A product brings its own colour"
+  below for that release.
 
 ### 0.54.0: the actions family moves to Kanso
 
@@ -363,10 +364,23 @@ which the package exports:
   product's palette lives in its own package. A plain-CSS page that used
   `.kui-theme-daily` writes its own rule from the theme's `changes`.
 
-One behaviour moves with it. The product's colours are `--kui-*` declarations on
-the scope's element now, so a `--kui-color-*` override set in a class on that
-same element loses to them; pass it as `theme` or `style` instead, which still
-win.
+Two behaviours move with it:
+
+- **An override of a colour the product sets no longer reaches inside it.** The
+  product's colours are `--kui-*` declarations on the scope's element now, and
+  the nearest declaration wins. A `--kui-color-*` override of one of them —
+  `accent`, `primary`, `focus-ring` or any other colour that follows a product
+  role — declared around the product scope or on its element by a class or a
+  stylesheet, `:root` and `<html>` included, used to reach inside and now loses
+  to the product. Pass it as `theme` or `style` on the product scope instead,
+  which still win.
+- **A browser without `light-dark()` draws none of the product's colours.**
+  Before Chrome 123, Safari 17.5 and Firefox 120 a colour the product gives a
+  value per scheme is invalid, so accent fills, text buttons and links draw
+  transparent or in the colour they inherit, where the old class had a fallback.
+  Safari 17.0 to 17.4 on iOS is the case to check. Where those browsers matter,
+  set the theme's `light` or `dark` map there instead, as `theme` or as
+  properties on `<html>`.
 
 ### Changes that shipped without a breaking mark
 

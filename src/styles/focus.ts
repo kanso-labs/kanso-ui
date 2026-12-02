@@ -53,12 +53,13 @@ import { colors } from '../tokens/design.tokens.stylex'
 // focus indicator's. Under forced colours, where the shadow is gone, each
 // draws an outline at this ring's width and offset instead.
 //
-// `kansoRing` is Kanso's form of `ring`, for the components that have moved
-// to Kanso's look: 2px in the `focus-ring` role, 2px outside the element.
-// The role is the product's, so under a product's colours it draws in the
-// product's accent, where `secondary` stays ink. The actions family draws it — Button, IconButton,
-// Fab, FabMenu, Link, and the buttons inside ButtonGroup and SplitButton —
-// and every other component keeps `ring` until its own family moves.
+// `kansoRing` is Kanso's form of `ring`, for the components that have moved to
+// Kanso's look: 2px in the `focus-ring` role, 2px outside the element. The role
+// is the product's, so under a product's colours it draws in the product's
+// accent, where `secondary` stays ink. The actions family draws it — Button,
+// IconButton, Fab, FabMenu, Link, and the buttons inside ButtonGroup and
+// SplitButton — and every other component keeps `ring` until its own family
+// moves.
 const focus = stylex.create({
   kansoRing: {
     outlineColor: colors.focusRing,

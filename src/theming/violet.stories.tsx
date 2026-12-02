@@ -5,14 +5,14 @@
 // `globals` the way the schemes' files do, and the project's dark mode is
 // turned off as theirs is.
 //
-// The two showcases run the accessibility check every story gets, which is
-// what holds the product's pairs to AA, and leave Chromatic alone: what the
-// library looks like in a product's colours is the same page as in its own
-// schemes but for the accent, and the whole page costs two snapshots per scheme. The two `Scrim`
-// stories are what Chromatic snapshots instead. A dialog open on the page is
-// the one state no other snapshot holds — the showcase's dialog is closed —
-// and it is where the scrim shows, at the strength Kanso gives it in each
-// scheme rather than as an opaque black.
+// The two showcases run the accessibility check every story gets, which is what
+// holds the product's pairs to AA, and leave Chromatic alone: what the library
+// looks like in a product's colours is the same page as in its own schemes but
+// for the accent, and the whole page costs two snapshots per scheme. The two
+// `Scrim` stories are what Chromatic snapshots instead. A dialog open on the
+// page is the one state no other snapshot holds — the showcase's dialog is
+// closed — and it is where the scrim shows, at the strength Kanso gives it in
+// each scheme rather than as an opaque black.
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
