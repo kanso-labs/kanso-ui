@@ -740,7 +740,10 @@ pinned element; you do not need to keep `light-dark()` as written. The one case
 that does is an override of your own written as `light-dark()` and declared on
 `:root`: lowered, it resolves there, so it follows a pin on `<html>` but not one
 below it. Declare it on the pinned element, or through `ThemeScope`'s `theme`,
-to have it follow a pin there.
+to have it follow a pin there. A lowered build also keys its colours on the
+`color-scheme` its stylesheets declare, so one set inline or from script, as
+next-themes does on `<html>`, does not reach them: pin with the class or
+`ThemeScope` instead.
 
 A `--kui-color-*` override on `:root` still applies under a pinned scheme. To
 give one scheme a value of its own, write it as `light-dark(<light>, <dark>)`,
