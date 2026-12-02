@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.54.0](https://github.com/kanso-labs/kanso-ui/compare/v0.53.1...v0.54.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **theming:** `productTheme`, its `productTheme.daily` class, the `ThemeProduct` type and `ThemeScope`'s `product` prop are removed, with kanso-ui-core 0.6.0's removal of the product token group. Build a product's theme once with `defineProductTheme(palette)`, now exported from `@kanso-labs/kanso-ui`, then replace `<ThemeScope product="daily">` with `<ThemeScope productTheme={theme}>`, and replace `productTheme.daily` on `<html>` with `style={productThemeStyle(theme)}` beside any `colorScheme` class. A `--kui-color-*` override of a colour the product sets, declared around a product scope or on its element by a class or a stylesheet, `:root` and `<html>` included, no longer reaches inside; pass it as `theme` or `style` on the product scope instead. A browser without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox 120, draws none of the product's colours; set the theme's `light` or `dark` map there instead.
+* **button:** The actions family draws in Kanso's colours, type, focus ring and shadows. Fab and FabMenu default to `tone="ink"` and Fab to `variant="filled"`; pass `tone="accent"` or `variant="tonal"` for the old weight. The FAB has one size, 56px, and Button's and IconButton's `size="xl"` and `"xxl"` draw at `lg`, 56px: drop the FAB's `size` and use `size="lg"` on the others; the old sizes are deprecated and warn in development. A standard ButtonGroup sets its buttons 8px apart at every size, and buttons take Kanso's padding, 16, 20 and 32px a side. The family reads Kanso's `--kui-*` properties, so overrides of `--kui-color-primary`, `--kui-color-on-primary`, `--kui-color-secondary` as the focus ring, `--kui-color-outline-variant`, `--kui-radius-*`, `--kui-spacing-*`, `--kui-sizing-control-*`, `--kui-shadow-elevation*` and the label-large, title and headline type no longer reach it: override `--kui-color-ink` and `--kui-color-on-ink`, `--kui-color-accent` and `--kui-color-on-accent`, `--kui-color-container`, `--kui-color-outline`, `--kui-color-focus-ring`, `--kui-radius-kanso-*`, `--kui-spacing-kanso-*`, `--kui-sizing-kanso-control-*`, `--kui-shadow-kanso-*` and the `t-label-strong` and `t-body-strong` type instead. Fab's `tone="primary"`, `"secondary"` and `"tertiary"`, Button's `variant="elevated"` and Link's `underline="hover"` and `"none"` are deprecated and keep working; see UPGRADING.md.
+
+### Features
+
+* **button:** move the actions family to Kanso ([#2400](https://github.com/kanso-labs/kanso-ui/issues/2400)) ([4c00ef9](https://github.com/kanso-labs/kanso-ui/commit/4c00ef9881b13a541851222c8f3415ef16111ae8))
+* **storybook:** name the library Kanso UI, by Kanso Labs ([#2402](https://github.com/kanso-labs/kanso-ui/issues/2402)) ([1aee856](https://github.com/kanso-labs/kanso-ui/commit/1aee856efdcc8ca9c06df2a9071c69d75e9a451b))
+* **theming:** take a product's colours as a ProductTheme ([#2405](https://github.com/kanso-labs/kanso-ui/issues/2405)) ([2610f2f](https://github.com/kanso-labs/kanso-ui/commit/2610f2fff7b9905b9e28006021648e07ba6830d1))
+
 ## [0.53.1](https://github.com/kanso-labs/kanso-ui/compare/v0.53.0...v0.53.1) (2026-12-02)
 
 
