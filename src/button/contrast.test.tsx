@@ -209,5 +209,36 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
       )
       expect(contrastOf(style[part], style.paper)).toBeGreaterThanOrEqual(3)
     })
+
+    // A standard toggle has no container either way, so its icon's colour
+    // is what shows a selection at rest beside the corner: `ink-muted` while
+    // off, `ink` once on. The icon that is off still clears 3:1 against the
+    // page, as a control's icon has to.
+    it('draws an unselected standard IconButton in ink-muted, on the page', () => {
+      const style = drawn(
+        className,
+        <IconButton aria-label="Label" defaultSelected={false}>
+          {ICON}
+        </IconButton>,
+      )
+      expect(contrastOf(style.color, style.paper)).toBeGreaterThanOrEqual(3)
+      expect(contrastOf(style.color, style.surface)).toBeGreaterThanOrEqual(3)
+    })
+
+    it('draws a selected standard IconButton in another colour than an unselected one', () => {
+      const off = drawn(
+        className,
+        <IconButton aria-label="Label" defaultSelected={false}>
+          {ICON}
+        </IconButton>,
+      )
+      const on = drawn(
+        className,
+        <IconButton aria-label="Label" defaultSelected>
+          {ICON}
+        </IconButton>,
+      )
+      expect(on.color).not.toBe(off.color)
+    })
   })
 })

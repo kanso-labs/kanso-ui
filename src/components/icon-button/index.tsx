@@ -98,9 +98,15 @@ import {
 // - `filled` fills `ink` once on, Kanso's toggle. It rests on `container`,
 //   since at rest in `ink` it would already look on.
 // - `standard` keeps no container once on, Material Design's standard
-//   toggle: its icon turns `ink` and fills, and the button takes the tighter
-//   corner, which shows in its hover and press layers. Filling it `ink` as
-//   well made it the same square as a filled toggle that is on.
+//   toggle: its icon rests in `ink-muted` while off and turns `ink` once on,
+//   and the button takes the tighter corner, which shows in its hover and
+//   press layers. So a selection shows at rest, without a hover or a press,
+//   in the icon's colour as well as the corner, and does with an SVG icon,
+//   which ignores `FILL`. Filling it `ink` as well made it the same square
+//   as a filled toggle that is on. Where a bar names the standard colour
+//   through `--icon-button-standard-color`, both states take it, so its
+//   contrast holds on the bar's own container and the corner and the glyph
+//   tell them apart there.
 // - `outlined` stays the edged button once on, as Button's outlined toggle
 //   does: its ring turns `ink` around a `container` fill, so an outlined and
 //   a filled toggle side by side still read as the two variants they are.
@@ -110,6 +116,11 @@ import {
 //
 // A toggle is never a link. React Aria's `ToggleButton` takes no `href`, and
 // a link goes somewhere rather than reporting which of two states it is in.
+// **Give a toggle a filled glyph for its selected state.** It is the second
+// cue beside the corner, and the one that does not rest on colour: a
+// Material Symbols glyph fills through the `FILL` axis set here, and an SVG
+// icon fills only if the call site passes a filled one while `isSelected`.
+//
 // A toggle may be pending, though, for a state saved somewhere slow — a
 // favourite, a mute. On its own it is the plain button given `aria-pressed`,
 // so it goes pending as that button does: the ring takes the icon's place,
@@ -161,6 +172,10 @@ const TARGET_SIZE = '48px'
 
 // The colour a standard button's icon rests in — see the header.
 const STANDARD_COLOR = `var(--icon-button-standard-color, ${colors.ink})`
+
+// The colour a standard toggle's icon rests in while it is off — see the
+// header.
+const STANDARD_OFF_COLOR = `var(--icon-button-standard-color, ${colors.inkMuted})`
 
 const styles = stylex.create({
   base: {
@@ -283,6 +298,11 @@ const styles = stylex.create({
     borderWidth: 0,
     color: STANDARD_COLOR,
   },
+  // A standard toggle that is off: its icon in `ink-muted`, so one that is
+  // on, in `ink`, differs from it at rest — see the header.
+  standardToggle: {
+    color: STANDARD_OFF_COLOR,
+  },
   // A standard toggle that is on keeps a rule under forced colours, as every
   // other toggle does there.
   standardToggleSelected: {
@@ -380,14 +400,15 @@ const selectedShapes = stylex.create({
   xs: { borderRadius: radii.kansoSm },
 })
 
-// Which container a toggle draws, on and off. Three of the four rest as the
-// plain button does; a filled toggle rests on `container` — see the header.
+// Which container a toggle draws, on and off. Outlined and tonal rest as the
+// plain button does; a filled toggle rests on `container`, and a standard
+// one's icon in `ink-muted` — see the header.
 const toggleStyles = {
   filled: { selected: styles.selectedInk, unselected: styles.filledToggle },
   outlined: { selected: styles.selectedEdged, unselected: styles.outlined },
   standard: {
     selected: styles.selectedStandard,
-    unselected: styles.standard,
+    unselected: styles.standardToggle,
   },
   tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 }
@@ -480,14 +501,26 @@ function groupStyles(
  *
  * Given `isSelected`, `defaultSelected` or `onChange` it is a toggle, which
  * reports its state through `aria-pressed` and, once on, fills ink or lifts
- * inside an ink edge and rests at a tighter corner. The three forms are exclusive, so a toggle
- * given `href` does not compile. A toggle may be pending, for a state saved
- * somewhere slow: the ring replaces its icon and a press changes nothing
- * until it clears.
+ * inside an ink edge and rests at a tighter corner; a standard toggle keeps
+ * no container and turns its icon from `ink-muted` to `ink`. The three forms
+ * are exclusive, so a toggle given `href` does not compile. A toggle may be
+ * pending, for a state saved somewhere slow: the ring replaces its icon and
+ * a press changes nothing until it clears.
+ *
+ * Give a toggle a filled glyph for its selected state, which is recommended:
+ * it is the second cue beside the corner, and one that does not rest on
+ * colour. A Material Symbols glyph drawn as text fills on its own, through
+ * the `FILL` axis the toggle sets; an SVG icon ignores that axis, so pass a
+ * filled SVG while the toggle is selected.
  *
  * ```tsx
- * <IconButton aria-label="Label" defaultSelected variant="tonal">
- *   <StarIcon />
+ * <IconButton
+ *   aria-label="Label"
+ *   isSelected={isSelected}
+ *   onChange={setSelected}
+ *   variant="standard"
+ * >
+ *   {isSelected ? <StarFilledIcon /> : <StarIcon />}
  * </IconButton>
  * ```
  *

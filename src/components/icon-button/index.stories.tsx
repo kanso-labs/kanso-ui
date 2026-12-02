@@ -199,9 +199,9 @@ const Sizes: Story = {
 }
 
 // Each variant as a toggle, off beside on. A toggle that is on fills ink —
-// or, tonal, lifts to the surface inside an ink edge — and rests at the
-// rounded square a press morphs to. ToggleDisabled draws the same pairs
-// disabled.
+// or, tonal, lifts to the surface inside an ink edge, and standard turns its
+// icon from ink-muted to ink — and rests at the rounded square a press
+// morphs to. ToggleDisabled draws the same pairs disabled.
 const ToggleVariants: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>

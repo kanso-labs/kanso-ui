@@ -61,6 +61,7 @@ const probeStyles = stylex.create({
     },
   },
   ink: { backgroundColor: colors.ink },
+  inkMutedText: { color: colors.inkMuted },
   inkText: { color: colors.ink },
   inversePair: {
     backgroundColor: colors.ink,
@@ -851,6 +852,33 @@ describe('icon button', () => {
         const unchosen = getComputedStyle(button)
         expect(unchosen.fontVariationSettings).toBe('normal')
         expect(unchosen.borderTopLeftRadius).not.toBe(chosenCorner)
+      })
+
+      // A selection shows at rest, without a hover or a press and with an
+      // SVG icon, which ignores `FILL`: the icon is `ink-muted` while off
+      // and `ink` once on. A standard button that is not a toggle stays ink.
+      it('draws an unchosen standard toggle in ink-muted, and a chosen one in ink', () => {
+        const ink = probe(
+          <div data-testid="probe" {...stylex.props(probeStyles.inkText)} />,
+        ).color
+        const muted = probe(
+          <div
+            data-testid="probe"
+            {...stylex.props(probeStyles.inkMutedText)}
+          />,
+        ).color
+        expect(muted).not.toBe(ink)
+
+        const unchosen = setup({ isSelected: false })
+        expect(getComputedStyle(unchosen.button).color).toBe(muted)
+        unchosen.unmount()
+
+        const chosen = setup({ isSelected: true })
+        expect(getComputedStyle(chosen.button).color).toBe(ink)
+        chosen.unmount()
+
+        const { button } = setup()
+        expect(getComputedStyle(button).color).toBe(ink)
       })
     })
 
