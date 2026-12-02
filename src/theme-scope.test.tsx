@@ -14,6 +14,7 @@ import Popover from './components/popover'
 import Sheet from './components/sheet'
 import Snackbar from './components/snackbar'
 import Tooltip from './components/tooltip'
+import { defineProductTheme } from './product-theme'
 import { type KuiTheme, ThemeScope, type ThemeScopeProps } from './theme-scope'
 import { colors } from './tokens/design.tokens.stylex'
 
@@ -83,10 +84,18 @@ function errorsDuring(work: () => void) {
 
 const probeStyles = stylex.create({
   primary: { color: colors.primary },
+  spotlightButton: { backgroundColor: colors.spotlightButton },
 })
 
 function colourOf(element: HTMLElement) {
   return getComputedStyle(element).color
+}
+
+/** A box filled in the spotlight button's colour. */
+function Fill({ id }: { id: string }) {
+  return (
+    <span data-testid={id} {...stylex.props(probeStyles.spotlightButton)} />
+  )
 }
 
 /** A scope holding a popover that is open from its first render. */
@@ -592,6 +601,38 @@ describe('theme scope', () => {
 
       expect(colourOf(view.getByTestId('kept'))).toBe(VIOLET.dark)
       expect(colourOf(view.getByTestId('own'))).toBe(OVERRIDDEN)
+    })
+
+    // A product inside another replaces it, the colours it leaves at the
+    // default included. The outer one differs from violet only in its
+    // spotlight button, a role violet leaves at the base's value, so a scope
+    // declaring only what violet moves would draw the outer one's button.
+    it('replaces the product around it with its own, roles at the default included', () => {
+      const outer = defineProductTheme({
+        ...violet.palette,
+        light: { ...violet.palette.light, spotlightButton: '#f3ecfb' },
+      })
+      const view = render(
+        <>
+          <ThemeScope productTheme={outer} scheme="light">
+            <Fill id="outer" />
+            <ThemeScope productTheme={violet}>
+              <Probe id="inner" />
+              <Fill id="inner-fill" />
+            </ThemeScope>
+          </ThemeScope>
+          <ThemeScope productTheme={violet} scheme="light">
+            <Fill id="alone" />
+          </ThemeScope>
+        </>,
+      )
+      const fill = (id: string) =>
+        getComputedStyle(view.getByTestId(id)).backgroundColor
+
+      expect(fill('outer')).toBe('rgb(243, 236, 251)')
+      expect(colourOf(view.getByTestId('inner'))).toBe(VIOLET.light)
+      expect(fill('inner-fill')).toBe(fill('alone'))
+      expect(fill('inner-fill')).not.toBe(fill('outer'))
     })
 
     it('keeps an override under a product, through style or theme', () => {

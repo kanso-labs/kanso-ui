@@ -1935,6 +1935,9 @@ export type RangeCalendarProps<T extends DateValue = DateValue> = {
 export { RouterProvider }
 
 // @public
+export type Scheme = 'dark' | 'light';
+
+// @public
 export function SearchField(input: RefAttributes<HTMLDivElement> & SearchFieldProps): JSX;
 
 // @public (undocumented)
@@ -2545,7 +2548,7 @@ export const themeScope: string;
 // @public (undocumented)
 export type ThemeScopeProps = {
     productTheme?: ProductTheme | undefined;
-    scheme?: 'dark' | 'light' | undefined;
+    scheme?: Scheme | undefined;
     theme?: KuiTheme | undefined;
 } & RenderComponentProps<'div'>;
 
@@ -2735,7 +2738,6 @@ export { WaterfallLayout }
 //
 // dist/components/button/index.d.ts:13:3 - (ae-forgotten-export) The symbol "ButtonState" needs to be exported by the entry point index.d.ts
 // dist/components/icon-button/index.d.ts:18:3 - (ae-forgotten-export) The symbol "IconButtonState" needs to be exported by the entry point index.d.ts
-// dist/kanso-ui-core/product-theme-D117EbtF.d.ts:724:3 - (ae-forgotten-export) The symbol "Scheme" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

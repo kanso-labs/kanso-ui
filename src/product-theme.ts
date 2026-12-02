@@ -85,6 +85,7 @@ export type {
   ProductPalette,
   ProductRole,
   ProductTheme,
+  Scheme,
 } from '@kanso-labs/kanso-ui-core'
 
 export { productThemeStyle }

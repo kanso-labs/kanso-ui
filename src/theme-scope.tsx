@@ -1,6 +1,6 @@
 'use client'
 
-import type { KuiTheme, ProductTheme } from '@kanso-labs/kanso-ui-core'
+import type { KuiTheme, ProductTheme, Scheme } from '@kanso-labs/kanso-ui-core'
 
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useState } from 'react'
@@ -109,7 +109,7 @@ type ThemeScopeProps = {
    * scheme around it: the one an enclosing scope or a `colorScheme` class
    * pins, on the `<html>` element or nearer, or else the OS's.
    */
-  scheme?: 'dark' | 'light' | undefined
+  scheme?: Scheme | undefined
   /**
    * `--kui-*` overrides for everything inside, as a map of the custom
    * properties `tokens.css` lists to CSS values. The scope declares them on

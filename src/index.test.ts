@@ -656,6 +656,10 @@ describe('package entry point', () => {
     expectTypeOf<publicApi.ProductPalette>().toEqualTypeOf<core.ProductPalette>()
     expectTypeOf<publicApi.ProductRole>().toEqualTypeOf<core.ProductRole>()
     expectTypeOf<publicApi.ProductTheme>().toEqualTypeOf<core.ProductTheme>()
+    expectTypeOf<publicApi.Scheme>().toEqualTypeOf<core.Scheme>()
+    expectTypeOf<publicApi.ThemeScopeProps['scheme']>().toEqualTypeOf<
+      core.Scheme | undefined
+    >()
   })
 
   // The README says which handlers take which keyboard event, since nothing
