@@ -521,7 +521,7 @@ describe('currency', () => {
       }
     })
 
-    it('reads negative zero as settled rather than owing', () => {
+    it('reads negative zero as zero rather than negative', () => {
       const expected = toneColors()
       const { currency } = setup({ value: -0 })
       expect(getComputedStyle(currency).color).toBe(expected.neutral)
@@ -573,14 +573,14 @@ describe('currency', () => {
   })
 
   // The text and the tone both come from the amount as printed, so a value
-  // too small to reach a printed digit reads as settled in both: no sign, and
+  // too small to reach a printed digit reads as zero in both: no sign, and
   // the neutral role. Float residue is the everyday source of one.
   describe('an amount shown as zero', () => {
     const shownAsZero = [
       ['negative zero', -0],
-      ['a debt under half a cent', -0.004],
-      ['a credit under half a cent', 0.004],
-      ['a vanishingly small debt', -1e-7],
+      ['a negative amount under half a cent', -0.004],
+      ['a positive amount under half a cent', 0.004],
+      ['a vanishingly small negative amount', -1e-7],
       ['float residue', 0.1 + 0.2 - 0.3],
     ] as const
 
@@ -595,7 +595,7 @@ describe('currency', () => {
     })
 
     // `always` signs every amount it prints except a zero, which is neither
-    // a credit nor a debt.
+    // positive nor negative.
     it.each([
       [0, '$0.00'],
       [-0.004, '$0.00'],

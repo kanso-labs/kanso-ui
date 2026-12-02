@@ -133,18 +133,18 @@ type CurrencyProps = Omit<RenderComponentProps<'span'>, 'children'> & {
   /**
    * When to show the sign. `auto` shows one only on negatives, `always` also
    * prefixes positives with a plus, and `never` shows neither — which leaves
-   * colour as the only thing separating a credit from a debt, so reach for it
+   * colour as the only thing separating a positive amount from a negative one, so reach for it
    * only where the direction is already stated some other way.
    *
    * An amount that shows as zero carries no sign under any of them, since
-   * there is nothing owed or owing: `-0.004` reads `$0.00`, not `−$0.00`.
+   * zero is neither positive nor negative: `-0.004` reads `$0.00`, not `−$0.00`.
    * @default 'auto'
    */
   sign?: CurrencySignDisplay
   /**
    * Which colour role to render in. `auto` follows the sign of the amount as
    * it is shown, so one that rounds to zero — float residue, or a fraction
-   * of a cent — reads as neutral rather than as a gain or a debt.
+   * of a cent — reads as neutral rather than as a gain or a loss.
    *
    * The positive and negative roles are guaranteed legible on the surface
    * family, which is what the library's own tokens and every demo scheme are
@@ -444,9 +444,9 @@ function isLocale(tag: string) {
   }
 }
 
-// An amount shown as zero is neither owed nor owing, so it takes the neutral
-// role whatever the raw value's sign: negative zero, a rounded-away debt and
-// float residue all read as settled. Otherwise the sign decides.
+// An amount shown as zero is neither positive nor negative, so it takes the
+// neutral role whatever the raw value's sign: negative zero, a negative amount
+// rounded away and float residue all read as zero. Otherwise the sign decides.
 function resolveTone(value: number, tone: CurrencyTone, shownAsZero: boolean) {
   if (tone !== 'auto') {
     return tone
