@@ -29,10 +29,13 @@ const config: StorybookConfig = {
     ...entries,
     path.join(import.meta.dirname, 'fonts.ts'),
   ],
-  // The logo and favicons manager.ts and Storybook itself use. Relative to
-  // this directory.
+  // The favicons Storybook uses. Relative to this directory.
   staticDirs: ['./public'],
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
+  // The built page's title, which Storybook writes as "<title> - Storybook"
+  // and otherwise takes from the package's name. manager.ts rewrites it to
+  // "Kanso UI" once the manager loads; this is the title crawlers read.
+  title: 'Kanso UI',
 }
 
 export default config
