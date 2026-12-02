@@ -1,29 +1,28 @@
 'use client'
 
-import type { KuiTheme } from '@kanso-labs/kanso-ui-core'
+import type { KuiTheme, ProductTheme, Scheme } from '@kanso-labs/kanso-ui-core'
 
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useState } from 'react'
 import { UNSAFE_PortalProvider as PortalProvider } from 'react-aria/PortalProvider'
 import { useIsSSR } from 'react-aria/SSRProvider'
 
-import type { ThemeProduct } from './color-scheme'
 import type { RenderComponentProps } from './render/useRender'
 
+import { productThemeStyle } from './product-theme'
 import { useRender } from './render/useRender'
 import { mergeStyles } from './styles/merge'
 import { pinnedScheme } from './styles/scheme'
 import {
-  productDailyTheme,
   shadowDefaultsDarkTheme,
   shadowDefaultsLightTheme,
   tokenScope,
 } from './tokens/design.tokens.stylex'
 
-// The component form of `themeScope`, `colorScheme` and `productTheme` in
-// ./color-scheme.ts:
-// the same classes, on an element of its own, plus the one thing a class
-// cannot do — take the overlays along. A pinned scheme paints the scope's
+// The component form of `themeScope` and `colorScheme` in ./color-scheme.ts,
+// and of `productThemeStyle` in ./product-theme.ts: the same classes and
+// declarations, on an element of its own, plus the one thing a class cannot
+// do — take the overlays along. A pinned scheme paints the scope's
 // surface and sets its `color-scheme` too; see src/styles/scheme.ts.
 //
 // React Aria portals every overlay to the end of `<body>` unless a portal
@@ -80,12 +79,6 @@ const styles = stylex.create({
   },
 })
 
-// Each product's colours. A product names no scheme, and a scheme no colour,
-// so the two are applied apart and either may come from around the scope.
-const productThemes = {
-  daily: productDailyTheme,
-} satisfies Record<ThemeProduct, unknown>
-
 const shadowThemes = {
   dark: shadowDefaultsDarkTheme,
   light: shadowDefaultsLightTheme,
@@ -93,13 +86,20 @@ const shadowThemes = {
 
 type ThemeScopeProps = {
   /**
-   * Draws everything inside in a product's colours — Daily's ai, an indigo,
-   * in place of the base's ink — in whichever scheme the scope is in: its own
-   * `scheme`, or else the one pinned around it, or else the OS's. A scheme
-   * pinned inside it keeps the product. Left unset, the scope keeps the
-   * colours around it.
+   * Draws everything inside in a product's colours, in place of the base's
+   * ink: a `ProductTheme` from `defineProductTheme`. They follow whichever
+   * scheme the scope is in — its own `scheme`, or else the one pinned around
+   * it, or else the OS's — and a scheme pinned inside it keeps them, since
+   * each colour is a `light-dark()` of the product's two values. Left unset,
+   * the scope keeps the colours around it, a product's included; a scope
+   * inside can set another.
+   *
+   * The colours are `--kui-*` overrides on the scope's element, the ones
+   * `productThemeStyle` returns, so `theme` and `style` still win over them
+   * where they set the same property. Build the theme once, at module scope:
+   * the scope keeps what it makes of each theme object.
    */
-  product?: ThemeProduct | undefined
+  productTheme?: ProductTheme | undefined
   /**
    * Pins the scope to the library's light or dark scheme, whatever the
    * reader's OS asks for. A pinned scope sets `color-scheme`, which every
@@ -109,7 +109,7 @@ type ThemeScopeProps = {
    * scheme around it: the one an enclosing scope or a `colorScheme` class
    * pins, on the `<html>` element or nearer, or else the OS's.
    */
-  scheme?: 'dark' | 'light' | undefined
+  scheme?: Scheme | undefined
   /**
    * `--kui-*` overrides for everything inside, as a map of the custom
    * properties `tokens.css` lists to CSS values. The scope declares them on
@@ -142,7 +142,9 @@ function makeContainer() {
  * A `--kui-*` override declared on the scope — through `theme`, `className`
  * or `style` — or on any element around it reaches every component inside,
  * where on any element but `<html>` it would otherwise reach none, since the
- * tokens resolve once on `:root`. Popovers, sheets, tooltips and toasts
+ * tokens resolve once on `:root`. On a scope given a `productTheme`, one
+ * from a class or from around it loses to the product for every colour that
+ * follows a product role; `theme` and `style` still win. Popovers, sheets, tooltips and toasts
  * opened inside portal into the scope rather than into the body, so they
  * follow it too. The rest of the page keeps its own tokens.
  *
@@ -152,6 +154,14 @@ function makeContainer() {
  * <ThemeScope scheme="dark" theme={accent}>
  *   <Select label="Label">…</Select>
  * </ThemeScope>
+ * ```
+ *
+ * A product's own colour is `productTheme`, built once from its palette:
+ *
+ * ```tsx
+ * const product = defineProductTheme(palette)
+ *
+ * <ThemeScope productTheme={product}>…</ThemeScope>
  * ```
  *
  * Because the overlays render inside the scope, an ancestor that confines
@@ -181,7 +191,7 @@ function makeContainer() {
  */
 function ThemeScope({
   children,
-  product,
+  productTheme,
   render,
   scheme,
   theme,
@@ -224,13 +234,19 @@ function ThemeScope({
         stylex.props(
           styles.root,
           tokenScope,
-          product !== undefined && productThemes[product],
           scheme !== undefined && shadowThemes[scheme],
           scheme !== undefined && pinnedScheme[scheme],
         ),
-        theme === undefined
+        theme === undefined && productTheme === undefined
           ? props
-          : { ...props, style: { ...theme, ...props.style } },
+          : {
+              ...props,
+              style: {
+                ...(productTheme && productThemeStyle(productTheme)),
+                ...theme,
+                ...props.style,
+              },
+            },
       ),
       children: (
         <>

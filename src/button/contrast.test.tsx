@@ -1,30 +1,38 @@
-import type { ReactElement } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, productTheme } from '../color-scheme'
+import { colorScheme } from '../color-scheme'
 import Button from '../components/button'
 import Fab from '../components/fab'
 import IconButton from '../components/icon-button'
 import Link from '../components/link'
+import { productThemeStyle } from '../product-theme'
 import { colors } from '../tokens/design.tokens.stylex'
 
 // The actions family's colour pairs, read off what the browser draws in each
-// scheme the library is shown in: its own light and dark, and Daily's colours
-// over each. Kanso's boundaries and state indicators clear 3:1 against the
-// page, and its labels 4.5:1 against their container, as WCAG 2.2 AA asks.
-// The pairs are read from the rendered components rather than from the
-// tokens, so a component that draws a pair in another role fails here even
-// when every token is fine.
+// scheme the library is shown in: its own light and dark, and the sample
+// product colour, kanso-ui-core's violet, over each. Kanso's boundaries and
+// state indicators clear 3:1 against the page, and its labels 4.5:1 against
+// their container, as WCAG 2.2 AA asks. The pairs are read from the rendered
+// components rather than from the tokens, so a component that draws a pair in
+// another role fails here even when every token is fine.
 
-const SCHEMES = [
-  ['light', colorScheme.light],
-  ['dark', colorScheme.dark],
-  ['Daily light', `${colorScheme.light} ${productTheme.daily}`],
-  ['Daily dark', `${colorScheme.dark} ${productTheme.daily}`],
-] as const
+/** The classes and the declarations a scheme puts on the element around. */
+type Scheme = { className: string; style?: CSSProperties }
+
+// The sample product colour's declarations, kanso-ui-core's violet.
+const VIOLET = productThemeStyle(demoProductThemes.violet.productTheme)
+
+const SCHEMES: readonly (readonly [string, Scheme])[] = [
+  ['light', { className: colorScheme.light }],
+  ['dark', { className: colorScheme.dark }],
+  ['Violet light', { className: colorScheme.light, style: VIOLET }],
+  ['Violet dark', { className: colorScheme.dark, style: VIOLET }],
+]
 
 const probeStyles = stylex.create({
   paper: { backgroundColor: colors.paper },
@@ -39,9 +47,9 @@ function contrastOf(one: string, two: string) {
 }
 
 /** The computed style of `element` drawn inside the scheme's classes. */
-function drawn(className: string, element: ReactElement) {
+function drawn(scheme: Scheme, element: ReactElement) {
   const view = render(
-    <div className={className}>
+    <div {...scheme}>
       <div data-testid="paper" {...stylex.props(probeStyles.paper)} />
       <div data-testid="surface" {...stylex.props(probeStyles.surface)} />
       <div data-testid="subject">{element}</div>
@@ -83,7 +91,7 @@ function luminanceOf(colour: string) {
 
 const ICON = <svg aria-hidden="true" />
 
-describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
+describe.each(SCHEMES)('the actions family in %s', (_name, scheme) => {
   // The finding this family's move to Kanso fixed first: an outlined
   // control's edge was `outline-variant`, 1.23:1 against the page.
   describe('boundaries, 3:1 against the page', () => {
@@ -98,13 +106,13 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
         ),
       ],
     ])('draws the edge of %s', (_case, element) => {
-      const style = drawn(className, element())
+      const style = drawn(scheme, element())
       expect(contrastOf(style.border, style.paper)).toBeGreaterThanOrEqual(3)
       expect(contrastOf(style.border, style.surface)).toBeGreaterThanOrEqual(3)
     })
 
     it("draws Kanso's focus ring", () => {
-      const style = drawn(className, <Button>Label</Button>)
+      const style = drawn(scheme, <Button>Label</Button>)
       expect(contrastOf(style.outline, style.paper)).toBeGreaterThanOrEqual(3)
     })
   })
@@ -158,7 +166,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
         ),
       ],
     ])('draws a %s label', (_case, element) => {
-      const style = drawn(className, element())
+      const style = drawn(scheme, element())
       expect(contrastOf(style.color, style.background)).toBeGreaterThanOrEqual(
         4.5,
       )
@@ -169,7 +177,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
       ['a text Button', () => <Button variant="text">Label</Button>],
       ['a Link', () => <Link href="#first">Label</Link>],
     ])('draws %s on the page', (_case, element) => {
-      const style = drawn(className, element())
+      const style = drawn(scheme, element())
       expect(contrastOf(style.color, style.paper)).toBeGreaterThanOrEqual(4.5)
     })
   })
@@ -185,7 +193,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
       ['tonal', 'border'],
     ] as const)('marks a selected %s toggle', (variant, part) => {
       const style = drawn(
-        className,
+        scheme,
         <Button defaultSelected variant={variant}>
           Label
         </Button>,
@@ -202,7 +210,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
       ['tonal', 'border'],
     ] as const)('marks a selected %s IconButton', (variant, part) => {
       const style = drawn(
-        className,
+        scheme,
         <IconButton aria-label="Label" defaultSelected variant={variant}>
           {ICON}
         </IconButton>,
@@ -216,7 +224,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
     // page, as a control's icon has to.
     it('draws an unselected standard IconButton in ink-muted, on the page', () => {
       const style = drawn(
-        className,
+        scheme,
         <IconButton aria-label="Label" defaultSelected={false}>
           {ICON}
         </IconButton>,
@@ -227,13 +235,13 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
 
     it('draws a selected standard IconButton in another colour than an unselected one', () => {
       const off = drawn(
-        className,
+        scheme,
         <IconButton aria-label="Label" defaultSelected={false}>
           {ICON}
         </IconButton>,
       )
       const on = drawn(
-        className,
+        scheme,
         <IconButton aria-label="Label" defaultSelected>
           {ICON}
         </IconButton>,

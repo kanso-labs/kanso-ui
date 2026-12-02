@@ -1,3 +1,4 @@
+import * as core from '@kanso-labs/kanso-ui-core'
 import * as reactAria from 'react-aria-components'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
@@ -251,6 +252,7 @@ describe('package entry point', () => {
       'PopoverTitle',
       'Pressable',
       'ProductIcon',
+      'ProductThemeError',
       'ProgressIndicator',
       'Radio',
       'RadioGroup',
@@ -318,12 +320,14 @@ describe('package entry point', () => {
       'WaterfallLayout',
       'collectionSizes',
       'colorScheme',
+      'defineProductTheme',
       'getColorChannels',
       'isDirectoryDropItem',
       'isFileDropItem',
       'isTextDropItem',
       'parseColor',
-      'productTheme',
+      'productRoles',
+      'productThemeStyle',
       'themeScope',
       'useAppBarScroll',
       'useAsyncList',
@@ -638,6 +642,24 @@ describe('package entry point', () => {
     expectTypeOf<publicApi.PressEvent>().toEqualTypeOf<reactAria.PressEvent>()
     expectTypeOf<publicApi.Selection>().toEqualTypeOf<reactAria.Selection>()
     expectTypeOf<publicApi.SortDescriptor>().toEqualTypeOf<reactAria.SortDescriptor>()
+  })
+
+  // kanso-ui-core is a devDependency no consumer installs, so the package
+  // forwards what a product needs to build its theme: kanso-ui-core's own
+  // functions and types, which the build writes into dist.
+  it("forwards kanso-ui-core's product theme API as it is", () => {
+    expect(publicApi.defineProductTheme).toBe(core.defineProductTheme)
+    expect(publicApi.ProductThemeError).toBe(core.ProductThemeError)
+    expect(publicApi.productRoles).toBe(core.productRoles)
+    expectTypeOf<publicApi.ContrastFailure>().toEqualTypeOf<core.ContrastFailure>()
+    expectTypeOf<publicApi.ProductColors>().toEqualTypeOf<core.ProductColors>()
+    expectTypeOf<publicApi.ProductPalette>().toEqualTypeOf<core.ProductPalette>()
+    expectTypeOf<publicApi.ProductRole>().toEqualTypeOf<core.ProductRole>()
+    expectTypeOf<publicApi.ProductTheme>().toEqualTypeOf<core.ProductTheme>()
+    expectTypeOf<publicApi.Scheme>().toEqualTypeOf<core.Scheme>()
+    expectTypeOf<publicApi.ThemeScopeProps['scheme']>().toEqualTypeOf<
+      core.Scheme | undefined
+    >()
   })
 
   // The README says which handlers take which keyboard event, since nothing

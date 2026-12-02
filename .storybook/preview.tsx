@@ -216,16 +216,16 @@ const preview: Preview = {
       description: 'Colour theme the story canvas renders in',
       toolbar: {
         dynamicTitle: true,
-        // The library's own two, Daily's colours over each, then the demo
-        // schemes the Theming page is built from. Listing those here rather
-        // than only on that page is what lets any component's story be read
-        // in one of them, which is the question a scheme actually has to
+        // The library's own two, the sample product colour over each, then the
+        // demo schemes the Theming page is built from. Listing those here
+        // rather than only on that page is what lets any component's story be
+        // read in one of them, which is the question a scheme actually has to
         // answer.
         items: [
           { icon: 'sun', title: 'Light', value: 'light' },
           { icon: 'moon', title: 'Dark', value: 'dark' },
-          { icon: 'sun', title: 'Daily light', value: 'daily-light' },
-          { icon: 'moon', title: 'Daily dark', value: 'daily-dark' },
+          { icon: 'sun', title: 'Violet light', value: 'violet-light' },
+          { icon: 'moon', title: 'Violet dark', value: 'violet-dark' },
           ...Object.entries(demoThemes).map(([value, { label }]) => ({
             icon: 'paintbrush' as const,
             title: label,

@@ -75,8 +75,9 @@ const Extended: Story = {
 
 // Each tone in each variant, filled over tonal: the tone itself, then its
 // quieter pair. Drawn extended, so each pair shows on a label as well as an
-// icon. With no product colour on the page the accent is ink; under Daily it
-// is ai.
+// icon. With no product colour on the page the accent is ink; under a
+// product's colours, such as the Violet theme in the toolbar, it is the
+// product's.
 const Variants: Story = {
   render: () => (
     <div {...stylex.props(styles.rows)}>

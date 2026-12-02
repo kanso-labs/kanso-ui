@@ -168,7 +168,8 @@ const Open: Story = {
 
 // Each action in a colour of its own, while the close button keeps the
 // menu's accent. With no product colour on the page the accent is ink; under
-// Daily it is ai.
+// a product's colours, such as the Violet theme in the toolbar, it is the
+// product's.
 const ItemTones: Story = {
   args: {
     defaultOpen: true,

@@ -319,7 +319,7 @@ describe('date field', () => {
   // The segments' line is 24dp of the 56dp box, and a press on the rest of
   // the box once focused the first segment wherever it landed, so the day
   // took a press on its own 24dp alone. Each segment now takes the box's
-  // height under it (kanso-labs/daily#1224), pressed at points the page hit-tests.
+  // height under it, pressed at points the page hit-tests.
   describe('pressing the box', () => {
     it.each([
       ['under', (box: DOMRect) => box.bottom - 4],

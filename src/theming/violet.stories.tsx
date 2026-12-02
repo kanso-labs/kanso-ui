@@ -1,17 +1,18 @@
-// Daily's colours, which are no demo scheme but the library's own product
-// theme: `productTheme.daily`, or `ThemeScope` with `product="daily"`, over
-// either of the library's two schemes. The Theme toolbar offers both, and this
-// is the page that shows them, so each pins one with `globals` the way the
-// schemes' files do, and the project's dark mode is turned off as theirs is.
+// The sample product colour, kanso-ui-core's violet, which is no demo scheme
+// but a product theme: `ThemeScope` with `productTheme`, over either of the
+// library's two schemes, as an app brings its own colour. The Theme toolbar
+// offers both, and this is the page that shows them, so each pins one with
+// `globals` the way the schemes' files do, and the project's dark mode is
+// turned off as theirs is.
 //
-// The two showcases run the accessibility check every story gets, which is
-// what holds Daily's pairs to AA, and leave Chromatic alone: what the library
-// looks like in Daily is the same page as in its own schemes but for the
-// accent, and the whole page costs two snapshots per scheme. The two `Scrim`
-// stories are what Chromatic snapshots instead. A dialog open on the page is
-// the one state no other snapshot holds — the showcase's dialog is closed —
-// and it is where the scrim shows, at the strength Kanso gives it in each
-// scheme rather than as an opaque black.
+// The two showcases run the accessibility check every story gets, which is what
+// holds the product's pairs to AA, and leave Chromatic alone: what the library
+// looks like in a product's colours is the same page as in its own schemes but
+// for the accent, and the whole page costs two snapshots per scheme. The two
+// `Scrim` stories are what Chromatic snapshots instead. A dialog open on the
+// page is the one state no other snapshot holds — the showcase's dialog is
+// closed — and it is where the scrim shows, at the strength Kanso gives it in
+// each scheme rather than as an opaque black.
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -22,25 +23,25 @@ import Text from '../components/text'
 import Showcase from './showcase'
 
 const meta = {
-  args: { name: 'daily-light' },
+  args: { name: 'violet-light' },
   component: Showcase,
   parameters: {
     chromatic: { modes: { dark: { disable: true } } },
   },
   tags: ['!autodocs'],
-  title: 'Theming/Daily',
+  title: 'Theming/Violet',
 } satisfies Meta<typeof Showcase>
 
 type Story = StoryObj<typeof meta>
 
 const Light: Story = {
-  globals: { theme: 'daily-light' },
+  globals: { theme: 'violet-light' },
   parameters: { chromatic: { disableSnapshot: true } },
 }
 
 const Dark: Story = {
-  args: { name: 'daily-dark' },
-  globals: { theme: 'daily-dark' },
+  args: { name: 'violet-dark' },
+  globals: { theme: 'violet-dark' },
   parameters: { chromatic: { disableSnapshot: true } },
 }
 
@@ -80,12 +81,12 @@ function OpenDialog() {
 }
 
 const ScrimLight: Story = {
-  globals: { theme: 'daily-light' },
+  globals: { theme: 'violet-light' },
   render: () => <OpenDialog />,
 }
 
 const ScrimDark: Story = {
-  globals: { theme: 'daily-dark' },
+  globals: { theme: 'violet-dark' },
   render: () => <OpenDialog />,
 }
 

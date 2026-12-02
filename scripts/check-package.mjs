@@ -395,14 +395,37 @@ const colorScheme = {
   dark: stringAt(schemeModule, 'colorScheme', 'dark'),
   light: stringAt(schemeModule, 'colorScheme', 'light'),
 }
-const productTheme = { daily: stringAt(schemeModule, 'productTheme', 'daily') }
 const themeScope = stringAt(schemeModule, 'themeScope')
 const primaryToken = stringAt(tokensModule, 'colors', 'primary')
-const {
-  daily,
-  dark: coreDark,
-  light: coreLight,
-} = await import('@kanso-labs/kanso-ui-core')
+const { dark: coreDark, light: coreLight } =
+  await import('@kanso-labs/kanso-ui-core')
+const { demoProductThemes } = await import('@kanso-labs/kanso-ui-core/themes')
+/** @type {unknown} */
+const productModule = await import(
+  new URL('../dist/product-theme.js', import.meta.url).href
+)
+const { productTheme: violet } = demoProductThemes.violet
+
+/**
+ * The sample product's declarations, as the published helper makes them.
+ * @returns {Record<string, string>}
+ */
+function violetStyle() {
+  /** @type {unknown} */
+  const helper = Reflect.get(Object(productModule), 'productThemeStyle')
+  if (typeof helper !== 'function') {
+    throw new TypeError('dist/product-theme.js exports no productThemeStyle')
+  }
+  /** @type {unknown} */
+  const style = Reflect.apply(helper, undefined, [violet])
+  if (typeof style !== 'object' || style === null) {
+    throw new TypeError('productThemeStyle returned no object')
+  }
+  return Object.fromEntries(
+    Object.entries(style).map(([property, value]) => [property, String(value)]),
+  )
+}
+const PRODUCT = { className: '', style: violetStyle() }
 
 /** @param {Record<string, string | undefined>} map @returns {string} */
 function primaryIn(map) {
@@ -410,15 +433,17 @@ function primaryIn(map) {
 }
 
 const BASE = { dark: primaryIn(coreDark), light: primaryIn(coreLight) }
-const DAILY = { dark: primaryIn(daily.dark), light: primaryIn(daily.light) }
-const DAILY_DARK = `${productTheme.daily} ${colorScheme.dark}`
+const VIOLET = { dark: primaryIn(violet.dark), light: primaryIn(violet.light) }
+const VIOLET_DARK = { className: colorScheme.dark, style: PRODUCT.style }
 
 /**
- * Each arrangement: its name, the classes on `<html>`, the classes of the
- * elements inside it from the outermost in, and the primary the innermost
- * reads on a light OS and on a dark one. The classes are the ones
- * `ThemeScope` applies too, for the same props.
- * @type {[name: string, root: string, chain: string[], wanted: { dark: string, light: string }][]}
+ * Each arrangement: its name, what is on `<html>`, what is on the elements
+ * inside it from the outermost in — a class, or a class and the declarations
+ * `productThemeStyle` makes — and the primary the innermost reads on a light
+ * OS and on a dark one. They are what `ThemeScope` applies too, for the same
+ * props.
+ * @typedef {string | { className: string, style: Record<string, string> }} Layer
+ * @type {[name: string, root: Layer, chain: Layer[], wanted: { dark: string, light: string }][]}
  */
 const PIN_CASES = [
   ['nothing pinned', '', [], BASE],
@@ -446,24 +471,30 @@ const PIN_CASES = [
     [colorScheme.light, colorScheme.dark],
     { dark: BASE.dark, light: BASE.dark },
   ],
-  ['a product on its own', '', [productTheme.daily], DAILY],
+  ['a product on <html>', PRODUCT, [], VIOLET],
   [
-    'a product under a dark pin',
+    'a product scope on its own',
+    '',
+    [{ className: themeScope, style: PRODUCT.style }],
+    VIOLET,
+  ],
+  [
+    'a product scope under a dark pin',
     colorScheme.dark,
-    [productTheme.daily],
-    { dark: DAILY.dark, light: DAILY.dark },
+    [{ className: themeScope, style: PRODUCT.style }],
+    { dark: VIOLET.dark, light: VIOLET.dark },
   ],
   [
     'a light pin inside a dark product on <html>',
-    DAILY_DARK,
+    VIOLET_DARK,
     [colorScheme.light],
-    { dark: DAILY.light, light: DAILY.light },
+    { dark: VIOLET.light, light: VIOLET.light },
   ],
   [
     'a scope inside a light pin inside a dark product',
     '',
-    [productTheme.daily, colorScheme.dark, colorScheme.light, themeScope],
-    { dark: DAILY.light, light: DAILY.light },
+    [VIOLET_DARK, colorScheme.light, themeScope],
+    { dark: VIOLET.light, light: VIOLET.light },
   ],
 ]
 
@@ -489,11 +520,20 @@ async function wrongPinsOn(browser, css, os) {
   /** @type {unknown} */
   const read =
     await page.evaluate(`(${JSON.stringify(arrangements)}).map(({ chain, root, wanted }) => {
-      document.documentElement.className = root
-      let parent = document.body
-      for (const className of chain) {
-        const element = document.createElement('div')
+      const dress = (element, layer) => {
+        const { className, style = {} } =
+          typeof layer === 'string' ? { className: layer } : layer
         element.className = className
+        element.removeAttribute('style')
+        for (const [property, value] of Object.entries(style)) {
+          element.style.setProperty(property, value)
+        }
+      }
+      dress(document.documentElement, root)
+      let parent = document.body
+      for (const layer of chain) {
+        const element = document.createElement('div')
+        dress(element, layer)
         parent.append(element)
         parent = element
       }

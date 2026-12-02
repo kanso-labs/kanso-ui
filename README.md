@@ -441,8 +441,8 @@ Four things follow from where that boundary falls.
 
 - **The React Aria utilities the package re-exports are client-only** —
   `I18nProvider`, `useListData`, `parseColor` and the rest. `collectionSizes`,
-  `colorScheme`, `productTheme` and `themeScope` are plain values and work on
-  either side.
+  `colorScheme` and `themeScope` are plain values, and `defineProductTheme` and
+  `productThemeStyle` plain functions, so they work on either side.
 - **A server-rendered app wraps its tree in `I18nProvider`** with the request's
   locale. React Aria reads the browser's locale on the client and has none on
   the server, so without it a date or a number can render differently on the two
@@ -575,10 +575,10 @@ import '@kanso-labs/kanso-ui/tokens.css'
 Loading it at runtime does more than document, though: it declares every
 `--kui-color-*` and `--kui-shadow-*` on `:root` under `prefers-color-scheme`,
 and a declared property is an override. On a page that loads it, the colours and
-shadows follow the OS whatever `colorScheme`, `productTheme` or `ThemeScope`
-pins, so a page with a scheme switch or a product's colours leaves it out. A
-later kanso-ui-core is to write those colours as `light-dark()`, which pins
-reach, and this changes then.
+shadows follow the OS whatever `colorScheme` or `ThemeScope` pins, so a page
+with a scheme switch or a product's colours leaves it out. A later kanso-ui-core
+is to write those colours as `light-dark()`, which pins reach, and this changes
+then.
 
 The tokens themselves, as the
 [W3C Design Tokens (DTCG)](https://design-tokens.github.io/community-group/format/)
@@ -816,49 +816,57 @@ pin.
 
 ### A product's colours
 
-The base draws in ink on paper, with no colour of its own. A product brings one:
-Daily's is ai, an indigo, which takes the accent and every role that follows it
-— `primary`, the focus ring, the containers and the spotlight.
-`productTheme.daily` is the class that draws it. It names colours and no scheme,
-so it goes beside a `colorScheme` class, or alone to follow the OS, and it takes
-whichever scheme is pinned on its element, around it or inside it:
+The base draws in ink on paper, with no colour of its own. A product brings one,
+which takes the accent and every role that follows it — `primary`, the focus
+ring, the containers and the spotlight. It sets twelve product roles, in light
+and in dark, as plain data, and `defineProductTheme` turns them into a
+`ProductTheme`, holding every pair to Kanso's contrast targets and throwing a
+`ProductThemeError` that names any it misses:
 
 ```tsx
-import { colorScheme, productTheme } from '@kanso-labs/kanso-ui'
+import { defineProductTheme, ThemeScope } from '@kanso-labs/kanso-ui'
 
-const root = document.documentElement
+// Once, at module scope: the library keeps what it makes of each theme object.
+const productTheme = defineProductTheme({
+  dark: { accent: '#cdb0f5', onAccent: '#2a0d4a' /* …the other ten roles */ },
+  light: { accent: '#6b3fa0', onAccent: '#ffffff' /* … */ },
+})
 
-// Daily's colours, following the reader's OS.
-root.classList.add(...productTheme.daily.split(' '))
-
-// Pinned to dark, and back to the OS: only the scheme's class changes.
-root.classList.add(...colorScheme.dark.split(' '))
-root.classList.remove(...colorScheme.dark.split(' '))
+<ThemeScope productTheme={productTheme}>{app}</ThemeScope>
 ```
 
-The class names are several separated by spaces, so they go through `classList`
-one at a time, as above. Setting `className` outright replaces every other class
-the element has. The toggle is for `<html>`: the two classes share the scope's
-own, so removing a pin's from a smaller element strips the product's scope with
-it. Theme a subtree with `ThemeScope` instead.
+`productRoles` lists the roles, and `ProductPalette` is the palette's type.
+`ThemeScope`'s `productTheme` works with or without `scheme`: a product scope
+follows the scheme pinned around it, and a scheme pinned inside it keeps the
+product, so a product scope around an app pinned with a provider like
+next-themes is all it needs. A scope inside keeps the product around it unless
+it is given another.
 
-`ThemeScope` takes the same choice as `product`, with or without `scheme`: a
-product scope follows the scheme pinned around it, and a scheme pinned inside it
-keeps the product, so `<ThemeScope product="daily">` around an app pinned with a
-provider like next-themes is all it needs. The type of the prop is
-`ThemeProduct`.
+For a page that themes `<html>` itself rather than rendering `ThemeScope`,
+`productThemeStyle` returns the same declarations as a style object. Each colour
+is a `light-dark()` of the product's two values, so it goes beside a
+`colorScheme` class, or alone to follow the OS, and takes whichever scheme is
+pinned on its element, around it or inside it:
+
+```tsx
+import { colorScheme, productThemeStyle } from '@kanso-labs/kanso-ui'
+
+<html className={colorScheme.dark} style={productThemeStyle(productTheme)}>
+```
+
+Without React, set each property with `style.setProperty`. On an element other
+than `<html>`, add the `themeScope` class too, or use `ThemeScope`.
+
+The declarations are `--kui-*` overrides, so `theme` and `style` on the same
+scope still win over them, as does a property set nearer the component. In a
+browser without `light-dark()` a colour the product gives a value per scheme
+draws nothing; set those from the theme's `light` or `dark` map there.
 
 A `Link` draws in the accent, and keeps its underline at rest, on hover, on
 focus and when disabled, so it is marked by more than its colour, as WCAG 1.4.1
 asks. Under the base the accent is ink, the colour of the text around it, and
 the underline alone tells the link apart; a product's colour adds the accent as
 a second cue, as Kanso's Link page says.
-
-`tokens.css` declares the same colours as the `.kui-theme-daily` class, which
-switches on `prefers-color-scheme` alone, so on a page pinned against the OS it
-draws the OS's half on the pinned grounds. Use `productTheme` or `ThemeScope`
-rather than the class, and leave `tokens.css` unloaded: on a page that loads it,
-its `:root` declarations override the product's colours as they do the scheme's.
 
 ### For StyleX consumers
 
