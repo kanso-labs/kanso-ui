@@ -274,12 +274,12 @@ display, headline and title-large roles at weight 300.
   `productTheme.daily`, beside any `colorScheme` class, or from
   `<ThemeScope product="daily">`; see "A product's colours" in the README.
 
-### After 0.53.0: the actions family moves to Kanso
+### 0.54.0: the actions family moves to Kanso
 
 Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link take Kanso's
 look: its colours, type, focus ring, boundaries and shadows, over Material
 Design's expressive shapes, sizes and motion. Every name and prop still
-compiles, but four defaults and sizes change what a call site draws:
+compiles, but these defaults and sizes change what a call site draws:
 
 - **`Fab` and `FabMenu` default to ink.** `tone` defaults to `ink`, where it was
   `primary`, and Fab's `variant` to `filled`, where it was `tonal`, as Kanso's
@@ -292,12 +292,36 @@ compiles, but four defaults and sizes change what a call site draws:
   too; use `lg`.
 - **A standard ButtonGroup sets its buttons 8px apart at every size**, where it
   was 18px at `xs` and 12px at `md`.
+- **Buttons take Kanso's padding**, 16, 20 and 32px a side at `xs`, `md` and
+  `lg`, so a button with the same label is wider than before; `xs` sets its
+  label at 14px.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** The family reads
+Kanso's roles and steps now, so an override of a Material Design property no
+longer reaches it, with no error to say so: a `--kui-color-primary` on `:root`
+still recolours every family that has not moved, and leaves Button, Fab, FabMenu
+and Link as they were. Override the property on the right for the family, and
+keep the one on the left for the rest of the library until its family moves:
+
+| No longer reaches the family                                                                                                                               | Override instead                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--kui-color-primary`, `--kui-color-on-primary`, `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`                                           | `--kui-color-ink`, `--kui-color-on-ink`                                                                |
+| `--kui-color-primary`, `--kui-color-primary-container`, `--kui-color-tertiary` and their `on-` roles, for a text button, a link and an accent or tonal FAB | `--kui-color-accent`, `--kui-color-on-accent`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft` |
+| `--kui-color-secondary-container`, `--kui-color-surface`, `--kui-color-surface-container*`, `--kui-color-on-surface*`                                      | `--kui-color-container`, `--kui-color-kanso-surface`, `--kui-color-ink`                                |
+| `--kui-color-outline-variant`                                                                                                                              | `--kui-color-outline`                                                                                  |
+| `--kui-color-secondary`, as the focus ring                                                                                                                 | `--kui-color-focus-ring`                                                                               |
+| `--kui-radius-*`                                                                                                                                           | `--kui-radius-kanso-*`                                                                                 |
+| `--kui-sizing-control-*`                                                                                                                                   | `--kui-sizing-kanso-control-*`, `--kui-sizing-kanso-icon-*`                                            |
+| `--kui-shadow-elevation1` to `--kui-shadow-elevation4`                                                                                                     | `--kui-shadow-kanso-1`, `--kui-shadow-kanso-2`                                                         |
+| `--kui-typography-label-large-*`, `-title-medium-*`, `-title-large-*`, `-headline-*`                                                                       | `--kui-typography-t-label-strong-*`, `--kui-typography-t-body-strong-*`                                |
+| `--kui-state-layer-opacity-*`                                                                                                                              | `--kui-state-layer-opacity-kanso-*`                                                                    |
 
 What a reader sees changes too, with nothing to edit: a filled button is ink, a
 text button and a link take the product's accent, an outlined control's edge is
-the `outline` role, a selected toggle fills ink or lifts inside an ink edge,
-nothing lifts on hover, and the family's focus ring is 2px in the `focus-ring`
-role, which a Daily page draws in ai.
+the `outline` role, a selected toggle keeps its variant — filled fills ink,
+outlined turns its edge ink, tonal lifts inside an ink edge — and its label
+turns bold, nothing lifts on hover, and the family's focus ring is 2px in the
+`focus-ring` role, which a Daily page draws in ai.
 
 **Deprecated, and kept working until a later breaking release:**
 

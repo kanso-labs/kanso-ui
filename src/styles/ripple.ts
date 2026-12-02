@@ -46,8 +46,9 @@ const styles = stylex.create({
     transitionProperty: 'opacity',
     transitionTimingFunction: 'linear',
   },
+  // The fade-in alone. How far it fades in is the host's: see
+  // `rippleOpacity` below.
   pressed: {
-    opacity: stateLayerOpacity.pressed,
     transitionDuration: '105ms',
   },
   // Fills and clips to the host via `inset: 0` + `border-radius: inherit`,
@@ -63,4 +64,19 @@ const styles = stylex.create({
   },
 })
 
-export { styles as rippleStyles }
+// The opacity a press reaches, which the host picks rather than this file, so
+// a family moving to Kanso takes Kanso's pressed layer without moving every
+// other family's with it. `standard` is the state-layer scale the rest of the
+// library presses at, 10%. `kanso` is Kanso's, 12%, which is what the actions
+// family draws its flat pressed layer at too, so a press reads the same with
+// the ripple on and with it off.
+const opacity = stylex.create({
+  kanso: { opacity: stateLayerOpacity.kansoPressed },
+  standard: { opacity: stateLayerOpacity.pressed },
+})
+
+/** Which pressed opacity a host's ripple reaches. */
+type RippleOpacity = keyof typeof opacity
+
+export type { RippleOpacity }
+export { opacity as rippleOpacity, styles as rippleStyles }

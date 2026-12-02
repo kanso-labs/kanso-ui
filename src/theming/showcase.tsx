@@ -722,7 +722,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Every variant reads its container off a colour role and its pill off the radius scale, so a scheme moves all of them at once: the accent and text buttons follow the product's colour, and a square button's corner, a selected toggle's traded shape and its lifted surface follow the radius and shadow scales."
+            description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
             title="Button"
           >
             <div {...stylex.props(styles.row)}>
@@ -747,7 +747,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A group draws nothing of its own: what a scheme reaches is the space between its buttons off the spacing scale, and the buttons' containers and corners, which a connected group tightens where its buttons meet."
+            description="A group draws nothing of its own: what a scheme reaches is the space between its buttons off Kanso's spacing steps, and the buttons' containers and corners, Kanso's radius steps, which a connected group tightens where its buttons meet."
             title="ButtonGroup"
           >
             <div {...stylex.props(styles.row)}>
@@ -809,7 +809,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons on the on-surface-variant role."
+            description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons, in ink."
             title="Carousel"
           >
             <Carousel itemSize={200} label="Label">
@@ -1159,7 +1159,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Each tone reads its container off a colour role, the accent off the product's colour, its corner off the radius scale and its lift off the shadow scale, the extended form's label off the type scale as well."
+            description="Each tone reads its container off one of Kanso's roles, ink or the product's accent, and its corner, its lift and the extended form's label off Kanso's radius, shadow and type steps, the --kui-radius-kanso-*, --kui-shadow-kanso-* and t-* properties."
             title="Fab"
           >
             <div {...stylex.props(styles.row)}>
@@ -1219,7 +1219,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The button's variants again at the icon's own size, then disabled, then each as a toggle off and on, then the three sizes on. A toggle that is on fills ink, or lifts to the surface inside an ink edge, and rests at a corner off the radius scale."
+            description="The button's variants again at the icon's own size, then disabled, then each as a toggle off and on, then the three sizes on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, or lifts to the surface inside an ink edge, and rests at a corner off Kanso's radius steps."
             title="IconButton"
           >
             <Stack gap="sm">
@@ -1795,7 +1795,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Both halves read their containers off the variant's colour roles, and the tight corner where they meet off the radius scale."
+            description="Both halves read their containers off the variant's Kanso roles, and the tight corner where they meet off Kanso's radius steps."
             title="SplitButton"
           >
             <div {...stylex.props(styles.row)}>

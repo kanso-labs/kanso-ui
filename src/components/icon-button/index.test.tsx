@@ -22,6 +22,7 @@ import Popover from '../popover'
 // literals, so the assertions pin which role each variant reaches for without
 // also pinning what that role currently resolves to.
 const probeStyles = stylex.create({
+  container: { backgroundColor: colors.container },
   // A disabled container, opaque over the surface as filled and tonal draw
   // theirs, and the same faint layer over nothing.
   disabledContainer: {
@@ -59,12 +60,15 @@ const probeStyles = stylex.create({
       default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
     },
   },
+  ink: { backgroundColor: colors.ink },
+  inkText: { color: colors.ink },
   inversePair: {
     backgroundColor: colors.ink,
     color: colors.onInk,
   },
-  onSurfaceVariant: { color: colors.ink },
-  outlineVariant: { borderColor: colors.outline },
+  kansoSurface: { backgroundColor: colors.kansoSurface },
+  onInk: { color: colors.onInk },
+  outline: { borderColor: colors.outline },
   pressedLarge: { borderRadius: radii.kansoMd },
   pressedMedium: { borderRadius: radii.kansoMd },
   pressedSmall: { borderRadius: radii.kansoSm },
@@ -92,12 +96,7 @@ const probeStyles = stylex.create({
       default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
     },
   },
-  primary: { backgroundColor: colors.ink },
-  primaryText: { color: colors.onInk },
   radiusSmall: { borderRadius: radii.kansoSm },
-  secondary: { backgroundColor: colors.kansoSurface },
-  secondaryContainer: { backgroundColor: colors.container },
-  surfaceContainer: { backgroundColor: colors.container },
 })
 
 // An empty list would make the `every` below vacuously true, so it is a
@@ -411,13 +410,10 @@ describe('icon button', () => {
     it('gives each variant its own container', () => {
       const expected = {
         filled: probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.primary)} />,
+          <div data-testid="probe" {...stylex.props(probeStyles.ink)} />,
         ).background,
         tonal: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.secondaryContainer)}
-          />,
+          <div data-testid="probe" {...stylex.props(probeStyles.container)} />,
         ).background,
       }
       expect(expected.filled).not.toBe(expected.tonal)
@@ -442,10 +438,7 @@ describe('icon button', () => {
 
     it('renders the standard variant in the muted role', () => {
       const expected = probe(
-        <div
-          data-testid="probe"
-          {...stylex.props(probeStyles.onSurfaceVariant)}
-        />,
+        <div data-testid="probe" {...stylex.props(probeStyles.inkText)} />,
       ).color
       const { button } = setup()
       expect(getComputedStyle(button).color).toBe(expected)
@@ -516,10 +509,7 @@ describe('icon button', () => {
     // the header says why.
     it('draws the outlined variant as a rule with no container', () => {
       const reference = render(
-        <div
-          data-testid="probe"
-          {...stylex.props(probeStyles.outlineVariant)}
-        />,
+        <div data-testid="probe" {...stylex.props(probeStyles.outline)} />,
       )
       const expected = getComputedStyle(
         reference.getByTestId('probe'),
@@ -760,13 +750,10 @@ describe('icon button', () => {
     describe('colour', () => {
       it('rests an unchosen filled toggle on surface container', () => {
         const expected = probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.surfaceContainer)}
-          />,
+          <div data-testid="probe" {...stylex.props(probeStyles.container)} />,
         ).background
         const plain = probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.primary)} />,
+          <div data-testid="probe" {...stylex.props(probeStyles.ink)} />,
         ).background
         expect(expected).not.toBe(plain)
 
@@ -776,7 +763,7 @@ describe('icon button', () => {
 
       it('gives a chosen filled toggle the plain filled container', () => {
         const expected = probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.primary)} />,
+          <div data-testid="probe" {...stylex.props(probeStyles.ink)} />,
         ).background
         const { button } = setup({ isSelected: true, variant: 'filled' })
         expect(getComputedStyle(button).backgroundColor).toBe(expected)
@@ -784,13 +771,13 @@ describe('icon button', () => {
 
       it('moves a chosen tonal toggle from the container to secondary', () => {
         const expected = probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.secondary)} />,
-        ).background
-        const unchosen = probe(
           <div
             data-testid="probe"
-            {...stylex.props(probeStyles.secondaryContainer)}
+            {...stylex.props(probeStyles.kansoSurface)}
           />,
+        ).background
+        const unchosen = probe(
+          <div data-testid="probe" {...stylex.props(probeStyles.container)} />,
         ).background
         expect(expected).not.toBe(unchosen)
 
@@ -802,32 +789,34 @@ describe('icon button', () => {
         expect(getComputedStyle(button).backgroundColor).toBe(unchosen)
       })
 
-      // The one place a toggle here inverts rather than tints: the page
-      // swaps the outlined rule for the inverse surface pair.
-      it('fills a chosen outlined toggle with the ink pair, inside an edge of the same width', () => {
-        const reference = render(
+      // An outlined toggle stays the edged button once chosen: its ring turns
+      // ink around a container fill, so a chosen filled and a chosen
+      // outlined toggle side by side still read as the two variants.
+      it('turns a chosen outlined toggle’s ring ink around a container, at the same width', () => {
+        const container = probe(
+          <div data-testid="probe" {...stylex.props(probeStyles.container)} />,
+        )
+        const ink = probe(
           <div
             data-testid="probe"
             {...stylex.props(probeStyles.inversePair)}
           />,
         )
-        const expected = getComputedStyle(reference.getByTestId('probe'))
-        const { background, color } = {
-          background: expected.backgroundColor,
-          color: expected.color,
-        }
-        reference.unmount()
 
         const selected = setup({ isSelected: true, variant: 'outlined' })
         const style = getComputedStyle(selected.button)
-        expect(style.backgroundColor).toBe(background)
-        expect(style.color).toBe(color)
-        // The edge stays, drawn in the fill's own ink, so selecting the
-        // toggle moves nothing beside it.
+        expect(style.backgroundColor).toBe(container.background)
+        expect(style.color).toBe(ink.background)
+        // The ring stays 1px, so choosing the toggle moves nothing beside it.
         expect(style.borderTopWidth).toBe('1px')
-        expect(style.borderTopColor).toBe(background)
-        expect(background).not.toBe('rgba(0, 0, 0, 0)')
+        expect(style.borderTopColor).toBe(ink.background)
         selected.unmount()
+
+        const filled = setup({ isSelected: true, variant: 'filled' })
+        expect(getComputedStyle(filled.button).backgroundColor).not.toBe(
+          container.background,
+        )
+        filled.unmount()
 
         const { button } = setup({ isSelected: false, variant: 'outlined' })
         const unchosen = getComputedStyle(button)
@@ -836,24 +825,18 @@ describe('icon button', () => {
       })
 
       // Kanso marks a chosen standard toggle by more than its icon: it fills
-      // with the ink pair, as filled and outlined do.
+      // with the ink pair, as filled does.
       it('fills a chosen standard toggle with the ink pair', () => {
         const expected = probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.primaryText)}
-          />,
+          <div data-testid="probe" {...stylex.props(probeStyles.onInk)} />,
         ).color
         const muted = probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.onSurfaceVariant)}
-          />,
+          <div data-testid="probe" {...stylex.props(probeStyles.inkText)} />,
         ).color
         expect(expected).not.toBe(muted)
 
         const fill = probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.primary)} />,
+          <div data-testid="probe" {...stylex.props(probeStyles.ink)} />,
         ).background
         const selected = setup({ isSelected: true })
         expect(getComputedStyle(selected.button).color).toBe(expected)

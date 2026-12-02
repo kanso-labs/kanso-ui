@@ -3,7 +3,11 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import Fab from '.'
-import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { firePointer } from '../../hooks/useRipple.testing'
+import {
+  declarationsHeld,
+  reducedMotionOf,
+} from '../../styles/stylesheet.testing'
 import {
   colors,
   radii,
@@ -28,6 +32,7 @@ const probeStyles = stylex.create({
   liftTwo: { boxShadow: shadows.kanso2 },
   // A container narrower than the long label below, as a phone's column is.
   narrow: { inlineSize: '200px' },
+  pressedCorner: { borderRadius: radii.kansoMd },
 })
 
 // An icon as the README asks for one: `1em` square in `currentColor`, hidden
@@ -320,6 +325,40 @@ describe('FAB', () => {
 
       expect(getComputedStyle(button).backgroundImage).not.toBe('none')
       expect(getComputedStyle(button).outlineStyle).toBe('solid')
+    })
+
+    // Kanso's Fab page: a press tightens the corners from `radius-lg` to
+    // `radius-md`, a change of shape as well as tone.
+    it('tightens its corner to radius-kanso-md while pressed', () => {
+      const rest = resolved(probeStyles.corner).radius
+      const pressed = resolved(probeStyles.pressedCorner).radius
+      expect(pressed).not.toBe(rest)
+
+      const view = render(<Fab aria-label="Label">{ICON}</Fab>)
+      const button = view.getByRole('button')
+      expect(getComputedStyle(button).borderTopLeftRadius).toBe(rest)
+
+      firePointer(button, 'pointerdown', { buttons: 1 })
+      for (const animation of button.getAnimations()) {
+        animation.finish()
+      }
+
+      expect(getComputedStyle(button).borderTopLeftRadius).toBe(pressed)
+    })
+
+    it('moves the corner over a transition, at once under reduced motion', () => {
+      const view = render(<Fab aria-label="Label">{ICON}</Fab>)
+      const button = view.getByRole('button')
+
+      expect(getComputedStyle(button).transitionProperty).toContain(
+        'border-radius',
+      )
+      const { reduced, resting } = reducedMotionOf(
+        button,
+        'transition-duration',
+      )
+      expect(resting).not.toBe('0s')
+      expect(reduced).toBe('0s')
     })
 
     it('draws no layer and no shadow while disabled', () => {

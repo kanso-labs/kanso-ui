@@ -509,22 +509,55 @@ alone.
 
 Every design token — color, spacing, radii, sizing, shadows, typography,
 state-layer opacity — is backed by a CSS custom property under the `--kui-*`
-namespace. Override any of them in your own stylesheet to retheme every Kanso
-component, independent of your app's build tooling:
+namespace. Override any of them in your own stylesheet to retheme the components
+that read it, independent of your app's build tooling.
+
+The components move to Kanso's look family by family, and a family that has
+moved reads Kanso's roles and steps rather than Material Design's. The actions
+family — Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link —
+has moved, so an override aimed at it names Kanso's properties, and one aimed at
+the rest of the library names Material Design's. To recolour both, set both:
 
 ```css
 :root {
+  /* The actions family: the strong action and the highlighted one. */
+  --kui-color-ink: #3e2723;
+  --kui-color-on-ink: #ffffff;
+  --kui-color-accent: #ff5722;
+  --kui-color-on-accent: #ffffff;
+  /* Every family that has not moved yet. */
   --kui-color-primary: #ff5722;
   --kui-color-on-primary: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --kui-color-ink: #efebe9;
+    --kui-color-on-ink: #3e2723;
+    --kui-color-accent: #ffab91;
+    --kui-color-on-accent: #3e0800;
     --kui-color-primary: #ffab91;
     --kui-color-on-primary: #3e0800;
   }
 }
 ```
+
+The family's properties, and the Material Design ones that no longer reach it —
+an override of one of those still applies to every family that has not moved,
+and silently stops applying to this one:
+
+| No longer reaches the family                                                                                                                               | Override instead                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--kui-color-primary`, `--kui-color-on-primary`, `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`                                           | `--kui-color-ink`, `--kui-color-on-ink`                                                                |
+| `--kui-color-primary`, `--kui-color-primary-container`, `--kui-color-tertiary` and their `on-` roles, for a text button, a link and an accent or tonal FAB | `--kui-color-accent`, `--kui-color-on-accent`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft` |
+| `--kui-color-secondary-container`, `--kui-color-surface`, `--kui-color-surface-container*`, `--kui-color-on-surface*`                                      | `--kui-color-container`, `--kui-color-kanso-surface`, `--kui-color-ink`                                |
+| `--kui-color-outline-variant`                                                                                                                              | `--kui-color-outline`                                                                                  |
+| `--kui-color-secondary`, as the focus ring                                                                                                                 | `--kui-color-focus-ring`                                                                               |
+| `--kui-radius-*`                                                                                                                                           | `--kui-radius-kanso-*`                                                                                 |
+| `--kui-sizing-control-*`                                                                                                                                   | `--kui-sizing-kanso-control-*`, `--kui-sizing-kanso-icon-*`                                            |
+| `--kui-shadow-elevation1` to `--kui-shadow-elevation4`                                                                                                     | `--kui-shadow-kanso-1`, `--kui-shadow-kanso-2`                                                         |
+| `--kui-typography-label-large-*`, `-title-medium-*`, `-title-large-*`, `-headline-*`                                                                       | `--kui-typography-t-label-strong-*`, `--kui-typography-t-body-strong-*`                                |
+| `--kui-state-layer-opacity-*`                                                                                                                              | `--kui-state-layer-opacity-kanso-*`                                                                    |
 
 Overrides on `:root` reach the whole page. To theme part of one, declare them on
 a `ThemeScope` instead — see [Theming part of a page](#theming-part-of-a-page).
@@ -812,6 +845,12 @@ product scope follows the scheme pinned around it, and a scheme pinned inside it
 keeps the product, so `<ThemeScope product="daily">` around an app pinned with a
 provider like next-themes is all it needs. The type of the prop is
 `ThemeProduct`.
+
+A `Link` draws in the accent, and keeps its underline at rest, on hover, on
+focus and when disabled, so it is marked by more than its colour, as WCAG 1.4.1
+asks. Under the base the accent is ink, the colour of the text around it, and
+the underline alone tells the link apart; a product's colour adds the accent as
+a second cue, as Kanso's Link page says.
 
 `tokens.css` declares the same colours as the `.kui-theme-daily` class, which
 switches on `prefers-color-scheme` alone, so on a page pinned against the OS it

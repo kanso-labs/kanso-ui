@@ -94,6 +94,12 @@ function useButtonBase<Props extends ButtonBaseInput>(
       onPointerLeave,
       onPointerUp,
     },
+    false,
+    false,
+    // The actions family presses at Kanso's opacity, the one its flat pressed
+    // layer uses with the ripple off or a key held, so a press reads the same
+    // either way. Everything that renders through here is in that family.
+    'kanso',
   )
 
   return {

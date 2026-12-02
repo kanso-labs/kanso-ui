@@ -27,6 +27,7 @@ import { useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -90,9 +91,12 @@ import {
 // So a selected toggle differs from an unselected one in its container and
 // its shape.
 //
-// - `standard`, `filled` and `outlined` fill `ink` once on, Kanso's toggle;
-//   an outlined one's ring takes the ink too. A filled toggle rests on
-//   `container`, since at rest in `ink` it would already look on.
+// - `standard` and `filled` fill `ink` once on, Kanso's toggle. A filled
+//   toggle rests on `container`, since at rest in `ink` it would already look
+//   on.
+// - `outlined` stays the edged button once on, as Button's outlined toggle
+//   does: its ring turns `ink` around a `container` fill, so an outlined and
+//   a filled toggle side by side still read as the two variants they are.
 // - `tonal` lifts to `kanso-surface` once on, inside a 1px `ink` edge at
 //   `shadow-kanso-1`, the selected segment's state, as Button's tonal toggle
 //   does; the edge is drawn transparent at rest so the toggle keeps its size.
@@ -224,6 +228,17 @@ const styles = stylex.create({
   pending: {
     cursor: 'progress',
   },
+  // An outlined toggle that is on: its ring turns ink around a `container`
+  // fill — see the header.
+  selectedEdged: {
+    backgroundColor: {
+      default: colors.container,
+      [FORCED_COLORS]: 'Highlight',
+    },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'ButtonText' },
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+    fontVariationSettings: "'FILL' 1",
+  },
   // A toggle that is on, in `ink` — see the header. The `FILL` axis fills a
   // variable icon font's glyph; an SVG icon ignores it.
   selectedInk: {
@@ -269,29 +284,8 @@ const styles = stylex.create({
   },
 })
 
-// The layers, in the icon's own colour over whatever the container is — see
-// the header. Under forced colours the mode paints the container itself, and
-// the layer steps aside.
-const layers = stylex.create({
-  focused: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  hovered: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  pressed: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-})
+// The layers are Kanso's, in the icon's own colour, shared with the rest of
+// the family — see src/styles/state-layer.ts.
 
 // Square, so one number sets both edges, with the icon's size as the font
 // size an icon drawn in `em` follows — see the header.
@@ -373,7 +367,7 @@ const selectedShapes = stylex.create({
 // plain button does; a filled toggle rests on `container` — see the header.
 const toggleStyles = {
   filled: { selected: styles.selectedInk, unselected: styles.filledToggle },
-  outlined: { selected: styles.selectedInk, unselected: styles.outlined },
+  outlined: { selected: styles.selectedEdged, unselected: styles.outlined },
   standard: { selected: styles.selectedInk, unselected: styles.standard },
   tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 }
@@ -578,9 +572,9 @@ function iconButtonClasses(
       styles[variant],
       sizes[size],
       roundShapes[size],
-      state.isHovered && layers.hovered,
-      state.isFocusVisible && layers.focused,
-      state.isPressed && layers.pressed,
+      state.isHovered && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
@@ -610,9 +604,9 @@ function toggleStyleProps(
       variant === 'standard' && isSelected && styles.standardToggleSelected,
       sizes[size],
       roundShapes[size],
-      state.isHovered && layers.hovered,
-      state.isFocusVisible && layers.focused,
-      state.isPressed && layers.pressed,
+      state.isHovered && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,

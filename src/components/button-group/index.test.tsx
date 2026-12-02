@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
+import type { ButtonVariant } from '../button'
+
 import ButtonGroup from '.'
 import { hasRipple } from '../../hooks/useRipple.testing'
 import Button from '../button'
@@ -594,5 +596,64 @@ describe('button group', () => {
         expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(48)
       }
     })
+  })
+})
+
+// Kanso's states guide shows a selection two ways. An `accent`, `critical` or
+// `text` button takes no toggle of its own, so in a selecting group it draws
+// its selection by the group's corner and a bold label, and a `text` button,
+// whose corner has no container to show on, by an underline beside the bold.
+describe('a selection in a selecting group', () => {
+  const VARIANTS: ButtonVariant[] = [
+    'accent',
+    'critical',
+    'filled',
+    'outlined',
+    'text',
+    'tonal',
+  ]
+
+  it.each(VARIANTS)('turns a selected %s button’s label bold', (variant) => {
+    render(
+      <ButtonGroup
+        aria-label="Label"
+        defaultSelectedKeys={FIRST}
+        selectionMode="single"
+      >
+        <Button id="first" variant={variant}>
+          First item
+        </Button>
+        <Button id="second" variant={variant}>
+          Second item
+        </Button>
+      </ButtonGroup>,
+    )
+    const selected = screen.getByRole('radio', { name: 'First item' })
+    const unselected = screen.getByRole('radio', { name: 'Second item' })
+
+    expect(getComputedStyle(selected).fontWeight).toBe('700')
+    expect(getComputedStyle(unselected).fontWeight).not.toBe('700')
+  })
+
+  it('underlines a selected text button, and only the selected one', () => {
+    render(
+      <ButtonGroup
+        aria-label="Label"
+        defaultSelectedKeys={FIRST}
+        selectionMode="single"
+      >
+        <Button id="first" variant="text">
+          First item
+        </Button>
+        <Button id="second" variant="text">
+          Second item
+        </Button>
+      </ButtonGroup>,
+    )
+    const selected = screen.getByRole('radio', { name: 'First item' })
+    const unselected = screen.getByRole('radio', { name: 'Second item' })
+
+    expect(getComputedStyle(selected).textDecorationLine).toBe('underline')
+    expect(getComputedStyle(unselected).textDecorationLine).toBe('none')
   })
 })

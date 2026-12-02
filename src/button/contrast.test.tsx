@@ -124,6 +124,14 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
           </Button>
         ),
       ],
+      [
+        'outlined, selected',
+        () => (
+          <Button defaultSelected variant="outlined">
+            Label
+          </Button>
+        ),
+      ],
       ['an ink FAB', () => <Fab label="Label">{ICON}</Fab>],
       [
         'an accent FAB',
@@ -167,12 +175,13 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
   })
 
   // A selected toggle differs from an unselected one by more than its fill
-  // — its corner changes too — and the fill or edge that marks it clears
-  // 3:1 against the page.
+  // — its corner changes too, and a Button's label turns bold — and the fill
+  // or edge that marks it clears 3:1 against the page. An outlined toggle is
+  // marked by its edge, which turns ink around a container fill.
   describe('selected indicators, 3:1 against the page', () => {
     it.each([
       ['filled', 'background'],
-      ['outlined', 'background'],
+      ['outlined', 'border'],
       ['tonal', 'border'],
     ] as const)('marks a selected %s toggle', (variant, part) => {
       const style = drawn(
@@ -186,7 +195,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, className) => {
 
     it.each([
       ['filled', 'background'],
-      ['outlined', 'background'],
+      ['outlined', 'border'],
       ['standard', 'background'],
       ['tonal', 'border'],
     ] as const)('marks a selected %s IconButton', (variant, part) => {

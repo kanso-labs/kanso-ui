@@ -7,9 +7,11 @@
 // site learns of it before a later breaking release removes them.
 
 // Declared here rather than taken from @types/node, which the library's own
-// sources do not load. Bundlers replace `process.env.NODE_ENV` as text, and
-// the `typeof` check keeps a page with no `process` at all from throwing.
-declare const process: undefined | { env: Record<string, string | undefined> }
+// sources do not load. Bundlers replace the text `process.env.NODE_ENV` with
+// its value, and that is the only way most browser pages reach it: plain Vite
+// and webpack 5 define no `process` global, so a `typeof process` guard read
+// `undefined` there and kept the warning from ever firing in a real app.
+declare const process: { env: Record<string, string | undefined> }
 
 /** A size as a component may be given it, deprecated steps included. */
 type ActionSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
@@ -31,8 +33,19 @@ function drawnSize(size: ActionSize, component: string): DrawnSize {
   return 'lg'
 }
 
+/**
+ * Whether the page is a development build. The expression is read bare, for
+ * a bundler to replace, and a page that no bundler rewrote and that has no
+ * `process` throws a `ReferenceError` instead, which counts as production:
+ * such a page has no build to tell it otherwise, and a warning there is noise
+ * rather than a call site's own development build.
+ */
 function isDevelopment() {
-  return typeof process !== 'undefined' && process.env.NODE_ENV !== 'production'
+  try {
+    return process.env.NODE_ENV !== 'production'
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -50,4 +63,4 @@ function warnDeprecatedSize(component: string, size: string, drawn: string) {
 }
 
 export type { ActionSize, DrawnSize }
-export { drawnSize, warnDeprecatedSize }
+export { drawnSize, isDevelopment, warnDeprecatedSize }

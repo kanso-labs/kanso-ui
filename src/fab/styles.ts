@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import {
   colors,
+  motion,
   radii,
   shadows,
   sizing,
@@ -39,6 +40,15 @@ const fabStyles = stylex.create({
     position: 'relative',
     // `href` makes a FAB an <a>, and an <a> arrives underlined.
     textDecoration: 'none',
+    // The pressed corner moves on the emphasized curve, over the step
+    // Button's pressed corner takes, and at once for a reader who asks for
+    // reduced motion — see `pressed`.
+    transitionDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    transitionProperty: 'border-radius',
+    transitionTimingFunction: motion.easingEmphasized,
   },
   // Kanso gives no disabled FAB, since logging is always possible; one
   // takes the disabled look every Kanso button takes, and drops its shadow.
@@ -57,12 +67,13 @@ const fabStyles = stylex.create({
     cursor: 'not-allowed',
   },
   // The extended FAB: Kanso's 16px at the start and 20px at the end around
-  // the icon and the label, its label in `t-label-strong` at 16px, and kept
+  // the icon and the label, its label in `t-label-strong` at the size
+  // `t-body-strong` carries, 16px, as Kanso's `k-fab` sets it, and kept
   // inside the box it is placed in, so a label wider than that box is cut
   // short rather than pushing the FAB past its edge.
   extended: {
     fontFamily: typography.tLabelStrongFont,
-    fontSize: '16px',
+    fontSize: typography.tBodyStrongSize,
     fontWeight: typography.tLabelStrongWeight,
     gap: spacing.kansoSm,
     letterSpacing: typography.tLabelStrongTracking,
@@ -70,21 +81,6 @@ const fabStyles = stylex.create({
     maxInlineSize: '100%',
     paddingInlineEnd: spacing.kansoXl,
     paddingInlineStart: spacing.kansoLg,
-  },
-  // The layers, in the label's own colour over whatever the container is.
-  // A gradient from one colour to itself is how a flat colour is laid over
-  // a background colour rather than replacing it.
-  focused: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  hovered: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
   },
   // The slot the icon is drawn in, at Kanso's 24px, which an icon drawn in
   // `em` follows.
@@ -118,11 +114,12 @@ const fabStyles = stylex.create({
   labelled: {
     blockSize: sizing.kansoControlXl,
   },
+  // A press tightens the corner from `radius-kanso-lg` to `radius-kanso-md`,
+  // Kanso's Fab page's change of shape as well as tone. Kanso's 96% shrink is
+  // not drawn: the family keeps Material Design's morph in its place, as
+  // Button does.
   pressed: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
+    borderRadius: radii.kansoMd,
   },
 })
 

@@ -29,6 +29,7 @@ import { useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -110,26 +111,31 @@ import {
 // **A toggle is the same button reporting a state.** Given `isSelected`,
 // `defaultSelected` or `onChange` it is React Aria's `ToggleButton`, which
 // announces the state through `aria-pressed`, as IconButton's toggle does.
-// Kanso's selected state is an ink fill or a lifted surface with an edge, and
-// it never rests on colour alone, so a selected toggle changes two things:
-// its container, and its corner, which it trades for the other shape — see
-// "The corner" above.
+// Kanso's states guide shows a selection in at least two ways, so it
+// survives grayscale and forced colours, and each variant keeps its own
+// identity once selected, so a filled and an outlined toggle side by side
+// still read as the two variants they are. A selected toggle changes three
+// things: its container, its label, which turns bold as the guide asks, and
+// its corner, which it trades for the other shape — see "The corner" above.
 //
 // - `filled` rests on `container` and fills `ink` once selected, the chip's
 //   selected state.
-// - `outlined` keeps its edge at rest and fills `ink` once selected, edge and
-//   all, as an outlined chip does.
+// - `outlined` is the edge: its 1px `outline` edge turns `ink` once
+//   selected, around a `container` fill, so it is still an edged button
+//   rather than a filled one.
 // - `tonal` rests on `container` and lifts to `kanso-surface` once selected,
 //   inside a 1px `ink` edge at `shadow-kanso-1`, the selected segment's
 //   state. The edge is drawn transparent at rest, so the toggle does not
 //   change size as it is selected.
 // - `elevated`, deprecated, keeps its raised surface at rest and fills `ink`.
 //
-// The fill, or the ink edge, is what clears 3:1 against the ground; the
-// corner is the cue a reader who cannot tell the colours apart still sees.
-// `accent`, `critical` and `text` take no toggle of their own: a `text`
-// button in a selecting `ButtonGroup` toggles for the group's sake, and so do
-// the other two there, each drawing its selection by the group alone.
+// The fill, or the ink edge, is what clears 3:1 against the ground; the bold
+// label and the corner are the cues a reader who cannot tell the colours
+// apart still sees. `accent`, `critical` and `text` take no toggle of their
+// own: in a selecting `ButtonGroup` they toggle for the group's sake, and
+// draw their selection by the group's corner and the bold label, and a
+// `text` button, whose corner has no container to show it, by an underline
+// in the label's colour beside the bold, as a selected tab is marked.
 //
 // **Under forced colours a container is drawn as a rule.** That mode drops
 // the shadow and paints author backgrounds in a system colour, which left a
@@ -265,6 +271,17 @@ const styles = stylex.create({
   pending: {
     cursor: 'progress',
   },
+  // A selected outlined toggle: its edge turns ink around a `container` fill,
+  // so it stays the edged button — see the header.
+  selectedEdged: {
+    backgroundColor: {
+      default: colors.container,
+      [FORCED_COLORS]: 'Highlight',
+    },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    boxShadow: 'none',
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+  },
   // A selected toggle that fills `ink`: the filled, outlined and elevated
   // ones. An outlined one's edge takes the ink too, keeping its width.
   selectedInk: {
@@ -272,6 +289,11 @@ const styles = stylex.create({
     borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
     boxShadow: 'none',
     color: { default: colors.onInk, [FORCED_COLORS]: 'HighlightText' },
+  },
+  // Every selected button's label turns bold, Kanso's second cue for a
+  // selection — see the header.
+  selectedLabel: {
+    fontWeight: typography.weightBold,
   },
   // A selected tonal toggle, lifted inside an ink edge — see the header.
   selectedLifted: {
@@ -282,6 +304,14 @@ const styles = stylex.create({
     borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
     boxShadow: shadows.kanso1,
     color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+  },
+  // A selected text button in a selecting group, which has no container for
+  // a corner or a fill to show on: an underline in the label's colour, as a
+  // selected tab is marked. Text decoration survives forced colours.
+  selectedText: {
+    textDecoration: 'underline',
+    textDecorationThickness: '2px',
+    textUnderlineOffset: '4px',
   },
   text: {
     backgroundColor: 'transparent',
@@ -302,42 +332,24 @@ const styles = stylex.create({
   },
 })
 
-// The layers, in the label's own colour over whatever the container is. A
-// gradient from one colour to itself is how a flat colour is laid over a
-// background colour rather than replacing it, so one style serves every
-// container, as the FAB's do. Under forced colours the mode paints the
-// container itself, and the layer steps aside.
-const layers = stylex.create({
-  focused: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  hovered: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  pressed: {
-    backgroundImage: {
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-})
+// The layers are Kanso's, shared with the rest of the family — see
+// src/styles/state-layer.ts.
 
 // The three sizes, Kanso's controls at the steps Material Design's expressive
 // scale shares with them: `xs` 32px, `md` 40px and `lg` 56px, from the
-// `size-control-kanso-*` tokens, padded 12, 16 and 24 a side. `md` is the
-// web's default, as Kanso's own is. The label is `t-label-strong`, 15px at
-// weight 600, at `xs` and `md`, and `t-body-strong`, 16px, at `lg`, where
-// Material Design steps its type up a role and Kanso's largest button sets
-// its label at 16px. The icon is Kanso's 20px, and 24px at `lg`, with 8px
-// before the label, 4px at `xs`, whose padding sits so close to the edge.
+// `size-control-kanso-*` tokens. `md` is the web's default, as Kanso's own is.
 // `xl` and `xxl` are deprecated and draw `lg`, Kanso's largest — see
 // src/button/size.ts.
+//
+// **The metrics are Kanso's own**, from its `k-btn--sm`, `--md` and `--xl`
+// classes: padded `space-kanso-lg`, `-xl` and `-3xl`, 16, 20 and 32px a side,
+// and the small button's label set at 14px. The label is `t-label-strong`,
+// 15px at weight 600, at `md`, the same at 14px at `xs`, and `t-body-strong`,
+// 16px, at `lg`, where Kanso's largest button sets its label at 16px. The
+// owner's decision to keep Material Design's expressive form covers its shape
+// and its motion — the morphs below and their curves — and not its metrics,
+// so nothing here departs from Kanso's page. The icon is Kanso's 20px, and
+// 24px at `lg`, with 8px before the label, 4px at `xs`.
 //
 // The height is a floor rather than a fixed size, so a label too long for
 // its row wraps and grows the button instead of running out of it; the
@@ -363,7 +375,7 @@ const sizes = stylex.create({
     lineHeight: typography.tBodyStrongLineHeight,
     minBlockSize: sizing.kansoControlXl,
     paddingBlock: spacing.kansoMd,
-    paddingInline: spacing.kanso2xl,
+    paddingInline: spacing.kanso3xl,
   },
   md: {
     '::before': {
@@ -374,7 +386,7 @@ const sizes = stylex.create({
     },
     minBlockSize: sizing.kansoControlMd,
     paddingBlock: spacing.kansoSm,
-    paddingInline: spacing.kansoLg,
+    paddingInline: spacing.kansoXl,
   },
   xs: {
     '::before': {
@@ -383,10 +395,13 @@ const sizes = stylex.create({
       insetInline: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
       position: 'absolute',
     },
+    // Kanso's small button sets its label at 14px, in the strong label's
+    // face and weight, which is the size `t-body-small` carries.
+    fontSize: typography.tBodySmallSize,
     gap: spacing.kansoXs,
     minBlockSize: sizing.kansoControlSm,
     paddingBlock: spacing.kansoXs,
-    paddingInline: spacing.kansoMd,
+    paddingInline: spacing.kansoLg,
   },
 })
 
@@ -399,9 +414,9 @@ const sizes = stylex.create({
 const EDGE = '1px'
 
 const edgedSizes = stylex.create({
-  lg: { paddingInline: `calc(${spacing.kanso2xl} - ${EDGE})` },
-  md: { paddingInline: `calc(${spacing.kansoLg} - ${EDGE})` },
-  xs: { paddingInline: `calc(${spacing.kansoMd} - ${EDGE})` },
+  lg: { paddingInline: `calc(${spacing.kanso3xl} - ${EDGE})` },
+  md: { paddingInline: `calc(${spacing.kansoXl} - ${EDGE})` },
+  xs: { paddingInline: `calc(${spacing.kansoLg} - ${EDGE})` },
 })
 
 // The icon each size draws. The gap before it is the size's own.
@@ -416,9 +431,9 @@ const iconSizes = stylex.create({
 // styles above write the same values, and an edged button's border comes off
 // them here as it does in `edgedSizes`.
 const PADDINGS = {
-  lg: spacing.kanso2xl,
-  md: spacing.kansoLg,
-  xs: spacing.kansoMd,
+  lg: spacing.kanso3xl,
+  md: spacing.kansoXl,
+  xs: spacing.kansoLg,
 }
 
 // The padding a standard group sets while it widens or narrows the button.
@@ -469,7 +484,7 @@ const pressedShapes = stylex.create({
 const toggleContainers = {
   elevated: { selected: styles.selectedInk, unselected: styles.elevated },
   filled: { selected: styles.selectedInk, unselected: styles.filledToggle },
-  outlined: { selected: styles.selectedInk, unselected: styles.outlined },
+  outlined: { selected: styles.selectedEdged, unselected: styles.outlined },
   tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 } as const
 
@@ -490,7 +505,8 @@ type ButtonProps = ButtonDOMProps &
     className?: ClassNameOrFunction<ButtonState>
     /**
      * Disables the press ripple. A press then draws its layer flat instead,
-     * at the same pressed opacity, so the button reads the same either way.
+     * at Kanso's pressed opacity, 12%, which is the opacity the ripple
+     * reaches too, so the button reads the same either way.
      * The hover and focus layers are unaffected.
      * @default false
      */
@@ -713,9 +729,13 @@ function buttonClasses(
       sizes[size],
       shape === 'square' ? squareShapes[size] : roundShapes[size],
       variant === 'outlined' && edgedSizes[size],
-      state.isHovered && !state.isPressed && layers.hovered,
-      state.isFocusVisible && layers.focused,
-      state.isPressed && !ripples && layers.pressed,
+      // Selected only in a selecting group, which these variants join for
+      // the group's sake — see the header.
+      state.isSelected === true && styles.selectedLabel,
+      state.isSelected === true && variant === 'text' && styles.selectedText,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && pressedShapes[size],
       groupStyles(group, size, variant === 'outlined', state),
       state.isPending === true && styles.pending,
@@ -775,9 +795,10 @@ function toggleClasses(
       isSelected &&
         (shape === 'square' ? roundShapes[size] : squareShapes[size]),
       edged && edgedSizes[size],
-      state.isHovered && !state.isPressed && layers.hovered,
-      state.isFocusVisible && layers.focused,
-      state.isPressed && !ripples && layers.pressed,
+      isSelected && styles.selectedLabel,
+      state.isHovered && !state.isPressed && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && pressedShapes[size],
       groupStyles(group, size, edged, state),
       state.isPending === true && styles.pending,

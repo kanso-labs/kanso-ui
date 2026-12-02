@@ -6,6 +6,7 @@ import { expect, waitFor } from 'storybook/test'
 import Button from '.'
 import { rippleStyles } from '../../styles/ripple'
 import { spacing } from '../../tokens/design.tokens.stylex'
+import Text from '../text'
 
 // The classes StyleX generates for the pressed state are the observable signal
 // that the hook considers itself pressed, without reaching into React.
@@ -55,6 +56,12 @@ const styles = stylex.create({
   // own width so the two ends can be compared.
   pair: {
     alignItems: 'flex-start',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacing.kansoSm,
+  },
+  // Disabled buttons over the line that says why.
+  withReason: {
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.kansoSm,
@@ -266,21 +273,39 @@ const Variants: Story = {
   ),
 }
 
-// Every variant disabled, then a selected toggle. Disabled is Kanso's one
-// look for every variant, ink at 12% behind a label at 38%. The toggle keeps
-// the tight corner it takes once selected, which is how its state still
-// reads.
+// Every variant disabled, then a selected toggle, with the reason they are
+// disabled beside them: Kanso's Button page asks for one, since a disabled
+// button that does not say why leaves a reader nothing to do. Each button
+// names the reason as its description, so a screen reader announces it with
+// the button. Disabled is Kanso's one look for every variant, ink at 12%
+// behind a label at 38%. The toggle keeps the tight corner it takes once
+// selected, which is how its state still reads.
 const Disabled: Story = {
   render: () => (
-    <div {...stylex.props(styles.inline)}>
-      {VARIANTS.map((variant) => (
-        <Button isDisabled key={variant} variant={variant}>
-          Label
+    <div {...stylex.props(styles.withReason)}>
+      <div {...stylex.props(styles.inline)}>
+        {VARIANTS.map((variant) => (
+          <Button
+            aria-describedby="disabled-reason"
+            isDisabled
+            key={variant}
+            variant={variant}
+          >
+            Save
+          </Button>
+        ))}
+        <Button
+          aria-describedby="disabled-reason"
+          defaultSelected
+          isDisabled
+          variant="tonal"
+        >
+          Save
         </Button>
-      ))}
-      <Button defaultSelected isDisabled variant="tonal">
-        Label
-      </Button>
+      </div>
+      <Text id="disabled-reason" tone="muted">
+        Add a title to save
+      </Text>
     </div>
   ),
 }

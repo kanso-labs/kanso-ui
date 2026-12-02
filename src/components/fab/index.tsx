@@ -15,6 +15,7 @@ import { warnDeprecatedSize } from '../../button/size'
 import { fabStyles, fabTones } from '../../fab/styles'
 import { useClippedTitle } from '../../hooks/useClippedTitle'
 import { focus } from '../../styles/focus'
+import { stateLayers } from '../../styles/state-layer'
 
 // Kanso's floating action button, from its Fab page and the `k-fab`
 // classes: the one action people take most on a phone screen, raised over
@@ -169,8 +170,9 @@ function fabClasses(isExtended: boolean, tone: FabTone, variant: FabVariant) {
       fabTones[variant][tone],
       isExtended ? fabStyles.labelled : fabStyles.iconOnly,
       isExtended && fabStyles.extended,
-      state.isHovered && fabStyles.hovered,
-      state.isFocusVisible && fabStyles.focused,
+      state.isHovered && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && stateLayers.pressed,
       state.isPressed && fabStyles.pressed,
       state.isDisabled && fabStyles.disabled,
     )

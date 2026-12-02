@@ -31,6 +31,7 @@ import { CloseGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -104,7 +105,7 @@ const styles = stylex.create({
     inlineSize: sizing.kansoControlXl,
   },
   closeIcon: {
-    fontSize: '20px',
+    fontSize: sizing.kansoIconMd,
   },
   glyph: {
     blockSize: '1em',
@@ -122,7 +123,8 @@ const styles = stylex.create({
     cursor: 'pointer',
     display: 'flex',
     fontFamily: typography.tLabelStrongFont,
-    fontSize: '16px',
+    // The size `t-body-strong` carries, Fab's extended label's.
+    fontSize: typography.tBodyStrongSize,
     fontWeight: typography.tLabelStrongWeight,
     gap: spacing.kansoSm,
     letterSpacing: typography.tLabelStrongTracking,
@@ -406,6 +408,9 @@ function FabMenuItem({
       onPointerUp,
     },
     true,
+    false,
+    // Kanso's pressed opacity, as the FAB and the rest of the family press.
+    'kanso',
   )
 
   return (
@@ -438,10 +443,10 @@ function itemClasses(tone: FabTone, isScoped: boolean) {
       styles.item,
       isScoped && tokenScope,
       actionTones[tone],
-      state.isHovered && fabStyles.hovered,
-      state.isFocused && fabStyles.focused,
+      state.isHovered && stateLayers.hovered,
+      state.isFocused && stateLayers.focused,
       state.isFocusVisible && styles.itemFocused,
-      state.isPressed && fabStyles.pressed,
+      state.isPressed && stateLayers.pressed,
       state.isDisabled && styles.itemDisabled,
     )
 }
@@ -471,9 +476,12 @@ function triggerClasses(isOpen: boolean, tone: FabTone) {
       styles.trigger,
       fabTones.filled[tone],
       isOpen ? styles.closeButton : fabStyles.iconOnly,
-      state.isHovered && fabStyles.hovered,
-      state.isFocusVisible && fabStyles.focused,
-      state.isPressed && fabStyles.pressed,
+      state.isHovered && stateLayers.hovered,
+      state.isFocusVisible && stateLayers.focused,
+      state.isPressed && stateLayers.pressed,
+      // Fab's pressed corner while the FAB is still the FAB; the close
+      // button it becomes stays the circle.
+      state.isPressed && !isOpen && fabStyles.pressed,
       state.isDisabled && fabStyles.disabled,
     )
 }
