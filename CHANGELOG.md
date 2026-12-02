@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.53.1](https://github.com/kanso-labs/kanso-ui/compare/v0.53.0...v0.53.1) (2026-12-02)
+
+
+### Dependencies
+
+* update dependency @vitejs/plugin-react to v6.3.1 ([#2395](https://github.com/kanso-labs/kanso-ui/issues/2395)) ([47e326d](https://github.com/kanso-labs/kanso-ui/commit/47e326d9e5f5dfac35f25e0a890207b6acfe3463))
+* update dependency tsdown to v0.23.8 ([#2396](https://github.com/kanso-labs/kanso-ui/issues/2396)) ([3aa1d78](https://github.com/kanso-labs/kanso-ui/commit/3aa1d78cd20ec8d8b554ac2990e18ae64ce13b80))
+* update dependency vite to v8.4.1 ([#2397](https://github.com/kanso-labs/kanso-ui/issues/2397)) ([772d23b](https://github.com/kanso-labs/kanso-ui/commit/772d23bb52726779215a93022d15502cf7c04200))
+* update storybook to v11 ([#2393](https://github.com/kanso-labs/kanso-ui/issues/2393)) ([86f7145](https://github.com/kanso-labs/kanso-ui/commit/86f714533a964b9077f754707a25b4e9099b24f8))
+
 ## [0.53.0](https://github.com/kanso-labs/kanso-ui/compare/v0.52.4...v0.53.0) (2026-12-02)
 
 
