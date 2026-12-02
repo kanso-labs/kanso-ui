@@ -128,7 +128,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
   Roboto Mono first but the package ships no `@font-face`, and the validator
   never flags it because it drops `var()` fallback lists before checking ->
   `cfg.extraFonts` ships `.design-sync/fonts/roboto.css`: Fontsource's Latin
-  variable cuts, the ones Daily serves, under the family names the stacks use
+  variable cuts, the ones Kanso's apps serve, under the family names the stacks use
   rather than Fontsource's "... Variable" names (OFL-1.1, licence beside each
   file). The reference Storybook loads no fonts either, so
   `node .design-sync/inject-sb-fonts.mjs` writes the same faces into

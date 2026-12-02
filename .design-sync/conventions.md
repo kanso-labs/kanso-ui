@@ -21,18 +21,18 @@
 ```jsx
 const { Button, Card, Currency, Stack, Text } = window.KansoLabsKansoUi
 
-function Budget() {
+function Summary() {
   return (
     <div style={{ background: 'var(--kui-color-surface)', color: 'var(--kui-color-on-surface)', fontFamily: 'var(--kui-typography-font-family-plain)', padding: 'var(--kui-spacing-xl)' }}>
       <Stack gap="lg">
-        <Text render={<h1 />} variant="headlineMedium">May budget</Text>
+        <Text render={<h1 />} variant="headlineMedium">Overview</Text>
         <Card variant="outlined">
           <Stack gap="sm">
-            <Text variant="titleMedium">Groceries</Text>
-            <Text variant="headlineSmall"><Currency currency="EUR" locale="en-US" value={-128.4} /></Text>
+            <Text variant="titleMedium">Total</Text>
+            <Text variant="headlineSmall"><Currency currency="EUR" locale="en-US" value={1240.5} /></Text>
             <Stack direction="row" gap="sm" justify="end">
               <Button variant="text">Edit</Button>
-              <Button variant="filled">Pay</Button>
+              <Button variant="filled">Continue</Button>
             </Stack>
           </Stack>
         </Card>
