@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 
+import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -32,13 +33,22 @@ function cornersOf(element: HTMLElement) {
   }
 }
 
+// Wider than three buttons with Kanso's padding side by side, which the
+// test page's own width is not: there the buttons shrank to fit, and a press
+// widened one by less than its share.
+const frameStyles = stylex.create({
+  wide: { inlineSize: '800px' },
+})
+
 function Group(props: Partial<ComponentProps<typeof ButtonGroup>>) {
   return (
-    <ButtonGroup aria-label="Label" {...props}>
-      <Button id="first">First item</Button>
-      <Button id="second">Second item</Button>
-      <Button id="third">Third item</Button>
-    </ButtonGroup>
+    <div {...stylex.props(frameStyles.wide)}>
+      <ButtonGroup aria-label="Label" {...props}>
+        <Button id="first">First item</Button>
+        <Button id="second">Second item</Button>
+        <Button id="third">Third item</Button>
+      </ButtonGroup>
+    </div>
   )
 }
 
@@ -426,11 +436,13 @@ describe('button group', () => {
     // same, or every button it touches jumps by twice the rule.
     it('widens an outlined button by the same share', () => {
       render(
-        <ButtonGroup aria-label="Label">
-          <Button variant="outlined">First item</Button>
-          <Button variant="outlined">Second item</Button>
-          <Button variant="outlined">Third item</Button>
-        </ButtonGroup>,
+        <div {...stylex.props(frameStyles.wide)}>
+          <ButtonGroup aria-label="Label">
+            <Button variant="outlined">First item</Button>
+            <Button variant="outlined">Second item</Button>
+            <Button variant="outlined">Third item</Button>
+          </ButtonGroup>
+        </div>,
       )
       const buttons = screen.getAllByRole('button')
       const before = widthsOf(buttons)

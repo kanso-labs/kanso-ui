@@ -61,12 +61,12 @@ const HOSTS: [string, () => ReactElement, () => HTMLElement][] = [
   ['Button', () => <Button>Label</Button>, () => screen.getByRole('button')],
   [
     'IconButton',
-    () => <IconButton aria-label="Label" icon={ICON} />,
+    () => <IconButton aria-label="Label">{ICON}</IconButton>,
     () => screen.getByRole('button'),
   ],
   [
     'Fab',
-    () => <Fab aria-label="Label" icon={ICON} />,
+    () => <Fab aria-label="Label">{ICON}</Fab>,
     () => screen.getByRole('button'),
   ],
   [

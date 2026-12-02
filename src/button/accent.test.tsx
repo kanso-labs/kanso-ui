@@ -109,7 +109,7 @@ describe.each(SCHEMES)('the accent rule in %s', (_name, className) => {
   })
 
   it('fills the default FAB with ink', () => {
-    const style = drawn(className, <Fab aria-label="Label" icon={ICON} />)
+    const style = drawn(className, <Fab aria-label="Label">{ICON}</Fab>)
     expect(style.background).toBe(roles.ink)
   })
 
