@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex'
 
 import { pinnedScheme } from './styles/scheme'
 import {
-  productDailyTheme,
   shadowDefaultsDarkTheme,
   shadowDefaultsLightTheme,
   tokenScope,
@@ -46,8 +45,8 @@ const themeScope = stylex.props(tokenScope).className ?? ''
  *
  * A pin sets `color-scheme`, which every colour follows, and the scheme's
  * shadows, since Kanso draws them deeper in dark. It names no colour, so it
- * composes with a {@link productTheme} on the same element, around it or
- * inside it.
+ * composes with a product's colours, from `productThemeStyle` or
+ * `ThemeScope`'s `productTheme`, on the same element, around it or inside it.
  *
  * Shaped as an object of class names, one per scheme. Each name is several
  * classes separated by spaces, so add one with
@@ -76,38 +75,4 @@ const colorScheme = {
       .className ?? '',
 }
 
-/** The products {@link productTheme} draws, `daily` today. */
-type ThemeProduct = 'daily'
-
-/**
- * The classes that draw the library in a product's colours: Daily's ai, an
- * indigo, in place of the base's ink, in whichever scheme is in force. Put
- * one on the `<html>` element beside a {@link colorScheme} class, or alone to
- * follow the OS. Each is also a {@link themeScope}.
- *
- * A product is a switch the colours read, inherited like the scheme, and
- * it names no scheme, so it composes with any pin: the one on its own
- * element, one around it, and one inside it, which keeps the product's
- * colours. On `<html>`, swapping the scheme is swapping the `colorScheme`
- * class alone. On a smaller element, use `ThemeScope` instead: the two
- * classes share the scope's own, so removing a pin's from that element
- * strips the product's scope with it, which `<html>` never needs.
- *
- * It is kanso-ui-core's `.kui-theme-daily` class in a form that follows a
- * pinned scheme. That class, from `tokens.css`, switches on
- * `prefers-color-scheme` alone, so on a page pinned to dark against a light
- * OS it draws Daily's light primary on dark grounds; and a page loading
- * `tokens.css` keeps the base's colours under this class, for the reason
- * {@link colorScheme} gives. `ThemeScope` takes the same choice as its
- * `product` prop.
- *
- * Each name is several classes separated by spaces, and a `--kui-*` override
- * still applies under it.
- */
-const productTheme: Record<ThemeProduct, string> = {
-  daily: stylex.props(tokenScope, productDailyTheme).className ?? '',
-}
-
-export type { ThemeProduct }
-
-export { colorScheme, productTheme, themeScope }
+export { colorScheme, themeScope }

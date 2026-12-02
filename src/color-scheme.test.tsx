@@ -1,8 +1,12 @@
+import type { CSSProperties } from 'react'
+
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, productTheme, themeScope } from './color-scheme'
+import { colorScheme, themeScope } from './color-scheme'
+import { productThemeStyle } from './product-theme'
 import {
   colors,
   motion,
@@ -33,8 +37,10 @@ const probeStyles = stylex.create({
 
 const OVERRIDE = { '--kui-color-primary': 'rgb(1, 2, 3)' }
 
-// Daily's primary, its accent, in each scheme: kanso-ui-core's `daily` maps.
-const DAILY_PRIMARY = { dark: 'rgb(159, 176, 255)', light: 'rgb(46, 70, 192)' }
+// The sample product colour, kanso-ui-core's violet, and its primary — its
+// accent — in each scheme.
+const { productTheme: VIOLET } = demoProductThemes.violet
+const VIOLET_PRIMARY = { dark: 'rgb(205, 176, 245)', light: 'rgb(107, 63, 160)' }
 
 // The first elevation in each scheme, which Kanso draws deeper in dark.
 const ELEVATION1 = {
@@ -57,16 +63,15 @@ function primaryUnder(outer: string, inner = '', style = {}) {
   return colour
 }
 
-/**
- * The primary colour and first elevation a probe reads inside a chain of
- * elements, the first class outermost.
- */
-function readThrough(...classNames: string[]) {
+type Layer = { className?: string; style?: CSSProperties }
+
+/** The primary colour a probe reads inside a chain of elements, outermost first. */
+function readThrough(...layers: Layer[]) {
   const probe = (
     <span data-testid="probe" {...stylex.props(probeStyles.colors)} />
   )
-  const tree = classNames.reduceRight(
-    (inner, className) => <div className={className}>{inner}</div>,
+  const tree = layers.reduceRight(
+    (inner, layer) => <div {...layer}>{inner}</div>,
     probe,
   )
   const view = render(tree)
@@ -217,32 +222,50 @@ describe('colorScheme', () => {
   )
 })
 
-describe('productTheme', () => {
-  it('names a class for Daily, apart from the pins', () => {
-    expect(
-      new Set([colorScheme.dark, colorScheme.light, productTheme.daily]),
-    ).toHaveLength(3)
+describe('productThemeStyle', () => {
+  const style = productThemeStyle(VIOLET)
+
+  // Each colour the product moves, as one value that follows the scheme: the
+  // two of `changes`, or the one where both schemes agree.
+  it("declares each of the theme's changes as a light-dark() pair", () => {
+    const light: Readonly<Partial<Record<string, string>>> = VIOLET.changes.light
+    const dark: Readonly<Partial<Record<string, string>>> = VIOLET.changes.dark
+    const expected = Object.fromEntries(
+      Object.keys(light).map((property) => [
+        property,
+        light[property] === dark[property]
+          ? light[property]
+          : `light-dark(${light[property]}, ${dark[property]})`,
+      ]),
+    )
+    expect(Object.keys(light).length).toBeGreaterThan(0)
+    expect(style).toEqual(expected)
+    expect(style['--kui-color-primary']).toBe('light-dark(#6b3fa0, #cdb0f5)')
+  })
+
+  it('hands back the same object for the same theme', () => {
+    expect(productThemeStyle(VIOLET)).toBe(style)
   })
 
   // The runner's OS asks for light.
-  it("follows the OS with Daily's colours in", () => {
-    expect(readThrough(productTheme.daily)).toBe(DAILY_PRIMARY.light)
+  it("follows the OS with the product's colours in", () => {
+    expect(readThrough({ style })).toBe(VIOLET_PRIMARY.light)
   })
 
-  // What the `.kui-theme-daily` class in tokens.css cannot do: it follows the
-  // OS alone, and draws Daily's light primary on a dark pinned page.
+  // What a class switching on prefers-color-scheme alone cannot do: it would
+  // draw the product's light primary on a dark pinned page.
   it('follows a dark pin around it against a light OS', () => {
-    expect(readThrough(colorScheme.dark, productTheme.daily)).toBe(
-      DAILY_PRIMARY.dark,
-    )
+    expect(
+      readThrough(
+        { className: colorScheme.dark },
+        { className: themeScope, style },
+      ),
+    ).toBe(VIOLET_PRIMARY.dark)
   })
 
   it('follows a pin on its own element', () => {
-    expect(readThrough(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
-      DAILY_PRIMARY.dark,
-    )
-    expect(shadowUnder(`${productTheme.daily} ${colorScheme.dark}`)).toBe(
-      ELEVATION1.dark,
+    expect(readThrough({ className: colorScheme.dark, style })).toBe(
+      VIOLET_PRIMARY.dark,
     )
   })
 
@@ -251,24 +274,39 @@ describe('productTheme', () => {
   it.each([
     ['light', 'dark'],
     ['dark', 'light'],
-  ] as const)('keeps Daily under a %s pin inside a %s one', (inner, outer) => {
+  ] as const)(
+    'keeps the product under a %s pin inside a %s one',
+    (inner, outer) => {
+      expect(
+        readThrough(
+          { className: colorScheme[outer], style },
+          { className: colorScheme[inner] },
+        ),
+      ).toBe(VIOLET_PRIMARY[inner])
+    },
+  )
+
+  it('keeps the product under a scope inside it', () => {
     expect(
       readThrough(
-        `${productTheme.daily} ${colorScheme[outer]}`,
-        colorScheme[inner],
+        { className: colorScheme.dark, style },
+        { className: themeScope },
       ),
-    ).toBe(DAILY_PRIMARY[inner])
+    ).toBe(VIOLET_PRIMARY.dark)
   })
 
-  it('keeps Daily under a scope inside it', () => {
+  // The product's colours are overrides themselves, so one nearer the
+  // component wins over them, and one beside them on the same element is
+  // merged after them.
+  it('keeps an app override set inside it or after it', () => {
     expect(
-      readThrough(`${productTheme.daily} ${colorScheme.dark}`, themeScope),
-    ).toBe(DAILY_PRIMARY.dark)
-  })
-
-  it('keeps an app override', () => {
+      readThrough(
+        { className: colorScheme.dark, style },
+        { className: themeScope, style: OVERRIDE },
+      ),
+    ).toBe('rgb(1, 2, 3)')
     expect(
-      primaryUnder(`${productTheme.daily} ${colorScheme.dark}`, '', OVERRIDE),
+      primaryUnder(colorScheme.dark, '', { ...style, ...OVERRIDE }),
     ).toBe('rgb(1, 2, 3)')
   })
 })

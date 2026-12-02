@@ -97,7 +97,8 @@ import {
 // src/button.
 //
 // **Focus is Kanso's ring**, 2px in the `focus-ring` role, 2px outside — see
-// src/styles/focus.ts — so a Daily page rings its buttons in ai.
+// src/styles/focus.ts — so a page in a product's colours rings its buttons
+// in the product's accent.
 //
 // **Disabled is one look for every variant**, as Kanso's is: `ink` at 12%
 // behind a label at 38%, with no edge, layer or shadow. It is a style of its

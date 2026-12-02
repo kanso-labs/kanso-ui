@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { act, render, waitFor, within } from '@testing-library/react'
 import { createRef } from 'react'
@@ -486,21 +487,26 @@ describe('theme scope', () => {
     })
   })
 
-  // Daily's accent, which primary follows: kanso-ui-core's `daily` maps.
-  describe('product', () => {
-    it.each([
-      ['dark', 'rgb(159, 176, 255)'],
-      ['light', 'rgb(46, 70, 192)'],
-    ] as const)(
-      "draws Daily's %s colours in a pinned scheme",
-      (scheme, primary) => {
+  // The sample product colour, kanso-ui-core's violet: its accent, which
+  // primary follows.
+  describe('productTheme', () => {
+    const { productTheme: violet } = demoProductThemes.violet
+    const VIOLET = { dark: 'rgb(205, 176, 245)', light: 'rgb(107, 63, 160)' }
+
+    it.each(['dark', 'light'] as const)(
+      "draws the product's %s colours in a pinned scheme",
+      (scheme) => {
         const view = render(
-          <ThemeScope data-testid="scope" product="daily" scheme={scheme}>
+          <ThemeScope
+            data-testid="scope"
+            productTheme={violet}
+            scheme={scheme}
+          >
             <Probe />
           </ThemeScope>,
         )
 
-        expect(colourOf(view.getByTestId('probe'))).toBe(primary)
+        expect(colourOf(view.getByTestId('probe'))).toBe(VIOLET[scheme])
         expect(
           getComputedStyle(view.getByTestId('scope')).backgroundColor,
         ).toBe(PAINT[scheme].background)
@@ -508,19 +514,19 @@ describe('theme scope', () => {
     )
 
     // The runner's OS asks for light.
-    it("follows the OS with Daily's colours when given no scheme", () => {
+    it("follows the OS with the product's colours when given no scheme", () => {
       const view = render(
-        <ThemeScope product="daily">
+        <ThemeScope productTheme={violet}>
           <Probe />
         </ThemeScope>,
       )
 
-      expect(colourOf(view.getByTestId('probe'))).toBe('rgb(46, 70, 192)')
+      expect(colourOf(view.getByTestId('probe'))).toBe(VIOLET.light)
     })
 
     // A product scope without `scheme` takes the one pinned around it, on a
     // class or a scope alike. The runner's OS asks for light, which is the
-    // case that drew Daily's light primary on the dark surface, about 2.5:1.
+    // case that would draw the product's light primary on the dark surface.
     it.each([
       ['a scope', 'scope'],
       ['a class', 'class'],
@@ -528,7 +534,7 @@ describe('theme scope', () => {
       'follows a dark scheme pinned around it by %s',
       (_, pinnedBy) => {
         const inner = (
-          <ThemeScope product="daily">
+          <ThemeScope productTheme={violet}>
             <Probe />
           </ThemeScope>
         )
@@ -545,7 +551,7 @@ describe('theme scope', () => {
         )
         const primary = colourOf(view.getByTestId('probe'))
 
-        expect(primary).toBe('rgb(159, 176, 255)')
+        expect(primary).toBe(VIOLET.dark)
         expect(
           contrastOf(
             primary,
@@ -557,31 +563,55 @@ describe('theme scope', () => {
 
     // A scheme pinned inside a product keeps the product's colours.
     it.each([
-      ['light', 'dark', 'rgb(46, 70, 192)'],
-      ['dark', 'light', 'rgb(159, 176, 255)'],
+      ['light', 'dark'],
+      ['dark', 'light'],
     ] as const)(
-      'keeps Daily under a %s scope inside a %s one',
-      (inner, outer, primary) => {
+      'keeps the product under a %s scope inside a %s one',
+      (inner, outer) => {
         const view = render(
-          <ThemeScope product="daily" scheme={outer}>
+          <ThemeScope productTheme={violet} scheme={outer}>
             <ThemeScope scheme={inner}>
               <Probe />
             </ThemeScope>
           </ThemeScope>,
         )
 
-        expect(colourOf(view.getByTestId('probe'))).toBe(primary)
+        expect(colourOf(view.getByTestId('probe'))).toBe(VIOLET[inner])
       },
     )
 
-    it('keeps an override under a product', () => {
+    // Left unset, a scope inside keeps the product around it; set, it draws
+    // its own.
+    it('keeps the product around it unless it is given its own', () => {
       const view = render(
-        <ThemeScope product="daily" scheme="dark" style={OVERRIDE}>
-          <Probe />
+        <ThemeScope productTheme={violet} scheme="dark">
+          <ThemeScope>
+            <Probe id="kept" />
+          </ThemeScope>
+          <ThemeScope theme={THEME}>
+            <Probe id="own" />
+          </ThemeScope>
         </ThemeScope>,
       )
 
-      expect(colourOf(view.getByTestId('probe'))).toBe(OVERRIDDEN)
+      expect(colourOf(view.getByTestId('kept'))).toBe(VIOLET.dark)
+      expect(colourOf(view.getByTestId('own'))).toBe(OVERRIDDEN)
+    })
+
+    it('keeps an override under a product, through style or theme', () => {
+      const view = render(
+        <>
+          <ThemeScope productTheme={violet} scheme="dark" style={OVERRIDE}>
+            <Probe id="style" />
+          </ThemeScope>
+          <ThemeScope productTheme={violet} scheme="dark" theme={THEME}>
+            <Probe id="theme" />
+          </ThemeScope>
+        </>,
+      )
+
+      expect(colourOf(view.getByTestId('style'))).toBe(OVERRIDDEN)
+      expect(colourOf(view.getByTestId('theme'))).toBe(OVERRIDDEN)
     })
   })
 

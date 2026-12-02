@@ -270,9 +270,8 @@ display, headline and title-large roles at weight 300.
   `kanso`: one in an earlier layer, such as Tailwind's `base`, loses to the
   library's on `:root`. A `light-dark()` override needs an `@supports not`
   fallback for those browsers; see "Pinning light or dark" in the README.
-- **A product colour is a class, not an override.** Daily's ai comes from
-  `productTheme.daily`, beside any `colorScheme` class, or from
-  `<ThemeScope product="daily">`; see "A product's colours" in the README.
+- **A product colour is a theme of its own, not an override of `primary`.**
+  See "A product brings its own colour" below for how a product sets one now.
 
 ### 0.54.0: the actions family moves to Kanso
 
@@ -324,7 +323,8 @@ the `outline` role, a selected toggle keeps its variant — filled fills ink,
 outlined turns its edge ink, tonal lifts inside an ink edge, and a standard icon
 toggle fills its ink icon over no container — and its label turns bold, at a
 width it holds either way, nothing lifts on hover, and the family's focus ring
-is 2px in the `focus-ring` role, which a Daily page draws in ai.
+is 2px in the `focus-ring` role, which a page in a product's colours draws in
+its accent.
 
 **Deprecated, and kept working until a later breaking release:**
 
@@ -336,6 +336,37 @@ is 2px in the `focus-ring` role, which a Daily page draws in ai.
 | Fab's and FabMenu's `tone="secondary"`, `"tertiary"` | `ink`                                  | `tone="ink"`, the default                                  |
 | Button's `variant="elevated"`                        | Kanso's raised surface                 | `variant="tonal"` or `variant="outlined"`                  |
 | Link's `underline="hover"`, `"none"`                 | As before                              | The default underline; `tone="inherit"` for a quieter link |
+
+### 0.54.0: a product brings its own colour
+
+The library no longer carries any product's colours. `productTheme`, its
+`productTheme.daily` class, the `ThemeProduct` type and `ThemeScope`'s
+`product` prop are gone, and so is the `.kui-theme-daily` class in `tokens.css`.
+A product now keeps its palette as data and builds its theme with
+`defineProductTheme`, which the package exports:
+
+- **Build the theme once.** `defineProductTheme(palette)` takes the twelve
+  product roles, `productRoles`, in `light` and `dark` — `accent`, `onAccent`,
+  `accentSoft`, `onAccentSoft`, `accentOnInk` and the seven `spotlight` roles —
+  each a `#rrggbb` or `rgba()` value. It returns a `ProductTheme`, and throws a
+  `ProductThemeError` naming every pair below Kanso's contrast targets. Call it
+  at module scope and keep the result as a constant.
+- **`<ThemeScope product="daily">` becomes
+  `<ThemeScope productTheme={theme}>`.** It follows the scheme pinned on it,
+  around it or inside it, as `product` did, and a scope inside keeps it unless
+  given another.
+- **`productTheme.daily` on `<html>` becomes `productThemeStyle(theme)`**, a
+  style object of the theme's colours as `light-dark()` pairs, set as the
+  element's `style` beside any `colorScheme` class. Without React, set each
+  property with `style.setProperty`; off `<html>`, add `themeScope` too.
+- **The values `productTheme.daily` drew** are no longer in any Kanso package:
+  a product's palette lives in its own package. A plain-CSS page that used
+  `.kui-theme-daily` writes its own rule from the theme's `changes`.
+
+One behaviour moves with it. The product's colours are `--kui-*` declarations on
+the scope's element now, so a `--kui-color-*` override set in a class on that
+same element loses to them; pass it as `theme` or `style` instead, which still
+win.
 
 ### Changes that shipped without a breaking mark
 

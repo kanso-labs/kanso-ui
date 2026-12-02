@@ -31,7 +31,13 @@ const CLIENT = Object.entries({
 
 const SERVER = Object.entries(
   import.meta.glob<string>(
-    ['./index.ts', './components/index.ts', './layout.ts', './date.ts'],
+    [
+      './index.ts',
+      './components/index.ts',
+      './layout.ts',
+      './date.ts',
+      './product-theme.ts',
+    ],
     { eager: true, import: 'default', query: '?raw' },
   ),
 )

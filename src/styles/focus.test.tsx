@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -10,6 +11,7 @@ import Card from '../components/card'
 import Chip from '../components/chip'
 import IconButton from '../components/icon-button'
 import Link from '../components/link'
+import { ThemeScope } from '../theme-scope'
 import { colors } from '../tokens/design.tokens.stylex'
 import { focus } from './focus'
 
@@ -153,8 +155,9 @@ describe('the focus ring itself', () => {
 })
 
 // Kanso's ring, which the actions family draws: 2px in the `focus-ring`
-// role, 2px outside. The role is the product's, so a Daily page rings in ai
-// where the Material Design ring stays in secondary.
+// role, 2px outside. The role is the product's, so a page in a product's
+// colours rings in its accent where the Material Design ring stays in
+// secondary.
 describe("Kanso's focus ring", () => {
   it('draws 2px in focus-ring, 2px out, on a Tab', async () => {
     const colour = resolved(colourStyles.focusRing)
@@ -169,4 +172,32 @@ describe("Kanso's focus ring", () => {
     expect(style.outlineOffset).toBe('2px')
     expect(style.outlineColor).toBe(colour)
   })
+
+  // Under the base the ring and secondary are both ink, so only a product's
+  // colour tells them apart: the sample's violet, in each scheme.
+  it.each([
+    ['light', 'rgb(107, 63, 160)'],
+    ['dark', 'rgb(205, 176, 245)'],
+  ] as const)(
+    "rings in the product's accent in %s, apart from secondary",
+    async (scheme, accent) => {
+      const view = render(
+        <ThemeScope
+          productTheme={demoProductThemes.violet.productTheme}
+          scheme={scheme}
+        >
+          <Button>Label</Button>
+          <span data-testid="secondary" {...stylex.props(colourStyles.secondary)} />
+        </ThemeScope>,
+      )
+      await userEvent.tab()
+
+      const button = view.getByRole('button')
+      expect(document.activeElement).toBe(button)
+      expect(getComputedStyle(button).outlineColor).toBe(accent)
+      expect(
+        getComputedStyle(view.getByTestId('secondary')).outlineColor,
+      ).not.toBe(accent)
+    },
+  )
 })

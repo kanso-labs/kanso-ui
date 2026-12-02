@@ -3,7 +3,10 @@
 import type { DemoTheme } from '@kanso-labs/kanso-ui-core/themes'
 import type { ReactNode } from 'react'
 
-import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
+import {
+  demoProductThemes,
+  demoThemes,
+} from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 
 import type { ThemeScopeProps } from '../../src/theme-scope'
@@ -48,7 +51,7 @@ type ThemeWrapperProps = {
   /** Grow to the viewport's height. False for a story on an Overview page. */
   fill: boolean
   /**
-   * 'light', 'dark', 'daily-light', 'daily-dark', or a key of `demoThemes` —
+   * 'light', 'dark', 'violet-light', 'violet-dark', or a key of `demoThemes` —
    * whatever the `theme` global says.
    */
   name: string
@@ -60,14 +63,17 @@ type ThemeWrapperProps = {
 const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
 
 // The library's own schemes, each a scheme and a product — the base's, or
-// Daily's colours — as the `theme` global names them.
-type LibraryTheme = Pick<ThemeScopeProps, 'product' | 'scheme'>
+// the sample product colour, kanso-ui-core's violet — as the `theme` global
+// names them.
+type LibraryTheme = Pick<ThemeScopeProps, 'productTheme' | 'scheme'>
+
+const { productTheme: violet } = demoProductThemes.violet
 
 const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> = {
-  'daily-dark': { product: 'daily', scheme: 'dark' },
-  'daily-light': { product: 'daily', scheme: 'light' },
   dark: { scheme: 'dark' },
   light: { scheme: 'light' },
+  'violet-dark': { productTheme: violet, scheme: 'dark' },
+  'violet-light': { productTheme: violet, scheme: 'light' },
 }
 
 // Every story renders inside a `ThemeScope`, the component a consumer themes
@@ -82,7 +88,7 @@ const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> = {
 // A demo scheme is kanso-ui-core's `--kui-*` map, handed to the scope's
 // `theme` prop as a consumer would hand one. It states every colour and every
 // shadow, so the defaults of neither are consulted under it. The library's own
-// themes are the scope's `scheme` and `product` instead, as an app would pin
+// themes are the scope's `scheme` and `productTheme` instead, as an app would pin
 // them, and both directions of the scheme need pinning, not just dark: left
 // unpinned, the canvas would follow the machine's OS, so picking "light"
 // against a dark OS preference would draw dark.
@@ -100,7 +106,7 @@ function ThemeWrapper({ children, fill, name }: ThemeWrapperProps) {
       <style>{'.sb-show-main.sb-main-padded { padding: 0; }'}</style>
       <ThemeScope
         {...stylex.props(styles.canvas, fill && styles.fill)}
-        product={library.product}
+        productTheme={library.productTheme}
         scheme={library.scheme}
         theme={demo?.theme}
       >

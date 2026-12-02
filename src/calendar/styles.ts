@@ -271,8 +271,7 @@ const calendarStyles = stylex.create({
   // The press area reaches the outline's 1dp further. The outline is a
   // border, and an absolutely placed box is set against its element's
   // padding box, inside the border, so the 4dp `cell` reaches stopped 1dp
-  // short on every side and today alone took 46dp of its 48
-  // (kanso-labs/daily#1221).
+  // short on every side and today alone took 46dp of its 48.
   cellToday: {
     '::before': {
       content: '""',

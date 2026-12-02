@@ -1,8 +1,10 @@
-import { daily, dark, light } from '@kanso-labs/kanso-ui-core'
+import { dark, light } from '@kanso-labs/kanso-ui-core'
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import css from '@kanso-labs/kanso-ui-core/tokens.css?raw'
 import { describe, expect, it } from 'vitest'
 
-import { colorScheme, productTheme } from '../color-scheme'
+import { colorScheme } from '../color-scheme'
+import { productThemeStyle } from '../product-theme'
 import {
   colors,
   motion,
@@ -140,9 +142,16 @@ function propertyFor(name: string) {
  * `className`, as a component there would read it: in whatever scheme the
  * class pins, or none.
  */
-function themeValues(className: string, schemedOnly = false) {
+function themeValues(
+  className: string,
+  schemedOnly = false,
+  style: Readonly<Record<string, string>> = {},
+) {
   const element = document.createElement('div')
   element.className = className
+  for (const [property, value] of Object.entries(style)) {
+    element.style.setProperty(property, value)
+  }
   document.body.append(element)
   const values: Record<string, string> = {}
   for (const [prefix, group] of GROUPS) {
@@ -214,17 +223,23 @@ describe('the theme values', () => {
     )
   })
 
-  // Daily's colours over each scheme, the shadows being the scheme's own:
-  // Daily changes colours alone.
-  it.each([
-    ['light', daily.light, light],
-    ['dark', daily.dark, dark],
-  ] as const)("match Daily's %s map", (scheme, map, base) => {
-    const className = `${productTheme.daily} ${colorScheme[scheme]}`
+  // The sample product's colours over each scheme, the shadows being the
+  // scheme's own: a product changes colours alone. The declarations are the
+  // theme's `changes`, and what a component reads under them is the theme's
+  // whole map for that scheme.
+  it.each(['light', 'dark'] as const)(
+    "match the sample product's %s map",
+    (scheme) => {
+      const { productTheme } = demoProductThemes.violet
+      const map = productTheme[scheme]
+      const base = scheme === 'light' ? light : dark
 
-    expect(themeValues(className, true)).toEqual(computedMap(map, scheme, true))
-    expect(computedMap(map, scheme, true)).not.toEqual(
-      computedMap(base, scheme, true),
-    )
-  })
+      expect(
+        themeValues(colorScheme[scheme], true, productThemeStyle(productTheme)),
+      ).toEqual(computedMap(map, scheme, true))
+      expect(computedMap(map, scheme, true)).not.toEqual(
+        computedMap(base, scheme, true),
+      )
+    },
+  )
 })

@@ -29,10 +29,10 @@ import {
 // that takes people to another place, inside a sentence or in supporting
 // text. It takes its size and face from the sentence it sits in.
 //
-// - `primary` is Kanso's link, in `accent`, the product's colour: 7.3:1 on
-//   paper in Daily's light scheme and 9.0:1 in its dark. A page with no
-//   product colour draws its accent in ink, as Kanso's product page says, so
-//   there the underline is what tells the link from its sentence.
+// - `primary` is Kanso's link, in `accent`, the product's colour, which
+//   `defineProductTheme` holds to 4.5:1 on paper in both schemes. A page
+//   with no product colour draws its accent in ink, as Kanso's product page
+//   says, so there the underline is what tells the link from its sentence.
 // - `inherit` is Kanso's quiet link, in the colour of the text around it,
 //   for supporting lines and captions where the accent would compete with
 //   the screen's one highlighted action.

@@ -49,7 +49,7 @@ export const TOKENS_SOURCE = fileURLToPath(
  * @typedef {import('style-dictionary/types').TransformedToken} TransformedToken
  * @typedef {[name: string, value: string]} Entry
  * @typedef {[name: string, light: string, dark: string]} ThemedEntry
- * @typedef {{ name: string, light: string, dark: string, products: [product: string, light: string, dark: string][] }} ColorRole
+ * @typedef {{ name: string, light: string, dark: string }} ColorRole
  * @typedef {{ offsetX: string, offsetY: string, blur: string, spread: string, color: string }} ShadowLayer
  * @typedef {[x1: number, y1: number, x2: number, y2: number]} CubicBezier
  */
@@ -296,66 +296,20 @@ export { ${exportName} }`
 // would draw the OS's scheme. scripts/check-package.mjs lowers the published
 // stylesheet as Vite does and probes the pins in a browser.
 //
-// A product, declared again with the defaults, would be lost to any pin inside
-// it, since the pin restates the base's defaults. So a product names no
-// colour either: it is a switch, inherited like `color-scheme`. Each default
-// carries every product's pair beside the base's, each behind a space toggle
-// — `var(--kanso-ui-product-daily, <Daily's>) var(--kanso-ui-product-base,
-// <the base's>)` — and exactly one toggle is the guaranteed-invalid `initial`,
-// which takes its fallback, while the rest are a space, which substitute
-// nothing. `productSwitches` holds them, the base's on by default, and each
-// product's theme turns its own on and every other off. The toggles are
-// spelled out rather than hashed, since a `var()` here needs a custom
-// property's bare name; they are internal, and no `--kui-*` name.
-//
 // A browser without `light-dark()`, before Chrome 123, Safari 17.5 and Firefox
 // 120, takes the `@supports not` branch: the literals per scheme, under
-// prefers-color-scheme, still behind the product toggles. It follows the OS
-// whatever is pinned, which is the one thing it loses; the product applies.
+// prefers-color-scheme. It follows the OS whatever is pinned, which is the one
+// thing it loses.
 /** @param {string} light @param {string} dark @returns {string} */
 function lightDark(light, dark) {
   return light === dark ? light : `light-dark(${light}, ${dark})`
 }
 
-/** @param {string} product @returns {string} */
-function productToggle(product) {
-  return `--kanso-ui-product-${kebabCase(product)}`
-}
-
-/**
- * One role's default: each product's value behind its toggle, then the
- * base's. `pick` turns a light and a dark value into the one written.
- * @param {ColorRole} role @param {(light: string, dark: string) => string} pick
- * @returns {string}
- */
-function behindToggles(role, pick) {
-  const parts = role.products.map(
-    ([product, light, dark]) =>
-      `var(${productToggle(product)}, ${pick(light, dark)})`,
-  )
-  const base = pick(role.light, role.dark)
-  return parts.length === 0
-    ? base
-    : `${parts.join(' ')} var(${productToggle('base')}, ${base})`
-}
-
 /** @param {ColorRole} role @returns {string} */
 function colorDefaultValue(role) {
-  // A role no product changes needs no toggle. One that any product changes
-  // carries every product's value, since the base's toggle is off under each.
-  const changed = role.products.some(
-    ([, light, dark]) => light !== role.light || dark !== role.dark,
-  )
-    ? role
-    : { ...role, products: [] }
-  const modern = behindToggles(changed, lightDark)
-  const schemed =
-    changed.light !== changed.dark ||
-    changed.products.some(([, light, dark]) => light !== dark)
-  if (!schemed) return JSON.stringify(modern)
-  const legacyLight = behindToggles(changed, (light) => light)
-  const legacyDark = behindToggles(changed, (_, dark) => dark)
-  return `{ [LEGACY]: { [DARK]: ${JSON.stringify(legacyDark)}, default: ${JSON.stringify(legacyLight)} }, default: ${JSON.stringify(modern)} }`
+  const modern = lightDark(role.light, role.dark)
+  if (role.light === role.dark) return JSON.stringify(modern)
+  return `{ [LEGACY]: { [DARK]: ${JSON.stringify(role.dark)}, default: ${JSON.stringify(role.light)} }, default: ${JSON.stringify(modern)} }`
 }
 
 /** @param {ColorRole[]} roles @returns {string} */
@@ -368,39 +322,6 @@ ${lines.join('\n')}
 })
 
 export { colorDefaults }`
-}
-
-// The product toggles, the base's on, and one theme per product turning its
-// own on and every other off, so a product inside another takes over from it.
-// Never declared again by a scope: a product is inherited, like the scheme.
-/** @param {string[]} products @returns {string} */
-function productSwitchesBlock(products) {
-  /** @param {string} on @returns {string} */
-  const lines = (on) =>
-    ['base', ...products]
-      .map(
-        (product) =>
-          `  '${productToggle(product)}': '${product === on ? 'initial' : ' '}',`,
-      )
-      .toSorted((a, b) => a.trim().localeCompare(b.trim()))
-      .join('\n')
-  const themes = products.map(
-    (
-      product,
-    ) => `const product${pascalCase(product)}Theme = stylex.createTheme(productSwitches, {
-${lines(product)}
-})
-
-export { product${pascalCase(product)}Theme }`,
-  )
-  return [
-    `const productSwitches = stylex.defineVars({
-${lines('base')}
-})
-
-export { productSwitches }`,
-    ...themes,
-  ].join('\n\n')
 }
 
 // The shadows' defaults: the light shadow, or the dark one under
@@ -471,9 +392,7 @@ ${build('dark', 1)}`
 
 // The groups a subtree declares again to take the custom properties in scope
 // there, and the scheme its `color-scheme` sets: every var group but the
-// shadow defaults, which a pin sets by a theme of its own, and the product
-// toggles, which a scope inherits from around it unless something sets them on
-// it. `colorDefaults` is among them for the reason colorDefaultsBlock gives.
+// shadow defaults, which a pin sets by a theme of its own. `colorDefaults` is among them for the reason colorDefaultsBlock gives.
 // Spelled out rather than derived from the blocks above, so a group added
 // there is a decision made here too; src/color-scheme.test.tsx probes every
 // group in this list.
@@ -538,57 +457,13 @@ function colorThemedEntries(allTokens) {
   ])
 }
 
-// The products tokens.json names under `product` — Daily, today — each a
-// colour per scheme for some of the roles.
-/** @param {TransformedToken[]} allTokens @returns {string[]} */
-function productNames(allTokens) {
-  return [
-    ...new Set(
-      allTokens.filter((t) => t.path[0] === 'product').map((t) => t.path[1]),
-    ),
-  ]
-}
-
-// A role's value with a product's colours in. A product states only the
-// roles it replaces, Kanso's accent family, and every role that aliases one
-// of them follows: `primary` is `{semantic.light.accent}`, so Daily's
-// primary is Daily's accent. So the alias is followed one step at a time, and
-// the product's own value taken wherever the chain reaches a role it states.
-// The chain may cross schemes — dark's `inverseError` is light's `critical` —
-// and the product's value for the scheme the chain is in is the one taken.
-/** @param {TransformedToken[]} allTokens @param {string} product @param {string[]} path @returns {string} */
-function productValue(allTokens, product, path) {
-  const [, scheme, key] = path
-  const own = allTokens.find(
-    (t) =>
-      t.path.length === 4 &&
-      t.path[0] === 'product' &&
-      t.path[1] === product &&
-      t.path[2] === scheme &&
-      t.path[3] === key,
-  )
-  if (own) return String(own.$value)
-  const alias = aliasOf(allTokens, ...path)
-  if (alias?.[0] === 'semantic') return productValue(allTokens, product, alias)
-  return String(byPath(allTokens, ...path))
-}
-
-// Every role with the base's value per scheme and each product's.
+// Every role with the base's value per scheme.
 /** @param {TransformedToken[]} allTokens @returns {ColorRole[]} */
 function colorRoles(allTokens) {
-  const products = productNames(allTokens)
   return colorThemedEntries(allTokens).map(([name, light, dark]) => ({
     dark,
     light,
     name,
-    products: products.map(
-      /** @returns {[string, string, string]} */
-      (product) => [
-        product,
-        productValue(allTokens, product, ['semantic', 'light', name]),
-        productValue(allTokens, product, ['semantic', 'dark', name]),
-      ],
-    ),
   }))
 }
 
@@ -1074,8 +949,6 @@ const DARK = '@media (prefers-color-scheme: dark)'
 
 // What a browser without light-dark() reads instead; see colorDefaultsBlock.
 const LEGACY = '@supports not (color: light-dark(#000, #fff))'
-
-${productSwitchesBlock(productNames(allTokens))}
 
 ${colorDefaultsBlock(colorRoles(allTokens))}
 
