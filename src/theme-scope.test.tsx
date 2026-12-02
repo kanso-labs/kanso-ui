@@ -497,11 +497,7 @@ describe('theme scope', () => {
       "draws the product's %s colours in a pinned scheme",
       (scheme) => {
         const view = render(
-          <ThemeScope
-            data-testid="scope"
-            productTheme={violet}
-            scheme={scheme}
-          >
+          <ThemeScope data-testid="scope" productTheme={violet} scheme={scheme}>
             <Probe />
           </ThemeScope>,
         )

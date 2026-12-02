@@ -600,6 +600,15 @@ export type ContainerProps = RenderComponentProps<'div'> & {
 };
 
 // @public
+export type ContrastFailure = {
+    readonly foreground: string;
+    readonly ground: string;
+    readonly ratio: number;
+    readonly scheme: Scheme;
+    readonly target: number;
+};
+
+// @public
 export function CopyField(input: CopyFieldProps & RefAttributes<HTMLDivElement>): JSX;
 
 // @public (undocumented)
@@ -698,6 +707,9 @@ export type DateRangePickerProps<T extends DateValue = DateValue> = Omit<DateRan
     variant?: FieldVariant;
     visibleDuration?: DateDuration;
 };
+
+// @public
+export function defineProductTheme(palette: ProductPalette): ProductTheme;
 
 // @public
 export function Dialog(input: DialogProps): JSX;
@@ -1815,6 +1827,9 @@ export { Pressable }
 export { PressEvent }
 
 // @public
+export type ProductColors = { readonly [Role in ProductRole]: string; };
+
+// @public
 export function ProductIcon(input: ProductIconProps): JSX;
 
 // @public (undocumented)
@@ -1828,7 +1843,39 @@ export type ProductIconProps = Omit<RenderComponentProps<'span'>, 'children'> & 
 };
 
 // @public
-export const productTheme: Record<ThemeProduct, string>;
+export type ProductPalette = {
+    readonly dark: ProductColors;
+    readonly light: ProductColors;
+};
+
+// @public
+export type ProductRole = (typeof productRoles)[number];
+
+// @public
+export const productRoles: readonly ["accent", "onAccent", "accentSoft", "onAccentSoft", "accentOnInk", "spotlight", "onSpotlight", "onSpotlightMuted", "spotlightButton", "onSpotlightButton", "spotlightTonal", "spotlightLine"];
+
+// @public
+export type ProductTheme = {
+    readonly changes: {
+        readonly dark: KuiTheme;
+        readonly light: KuiTheme;
+    };
+    readonly dark: Required<KuiTheme>;
+    readonly light: Required<KuiTheme>;
+    readonly palette: ProductPalette;
+};
+
+// @public
+export class ProductThemeError extends Error {
+    constructor(failures: readonly ContrastFailure[]);
+    readonly failures: readonly ContrastFailure[];
+}
+
+// @public
+export type ProductThemeStyle = CSSProperties & KuiTheme;
+
+// @public
+export function productThemeStyle(theme: ProductTheme): ProductThemeStyle;
 
 // @public
 export function ProgressIndicator(input: ProgressIndicatorProps & RefAttributes<HTMLDivElement>): JSX;
@@ -2490,9 +2537,6 @@ export type TextProps = {
 } & RenderComponentProps<'span'>;
 
 // @public
-export type ThemeProduct = 'daily';
-
-// @public
 export function ThemeScope(input: ThemeScopeProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public
@@ -2500,7 +2544,7 @@ export const themeScope: string;
 
 // @public (undocumented)
 export type ThemeScopeProps = {
-    product?: ThemeProduct | undefined;
+    productTheme?: ProductTheme | undefined;
     scheme?: 'dark' | 'light' | undefined;
     theme?: KuiTheme | undefined;
 } & RenderComponentProps<'div'>;
@@ -2691,6 +2735,7 @@ export { WaterfallLayout }
 //
 // dist/components/button/index.d.ts:13:3 - (ae-forgotten-export) The symbol "ButtonState" needs to be exported by the entry point index.d.ts
 // dist/components/icon-button/index.d.ts:18:3 - (ae-forgotten-export) The symbol "IconButtonState" needs to be exported by the entry point index.d.ts
+// dist/kanso-ui-core/product-theme-D117EbtF.d.ts:724:3 - (ae-forgotten-export) The symbol "Scheme" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

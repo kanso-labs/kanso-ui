@@ -57,7 +57,7 @@ describe('the client boundary', () => {
     // A glob that matched nothing would make every case below pass over an
     // empty list.
     expect(CLIENT.length).toBeGreaterThan(60)
-    expect(SERVER).toHaveLength(4)
+    expect(SERVER).toHaveLength(5)
   })
 
   it.each(CLIENT)('opens %s with the client directive', (_path, source) => {

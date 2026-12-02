@@ -187,7 +187,10 @@ describe("Kanso's focus ring", () => {
           scheme={scheme}
         >
           <Button>Label</Button>
-          <span data-testid="secondary" {...stylex.props(colourStyles.secondary)} />
+          <span
+            data-testid="secondary"
+            {...stylex.props(colourStyles.secondary)}
+          />
         </ThemeScope>,
       )
       await userEvent.tab()

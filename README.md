@@ -575,9 +575,10 @@ import '@kanso-labs/kanso-ui/tokens.css'
 Loading it at runtime does more than document, though: it declares every
 `--kui-color-*` and `--kui-shadow-*` on `:root` under `prefers-color-scheme`,
 and a declared property is an override. On a page that loads it, the colours and
-shadows follow the OS whatever `colorScheme` or `ThemeScope` pins, so a page with a scheme switch or a product's colours leaves it out. A
-later kanso-ui-core is to write those colours as `light-dark()`, which pins
-reach, and this changes then.
+shadows follow the OS whatever `colorScheme` or `ThemeScope` pins, so a page
+with a scheme switch or a product's colours leaves it out. A later kanso-ui-core
+is to write those colours as `light-dark()`, which pins reach, and this changes
+then.
 
 The tokens themselves, as the
 [W3C Design Tokens (DTCG)](https://design-tokens.github.io/community-group/format/)

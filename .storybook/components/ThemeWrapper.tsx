@@ -3,10 +3,7 @@
 import type { DemoTheme } from '@kanso-labs/kanso-ui-core/themes'
 import type { ReactNode } from 'react'
 
-import {
-  demoProductThemes,
-  demoThemes,
-} from '@kanso-labs/kanso-ui-core/themes'
+import { demoProductThemes, demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 
 import type { ThemeScopeProps } from '../../src/theme-scope'

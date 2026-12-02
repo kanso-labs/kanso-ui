@@ -270,8 +270,8 @@ display, headline and title-large roles at weight 300.
   `kanso`: one in an earlier layer, such as Tailwind's `base`, loses to the
   library's on `:root`. A `light-dark()` override needs an `@supports not`
   fallback for those browsers; see "Pinning light or dark" in the README.
-- **A product colour is a theme of its own, not an override of `primary`.**
-  See "A product brings its own colour" below for how a product sets one now.
+- **A product colour is a theme of its own, not an override of `primary`.** See
+  "A product brings its own colour" below for how a product sets one now.
 
 ### 0.54.0: the actions family moves to Kanso
 
@@ -340,10 +340,10 @@ its accent.
 ### 0.54.0: a product brings its own colour
 
 The library no longer carries any product's colours. `productTheme`, its
-`productTheme.daily` class, the `ThemeProduct` type and `ThemeScope`'s
-`product` prop are gone, and so is the `.kui-theme-daily` class in `tokens.css`.
-A product now keeps its palette as data and builds its theme with
-`defineProductTheme`, which the package exports:
+`productTheme.daily` class, the `ThemeProduct` type and `ThemeScope`'s `product`
+prop are gone, and so is the `.kui-theme-daily` class in `tokens.css`. A product
+now keeps its palette as data and builds its theme with `defineProductTheme`,
+which the package exports:
 
 - **Build the theme once.** `defineProductTheme(palette)` takes the twelve
   product roles, `productRoles`, in `light` and `dark` — `accent`, `onAccent`,
@@ -359,8 +359,8 @@ A product now keeps its palette as data and builds its theme with
   style object of the theme's colours as `light-dark()` pairs, set as the
   element's `style` beside any `colorScheme` class. Without React, set each
   property with `style.setProperty`; off `<html>`, add `themeScope` too.
-- **The values `productTheme.daily` drew** are no longer in any Kanso package:
-  a product's palette lives in its own package. A plain-CSS page that used
+- **The values `productTheme.daily` drew** are no longer in any Kanso package: a
+  product's palette lives in its own package. A plain-CSS page that used
   `.kui-theme-daily` writes its own rule from the theme's `changes`.
 
 One behaviour moves with it. The product's colours are `--kui-*` declarations on

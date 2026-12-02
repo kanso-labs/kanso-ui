@@ -145,12 +145,12 @@ function propertyFor(name: string) {
 function themeValues(
   className: string,
   schemedOnly = false,
-  style: Readonly<Record<string, string>> = {},
+  style: object = {},
 ) {
   const element = document.createElement('div')
   element.className = className
   for (const [property, value] of Object.entries(style)) {
-    element.style.setProperty(property, value)
+    element.style.setProperty(property, String(value))
   }
   document.body.append(element)
   const values: Record<string, string> = {}

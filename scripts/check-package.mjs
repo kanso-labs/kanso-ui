@@ -397,16 +397,35 @@ const colorScheme = {
 }
 const themeScope = stringAt(schemeModule, 'themeScope')
 const primaryToken = stringAt(tokensModule, 'colors', 'primary')
-const { dark: coreDark, light: coreLight } = await import(
-  '@kanso-labs/kanso-ui-core'
-)
+const { dark: coreDark, light: coreLight } =
+  await import('@kanso-labs/kanso-ui-core')
 const { demoProductThemes } = await import('@kanso-labs/kanso-ui-core/themes')
-const { productThemeStyle } = await import(
+/** @type {unknown} */
+const productModule = await import(
   new URL('../dist/product-theme.js', import.meta.url).href
 )
 const { productTheme: violet } = demoProductThemes.violet
-/** The sample product's declarations, as the published helper makes them. */
-const PRODUCT = { className: '', style: productThemeStyle(violet) }
+
+/**
+ * The sample product's declarations, as the published helper makes them.
+ * @returns {Record<string, string>}
+ */
+function violetStyle() {
+  /** @type {unknown} */
+  const helper = Reflect.get(Object(productModule), 'productThemeStyle')
+  if (typeof helper !== 'function') {
+    throw new TypeError('dist/product-theme.js exports no productThemeStyle')
+  }
+  /** @type {unknown} */
+  const style = Reflect.apply(helper, undefined, [violet])
+  if (typeof style !== 'object' || style === null) {
+    throw new TypeError('productThemeStyle returned no object')
+  }
+  return Object.fromEntries(
+    Object.entries(style).map(([property, value]) => [property, String(value)]),
+  )
+}
+const PRODUCT = { className: '', style: violetStyle() }
 
 /** @param {Record<string, string | undefined>} map @returns {string} */
 function primaryIn(map) {

@@ -35,12 +35,17 @@ const probeStyles = stylex.create({
   typography: { fontFamily: typography.bodyLargeFont },
 })
 
-const OVERRIDE = { '--kui-color-primary': 'rgb(1, 2, 3)' }
+const OVERRIDE: CSSProperties & Record<'--kui-color-primary', string> = {
+  '--kui-color-primary': 'rgb(1, 2, 3)',
+}
 
 // The sample product colour, kanso-ui-core's violet, and its primary — its
 // accent — in each scheme.
 const { productTheme: VIOLET } = demoProductThemes.violet
-const VIOLET_PRIMARY = { dark: 'rgb(205, 176, 245)', light: 'rgb(107, 63, 160)' }
+const VIOLET_PRIMARY = {
+  dark: 'rgb(205, 176, 245)',
+  light: 'rgb(107, 63, 160)',
+}
 
 // The first elevation in each scheme, which Kanso draws deeper in dark.
 const ELEVATION1 = {
@@ -48,6 +53,8 @@ const ELEVATION1 = {
   light:
     'rgba(0, 0, 0, 0.06) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 8px 0px',
 }
+
+type Layer = { className?: string; style?: CSSProperties }
 
 /** The primary colour a probe reads inside `outer`, and `inner` within it. */
 function primaryUnder(outer: string, inner = '', style = {}) {
@@ -62,8 +69,6 @@ function primaryUnder(outer: string, inner = '', style = {}) {
   view.unmount()
   return colour
 }
-
-type Layer = { className?: string; style?: CSSProperties }
 
 /** The primary colour a probe reads inside a chain of elements, outermost first. */
 function readThrough(...layers: Layer[]) {
@@ -228,7 +233,8 @@ describe('productThemeStyle', () => {
   // Each colour the product moves, as one value that follows the scheme: the
   // two of `changes`, or the one where both schemes agree.
   it("declares each of the theme's changes as a light-dark() pair", () => {
-    const light: Readonly<Partial<Record<string, string>>> = VIOLET.changes.light
+    const light: Readonly<Partial<Record<string, string>>> =
+      VIOLET.changes.light
     const dark: Readonly<Partial<Record<string, string>>> = VIOLET.changes.dark
     const expected = Object.fromEntries(
       Object.keys(light).map((property) => [
@@ -249,7 +255,9 @@ describe('productThemeStyle', () => {
 
   // The runner's OS asks for light.
   it("follows the OS with the product's colours in", () => {
-    expect(readThrough({ style })).toBe(VIOLET_PRIMARY.light)
+    expect(readThrough({ className: themeScope, style })).toBe(
+      VIOLET_PRIMARY.light,
+    )
   })
 
   // What a class switching on prefers-color-scheme alone cannot do: it would
@@ -305,9 +313,9 @@ describe('productThemeStyle', () => {
         { className: themeScope, style: OVERRIDE },
       ),
     ).toBe('rgb(1, 2, 3)')
-    expect(
-      primaryUnder(colorScheme.dark, '', { ...style, ...OVERRIDE }),
-    ).toBe('rgb(1, 2, 3)')
+    expect(primaryUnder(colorScheme.dark, '', { ...style, ...OVERRIDE })).toBe(
+      'rgb(1, 2, 3)',
+    )
   })
 })
 
