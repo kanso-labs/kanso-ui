@@ -19,7 +19,7 @@ type Enhancer = NonNullable<Preview['argTypesEnhancers']>[number]
 const UNWRITABLE =
   /=>|EventHandler<|Function<|RenderProp|^Ref<|ReactNode|ReactElement|^Element$|DateValue|TimeValue|RangeValue|DragAndDropHooks|SnackbarQueue|TokenFieldValue/
 
-// A props table lists React Aria's props too (see `propFilter` in main.ts),
+// A props table lists React Aria's props too (see AGENTS.md, "Previewing"),
 // and docgen reports many of them as a type Storybook builds no control for,
 // a union or one of React Aria's own, so it falls back to the JSON object
 // editor. Where a story passes such a prop a string or a number, which is
@@ -369,7 +369,7 @@ const preview: Preview = {
   },
   // Every component gets an Overview page, Storybook's Docs page renamed in
   // main.ts: its JSDoc description and usage example, the props table
-  // react-docgen-typescript builds from its types, and each story with its
+  // Storybook's docgen server builds from its types, and each story with its
   // source. The pages written as stories rather than around a component —
   // Getting started, the Foundations pages and the Theming schemes — take
   // `!autodocs`, since an Overview page there would document the page's own

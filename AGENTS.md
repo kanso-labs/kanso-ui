@@ -736,7 +736,7 @@ bottom of the sidebar.
 `.storybook/preview.tsx`.** It is Storybook's Docs page, under the name
 `docs.defaultName` in `.storybook/main.ts` gives it. It shows the component's
 JSDoc — its description and any `tsx` usage example — then the component's
-`Default` story, then the props table react-docgen-typescript builds from its
+`Default` story, then the props table Storybook's docgen server builds from its
 types, whose controls drive that story's args, then every story with its source.
 `Default` is the story it opens on because `storySort` puts it first among a
 component's stories; left to the alphabet, a story such as `AlertDialog` would
@@ -747,17 +747,17 @@ component — Getting started, the Foundations pages and the Theming schemes —
 take `!autodocs`, since an Overview page there would document the page's wrapper
 and unfold the single sidebar leaf each of them relies on.
 
-**The props table lists React Aria's props beside the library's own.** The
-`propFilter` in `.storybook/main.ts` keeps what React Aria's packages declare
-and drops React's DOM props, which react-docgen-typescript's default filter
-would otherwise have done to both, leaving a `Button` with no `isDisabled` row
-and Controls with nothing to drive it. Two things follow for a component's
-types. Where its own props declare one of React Aria's again, to describe or
-narrow it, the type `Omit`s React Aria's: the table joins every description a
-prop is declared with, so `Form`'s `validationBehavior` read as the library's
-paragraph followed by React Aria's sentence. And a union of props types shares
-what its members have in common through one type both extend, as `Chip`'s
-`ChipBaseProps` does, for the same reason.
+**The props table lists React Aria's props beside the library's own.**
+Storybook's docgen server reads each component's props through the TypeScript
+API, the ones React Aria's packages declare included, so a `Button` has its
+`isDisabled` row and Controls can drive it. It drops only React's own `key` and
+`ref` attributes, and takes no filter from `.storybook/main.ts`. Two things
+follow for a component's types. Where its own props declare one of React Aria's
+again, to describe or narrow it, the type `Omit`s React Aria's: the table joins
+every description a prop is declared with, so `Form`'s `validationBehavior` read
+as the library's paragraph followed by React Aria's sentence. And a union of
+props types shares what its members have in common through one type both extend,
+as `Chip`'s `ChipBaseProps` does, for the same reason.
 
 **A compound component lists its parts in `subcomponents`**, in its stories'
 meta, which gives each part a tab of its own beside the root's in that table.
