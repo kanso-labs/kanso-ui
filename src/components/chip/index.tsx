@@ -67,6 +67,15 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // A press ripples, as it does on every other pressable control here, at
 // Kanso's 12%, and the flat pressed layer is left for a key, so the two never
 // stack.
+//
+// The press target departs from Kanso's 48px up and down. Kanso's
+// `k-chip::before` reaches 48px each way; a chip here reaches halfway across
+// the 8px chips wrap apart, so a 41px target, because a full reach on two
+// rows of chips laid one row's targets over the other's and a press just
+// under a chip went to the one below it. The 32px chip clears WCAG 2.2's
+// 24px minimum by itself. Across, it is at least 48px. The remove button of
+// ChipGroup's input chip reaches Kanso's 48px across, over its own chip
+// alone. See `target` and `remove` in src/chip/styles.ts.
 
 /**
  * An assist chip: an action, drawn as a plain button. `suggestion` is

@@ -55,6 +55,13 @@ import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 // other end, so a chip that is both selected and removable carries one glyph
 // on each side of its label.
 //
+// A chip that is both removable and selectable holds the check's room before
+// its label while it is unselected, so the label stays still when the check
+// arrives and only the check moves. That leaves it lopsided at rest, about
+// 34px before the label against 4px before the remove button, and that is the
+// price of a still label: Kanso's input chip has no selected state, so there
+// is no Kanso look for a chip that is both to follow.
+//
 // **Selection is the group's, not each chip's.** `selectionMode` and
 // `selectedKeys` live on the group, so a set that chooses one of its chips
 // and a set that chooses several are the same component with a different

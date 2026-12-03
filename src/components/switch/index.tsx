@@ -32,6 +32,7 @@ import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -59,6 +60,10 @@ import {
 // keyboard's focus and 12% while pressed, the flat pressed layer giving way to
 // the ripple while it draws so a press is 12% once. The focus ring is
 // Kanso's, 2px of `focus-ring` 2px outside the track, following its pill.
+// While any of the three is drawn, the thumb of a switch that is off turns
+// `ink-muted`, as Material Design's off handle darkens in the same states:
+// the layer darkens the track around it, and the `outline` thumb against that
+// ground fell under 3:1 in light, where `ink-muted` holds above 4.5.
 //
 // The icon forms: `icon` draws on the selected thumb, and `unselectedIcon`
 // adds one to the thumb that is off. An off thumb holding an icon is 22px, as
@@ -169,6 +174,15 @@ const styles = stylex.create({
     transitionDuration: `${motion.durationShort2}, ${motion.durationMedium2}, ${motion.durationMedium2}`,
     transitionProperty: 'background-color, block-size, inline-size',
     transitionTimingFunction: `${motion.easingStandard}, ${motion.easingSpringFast}, ${motion.easingSpringFast}`,
+  },
+  // Off, under a hover, focus or pressed layer: `ink-muted`, so the thumb
+  // keeps its 3:1 against the track the layer has darkened. Under forced
+  // colours there is no layer, and the thumb stays `ButtonText`.
+  handleActive: {
+    backgroundColor: {
+      default: colors.inkMuted,
+      [FORCED_COLORS]: 'ButtonText',
+    },
   },
   // Under forced colours a disabled off icon is `Canvas`, the colour paired
   // with the handle's `GrayText`.
@@ -310,26 +324,7 @@ const styles = stylex.create({
 // 10% for a keyboard's focus and 12% while pressed, on or off, and `critical`
 // while the switch is invalid. The pressed layer is the flat one, for a press
 // the ripple is not drawing.
-const layers = stylex.create({
-  errorFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-  },
-  errorHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-  },
-  errorPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
-  },
-  focused: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-  },
-  hovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-  },
-  pressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
-  },
-})
+// They are `controlLayers`, shared from src/styles/state-layer.ts.
 
 // How far the seat travels: the track's 48dp inside its 2dp rule, less the
 // seat's own 28dp.
@@ -451,14 +446,20 @@ function buttonContent(
                   interactive &&
                     state.isHovered &&
                     !(state.isPressed && rippling) &&
-                    (error ? layers.errorHovered : layers.hovered),
+                    (error
+                      ? controlLayers.errorHovered
+                      : controlLayers.hovered),
                   interactive &&
                     state.isFocusVisible &&
-                    (error ? layers.errorFocused : layers.focused),
+                    (error
+                      ? controlLayers.errorFocused
+                      : controlLayers.focused),
                   interactive &&
                     state.isPressed &&
                     !rippling &&
-                    (error ? layers.errorPressed : layers.pressed),
+                    (error
+                      ? controlLayers.errorPressed
+                      : controlLayers.pressed),
                 )}
               >
                 {interactive ? ripple.surface : null}
@@ -467,6 +468,14 @@ function buttonContent(
                 {...stylex.props(
                   styles.handle,
                   on && styles.handleOn,
+                  !on &&
+                    !state.isInvalid &&
+                    interactive &&
+                    (state.isHovered ||
+                      state.isFocusVisible ||
+                      state.isPressed ||
+                      dragging) &&
+                    styles.handleActive,
                   !on && state.isInvalid && styles.handleError,
                   !on && drawsIcon(icons.off) && styles.handleWithIcon,
                   (dragging || (interactive && state.isPressed)) &&

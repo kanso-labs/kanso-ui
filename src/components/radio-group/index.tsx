@@ -26,6 +26,7 @@ import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -167,17 +168,7 @@ const styles = stylex.create({
 // Kanso's state layers over the ring: `ink` at 8% under a hovering pointer,
 // 10% for a keyboard's focus and 12% while pressed, chosen or not. The pressed
 // layer is the flat one, for a press the ripple is not drawing.
-const layers = stylex.create({
-  focused: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-  },
-  hovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-  },
-  pressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
-  },
-})
+// They are `controlLayers`, shared from src/styles/state-layer.ts.
 
 type RadioGroupProps = {
   /** The radio buttons, each with a `value` of its own. */
@@ -243,9 +234,12 @@ function buttonContent(children: ReactNode, ripple: Ripple, rippling: boolean) {
             interactive &&
               state.isHovered &&
               !(state.isPressed && rippling) &&
-              layers.hovered,
-            interactive && state.isFocusVisible && layers.focused,
-            interactive && state.isPressed && !rippling && layers.pressed,
+              controlLayers.hovered,
+            interactive && state.isFocusVisible && controlLayers.focused,
+            interactive &&
+              state.isPressed &&
+              !rippling &&
+              controlLayers.pressed,
           )}
         >
           <span

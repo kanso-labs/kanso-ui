@@ -2,7 +2,7 @@ import type { CSSProperties, ReactElement } from 'react'
 
 import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { colorScheme } from '../color-scheme'
@@ -55,6 +55,30 @@ const probeStyles = stylex.create({
 
 type Probes = { accent: string; ink: string; paper: string }
 
+/**
+ * The channels of a computed colour, 0 to 255, and its alpha. Chromium
+ * computes a `color-mix()` in srgb as `color(srgb r g b / a)`, its channels 0
+ * to 1, and everything else as `rgb()` or `rgba()`.
+ */
+function channelsOf(colour: string) {
+  const parts = (colour.match(/[\d.]+/g) ?? []).map(Number)
+  if (colour.startsWith('color(srgb')) {
+    const [r, g, b, a = 1] = parts
+    return { a, b: b * 255, g: g * 255, r: r * 255 }
+  }
+  const [r, g, b, a = 1] = parts
+  return { a, b, g, r }
+}
+
+/** A translucent `layer` laid over an opaque `ground`, as an `rgb()` colour. */
+function composite(layer: string, ground: string) {
+  const top = channelsOf(layer)
+  const under = channelsOf(ground)
+  const mix = (one: number, two: number) =>
+    Math.round(one * top.a + two * (1 - top.a))
+  return `rgb(${mix(top.r, under.r)}, ${mix(top.g, under.g)}, ${mix(top.b, under.b)})`
+}
+
 /** WCAG's contrast ratio between two `rgb()` colours. */
 function contrastOf(one: string, two: string) {
   const a = luminanceOf(one)
@@ -106,6 +130,14 @@ function luminanceOf(colour: string) {
       : ((channel + 0.055) / 1.055) ** 2.4
   })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** Finishes `element`'s transitions, so a computed colour is where it rests. */
+function settle(element: Element) {
+  for (const animation of element.getAnimations()) {
+    animation.finish()
+  }
+  return getComputedStyle(element)
 }
 
 /**
@@ -264,6 +296,40 @@ describe.each(SCHEMES)('the selection family in %s', (_name, scheme) => {
         ).toBeGreaterThanOrEqual(3)
         expect(
           contrastOf(thumb.backgroundColor, track.backgroundColor),
+        ).toBeGreaterThanOrEqual(3)
+      })
+    })
+
+    // The 40px state layer is centred on the thumb and drawn over the track,
+    // so what the thumb of a switch that is off stands against while hovered
+    // or focused is the track with the layer laid over it.
+    it.each([
+      [
+        'hovered',
+        (root: HTMLElement) => {
+          fireEvent.pointerOver(sized(root, 40), { pointerType: 'mouse' })
+        },
+      ],
+      [
+        'focused',
+        () => {
+          fireEvent.keyDown(document.body, { key: 'Tab' })
+          screen.getByRole('switch').focus()
+        },
+      ],
+    ])("draws an off switch's thumb on its %s layer", (_case, enter) => {
+      drawn(scheme, <Switch>Label</Switch>, (root) => {
+        act(() => {
+          enter(root)
+        })
+        const track = settle(sized(root, 52, 32)).backgroundColor
+        const layer = settle(sized(root, 40)).backgroundColor
+        const thumb = settle(sized(root, 16)).backgroundColor
+        // A layer that is not drawn would leave the rest state, which this
+        // test is not about.
+        expect(channelsOf(layer).a).toBeGreaterThan(0)
+        expect(
+          contrastOf(thumb, composite(layer, track)),
         ).toBeGreaterThanOrEqual(3)
       })
     })

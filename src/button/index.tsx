@@ -164,10 +164,10 @@ type ButtonToggleForm = {
    * makes the button a toggle. A value still loading may be `undefined` for a
    * while: the button stays the same element when it arrives.
    *
-   * An IconButton toggle draws a different glyph while it is selected — a
-   * filled one in place of the outlined one it rests with — and a
-   * `standard` one must: it has no container, so without a second glyph its
-   * selection shows only as `ink` against `ink-muted`, under 3:1.
+   * On an IconButton, a toggle draws a different glyph while it is
+   * selected — a filled one in place of the outlined one it rests with — and
+   * a `standard` one must: it has no container, so without a second glyph
+   * its selection shows only as `ink` against `ink-muted`, under 3:1.
    */
   isSelected?: boolean
   /**

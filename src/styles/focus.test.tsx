@@ -14,6 +14,7 @@ import Link from '../components/link'
 import { ThemeScope } from '../theme-scope'
 import { colors } from '../tokens/design.tokens.stylex'
 import { focus } from './focus'
+import { declarationsHeld } from './stylesheet.testing'
 
 // The ring lives in one place, and every component that draws it composes it
 // at the call site — StyleX cannot share a declaration inside `create`, so the
@@ -214,4 +215,19 @@ describe("Kanso's focus ring", () => {
       ).not.toBe(accent)
     },
   )
+
+  // Under forced colours the ring names `Highlight`, so it shows inside an
+  // element that opted out of the mode's repainting, as a selected chip does.
+  // The mode cannot be turned on here, so the rule is read off the stylesheet.
+  it.each([
+    ['kansoRing', focus.kansoRing],
+    ['kansoRingVisible', focus.kansoRingVisible],
+  ] as const)('names Highlight under forced colours in %s', (_name, ring) => {
+    const view = render(<span data-testid="ring" {...stylex.props(ring)} />)
+    const held = declarationsHeld(
+      view.getByTestId('ring'),
+      'forced-colors: active',
+    )
+    expect(held.get('outline-color')).toBe('highlight')
+  })
 })

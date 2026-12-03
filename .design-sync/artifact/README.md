@@ -1,10 +1,10 @@
 # The Kanso UI artifact
 
-Kanso, the design system, is published as a Claude Design System artifact, the
-Kanso UI artifact, <https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv>, and
-**that artifact is the design system's source of truth**: its tokens and their usage notes, the type
-styles and families, the brand book, the cover, and each component's guidelines
-and live preview. A person changes the design system there, in its page.
+The Kanso UI artifact, <https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv>, is
+**the source of truth for the libraries' design system**: its tokens and their
+usage notes, the type styles and families, the brand book, the cover, and each
+component's guidelines and live preview. A person changes the design system
+there, in its page.
 
 The tokens both libraries build from are
 [kanso-ui-core](https://github.com/kanso-labs/kanso-ui-core)'s
@@ -16,7 +16,7 @@ artifact's `tokens.json`. This directory is the rest — the bundle, the fonts,
 the types, and each component's preview and guidelines — and it holds the step
 that publishes both.
 
-A daily routine, the design sync, runs both in one session
+A daily routine, "Kanso UI design system sync", runs both in one session
 shortly after release-please's 12:15 UTC run, kanso-ui-core's half first, and
 any session asked to sync the artifact by hand follows the same steps.
 

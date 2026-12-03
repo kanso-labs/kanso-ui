@@ -65,15 +65,27 @@ import { colors } from '../tokens/design.tokens.stylex'
 // `kansoRingVisible` is Kanso's form of `ringVisible`, for the selection
 // controls that draw their ring on the drawn control rather than on the input
 // holding focus: Checkbox, Radio and Switch.
+//
+// Both Kanso forms name `Highlight` under forced colours. The mode repaints an
+// outline in a system colour on its own, but not inside an element that has
+// opted out with `forced-color-adjust: none` — a selected chip does, to keep
+// its fill — and there the `focus-ring` role stayed as written, ink on the
+// mode's black Canvas. Naming the system colour keeps every ring visible
+// whatever its element has opted out of.
+//
+// Windows High Contrast and the rest of the forced-colours modes. Spelled
+// here rather than imported, for the reason src/field/styles.ts records.
+const FORCED_COLORS = '@media (forced-colors: active)'
+
 const focus = stylex.create({
   kansoRing: {
-    outlineColor: colors.focusRing,
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '2px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
     outlineWidth: '2px',
   },
   kansoRingVisible: {
-    outlineColor: colors.focusRing,
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '2px',
     outlineStyle: 'solid',
     outlineWidth: '2px',

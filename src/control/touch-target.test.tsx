@@ -546,20 +546,24 @@ describe('the chip, which is 32', () => {
   // The close target sits inside a chip that is itself a press target when
   // the group selects, so WCAG's 24px minimum is its own box to meet: the
   // chip around it is no spacing to lean on. Kanso's remove button is that
-  // 24px circle, and reaches no further.
-  it('gives the close target 24px of its own', () => {
+  // 24px circle, and its press reaches 48px across, all of it back over its
+  // own chip, and no further up or down.
+  it('gives the close target 24px of its own, and 48 across inside its chip', () => {
     const view = renderWithRoom(
       <ChipGroup label="Label" onRemove={noop} selectionMode="multiple">
         <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
       </ChipGroup>,
     )
     const remove = view.getByRole('button', { name: /Remove/ })
+    const chip = holding(view, 'First item', 'row')
+    const box = remove.getBoundingClientRect()
 
-    expect(remove.getBoundingClientRect().width).toBe(24)
-    expect(reaches(remove, 1)).toEqual({
-      above: false,
-      before: false,
-      below: false,
-    })
+    expect(box.width).toBe(24)
+    expect(reaches(remove, 1)).toMatchObject({ above: false, below: false })
+    expect(reaches(remove, TARGET - box.width - 1).before).toBe(true)
+    expect(reaches(remove, TARGET - box.width + 1).before).toBe(false)
+    expect(box.right - TARGET).toBeGreaterThan(
+      chip.getBoundingClientRect().left,
+    )
   })
 })

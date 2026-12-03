@@ -91,10 +91,12 @@ import {
 // segment draws that edge in `ButtonText`, so each keeps a visible boundary
 // in a mode that paints the track's fill away.
 //
-// **Every segment is the same width.** Kanso's page gives a set that fills
-// its container equal segments, so the track is a grid of equal columns; the
-// container itself is still as wide as its widest label asks, plus the room
-// described next, and a `className` width makes it fill.
+// **Every segment is the same width**, which departs from Kanso. Kanso's
+// default set, `k-seg`, is as wide as its labels, and only `k-seg--fill`
+// gives equal segments; here the track is always a grid of equal columns, as
+// it was before the set moved to Kanso, so a set's segments line up whatever
+// their labels. The container itself is still as wide as its widest label
+// asks, plus the room described next, and a `className` width makes it fill.
 //
 // **A chosen segment draws no check.** Kanso's page has none, since the
 // lifted surface and the label's weight already say which is chosen.

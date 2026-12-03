@@ -25,6 +25,7 @@ import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -176,26 +177,7 @@ const styles = stylex.create({
 // checked — the layer is the content colour, and the content is ink either
 // way. An invalid box draws its layer in `critical`, as its edge is. The
 // pressed layer is the flat one, for a press the ripple is not drawing.
-const layers = stylex.create({
-  errorFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-  },
-  errorHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-  },
-  errorPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
-  },
-  focused: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-  },
-  hovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-  },
-  pressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
-  },
-})
+// They are `controlLayers`, shared from src/styles/state-layer.ts.
 
 type CheckboxProps = {
   /**
@@ -259,14 +241,14 @@ function buttonContent(
             interactive &&
               state.isHovered &&
               !(state.isPressed && ripple.rippling) &&
-              (error ? layers.errorHovered : layers.hovered),
+              (error ? controlLayers.errorHovered : controlLayers.hovered),
             interactive &&
               state.isFocusVisible &&
-              (error ? layers.errorFocused : layers.focused),
+              (error ? controlLayers.errorFocused : controlLayers.focused),
             interactive &&
               state.isPressed &&
               !ripple.rippling &&
-              (error ? layers.errorPressed : layers.pressed),
+              (error ? controlLayers.errorPressed : controlLayers.pressed),
           )}
         >
           <span

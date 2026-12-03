@@ -47,7 +47,10 @@ import {
 // pointer, 10% for a keyboard's focus and 12% while it is dragged, as a
 // halo 8px wide — the 40dp state layer Material Design draws round a
 // control, which Kanso's states guide keeps. The focus ring is Kanso's, 2px
-// of `focus-ring` 2px outside the thumb. Material Design's expressive press
+// of `focus-ring` 2px outside the thumb. That departs from Kanso's page,
+// whose ring goes round the whole 48px row: on the thumb it says which of a
+// range's two thumbs has focus, which a ring round the row cannot. Material
+// Design's expressive press
 // is kept, as the owner asks, in Kanso's form: the thumb grows to 28px while
 // it is dragged. Reduced motion takes the growth at once.
 //
