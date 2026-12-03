@@ -8,6 +8,12 @@ import { stateLayers } from '../styles/state-layer'
 import { ChipLabel } from './label'
 import { chipLayers, chipStyles } from './styles'
 
+interface RemoveState {
+  isDisabled: boolean
+  isHovered: boolean
+  isPressed: boolean
+}
+
 /**
  * What a chip draws before its label: the check while it is selected, its own
  * icon while it is not, and for an unselected chip with no icon, a slot folded
@@ -150,20 +156,23 @@ function chipPropsFor(
  * and `:active` — see `chipLayers` — and a disabled chip's close target
  * takes the chip's cursor. A function, which React Aria's `className` takes
  * alongside a string.
+ *
+ * This one is for a group that selects nothing, where the target reaches
+ * Kanso's 48px back over its chip; `chipRemoveSelectingClassName` is for a
+ * group that selects, where it stops at the label. See `remove` in
+ * ./styles.ts.
  */
-function chipRemoveClassName(state: {
-  isDisabled: boolean
-  isHovered: boolean
-  isPressed: boolean
-}) {
-  return (
-    stylex.props(
-      chipStyles.remove,
-      state.isHovered && chipLayers.removeHovered,
-      state.isPressed && chipLayers.removePressed,
-      state.isDisabled && chipStyles.removeDisabled,
-    ).className ?? ''
-  )
+function chipRemoveClassName(state: RemoveState) {
+  return removeClassNameOf(state, false)
+}
+
+/**
+ * The close target's class in a group that selects: `chipRemoveClassName`,
+ * with a reach that stops at the label, so a press on the label's end
+ * selects the chip rather than removing it.
+ */
+function chipRemoveSelectingClassName(state: RemoveState) {
+  return removeClassNameOf(state, true)
 }
 
 /**
@@ -183,10 +192,24 @@ function chipTrailingIcon(icon?: ReactNode): ReactNode {
   )
 }
 
+/** The close target's class, reaching back to the label or 48px across. */
+function removeClassNameOf(state: RemoveState, selects: boolean) {
+  return (
+    stylex.props(
+      chipStyles.remove,
+      selects && chipStyles.removeBesideLabel,
+      state.isHovered && chipLayers.removeHovered,
+      state.isPressed && chipLayers.removePressed,
+      state.isDisabled && chipStyles.removeDisabled,
+    ).className ?? ''
+  )
+}
+
 export {
   chipGlyph,
   chipLabel,
   chipPropsFor,
   chipRemoveClassName,
+  chipRemoveSelectingClassName,
   chipTrailingIcon,
 }

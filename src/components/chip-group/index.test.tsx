@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { useCallback, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import ChipGroup from '.'
 import { surfaceOf } from '../../hooks/useRipple.testing'
@@ -443,6 +444,35 @@ describe('chip group', () => {
     it('draws a close target on every chip once it can remove', () => {
       const view = setup({ onRemove: vi.fn<(keys: unknown) => void>() })
       expect(view.getAllByRole('button', { name: /Remove/ })).toHaveLength(3)
+    })
+
+    // In a group that also selects, a press on the end of a chip's label
+    // selects it. The browser clicks at that point, so the press goes to
+    // whatever is drawn there: the close target's 48px reach used to lie over
+    // the last 18px of the label, and the same press removed the chip.
+    it('selects a chip pressed on the end of its label', async () => {
+      const onRemove = vi.fn<(keys: Set<unknown>) => void>()
+      const onSelectionChange = vi.fn<(keys: unknown) => void>()
+      const view = setup({
+        onRemove,
+        onSelectionChange,
+        selectionMode: 'multiple',
+      })
+      const [, second] = view.getAllByRole('row')
+      const label = view.getByText('Second item')
+      const chipBox = second.getBoundingClientRect()
+      const labelBox = label.getBoundingClientRect()
+
+      await userEvent.click(second, {
+        position: {
+          x: labelBox.right - chipBox.left - 2,
+          y: chipBox.height / 2,
+        },
+      })
+
+      expect(onRemove).not.toHaveBeenCalled()
+      expect(onSelectionChange).toHaveBeenCalledTimes(1)
+      expect(second.getAttribute('aria-selected')).toBe('true')
     })
 
     it('removes the chip the close target belongs to', async () => {

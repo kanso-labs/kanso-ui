@@ -236,13 +236,14 @@ const chipStyles = stylex.create({
   // target of its own when the group selects, so it is no spacing to lean
   // on. The chip's padding at that end is Kanso's 4px rather than 12.
   //
-  // Its press target reaches Kanso's 48px across, as `k-chip__remove::before`
-  // does, but all of it towards the label rather than centred: there it lies
-  // over its own chip alone, which a press there already leaves, where a
-  // centred reach would pass the chip's end into the gap before the next one.
-  // Up and down it stays the circle's 24px, inside the 32px chip, since a
-  // reach past the chip's edges would lie over the next row's targets — see
-  // `target`.
+  // In a group that selects nothing, its press target reaches Kanso's 48px
+  // across, as `k-chip__remove::before` does, but all of it towards the label
+  // rather than centred: there it lies over its own chip alone, which is no
+  // target of its own in such a group, where a centred reach would pass the
+  // chip's end into the gap before the next one. In a group that selects, it
+  // stops at the label instead — see `removeBesideLabel`. Up and down it
+  // stays the circle's 24px, inside the 32px chip, since a reach past the
+  // chip's edges would lie over the next row's targets — see `target`.
   remove: {
     '::before': {
       content: '""',
@@ -274,6 +275,18 @@ const chipStyles = stylex.create({
     outlineWidth: '2px',
     padding: 0,
     position: 'relative',
+  },
+  // The remove button in a group that selects, whose reach stops at the
+  // label: back across the chip's 6px gap and no further, a 30px target, so
+  // a press on the end of the label selects the chip rather than removing
+  // it. This departs from Kanso's 48px: the 48px reach lay over the last
+  // 18px of the label, about a third of a short one, and a group has no undo
+  // for a chip removed by a press meant to select it. 30px still clears WCAG
+  // 2.2's 24px minimum.
+  removeBesideLabel: {
+    '::before': {
+      insetInlineStart: `calc(-1 * ${GAP})`,
+    },
   },
   // A disabled chip's remove button, which a press no more reaches than the
   // chip itself, so it takes the chip's cursor rather than the pointer.
@@ -320,11 +333,10 @@ const chipStyles = stylex.create({
   // Up and down it departs from Kanso, whose `k-chip::before` reaches 48px:
   // it reaches halfway across the `spacing.kansoSm` chips wrap apart, not the
   // 8px a 48px target would ask, so two rows' targets do not overlap. A full
-  // reach on each chip
-  // laid one row's target over the next one's, so a press just under one
-  // chip went to the chip below it, whichever was drawn later. Halfway, the
-  // two rows' targets meet in the middle of the gap. The 32px chip clears
-  // WCAG 2.2's 24px minimum by itself, as Kanso's page says.
+  // reach on each chip laid one row's target over the next one's, so a press
+  // just under one chip went to the chip below it, whichever was drawn later.
+  // Halfway, the two rows' targets meet in the middle of the gap. The 32px
+  // chip clears WCAG 2.2's 24px minimum by itself, as Kanso's page says.
   //
   // Across it is the chip's width or 48px, whichever is wider, so a chip
   // with a one- or two-character label — a count, a letter — still takes a

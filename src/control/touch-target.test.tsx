@@ -546,11 +546,11 @@ describe('the chip, which is 32', () => {
   // The close target sits inside a chip that is itself a press target when
   // the group selects, so WCAG's 24px minimum is its own box to meet: the
   // chip around it is no spacing to lean on. Kanso's remove button is that
-  // 24px circle, and its press reaches 48px across, all of it back over its
-  // own chip, and no further up or down.
-  it('gives the close target 24px of its own, and 48 across inside its chip', () => {
+  // 24px circle. In a group that selects nothing its press reaches 48px
+  // across, all of it back over its own chip, and no further up or down.
+  it('gives the close target 48 across inside its chip where nothing selects', () => {
     const view = renderWithRoom(
-      <ChipGroup label="Label" onRemove={noop} selectionMode="multiple">
+      <ChipGroup label="Label" onRemove={noop}>
         <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
       </ChipGroup>,
     )
@@ -565,5 +565,25 @@ describe('the chip, which is 32', () => {
     expect(box.right - TARGET).toBeGreaterThan(
       chip.getBoundingClientRect().left,
     )
+  })
+
+  // In a group that selects, the chip's label is a target too, and the reach
+  // stops where the label does: the 6px gap before the circle, 30px in all.
+  it('stops the close target at the label where the group selects', () => {
+    const view = renderWithRoom(
+      <ChipGroup label="Label" onRemove={noop} selectionMode="multiple">
+        <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
+      </ChipGroup>,
+    )
+    const remove = view.getByRole('button', { name: /Remove/ })
+    const label = view.getByText('First item')
+    const box = remove.getBoundingClientRect()
+    const gap = box.left - label.getBoundingClientRect().right
+
+    expect(box.width).toBe(24)
+    expect(gap).toBe(6)
+    expect(reaches(remove, 1)).toMatchObject({ above: false, below: false })
+    expect(reaches(remove, gap - 1).before).toBe(true)
+    expect(reaches(remove, gap + 1).before).toBe(false)
   })
 })
