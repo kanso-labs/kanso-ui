@@ -4,6 +4,9 @@ import * as stylex from '@stylexjs/stylex'
 
 import { hasContent } from '../render/content'
 import { rowStyles } from '../row/styles'
+import { focus } from '../styles/focus'
+import { kansoDisabled } from '../styles/kanso-disabled'
+import { stateLayers } from '../styles/state-layer'
 import {
   colors,
   sizing,
@@ -163,6 +166,42 @@ function containerClasses(state: {
 }
 
 /**
+ * The styles a List row takes, Kanso's ListItem row, as the function React
+ * Aria's `className` prop wants: the 60px row, or 44px `compact`, with the
+ * hairline above every row after the first; `accent-soft` and a semibold
+ * title when selected; and the states guide's layers, from React Aria's
+ * render state, at 8% hovered, 10% and the inset ring focused, and 12%
+ * pressed. The pressed layer is drawn only for a press with no pointer, a
+ * key's, since a pointer's press is the ripple's, at the same 12% — the two
+ * together read as about 23%. A disabled row is Kanso's, its text at 38% of
+ * `ink`.
+ *
+ * ListBox and Tree keep `rowItemStyles` until their own families move.
+ */
+function kansoRowItemStyles(compact: boolean, pointerPressing: boolean) {
+  return (state: CollectionItemState) =>
+    stylex.props(
+      rowStyles.base,
+      rowStyles.kanso,
+      rowStyles.kansoHairline,
+      compact && rowStyles.kansoCompact,
+      state.isDragging === true && rowStyles.dragging,
+      state.isSelected && rowStyles.kansoSelected,
+      state.isHovered && [rowStyles.kansoInteractive, stateLayers.hovered],
+      state.isFocusVisible && [
+        stateLayers.focused,
+        focus.kansoRingInsetVisible,
+      ],
+      state.isPressed && !pointerPressing && stateLayers.pressed,
+      state.isDropTarget === true && rowStyles.dropTarget,
+      state.isDisabled && [
+        rowStyles.kansoDisabled,
+        kansoDisabled.colorContentGray,
+      ],
+    )
+}
+
+/**
  * The styles a selectable row in a list takes, as the function React Aria's
  * `className` prop wants.
  *
@@ -216,4 +255,4 @@ function rowItemStyles(
 }
 
 export type { CollectionItemState }
-export { collectionStyles, containerClasses, rowItemStyles }
+export { collectionStyles, containerClasses, kansoRowItemStyles, rowItemStyles }

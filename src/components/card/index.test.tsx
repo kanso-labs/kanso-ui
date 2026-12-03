@@ -9,11 +9,9 @@ import Card from '.'
 import { rippleStyles } from '../../styles/ripple'
 import {
   declarationsHeld,
-  reducedMotionOf,
   rulesReaching,
   transitionOf,
 } from '../../styles/stylesheet.testing'
-import { tokensApart } from '../../styles/tokens.testing'
 import {
   colors,
   radii,
@@ -27,12 +25,12 @@ import meta, { Disabled, Interactive, Stretched } from './index.stories'
 // literals, so the assertions pin which role each variant reaches for without
 // also pinning what that role currently resolves to.
 const probeStyles = stylex.create({
-  corner: { borderRadius: radii.md },
-  outlineVariant: { color: colors.outlineVariant },
-  padding: { padding: spacing.lg },
-  surface: { backgroundColor: colors.surface },
-  surfaceContainerHighest: { backgroundColor: colors.surfaceContainerHighest },
-  surfaceContainerLow: { backgroundColor: colors.surfaceContainerLow },
+  corner: { borderRadius: radii.kansoXl },
+  divider: { color: colors.divider },
+  kansoSurface: { backgroundColor: colors.kansoSurface },
+  outline: { color: colors.outline },
+  padding: { padding: spacing.kansoLg },
+  surfaceSunken: { backgroundColor: colors.surfaceSunken },
 })
 
 // The query a forced-colours rule is held under, for `declarationsHeld`.
@@ -42,39 +40,26 @@ const FORCED = 'forced-colors: active'
 // keys its hover layer and its lift on.
 const HOVER = 'hover: hover'
 
-// The two elevations a card lifts between, as the card names them, read back
-// as declared rather than as computed: a lift is a rule inside a query no test
-// can turn on, so there is nothing computed to compare.
+// Kanso's card shadow, the one level a card rests at.
 const shadowProbeStyles = stylex.create({
-  elevation1: { boxShadow: shadows.elevation1 },
-  elevation2: { boxShadow: shadows.elevation2 },
+  kanso1: { boxShadow: shadows.kanso1 },
 })
 
-// The colours the cards page gives a focused card's ring, and the one every
-// other ring in the library takes.
+// Kanso's focus ring, which every moved component draws.
 const ringProbeStyles = stylex.create({
-  onSurface: { color: colors.onSurface },
-  primary: { color: colors.primary },
-  secondary: { color: colors.secondary },
+  focusRing: { color: colors.focusRing },
 })
 
-// The cards page's disabled containers, written as the component writes them:
-// each variant's container at 38%, and the outlined card's rule in the
-// outline role at 12%.
+// Kanso's disabled container, 12% of ink, as a fill and as an edge.
 const disabledProbeStyles = stylex.create({
-  elevated: {
-    backgroundColor: `color-mix(in srgb, ${colors.surfaceContainerLow} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+  container: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
-  filled: {
-    backgroundColor: `color-mix(in srgb, ${colors.surfaceContainerHighest} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-  },
-  outlined: {
-    color: `color-mix(in srgb, ${colors.outline} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+  edge: {
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
 })
 
-// A column shorter than the card it holds, scrolling whatever overflows it:
-// the shape a sheet's body takes once the sheet reaches its cap.
 const columnStyles = stylex.create({
   column: {
     blockSize: '48px',
@@ -167,20 +152,6 @@ function cardIn(container: HTMLElement) {
   return card
 }
 
-// What a probe's own rule declares for `box-shadow`, with the probe torn
-// down again.
-function declaredShadow(style: stylex.StyleXStyles) {
-  const view = render(<div data-testid="probe" {...stylex.props(style)} />)
-  const declared = rulesReaching(view.getByTestId('probe'))
-    .map((rule) => rule.style.getPropertyValue('box-shadow'))
-    .find((value) => value !== '')
-  view.unmount()
-  if (declared === undefined) {
-    throw new Error('expected the probe to declare a box-shadow')
-  }
-  return declared
-}
-
 /**
  * Whether the ripple is mid-press. The length check matters: `[].every()` is
  * vacuously true, so an empty class list would report "pressed" for a press
@@ -227,6 +198,7 @@ function probe(element: ReactElement) {
   const read = {
     background: computed.backgroundColor,
     borderRadius: computed.borderRadius,
+    boxShadow: computed.boxShadow,
     color: computed.color,
     padding: computed.paddingTop,
   }
@@ -304,12 +276,12 @@ describe('card', () => {
     )
 
     it.each(['elevated', 'filled'] as const)(
-      'draws the %s container at 38 per cent, flat',
+      "fills the %s card with Kanso's disabled container, flat",
       (variant) => {
         const expected = probe(
           <div
             data-testid="probe"
-            {...stylex.props(disabledProbeStyles[variant])}
+            {...stylex.props(disabledProbeStyles.container)}
           />,
         ).background
         const view = render(
@@ -324,12 +296,9 @@ describe('card', () => {
       },
     )
 
-    it('draws the outlined rule in the outline role at 12%', () => {
+    it("draws the flat card's border in ink at 12%", () => {
       const expected = probe(
-        <div
-          data-testid="probe"
-          {...stylex.props(disabledProbeStyles.outlined)}
-        />,
+        <div data-testid="probe" {...stylex.props(disabledProbeStyles.edge)} />,
       ).color
       const view = render(
         <Card interactive isDisabled variant="outlined">
@@ -498,28 +467,23 @@ describe('card', () => {
   })
 
   describe('variants', () => {
-    it('gives each variant its own surface', () => {
-      const expected = {
-        elevated: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.surfaceContainerLow)}
-          />,
-        ).background,
-        filled: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.surfaceContainerHighest)}
-          />,
-        ).background,
-        outlined: probe(
-          <div data-testid="probe" {...stylex.props(probeStyles.surface)} />,
-        ).background,
-      }
-      // Guards the comparisons: three roles resolving to one colour would let
+    // Both of Kanso's cards are `kanso-surface`; the deprecated filled card
+    // is its recess, `surface-sunken`.
+    it('draws each variant on its own surface', () => {
+      const surface = probe(
+        <div data-testid="probe" {...stylex.props(probeStyles.kansoSurface)} />,
+      ).background
+      const sunken = probe(
+        <div
+          data-testid="probe"
+          {...stylex.props(probeStyles.surfaceSunken)}
+        />,
+      ).background
+      // Guards the comparisons: two roles resolving to one colour would let
       // every assertion below pass without proving anything.
-      expect(new Set(Object.values(expected)).size).toBe(3)
+      expect(surface).not.toBe(sunken)
 
+      const expected = { elevated: surface, filled: sunken, outlined: surface }
       for (const variant of ['elevated', 'filled', 'outlined'] as const) {
         const view = render(<Card variant={variant}>content</Card>)
         expect(getComputedStyle(cardIn(view.container)).backgroundColor).toBe(
@@ -531,10 +495,7 @@ describe('card', () => {
 
     it('draws a border on the outlined variant only', () => {
       const borderColor = probe(
-        <div
-          data-testid="probe"
-          {...stylex.props(probeStyles.outlineVariant)}
-        />,
+        <div data-testid="probe" {...stylex.props(probeStyles.divider)} />,
       ).color
 
       const outlined = render(<Card variant="outlined">content</Card>)
@@ -549,24 +510,11 @@ describe('card', () => {
       )
     })
 
-    // The state layer and the elevated card's lift, each with a duration and
-    // a curve of its own. A static card has neither to ease.
-    it('eases an interactive card between states, and moves it at once for reduced motion', () => {
+    // Kanso's card does not lift, so nothing about it eases: its layers
+    // step at once, and reduced motion has nothing to stop.
+    it('draws its states at once, with nothing to ease', () => {
       const view = render(<Card interactive>content</Card>)
-      const card = cardIn(view.container)
-      const { durations, easings, properties } = transitionOf(card)
-
-      expect(properties).toEqual(['background-color', 'box-shadow'])
-      expect(durations).toHaveLength(properties.length)
-      expect(easings).toHaveLength(properties.length)
-      for (const duration of durations) {
-        expect(Number.parseFloat(duration)).toBeGreaterThan(0)
-      }
-      expect(reducedMotionOf(card, 'transition-duration').reduced).toBe('0s')
-      view.unmount()
-
-      const still = render(<Card>content</Card>)
-      expect(transitionOf(cardIn(still.container)).durations).toEqual(['0s'])
+      expect(transitionOf(cardIn(view.container)).durations).toEqual(['0s'])
     })
 
     it('casts a shadow on the elevated variant only', () => {
@@ -580,37 +528,48 @@ describe('card', () => {
     })
   })
 
-  // The cards page's container elevations and focus indicators: each variant
-  // lifts one level on hover and comes back down on a press, and rings in
-  // its own colour rather than the primary every other ring takes.
+  // Kanso's card does not lift: hover lays its layer and leaves the shadow,
+  // a press is the ripple's, and focus is Kanso's ring.
   describe('hover, press and focus', () => {
-    it.each([
-      ['elevated', 'elevation2', 'elevation1'],
-      ['filled', 'elevation1', 'none'],
-      ['outlined', 'elevation1', 'none'],
-    ] as const)(
-      'lifts the %s card to %s on hover, and sets it at %s on a press',
-      (variant, hover, press) => {
-        const expected = {
-          elevation1: declaredShadow(shadowProbeStyles.elevation1),
-          elevation2: declaredShadow(shadowProbeStyles.elevation2),
-          none: 'none',
-        }
-        // Guards the comparison: two levels declared alike would let a card
-        // lifted to the wrong one pass.
-        expect(expected.elevation1).not.toBe(expected.elevation2)
-
+    it.each(['elevated', 'outlined'] as const)(
+      'keeps the %s card at its resting shadow on hover and on a press',
+      (variant) => {
         const view = render(
           <Card interactive variant={variant}>
             content
           </Card>,
         )
-        const held = declarationsHeld(cardIn(view.container), HOVER)
+        const card = cardIn(view.container)
+        const held = declarationsHeld(card, HOVER)
 
-        expect(held.get('box-shadow:hover')).toBe(expected[hover])
-        expect(held.get('box-shadow:active')).toBe(expected[press])
+        expect(held.get('box-shadow:hover')).toBeUndefined()
+        expect(held.get('box-shadow:active')).toBeUndefined()
+        // A forced-colours branch inside the same query sets `none` after
+        // it, so the layer is looked for rather than read as the last word.
+        expect(
+          rulesReaching(card, { holding: HOVER }).some(
+            (rule) =>
+              rule.held &&
+              rule.pseudo === 'hover' &&
+              rule.style
+                .getPropertyValue('background-image')
+                .includes('gradient'),
+          ),
+        ).toBe(true)
       },
     )
+
+    it('casts shadow-1 on the elevated card', () => {
+      const view = render(<Card interactive>content</Card>)
+      expect(getComputedStyle(cardIn(view.container)).boxShadow).toBe(
+        probe(
+          <div
+            data-testid="probe"
+            {...stylex.props(shadowProbeStyles.kanso1)}
+          />,
+        ).boxShadow,
+      )
+    })
 
     it.each(['filled', 'outlined'] as const)(
       'rests an interactive %s card flat',
@@ -625,48 +584,42 @@ describe('card', () => {
       },
     )
 
-    it.each([
-      ['elevated', 'secondary'],
-      ['filled', 'secondary'],
-      ['outlined', 'onSurface'],
-    ] as const)('rings a focused %s card in %s', (variant, role) => {
-      tokensApart('on-surface', 'primary', 'secondary')
-      const expected = {
-        onSurface: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(ringProbeStyles.onSurface)}
-          />,
-        ).color,
-        primary: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(ringProbeStyles.primary)}
-          />,
-        ).color,
-        secondary: probe(
-          <div
-            data-testid="probe"
-            {...stylex.props(ringProbeStyles.secondary)}
-          />,
-        ).color,
-      }
-      // Guards the comparisons: two of the three roles resolving to one
-      // colour would let a ring in the wrong one pass.
-      expect(new Set(Object.values(expected)).size).toBe(3)
-
+    it("draws a pressable flat card's border in outline", () => {
       const view = render(
-        <Card interactive variant={variant}>
+        <Card interactive variant="outlined">
           content
         </Card>,
       )
-      const card = cardIn(view.container)
-      card.focus()
-
-      expect(document.activeElement).toBe(card)
-      expect(getComputedStyle(card).outlineStyle).toBe('solid')
-      expect(getComputedStyle(card).outlineColor).toBe(expected[role])
+      expect(getComputedStyle(cardIn(view.container)).borderTopColor).toBe(
+        probe(
+          <div data-testid="probe" {...stylex.props(probeStyles.outline)} />,
+        ).color,
+      )
     })
+
+    it.each(['elevated', 'outlined'] as const)(
+      "rings a focused %s card in Kanso's focus ring",
+      (variant) => {
+        const expected = probe(
+          <div
+            data-testid="probe"
+            {...stylex.props(ringProbeStyles.focusRing)}
+          />,
+        ).color
+        const view = render(
+          <Card interactive variant={variant}>
+            content
+          </Card>,
+        )
+        const card = cardIn(view.container)
+        card.focus()
+
+        expect(document.activeElement).toBe(card)
+        expect(getComputedStyle(card).outlineStyle).toBe('solid')
+        expect(getComputedStyle(card).outlineColor).toBe(expected)
+        expect(getComputedStyle(card).outlineWidth).toBe('2px')
+      },
+    )
   })
 
   describe('shape', () => {
@@ -682,9 +635,9 @@ describe('card', () => {
       expect(computed.borderRadius).not.toBe('0px')
     })
 
-    // The corner is the cards spec page's 12dp, the medium shape, pinned to
-    // the token rather than the number so a retuned scale moves it too.
-    it('rounds its corners to the medium shape', () => {
+    // The corner is Kanso's web card's 20px, pinned to the token rather than
+    // the number so a retuned scale moves it too.
+    it("rounds its corners to Kanso's radius-xl", () => {
       const expected = probe(
         <div data-testid="probe" {...stylex.props(probeStyles.corner)} />,
       ).borderRadius
@@ -811,8 +764,8 @@ describe('card', () => {
         )
 
         expect(lines).toEqual({
-          Disabled: [1, 1, 1],
-          Interactive: [1, 1, 1],
+          Disabled: [1, 1],
+          Interactive: [1, 1],
           Stretched: [1, 1, 1],
         })
       },
@@ -885,7 +838,7 @@ describe('card', () => {
         return { left: inner.left - outer.left, top: inner.top - outer.top }
       })
 
-      expect(offsets).toHaveLength(3)
+      expect(offsets).toHaveLength(2)
       expect(new Set(offsets.map(({ top }) => top)).size).toBe(1)
       expect(new Set(offsets.map(({ left }) => left)).size).toBe(1)
     })

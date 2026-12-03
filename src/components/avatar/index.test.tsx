@@ -4,24 +4,23 @@ import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Avatar from '.'
-import { tokensApart } from '../../styles/tokens.testing'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
 
 // Compared against elements styled straight from the tokens rather than hex
 // literals, so the assertions pin which pair a tone reaches for without also
 // pinning what that pair currently resolves to.
 const probeStyles = stylex.create({
-  primaryPair: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
+  inkPair: {
+    backgroundColor: colors.ink,
+    color: colors.onInk,
   },
-  tertiaryPair: {
-    backgroundColor: colors.tertiaryContainer,
-    color: colors.onTertiaryContainer,
+  neutralPair: {
+    backgroundColor: colors.container,
+    color: colors.ink,
   },
-  titleMediumFace: {
-    fontFamily: typography.titleMediumFont,
-    fontWeight: typography.titleMediumWeight,
+  voiceFace: {
+    fontFamily: typography.fontFamilyVoice,
+    fontWeight: typography.weightRegular,
   },
 })
 
@@ -250,8 +249,8 @@ describe('avatar', () => {
   describe('appearance', () => {
     it('renders each size at its own diameter', () => {
       const sizes = [
-        ['sm', '36px'],
-        ['md', '40px'],
+        ['sm', '28px'],
+        ['md', '36px'],
         ['lg', '56px'],
       ] as const
 
@@ -264,22 +263,19 @@ describe('avatar', () => {
       }
     })
 
-    // `md` is Material Design's 40dp leading avatar, whose label the list
-    // tokens set in title medium. The other two sizes take the role that is
-    // the same share of their diameter, in title medium's face.
+    // Kanso's initials, in the voice face at its regular weight: 13, 15 and
+    // 22px for its three sizes, with no tracking.
     it.each([
-      ['sm', '14px', '20px', '0.1px'],
-      ['md', '16px', '24px', '0.15px'],
       // A tracking of 0 reads as `normal`; one left unset would read 3px.
-      ['lg', '22px', '28px', 'normal'],
+      // The line is as tall as the type, since the mark centres one line.
+      ['sm', '13px', '13px', 'normal'],
+      ['md', '15px', '15px', 'normal'],
+      ['lg', '22px', '22px', 'normal'],
     ] as const)(
       'sets the initials at %s in %s on %s, letter-spacing %s',
       (size, fontSize, lineHeight, letterSpacing) => {
         const probe = render(
-          <span
-            data-testid="face"
-            {...stylex.props(probeStyles.titleMediumFace)}
-          />,
+          <span data-testid="face" {...stylex.props(probeStyles.voiceFace)} />,
         )
         const face = getComputedStyle(probe.getByTestId('face'))
         const expected = {
@@ -303,42 +299,36 @@ describe('avatar', () => {
       },
     )
 
-    it('tints with the container and on-container pair of its tone', () => {
-      tokensApart('primary-container', 'tertiary-container')
+    it('draws neutral on container by default, and ink under on-ink', () => {
       const probe = render(
         <div>
           <div
-            data-testid="primary"
-            {...stylex.props(probeStyles.primaryPair)}
+            data-testid="neutral"
+            {...stylex.props(probeStyles.neutralPair)}
           />
-          <div
-            data-testid="tertiary"
-            {...stylex.props(probeStyles.tertiaryPair)}
-          />
+          <div data-testid="ink" {...stylex.props(probeStyles.inkPair)} />
         </div>,
       )
-      const primary = getComputedStyle(probe.getByTestId('primary'))
+      const neutral = getComputedStyle(probe.getByTestId('neutral'))
       const expected = {
-        primaryBackground: primary.backgroundColor,
-        primaryColor: primary.color,
-        tertiaryBackground: getComputedStyle(probe.getByTestId('tertiary'))
+        inkBackground: getComputedStyle(probe.getByTestId('ink'))
           .backgroundColor,
+        neutralBackground: neutral.backgroundColor,
+        neutralColor: neutral.color,
       }
       probe.unmount()
 
       const { avatar, unmount } = setup()
       const actual = getComputedStyle(avatar)
-      expect(actual.backgroundColor).toBe(expected.primaryBackground)
-      expect(actual.color).toBe(expected.primaryColor)
+      expect(actual.backgroundColor).toBe(expected.neutralBackground)
+      expect(actual.color).toBe(expected.neutralColor)
       unmount()
 
       // A second tone, so the assertion above is pinning the tone rather than
       // a colour every avatar happens to share.
-      const { avatar: tertiary } = setup({ tone: 'tertiary' })
-      expect(getComputedStyle(tertiary).backgroundColor).toBe(
-        expected.tertiaryBackground,
-      )
-      expect(expected.tertiaryBackground).not.toBe(expected.primaryBackground)
+      const { avatar: ink } = setup({ tone: 'ink' })
+      expect(getComputedStyle(ink).backgroundColor).toBe(expected.inkBackground)
+      expect(expected.inkBackground).not.toBe(expected.neutralBackground)
     })
   })
 

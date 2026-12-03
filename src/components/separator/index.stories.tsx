@@ -233,6 +233,31 @@ const InMenu: Story = {
   ),
 }
 
+// Kanso's now line: the current time between the last entry before it and
+// the first after it, in a list ordered by time. A screen reader reads the
+// label in its place and hears of no separator.
+const NowLine: Story = {
+  argTypes: ORIENTATION_FIXED,
+  render: (args) => (
+    <Card padding="none">
+      <ListItem leading="09:00" supporting="Supporting line">
+        First item
+      </ListItem>
+      <Separator
+        {...args}
+        label={
+          <>
+            Now · <time dateTime="14:32">14:32</time>
+          </>
+        }
+      />
+      <ListItem leading="16:00" supporting="Supporting line">
+        Second item
+      </ListItem>
+    </Card>
+  ),
+}
+
 export {
   BetweenInlineItems,
   BetweenListItems,
@@ -244,6 +269,7 @@ export {
   Inset,
   InToolbar,
   MiddleInset,
+  NowLine,
   VerticalMiddleInset,
 }
 

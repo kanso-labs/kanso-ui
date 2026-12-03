@@ -359,7 +359,9 @@ const CAROUSEL_LABELS = [
   'Fifth item',
 ]
 
-const AVATAR_TONES = [
+const AVATAR_TONES = ['neutral', 'ink', 'accent'] as const
+
+const PRODUCT_ICON_TONES = [
   'primary',
   'secondary',
   'tertiary',
@@ -415,7 +417,7 @@ const SHOWCASE_TRANSPARENT = 'hsla(200, 100%, 50%, 0.4)'
 // Hoisted, which is what react-perf's no-jsx-as-prop is after.
 const SHOWCASE_FIELD_SWATCH = <ColorSwatch color={SHOWCASE_SWATCHES[0]} />
 
-const CARD_VARIANTS = ['elevated', 'filled', 'outlined'] as const
+const CARD_VARIANTS = ['elevated', 'outlined'] as const
 
 const ICON_BUTTON_VARIANTS = [
   'standard',
@@ -438,9 +440,9 @@ const METER_BYTES = {
 } as const
 
 const ROWS = [
-  { amount: 1240.5, name: 'Ada Lovelace', tone: 'primary' },
-  { amount: -86.2, name: 'Grace Hopper', tone: 'secondary' },
-  { amount: 0, name: 'Alan Turing', tone: 'tertiary' },
+  { amount: 1240.5, name: 'Ada Lovelace', tone: 'ink' },
+  { amount: -86.2, name: 'Grace Hopper', tone: 'neutral' },
+  { amount: 0, name: 'Alan Turing', tone: 'accent' },
 ] as const
 
 // The table keys its rows by name rather than by position, so its selected
@@ -683,7 +685,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A circle for a person, tinted from a container/on-container pair, at each tone and at its three sizes, and the anonymous person a blank name draws in the on-container role."
+            description="A circle for a person, with initials in the voice face, in its three tones — container under ink, ink under on-ink, and accent-soft under on-accent-soft — at its three sizes, the square a team takes, and the anonymous person a blank name draws."
             title="Avatar"
           >
             <div {...stylex.props(styles.inline)}>
@@ -692,12 +694,13 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               ))}
               <Avatar name="Grace Hopper" size="sm" />
               <Avatar name="Grace Hopper" size="lg" />
+              <Avatar group name="Grace Hopper" />
               <Avatar name="" />
             </div>
           </Section>
 
           <Section
-            description="The error pair, which a scheme sets like any other role, on the corner of an icon: the small dot, and the large badge holding a count. Each sits on an icon button whose name carries what the mark says."
+            description="Ink under on-ink, ringed in paper, on the corner of an icon: the dot, and the count. Each sits on an icon button whose name carries what the mark says."
             title="Badge"
           >
             <div {...stylex.props(styles.inline)}>
@@ -783,7 +786,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The three variants separate themselves by shadow, by a darker surface, and by a rule — one axis per variant, and a scheme can move any of them. A disabled card fades its container and what it holds."
+            description="The surface role under ink, with the default card lifted by shadow-1 and the flat one drawing a divider hairline instead. A disabled card fills at 12% of ink and fades what it holds to 38%."
             title="Card"
           >
             <Feed minItemWidth="260px">
@@ -801,7 +804,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                   </Stack>
                 </Card>
               ))}
-              <Card interactive isDisabled variant="filled">
+              <Card interactive isDisabled variant="outlined">
                 <Stack gap="sm">
                   <Text variant="titleMedium">Headline</Text>
                   <Text tone="muted" variant="bodySmall">
@@ -1300,7 +1303,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The shared row under selection, with a checkbox drawn on every one while the list toggles."
+            description="Kanso's row under selection: accent-soft under on-accent-soft and a semibold title, with a checkbox drawn on every row while the list toggles and a divider hairline between rows."
             title="List"
           >
             <Card padding="none" variant="outlined">
@@ -1353,7 +1356,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The row every list, menu and tree draws, with its leading, supporting and trailing slots filled. An outlined card with no padding of its own is the bordered container, so the rows keep their inset and the rules between them start where a row's own content does, under the avatar, rather than running edge to edge."
+            description="Kanso's row, flat in ink, with its meta line in ink-muted and its trail in mono, the three avatar tones leading. An outlined card with no padding of its own holds the rows, so the rules between them start where a row's own content does, under the avatar, rather than running edge to edge."
             title="ListItem"
           >
             <Card padding="none" variant="outlined">
@@ -1549,7 +1552,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             title="ProductIcon"
           >
             <div {...stylex.props(styles.inline)}>
-              {AVATAR_TONES.map((tone) => (
+              {PRODUCT_ICON_TONES.map((tone) => (
                 <ProductIcon key={tone} name="Label" tone={tone} />
               ))}
               <ProductIcon name="Label" size="sm" />
@@ -1680,7 +1683,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A rule is the same colour as a border, so it draws from the outline-variant role rather than one of its own. Full width, inset at the leading end, and inset at both; and upright in a line of text, where it is one line tall."
+            description="A hairline in the divider role: full width, inset at the leading end, and inset at both; upright in a line of text, where it is one line tall; and the now line, its label in on-accent on an accent pill beside an accent rule."
             title="Separator"
           >
             <Card padding="none" variant="outlined">
@@ -1691,6 +1694,8 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <ListItem>Third item</ListItem>
               <Separator inset="both" />
               <ListItem>Fourth item</ListItem>
+              <Separator label="Now · 14:32" />
+              <ListItem>Fifth item</ListItem>
             </Card>
             <div>
               <Text variant="bodyMedium">First item</Text>{' '}
@@ -1832,12 +1837,12 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The one row here that is not the shared one — a run of cells rather than a headline with slots — but its hover, pressed and selected layers are written from the same tokens, so a selected table row and a selected list row cannot come apart under a scheme. Its value column is a Currency in the inherit tone: an amount's own colour role over a selected row's container is one colour family on top of another, and fails AA outright on Terminal and on Poster, so each amount takes its row's colour and leaves the sign to say which way it goes. Its first column takes a resize handle, which is the divider's own rule rather than a treatment of its own."
+            description="Kanso's compact table, named by its caption in the voice face: a header in ink-muted over a divider hairline, rows in ink, and a selected row in the same accent-soft a selected list row takes, so the two cannot come apart under a scheme. Its value column is aligned to the end, which sets it in mono, and is a Currency in the inherit tone: an amount's own colour role over a selected row's container is one colour family on top of another, so each amount takes its row's colour and leaves the sign to say which way it goes."
             title="Table"
           >
             <Card padding="none" variant="outlined">
               <Table
-                aria-label="Label"
+                caption="Headline"
                 defaultSelectedKeys={SHOWCASE_TABLE_SELECTION}
                 selectionMode="multiple"
               >
@@ -1846,14 +1851,16 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                   <Table.Column id="colName" isRowHeader>
                     Label
                   </Table.Column>
-                  <Table.Column id="colValue">Value</Table.Column>
+                  <Table.Column align="end" id="colValue">
+                    Value
+                  </Table.Column>
                 </Table.Header>
                 <Table.Body>
                   {ROWS.map(({ amount, name: person }) => (
                     <Table.Row id={person} key={person}>
                       <Table.Cell selection />
                       <Table.Cell>{person}</Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell align="end">
                         <Currency tone="inherit" value={amount} />
                       </Table.Cell>
                     </Table.Row>

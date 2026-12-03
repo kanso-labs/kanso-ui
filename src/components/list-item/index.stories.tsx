@@ -123,11 +123,7 @@ const Disabled: Story = {
     interactive: true,
     isDisabled: true,
     leading: <Avatar name="Ada Lovelace" size="md" />,
-    trailing: (
-      <Text tone="muted" variant="labelSmall">
-        01
-      </Text>
-    ),
+    trailing: '01',
   },
   decorators: [Constrained],
 }
@@ -189,7 +185,7 @@ const LongContent: Story = {
   render: () => (
     <div {...stylex.props(styles.rows)}>
       <ListItem
-        leading={<Avatar name="Grace Hopper" size="md" tone="tertiary" />}
+        leading={<Avatar name="Grace Hopper" size="md" tone="accent" />}
         supporting="Supporting line · Metadata · a very long supporting line that keeps going"
         trailing={
           <Text tone="muted" variant="labelSmall">
@@ -200,7 +196,7 @@ const LongContent: Story = {
         A headline long enough that it has nowhere left to go on one line
       </ListItem>
       <ListItem
-        leading={<Avatar name="Grace Hopper" size="md" tone="tertiary" />}
+        leading={<Avatar name="Grace Hopper" size="md" tone="accent" />}
         supporting="firstname.lastname@organisation.example.com"
         trailing={
           <Text tone="muted" variant="labelSmall">
@@ -214,6 +210,28 @@ const LongContent: Story = {
   ),
 }
 
-export { Default, Disabled, InAList, Interactive, LongContent, ThreeLine }
+// Kanso's compact row, 44px, for one-line rows on the web, under its 60px
+// default.
+const Density: Story = {
+  render: () => (
+    <Card padding="none">
+      <ListItem trailing="01">First item</ListItem>
+      <Separator />
+      <ListItem density="compact" trailing="02">
+        Second item
+      </ListItem>
+    </Card>
+  ),
+}
+
+export {
+  Default,
+  Density,
+  Disabled,
+  InAList,
+  Interactive,
+  LongContent,
+  ThreeLine,
+}
 
 export default meta

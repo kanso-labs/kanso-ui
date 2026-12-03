@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useContext } from 'react'
 
 import { hasContent } from '../render/content'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import { RowOnValueLineContext } from './context'
 import { rowStyles, supportingTone } from './styles'
 
@@ -56,15 +57,17 @@ interface RowContentProps {
   trailing?: ReactNode
   /**
    * Which spec page's row this is. A list item's headline is body-large; a
-   * menu item's label and a navigation drawer row's are label-large. The
-   * element around the content applies the matching `rowStyles.list`,
-   * `rowStyles.menu` or `rowStyles.drawer` beside `rowStyles.base`.
+   * menu item's label and a navigation drawer row's are label-large; Kanso's
+   * row, which ListItem and List draw, sets its title at 16/22 and weight
+   * 500 and its trail in mono. The element around the content applies the
+   * matching `rowStyles.list`, `rowStyles.menu`, `rowStyles.drawer` or
+   * `rowStyles.kanso` beside `rowStyles.base`.
    * @default 'list'
    */
   variant?: RowVariant
 }
 
-type RowVariant = 'drawer' | 'list' | 'menu'
+type RowVariant = 'drawer' | 'kanso' | 'list' | 'menu'
 
 /**
  * The inside of a row: the leading slot, the headline with its supporting
@@ -94,9 +97,20 @@ function RowContent({
   // what they do not share is the container a selected row brings, which is
   // why the tone below still asks which variant this is.
   const label = variant === 'drawer' || variant === 'menu'
+  const kanso = variant === 'kanso'
   const onValueLine = useContext(RowOnValueLineContext)
   const tone = supportingTone(variant, { isDisabled, isSelected })
-  const faded = isDisabled && rowStyles.slotDisabled
+  const faded =
+    isDisabled &&
+    (kanso
+      ? [rowStyles.kansoSlotDisabled, kansoDisabled.opacityContent]
+      : rowStyles.slotDisabled)
+  const meta = kanso ? rowStyles.kansoMeta : null
+  const headline = kanso
+    ? [rowStyles.kansoHeadline, isSelected && rowStyles.kansoHeadlineSelected]
+    : label
+      ? rowStyles.headlineMenu
+      : rowStyles.headlineList
   const handedBack = isSelected && rowStyles.slotSelected
   const leadingSlot = !hasContent(leading) ? null : (
     <span {...stylex.props(rowStyles.slot, faded, handedBack)}>{leading}</span>
@@ -126,13 +140,15 @@ function RowContent({
           {leadingSlot}
         </span>
       )}
-      <span {...stylex.props(rowStyles.main)}>
+      <span {...stylex.props(rowStyles.main, kanso && rowStyles.kansoMain)}>
         {!hasContent(overline) ? null : (
-          <span {...stylex.props(rowStyles.overline, tone)}>{overline}</span>
+          <span {...stylex.props(rowStyles.overline, meta, tone)}>
+            {overline}
+          </span>
         )}
         <span
           {...stylex.props(
-            label ? rowStyles.headlineMenu : rowStyles.headlineList,
+            headline,
             isEmphasized && rowStyles.headlineEmphasis,
             onValueLine && rowStyles.headlineOnValueLine,
           )}
@@ -140,13 +156,21 @@ function RowContent({
           {children}
         </span>
         {!hasContent(supporting) ? null : (
-          <span {...stylex.props(rowStyles.supporting, tone)}>
+          <span {...stylex.props(rowStyles.supporting, meta, tone)}>
             {supporting}
           </span>
         )}
       </span>
       {!hasContent(trailing) ? null : (
-        <span {...stylex.props(rowStyles.slot, faded)}>{trailing}</span>
+        <span
+          {...stylex.props(
+            rowStyles.slot,
+            kanso && rowStyles.kansoTrail,
+            faded,
+          )}
+        >
+          {trailing}
+        </span>
       )}
     </>
   )

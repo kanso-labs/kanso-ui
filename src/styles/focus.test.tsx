@@ -34,20 +34,11 @@ const RING = classesOf(stylex.props(focus.ring))
 // Kanso's form, which the actions family draws.
 const KANSO_RING = classesOf(stylex.props(focus.kansoRing))
 
-// A colour over the ring, as Card lays its own over it — on surface, which
-// an outlined Card takes, since the elevated and filled ones take the ring's
-// own secondary. `secondary` is the role the ring itself is read against.
+// The roles a ring is read against.
 const colourStyles = stylex.create({
   focusRing: { outlineColor: colors.focusRing },
-  over: { outlineColor: colors.onSurface },
   secondary: { outlineColor: colors.secondary },
 })
-
-// The ring's classes but its colour's: what reaches a component that takes
-// the shared width, offset and `:focus-visible` and sets a colour of its own.
-const RING_BUT_COLOUR = classesOf(
-  stylex.props(focus.ring, colourStyles.over),
-).filter((name) => RING.includes(name))
 
 const CASES: ReadonlyArray<{
   element: ReactElement
@@ -83,12 +74,10 @@ const CASES: ReadonlyArray<{
     ring: KANSO_RING,
     role: 'link',
   },
-  // The cards page gives a card's ring colours of its own, which Card lays
-  // over the shared ring, so the rest of the ring is what reaches it.
   {
     element: <Card interactive>First item</Card>,
     name: 'Card (interactive)',
-    ring: RING_BUT_COLOUR,
+    ring: KANSO_RING,
     role: 'button',
   },
 ]
@@ -116,8 +105,6 @@ describe('the shared focus ring', () => {
     // since `every` is true of nothing.
     expect(RING.length).toBeGreaterThan(0)
     expect(KANSO_RING.length).toBeGreaterThan(0)
-    // One class, the colour's, is all a colour laid over it takes away.
-    expect(RING_BUT_COLOUR).toHaveLength(RING.length - 1)
   })
 
   it.each(CASES)('reaches $name', ({ element, ring = RING, role }) => {

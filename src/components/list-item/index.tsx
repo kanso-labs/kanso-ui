@@ -4,19 +4,34 @@ import type { HTMLAttributes, ReactNode, RefAttributes } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
 
+import { playOnKey } from '../../hooks/playOnKey'
 import { useRipple } from '../../hooks/useRipple'
-import { hasContent } from '../../render/content'
 import { refCallback } from '../../render/ref'
 import { RowContent } from '../../row'
 import { rowStyles } from '../../row/styles'
+import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStyles } from '../../styles/merge'
+import { pseudoLayers } from '../../styles/state-layer'
+
+/** How tall a row stands: Kanso's 60px row, or its 44px compact one. */
+type ListItemDensity = 'compact' | 'default'
 
 type ListItemProps = {
-  /** The row's headline — the one thing it is mostly about. */
+  /** The row's title — the one thing it is mostly about. */
   children?: ReactNode
   /**
-   * Renders a `<button>` that ripples and tints on hover, for a row that is
-   * itself pressable. Leave it off for a row that only presents.
+   * How tall the row stands: `default`, Kanso's 60px row, or `compact`, its
+   * 44px row for one-line rows on the web. A row whose text wraps grows past
+   * either.
+   * @default 'default'
+   */
+  density?: ListItemDensity
+  /**
+   * Renders a `<button>` that takes Kanso's hover and focus layers and
+   * ripples at its pressed layer, for a row that is itself pressable, such
+   * as one that opens what it names. Its name is its text, title first.
+   * Leave it off for a row that only presents.
    *
    * Only an interactive row takes `onClick`, `onContextMenu` and the pointer
    * handlers. A row that only presents is a `<div>` that cannot be focused or
@@ -33,9 +48,10 @@ type ListItemProps = {
    */
   interactive?: boolean
   /**
-   * Draws the row disabled, in the treatment every row in the library shares:
-   * its text fades to on-surface at the disabled content opacity, overline
-   * and supporting line included. An interactive row's button is disabled
+   * Draws the row disabled, in Kanso's disabled treatment: its text at 38%
+   * of `ink`, the line under the title and the overline included, and its
+   * leading and trailing content faded to 38%. Kanso's page leaves a row
+   * that cannot be used out rather than disabling it, so prefer that. An interactive row's button is disabled
    * outright: it takes no focus, no hover tint, no press and no ripple. A row
    * that only presents has nothing to disable, and is marked `aria-disabled`
    * instead so the state it draws is announced as well.
@@ -43,21 +59,26 @@ type ListItemProps = {
    */
   isDisabled?: boolean
   /**
-   * Content before the headline: an avatar, an icon, or on a row that is not
-   * `interactive`, a checkbox.
+   * Content before the title: an avatar, as Kanso leads a row a person did,
+   * the time, as it leads a row time orders, an icon, or on a row that is
+   * not `interactive`, a checkbox. Hide an avatar from assistive technology
+   * with its `decorative` when the row's text names the person.
    */
   leading?: ReactNode
   /**
-   * A line above the headline, in the page's label-small and the same muted
-   * role the supporting line takes — a category, a date, a status. Given
-   * alongside `supporting` it makes the row the page's three-line item.
+   * A line above the title, in the same 13px `ink-muted` the line under it
+   * takes — a category, a date, a status.
    */
   overline?: ReactNode
-  /** A second line under the headline, in the muted role. */
+  /**
+   * The line under the title, Kanso's meta line: 13px in `ink-muted`, such
+   * as a date and who did it, or a status in words.
+   */
   supporting?: ReactNode
   /**
-   * Content after the headline, such as an amount, or on a row that is not
-   * `interactive`, a control.
+   * Content after the title, set in Kanso's mono figure: an amount with its
+   * sign, a chevron on a row that opens something, or on a row that is not
+   * `interactive`, a control. One thing, never two.
    */
   trailing?: ReactNode
 } & HTMLAttributes<HTMLElement> &
@@ -81,25 +102,29 @@ type ListItemProps = {
   )
 
 /**
- * A static row: the row every list draws, on its own, as the lists spec page
- * gives it — a 56px one-line container, a body-large headline and a
- * body-medium supporting line. A second line takes it to the page's 72px
- * two-line container; an `overline` puts that second line above the headline
- * instead of below it, and an overline with a supporting line makes the
- * page's three-line item, an 88px container with the leading and trailing
- * slots held at the top rather than centred. The layout and the states are
- * the row module's in `src/row`, shared with every collection item; what is
- * here is the element around them — a `<div>` that presents, or a `<button>`
- * that ripples — and the props that fill the slots.
+ * One row, flat on the paper, as Kanso's ListItem page draws it: a lead, a
+ * title with a line under it, and a trail, at least 60px tall, or 44px
+ * `compact`. The layout and the states are the row module's in `src/row`,
+ * shared with List's rows; what is here is the element around them — a
+ * `<div>` that presents, or a `<button>` that ripples — and the props that
+ * fill the slots.
  *
  * ```tsx
- * <ListItem leading={<Avatar name="Ada Lovelace" />} supporting="Supporting line">
+ * <ListItem
+ *   leading={<Avatar decorative name="Ada Lovelace" />}
+ *   supporting="Supporting line"
+ *   trailing="+01.00"
+ * >
  *   Headline
  * </ListItem>
  * ```
+ *
+ * For a list of rows a person moves through, selects or acts on, use List,
+ * which draws the same row with a hairline between each.
  */
 function ListItem({
   children,
+  density = 'default',
   interactive = false,
   isDisabled = false,
   leading,
@@ -131,28 +156,25 @@ function ListItem({
   // disabled button still delivers its pointerdown and pointerup, and
   // withholds only the click, which is what ends a press — so a ripple left
   // on would start and then stay drawn.
-  const ripple = useRipple<HTMLElement>(interactive && !isDisabled, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
-
-  // Which of the page's three items this row is, read from the content rather
-  // than taken as a prop: a row holding all three lines already says it is
-  // three lines, and a word for it would be a second place to get it wrong.
-  // A line that wraps grows the row past its container height on its own and
-  // keeps its slots centred, which is the shorter item made taller rather
-  // than the next one along.
-  //
-  // The three-line item is the only row whose slots move, which is why it
-  // alone carries an alignment as well as a height.
-  const extraLines =
-    (hasContent(overline) ? 1 : 0) + (hasContent(supporting) ? 1 : 0)
-  const twoLine = extraLines === 1
-  const threeLine = extraLines === 2
+  const ripple = useRipple<HTMLElement>(
+    interactive && !isDisabled,
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    'kanso',
+  )
+  const compact = density === 'compact' && rowStyles.kansoCompact
+  const disabled = isDisabled && [
+    rowStyles.kansoDisabled,
+    kansoDisabled.colorContentGray,
+  ]
 
   // A presenting row is a <div> and an interactive one a <button>, so the
   // ref is typed as either and handed to each as the callback both accept —
@@ -166,6 +188,7 @@ function ListItem({
       overline={overline}
       supporting={supporting}
       trailing={trailing}
+      variant="kanso"
     >
       {children}
     </RowContent>
@@ -183,13 +206,7 @@ function ListItem({
         {...props}
         {...ripple.handlers}
         {...mergeStyles(
-          stylex.props(
-            rowStyles.base,
-            rowStyles.list,
-            twoLine && rowStyles.twoLine,
-            threeLine && rowStyles.threeLine,
-            isDisabled && rowStyles.disabled,
-          ),
+          stylex.props(rowStyles.base, rowStyles.kanso, compact, disabled),
           props,
         )}
       >
@@ -205,15 +222,19 @@ function ListItem({
       type="button"
       {...ripple.handlers}
       {...props}
+      // A key reaches the row as no pointer at all, so it plays the ripple
+      // itself, which is the one pressed layer the row draws — see
+      // `pseudoLayers` in src/styles/state-layer.ts.
+      onKeyDown={playOnKey(ripple.play, props.onKeyDown)}
       {...mergeStyles(
         stylex.props(
           rowStyles.base,
-          rowStyles.list,
-          rowStyles.interactive,
-          rowStyles.interactiveLayers,
-          twoLine && rowStyles.twoLine,
-          threeLine && rowStyles.threeLine,
-          isDisabled && rowStyles.disabled,
+          rowStyles.kanso,
+          rowStyles.kansoInteractive,
+          focus.kansoRingInset,
+          !isDisabled && pseudoLayers.hoverAndFocus,
+          compact,
+          disabled,
         ),
         props,
       )}
@@ -224,6 +245,6 @@ function ListItem({
   )
 }
 
-export type { ListItemProps }
+export type { ListItemDensity, ListItemProps }
 
 export default ListItem

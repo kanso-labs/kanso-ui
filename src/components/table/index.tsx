@@ -23,6 +23,7 @@ import * as stylex from '@stylexjs/stylex'
 import {
   createContext,
   useContext,
+  useId,
   useLayoutEffect,
   useMemo,
   useState,
@@ -48,13 +49,15 @@ import { ArrowDownwardGlyph, ArrowUpwardGlyph } from '../../glyphs'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
 import { mergeRefs } from '../../render/ref'
 import { rowStyles as rowLayers } from '../../row/styles'
+import { focus as rings } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { scrollFadeOf } from '../../styles/scroll-fade'
+import { controlLayers, stateLayers } from '../../styles/state-layer'
 import {
   colors,
   sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 import Checkbox from '../checkbox'
@@ -65,26 +68,37 @@ import Checkbox from '../checkbox'
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// A grid of rows and columns, with sorting and selection. The design system
-// carries no data table page — it was dropped after Material Design 2 — so
-// the geometry comes from the archived one at
-// <https://m2.material.io/components/data-tables>, which is the page this
-// component is drawn from: a 56dp header row, 52dp body rows, 16dp of
-// padding on each side of a cell, a medium-weight header to set it apart
-// from the rows, and an arrow beside the name of the column being sorted.
+// A pointer that can hover: a mouse or a trackpad, not a finger. Chromium
+// leaves `:hover` on whatever a touch last tapped, so inside this query a
+// touch screen draws no hover on a presenting row at all.
+const HOVER_CAPABLE = '@media (hover: hover)'
+
+// A grid of rows and columns, with sorting and selection, as Kanso's Table
+// page draws it: the compact table of the web. A 40px header row, its names
+// at 13/18 and weight 500 in `ink-muted` over a `divider` hairline; 44px
+// body rows (`size-row-compact`) at 14/20 in `ink`, with a `divider`
+// hairline between rows and none under the last; 16px of padding on each
+// side of a cell; no stripes and no vertical lines. A column of figures,
+// `align="end"`, is the page's `k-num`: right-aligned, in mono at weight 500
+// with tabular digits, so the decimals line up, under a header set in the
+// plain face. The table is named by a `caption`, Kanso's title over it, or
+// by an `aria-label` or `aria-labelledby` of the call site's.
 //
-// Its colour roles are the current system's rather than that page's, since
-// a table sits beside lists, cards and menus that all draw from the tokens
-// here. That means the row's state layers are the ones `src/row` uses — the
-// same hover, pressed and selected treatment a list row takes — so a
-// selected table row and a selected list row on one page cannot disagree.
+// A row that only presents takes `surface-sunken` under a hovering pointer,
+// as the page asks, to help the eye follow it across, which does not make
+// it a control. A row a press acts on — one the table selects, or one with
+// an action — takes the states guide's layers instead, as a List row does:
+// 8% hovered, 10% focused and 12% pressed, from src/styles/state-layer.ts.
+// A selected row is a List row's, `accent-soft` under `on-accent-soft`, with
+// its checkbox ticked as the second cue. Focus is Kanso's 2px `focus-ring`,
+// drawn inside the row, the cell or the header it marks, so the table's
+// edge never clips it. A disabled row fades to Kanso's 38%.
 //
 // The row is not `src/row`, and that is the one place this departs from the
-// library's other collections. That module's row is a headline with a
-// supporting line and a slot at each end; a table row is a run of cells with
-// no such shape, and forcing one into the other would give every cell the
-// row's 56dp floor and body-large headline. The state layers are shared by
-// being written from the same tokens rather than by sharing the module.
+// library's other collections. That module's row is a title with a meta
+// line and a slot at each end; a table row is a run of cells with no such
+// shape. The selected fill and the layers are shared by being written from
+// the same tokens and modules rather than by sharing the row.
 //
 // Four things are this component's own.
 //
@@ -124,8 +138,9 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // column, so `resizable` on the table is what brings the container and
 // `resizable` on a column is what draws its handle. The archived page has no
 // resizer to take a treatment from — it predates the feature — so the handle
-// draws the divider's own rule, thickening and taking the primary role while
-// it is dragged, over a target far wider than the rule.
+// draws a 1px rule in `outline`, the boundary of a control at 3:1,
+// thickening to 2px of `ink` while it is dragged or focused, over a target
+// far wider than the rule.
 //
 // **A resizable table stops filling its width.** The container sets
 // `table-layout: fixed` and `width: min-content` on the table as inline
@@ -158,24 +173,44 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 const SelectAllLabelContext = createContext<string | undefined>(undefined)
 const SelectLabelContext = createContext<string | undefined>(undefined)
 
+// Whether a press on a row does anything: the table selects, or runs
+// `onRowAction`. A row with an action or a link of its own adds itself.
+const RowsActContext = createContext(false)
+
 const styles = stylex.create({
-  // The cell every column and row draws: the page's 16dp on each side, which
-  // is also what puts its 32dp between two adjacent columns.
+  // The table's name, Kanso's caption: the voice face at 22/28 and weight
+  // 300, 16px in from the start as the cells are, and 8px over the table.
+  caption: {
+    boxSizing: 'border-box',
+    color: colors.ink,
+    fontFamily: typography.tSectionFont,
+    fontSize: typography.tSectionSize,
+    fontWeight: typography.tSectionWeight,
+    letterSpacing: typography.tSectionTracking,
+    lineHeight: typography.tSectionLineHeight,
+    margin: 0,
+    paddingBlockEnd: spacing.kansoSm,
+    paddingInline: spacing.kansoLg,
+  },
+  // The cell every column and row draws: Kanso's 16px on each side.
   cell: {
     boxSizing: 'border-box',
-    paddingInline: spacing.lg,
+    paddingInline: spacing.kansoLg,
     textAlign: 'start',
     verticalAlign: 'middle',
   },
-  // A disabled row's cell, faded as a whole at the disabled content opacity,
-  // so that whatever it holds fades with its text — a Tag, or anything else
-  // that draws its own colours and so reads nothing of the row's.
-  cellDisabled: {
-    opacity: stateLayerOpacity.disabledContent,
-  },
   // A cell of a column aligned to the end, its text against the end padding
-  // and so on the left right to left.
+  // and so on the left right to left: Kanso's `k-num`, in mono at weight
+  // 500 with tabular digits, so a column of figures lines up by place.
   cellEnd: {
+    fontFamily: typography.fontFamilyMono,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.weightMedium,
+    textAlign: 'end',
+  },
+  // A header over a column of figures: against the end, in the header's own
+  // plain face, as the page sets it.
+  columnEnd: {
     textAlign: 'end',
   },
   // What the body shows in place of rows. React Aria puts it in a cell of its
@@ -184,54 +219,41 @@ const styles = stylex.create({
   // a block for either to mean anything.
   empty: {
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
+    color: colors.inkMuted,
     display: 'block',
-    fontFamily: typography.bodyMediumFont,
-    fontSize: typography.bodyMediumSize,
-    fontWeight: typography.bodyMediumWeight,
-    letterSpacing: typography.bodyMediumTracking,
-    lineHeight: typography.bodyMediumLineHeight,
-    paddingBlock: spacing.xxl,
-    paddingInline: spacing.lg,
+    fontFamily: typography.tBodyFont,
+    fontSize: typography.tBodySize,
+    fontWeight: typography.tBodyWeight,
+    letterSpacing: typography.tBodyTracking,
+    lineHeight: typography.tBodyLineHeight,
+    paddingBlock: spacing.kanso2xl,
+    paddingInline: spacing.kansoLg,
     textAlign: 'center',
   },
-  // Drawn inside the cell's edges, so a focused header or row shows its
-  // whole ring rather than having the outer half clipped by the table.
-  //
-  // In the text's own colour under forced colours, as a row's is — see
-  // `focusVisible` in src/row/styles.ts.
-  focus: {
-    outlineColor: {
-      default: colors.secondary,
-      [FORCED_COLORS]: 'currentColor',
-    },
-    outlineOffset: '-3px',
-    outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
-  },
   // The footer's own rule, above it. On `<tfoot>` rather than on its cells
-  // because its first row drops the row rule with every other first row.
+  // because its first row drops the row rule with every other first row. Set
+  // as the header is, a total under its column.
   footer: {
-    borderBlockStartColor: colors.outlineVariant,
+    borderBlockStartColor: colors.divider,
     borderBlockStartStyle: 'solid',
     borderBlockStartWidth: '1px',
-    color: colors.onSurfaceVariant,
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
   },
-  // The page's 56dp header, in a medium weight against the rows' regular
-  // one.
+  // Kanso's 40px header row, its names at 13/18 and weight 500 in
+  // `ink-muted`, kept on one line.
   header: {
-    blockSize: sizing.rowSm,
-    color: colors.onSurfaceVariant,
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    blockSize: '40px',
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
     // The last column's resize handle reaches half its target past the
     // table's edge, where it would only widen the container's scroll by
     // 12px. Clipped there, the half inside the column is its whole target.
@@ -239,13 +261,14 @@ const styles = stylex.create({
     overflow: { ':last-child': 'clip', default: null },
     // The resize handle is positioned against this cell's trailing edge.
     position: 'relative',
+    whiteSpace: 'nowrap',
   },
   // The name and its arrow, on one line, with the arrow after the name as
   // the page puts it.
   headerContent: {
     alignItems: 'center',
     display: 'flex',
-    gap: spacing.sm,
+    gap: spacing.kansoXs,
   },
   // An end column's name and arrow, against the end padding, with the arrow
   // before the name. Reversed, the row starts at the end, so packing it to
@@ -258,20 +281,15 @@ const styles = stylex.create({
   // is one declaration rather than one per column — the same placement the
   // footer's own rule takes.
   headerGroup: {
-    borderBlockEndColor: colors.outlineVariant,
+    borderBlockEndColor: colors.divider,
     borderBlockEndStyle: 'solid',
     borderBlockEndWidth: '1px',
   },
-  // A sortable header is pressable, so it takes the same layers a row does.
-  // From React Aria's render state rather than `:hover` and `:active`, for Button's
+  // A sortable header is pressable, so it takes Kanso's `ink` layers at 8%
+  // and 12% — `controlLayers` in src/styles/state-layer.ts — from React
+  // Aria's render state rather than `:hover` and `:active`, for Button's
   // reasons — see its header: a hover layer stayed on after a tap, and no
   // pressed layer showed for a press made from the keyboard.
-  headerHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  headerPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
   headerSortable: {
     backgroundColor: 'transparent',
     cursor: 'pointer',
@@ -289,7 +307,7 @@ const styles = stylex.create({
   // The row that ring sits in, at a body row's own height so the list does
   // not jump as the fetched rows replace it.
   loadingRow: {
-    blockSize: '52px',
+    blockSize: sizing.kansoRowCompact,
   },
   // The container React Aria needs around a resizable table. It fills the
   // width the table has given up and scrolls when the columns outgrow it,
@@ -326,14 +344,14 @@ const styles = stylex.create({
     touchAction: 'none',
     zIndex: 1,
   },
-  // The divider's own rule, drawn inside the handle on the inner side of the
-  // boundary, so a column boundary is one line whether or not it can be
-  // dragged. Under forced colours, which paint a background in `Canvas`, the
+  // A 1px rule in `outline`, drawn inside the handle on the inner side of
+  // the boundary, 3:1 against the paper, since it is the one thing that says
+  // a control is there. Under forced colours, which paint a background in `Canvas`, the
   // rule is a `CanvasText` border instead, and its colour is named rather
   // than forced so the active state's `Highlight` survives — it is the
   // handle's only focus indicator.
   resizerRule: {
-    backgroundColor: colors.outlineVariant,
+    backgroundColor: colors.outline,
     blockSize: '100%',
     borderInlineEndColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderInlineEndStyle: { default: null, [FORCED_COLORS]: 'solid' },
@@ -346,52 +364,56 @@ const styles = stylex.create({
     pointerEvents: 'none',
     position: 'absolute',
   },
-  // Thickened and in the primary role while it is being dragged or focused,
-  // so the boundary being moved is the one that stands out — inward, into
-  // the column being sized.
+  // Thickened and in `ink` while it is being dragged or focused, so the
+  // boundary being moved is the one that stands out — inward, into the
+  // column being sized.
   resizerRuleActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.ink,
     borderInlineEndColor: { default: null, [FORCED_COLORS]: 'Highlight' },
     borderInlineEndWidth: { default: null, [FORCED_COLORS]: '2px' },
     inlineSize: '2px',
   },
-  // The page's 52dp row, and the rule above it — dropped on the first row of
-  // a group, where the header's own rule or the table's edge already is.
+  // Kanso's 44px row, and the hairline above it — dropped on the first row
+  // of a group, where the header's own rule or the table's edge already is,
+  // which leaves none under the last.
   row: {
-    blockSize: '52px',
-    borderBlockStartColor: colors.outlineVariant,
+    blockSize: sizing.kansoRowCompact,
+    borderBlockStartColor: colors.divider,
     borderBlockStartStyle: 'solid',
     borderBlockStartWidth: { ':first-child': 0, default: '1px' },
   },
   // Applied from render state rather than `:disabled`, since a row is a
   // `<tr>` React Aria marks with aria-disabled. Last, so its ground and colour
   // win over the selected row's; React Aria reports no hover or press on a
-  // disabled row, so the state layers never meet it. Its text is on surface
-  // at full strength, since the cells holding it fade as a whole, and fading
-  // it here as well would fade it twice.
+  // disabled row, so the state layers never meet it. Its text is `ink` at
+  // full strength, since the cells holding it fade as a whole to Kanso's
+  // 38%, and fading it here as well would fade it twice. Under forced
+  // colours it is `GrayText`, as the mode greys a native control.
   rowDisabled: {
     backgroundColor: 'transparent',
-    color: colors.onSurface,
+    color: { default: colors.ink, [FORCED_COLORS]: 'GrayText' },
     cursor: 'not-allowed',
     // Back to the mode, which a selected row opts out of.
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'auto' },
   },
+  // A row a press acts on, under a pointer: the hand that says so.
+  rowPointer: {
+    cursor: 'pointer',
+  },
+  // A row that only presents, under a hovering pointer: the page's
+  // `surface-sunken`, to help the eye follow it across. Under forced colours
+  // the mode paints the ground, and the row draws nothing.
+  rowPresentingHover: {
+    backgroundColor: {
+      ':hover': { default: null, [HOVER_CAPABLE]: colors.surfaceSunken },
+      default: 'transparent',
+    },
+  },
   // The row's layers composite over `transparent` rather than a container
   // colour, so the row tints whatever the table is sitting on. The selected
-  // state is the one that brings a container of its own, and under forced
-  // colours it is `Highlight` under `HighlightText`, out of the mode's
-  // adjusting, for the reasons `selectedList` in src/row/styles.ts gives.
-  rowSelected: {
-    backgroundColor: {
-      default: colors.primaryContainer,
-      [FORCED_COLORS]: 'Highlight',
-    },
-    color: {
-      default: colors.onPrimaryContainer,
-      [FORCED_COLORS]: 'HighlightText',
-    },
-    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
-  },
+  // state is the one that brings a container of its own: a List row's,
+  // `rowStyles.kansoSelected`, `accent-soft` under `on-accent-soft`, and
+  // `Highlight` under `HighlightText` under forced colours.
   // Wide enough for the checkbox and its 16dp on each side, and no wider —
   // a selection column holds one control and should not take the room a
   // column of data would.
@@ -410,13 +432,12 @@ const styles = stylex.create({
   selectionSelected: {
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'auto' },
   },
-  // The arrow beside a sorted column's name, at the 18dp the checkbox page
-  // draws its own glyph at, since there is no data table page here to take
-  // one from.
+  // The arrow beside a sorted column's name, at Kanso's small icon, 16px,
+  // the size its badges and meta lines set an icon beside 13px text.
   sortArrow: {
-    blockSize: '18px',
+    blockSize: sizing.kansoIconSm,
     flexShrink: 0,
-    inlineSize: '18px',
+    inlineSize: sizing.kansoIconSm,
   },
   // Held above the rows it scrolls under, on the surface an outlined Card and
   // the page both draw. It carries the rule under the header itself, since
@@ -430,8 +451,8 @@ const styles = stylex.create({
   // cell borders, and it paints a sticky cell's at the place the cell has
   // scrolled away from. A shadow is painted by the element, so it travels.
   sticky: {
-    backgroundColor: colors.surface,
-    boxShadow: `inset 0 -1px 0 ${colors.outlineVariant}`,
+    backgroundColor: colors.paper,
+    boxShadow: `inset 0 -1px 0 ${colors.divider}`,
     insetBlockStart: 0,
     position: 'sticky',
     zIndex: 1,
@@ -441,13 +462,14 @@ const styles = stylex.create({
     // a single line rather than two abutting ones.
     borderCollapse: 'collapse',
     boxSizing: 'border-box',
-    color: colors.onSurface,
-    fontFamily: typography.bodyMediumFont,
-    fontSize: typography.bodyMediumSize,
-    fontWeight: typography.bodyMediumWeight,
+    // Kanso's table text, 14/20 in the plain face, in `ink`.
+    color: colors.ink,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.tBodySmallWeight,
     inlineSize: '100%',
-    letterSpacing: typography.bodyMediumTracking,
-    lineHeight: typography.bodyMediumLineHeight,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
     // React Aria moves focus to a row or a cell rather than to the table,
     // and each draws its own ring inside its edges — while there is one. A
     // table with no rows holds focus itself, and draws the ring the other
@@ -546,7 +568,13 @@ type TableLoadMoreProps = Omit<RACTableLoadMoreItemProps, 'children'> & {
   label?: string
 }
 
-type TableProps = {
+type TableProps = Omit<RACTableProps, 'className' | 'style'> & {
+  /**
+   * The table's title, drawn over it as Kanso's caption, in the voice face
+   * at 22/28, and the name a screen reader gives the table, unless an
+   * `aria-label` or `aria-labelledby` names it instead.
+   */
+  caption?: ReactNode
   /** A function may compute the class from the table's render state. */
   className?: RACTableProps['className']
   /** Called as a column is dragged, with every column's width. */
@@ -586,7 +614,7 @@ type TableProps = {
   stickyHeader?: boolean
   /** A function may compute the style from the table's render state. */
   style?: RACTableProps['style']
-} & Omit<RACTableProps, 'className' | 'style'>
+}
 
 type TableRowProps<T extends object = object> = Omit<
   RACRowProps<T>,
@@ -650,8 +678,10 @@ function cellStyles(align: TableAlign, selection: boolean) {
     stylex.props(
       styles.cell,
       align === 'end' && styles.cellEnd,
-      styles.focus,
-      selection ? styles.selection : state.isDisabled && styles.cellDisabled,
+      rings.kansoRingInset,
+      selection
+        ? styles.selection
+        : state.isDisabled && kansoDisabled.opacityContent,
       selection && state.isSelected && styles.selectionSelected,
     )
 }
@@ -697,14 +727,14 @@ function columnStyles(align: TableAlign, selection: boolean, sticky: boolean) {
   return (state: ColumnRenderProps) =>
     stylex.props(
       styles.cell,
-      align === 'end' && styles.cellEnd,
+      align === 'end' && styles.columnEnd,
       styles.header,
-      styles.focus,
+      rings.kansoRingInset,
       sticky && styles.sticky,
       selection && styles.selection,
       state.allowsSorting && styles.headerSortable,
-      state.allowsSorting && state.isHovered && styles.headerHovered,
-      state.allowsSorting && state.isPressed && styles.headerPressed,
+      state.allowsSorting && state.isHovered && controlLayers.hovered,
+      state.allowsSorting && state.isPressed && controlLayers.pressed,
     )
 }
 
@@ -802,32 +832,41 @@ function resizerRule(state: ColumnResizerRenderProps): ReactNode {
   )
 }
 
-function rowStyles(state: RowRenderProps) {
+function rowClasses(state: RowRenderProps, acts: boolean) {
   return stylex.props(
     styles.row,
+    // A row no press acts on still helps the eye across on hover, in the
+    // page's `surface-sunken`; React Aria reports no hover for it, so the
+    // pseudo-class does.
+    !acts && styles.rowPresentingHover,
     // The same ring a cell and a column header draw, and for the same
     // reason: React Aria moves focus to the row itself, so the row is where
     // it has to show. Unconditional, as it is on those two — `focus` carries
     // its own `:focus-visible`, and the browser's default ring is what shows
     // through without it: a colour and an offset the rest of the table does
     // not use, and one no forced-colours mode is obliged to keep.
-    styles.focus,
+    rings.kansoRingInset,
     // The lists page's dragged row and the drop target a row draws, from
     // `src/row` as every other collection's row takes them — the dragged one
     // before the selected container, so a selected row keeps it while it
     // moves.
     state.isDragging && rowLayers.dragging,
-    state.isSelected && styles.rowSelected,
+    state.isSelected && rowLayers.kansoSelected,
     // The state layers come from the render state, which is what makes a
     // row that only runs an action — `onRowAction`, a row's `onAction` or
     // `href` — take them as a selectable one does: React Aria reports a row
     // hovered or pressed only when a press does something to it, whether
     // that is selecting it, running its action or dragging it.
-    state.isHovered && rowLayers.hovered,
-    state.isPressed && rowLayers.pressed,
+    state.isHovered && [stateLayers.hovered, styles.rowPointer],
+    state.isFocusVisible && stateLayers.focused,
+    state.isPressed && stateLayers.pressed,
     state.isDropTarget && rowLayers.dropTarget,
     state.isDisabled && styles.rowDisabled,
   )
+}
+
+function rowStyles(acts: boolean) {
+  return (state: RowRenderProps) => rowClasses(state, acts)
 }
 
 // The arrow beside a sorted column's name. Nothing is drawn on a column that
@@ -868,14 +907,20 @@ function sortArrowFor(direction: 'ascending' | 'descending' | undefined) {
  *
  * Composed from parts, since a cell takes arbitrary content: `Table.Header`,
  * `Table.Column`, `Table.Body`, `Table.Row`, `Table.Cell` and
- * `Table.Footer`. Name the table with `aria-label` or `aria-labelledby`, and
- * mark one column `isRowHeader` so a screen reader has something to read a
- * row by.
+ * `Table.Footer`. Name the table with a `caption`, which draws Kanso's title
+ * over it and names it, or with `aria-label` or `aria-labelledby`, and mark
+ * one column `isRowHeader` so a screen reader has something to read a row
+ * by. A column of figures takes `align="end"` on its column and cells, which
+ * sets them in mono with tabular digits.
+ *
+ * A `caption` is drawn just before the table, as its sibling, so a layout
+ * placing the table places the two.
  *
  * The call site's `className` and `style` land on the table, which is the
  * element a layout positions.
  */
 function Table({
+  caption,
   onResize,
   onResizeEnd,
   resizable = false,
@@ -903,8 +948,20 @@ function Table({
   // columns past them. A table that does not resize has no such box.
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const edges = useScrollEdges(resizable ? container : null)
+  const captionId = useId()
+  const captioned = caption !== undefined && caption !== null
+  const rowsAct =
+    (props.selectionMode ?? 'none') !== 'none' ||
+    props.onRowAction !== undefined
   const table = (
     <RACTable
+      aria-labelledby={
+        captioned &&
+        props['aria-label'] === undefined &&
+        props['aria-labelledby'] === undefined
+          ? captionId
+          : undefined
+      }
       {...props}
       {...mergeStatefulStyles(tableClasses, props)}
       ref={ref}
@@ -918,18 +975,25 @@ function Table({
           <ResizableContext value={resizable}>
             <StickyHeaderContext value={stickyHeader}>
               <ColumnMinWidthsContext value={minWidths}>
-                {resizable ? (
-                  <RACResizableTableContainer
-                    className={resizableContainerClassName(edges)}
-                    onResize={onResize}
-                    onResizeEnd={onResizeEnd}
-                    ref={setContainer}
-                  >
-                    {table}
-                  </RACResizableTableContainer>
-                ) : (
-                  table
-                )}
+                <RowsActContext value={rowsAct}>
+                  {captioned ? (
+                    <div id={captionId} {...stylex.props(styles.caption)}>
+                      {caption}
+                    </div>
+                  ) : null}
+                  {resizable ? (
+                    <RACResizableTableContainer
+                      className={resizableContainerClassName(edges)}
+                      onResize={onResize}
+                      onResizeEnd={onResizeEnd}
+                      ref={setContainer}
+                    >
+                      {table}
+                    </RACResizableTableContainer>
+                  ) : (
+                    table
+                  )}
+                </RowsActContext>
               </ColumnMinWidthsContext>
             </StickyHeaderContext>
           </ResizableContext>
@@ -1124,7 +1188,14 @@ function TableLoadMore({
 function TableRow<T extends object = object>(
   props: RefAttributes<HTMLTableRowElement> & TableRowProps<T>,
 ) {
-  return <RACRow<T> {...props} {...mergeStatefulStyles(rowStyles, props)} />
+  const acts =
+    useContext(RowsActContext) ||
+    props.onAction !== undefined ||
+    props.href !== undefined
+
+  return (
+    <RACRow<T> {...props} {...mergeStatefulStyles(rowStyles(acts), props)} />
+  )
 }
 
 /**

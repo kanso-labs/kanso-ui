@@ -116,16 +116,13 @@ const Default: Story = {
 
 // Its own story because it is a different element — a button rather than a
 // div — with focus and ripple behaviour a snapshot cannot show. One card per
-// variant, since each lifts and rings in its own way: a hover lifts each one
-// level, and Tab rings the elevated and filled cards in secondary and the
-// outlined one in on surface.
+// variant: a hover lays `ink` at 8% over each, Tab rings each in Kanso's
+// focus ring, and the flat card's border is drawn in `outline`, its
+// control's boundary.
 const Interactive: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
       <Card interactive variant="elevated">
-        {CONTENT}
-      </Card>
-      <Card interactive variant="filled">
         {CONTENT}
       </Card>
       <Card interactive variant="outlined">
@@ -162,16 +159,13 @@ const Stretched: Story = {
   ),
 }
 
-// The cards page's disabled state for each variant: the container at 38%,
-// the outlined card's rule at 12%, the content faded with it, and the
-// elevated card flat. Each takes no press and no focus.
+// Kanso's disabled state for each variant: the container at 12% of `ink`,
+// the flat card's border at 12%, the content at 38%, and the default card
+// flat. Each takes no press and no focus.
 const Disabled: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
       <Card interactive isDisabled variant="elevated">
-        {CONTENT}
-      </Card>
-      <Card interactive isDisabled variant="filled">
         {CONTENT}
       </Card>
       <Card interactive isDisabled variant="outlined">
@@ -189,6 +183,25 @@ const Link: Story = {
   decorators: [Wide],
 }
 
-export { BorderedList, Default, Disabled, Interactive, Link, Stretched }
+// Kanso's two cards side by side: the default card, lifted by `shadow-1`,
+// and the flat card, with a hairline in place of the shadow.
+const Variants: Story = {
+  render: () => (
+    <div {...stylex.props(styles.row)}>
+      <Card variant="elevated">{CONTENT}</Card>
+      <Card variant="outlined">{CONTENT}</Card>
+    </div>
+  ),
+}
+
+export {
+  BorderedList,
+  Default,
+  Disabled,
+  Interactive,
+  Link,
+  Stretched,
+  Variants,
+}
 
 export default meta

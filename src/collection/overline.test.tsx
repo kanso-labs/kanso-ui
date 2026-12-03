@@ -7,8 +7,9 @@ import List from '../components/list'
 import ListBox from '../components/list-box'
 import { computedKeyword } from '../styles/keyword.testing'
 
-// The lists page's three container heights. A row draws the one its content
-// asks for: a headline alone, a headline with one more line, or all three.
+// The lists page's three container heights, which a ListBox option draws: the
+// one its content asks for, a headline alone, a headline with one more line,
+// or all three. A List row is Kanso's, and is held at the end.
 const ONE_LINE = '56px'
 const TWO_LINE = '72px'
 const THREE_LINE = '88px'
@@ -21,19 +22,8 @@ type Row = {
 const COLLECTIONS: ReadonlyArray<{
   name: string
   render: (row: Row) => ReactElement
-  role: 'option' | 'row'
+  role: 'option'
 }> = [
-  {
-    name: 'a list row',
-    render: (row) => (
-      <List aria-label="Label">
-        <List.Item id="first" {...row}>
-          First item
-        </List.Item>
-      </List>
-    ),
-    role: 'row',
-  },
   {
     name: 'a list box option',
     render: (row) => (
@@ -96,4 +86,35 @@ describe('an overline on a collection row', () => {
       expect(heightOf(view.getByRole(role))).toBe(TWO_LINE)
     },
   )
+})
+
+function rowWith(row: Row) {
+  const view = render(
+    <List aria-label="Label">
+      <List.Item id="first" {...row}>
+        First item
+      </List.Item>
+    </List>,
+  )
+  return view.getByRole('row')
+}
+
+// Kanso's row keeps one 60px floor and centres what it holds, so an overline
+// moves no slot: two lines fit inside the floor, and three grow the row by
+// their own height.
+describe('an overline on a List row', () => {
+  it('holds the 60px floor with an overline, and centres its slots', () => {
+    const row = rowWith({ overline: 'Overline' })
+
+    expect(heightOf(row)).toBe('60px')
+    expect(row.offsetHeight).toBe(60)
+    expect(getComputedStyle(row).alignItems).toBe('center')
+  })
+
+  it('grows past the floor with an overline and a supporting line', () => {
+    const row = rowWith({ overline: 'Overline', supporting: 'Supporting line' })
+
+    expect(row.offsetHeight).toBe(78)
+    expect(getComputedStyle(row).alignItems).toBe('center')
+  })
 })

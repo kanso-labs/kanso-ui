@@ -93,7 +93,7 @@ describe('collection sizes', () => {
     )
 
     expect(view.getAllByRole('option')[0].offsetHeight).toBe(
-      collectionSizes.listRow,
+      collectionSizes.listBoxRow,
     )
   })
 
@@ -105,7 +105,19 @@ describe('collection sizes', () => {
     )
 
     expect(view.getAllByRole('row')[0].offsetHeight).toBe(
-      collectionSizes.listRow,
+      collectionSizes.listBoxRow,
+    )
+  })
+
+  it('matches a compact List row', () => {
+    const view = render(
+      <List aria-label="Label" density="compact">
+        <List.Item id="first">First item</List.Item>
+      </List>,
+    )
+
+    expect(view.getAllByRole('row')[0].offsetHeight).toBe(
+      collectionSizes.listRowCompact,
     )
   })
 

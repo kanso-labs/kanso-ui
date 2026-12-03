@@ -12,7 +12,6 @@ import * as stylex from '@stylexjs/stylex'
 import { useMemo, useState } from 'react'
 
 import Table from '.'
-import { typography } from '../../tokens/design.tokens.stylex'
 import Card from '../card'
 import Tag from '../tag'
 
@@ -23,14 +22,6 @@ const styles = stylex.create({
     blockSize: '200px',
     overflowY: 'auto',
   },
-  // A styled span rather than a Text: the value column wants mono with
-  // tabular figures so 01/02/03 line up down the column, and Text carries
-  // neither — its variants set the family, and it spreads its own StyleX
-  // class last so the call site cannot add font-variant-numeric.
-  value: {
-    fontFamily: typography.fontFamilyMono,
-    fontVariantNumeric: 'tabular-nums',
-  },
 })
 
 const ROWS = [
@@ -40,7 +31,8 @@ const ROWS = [
 ] as const
 
 // The Value column is numeric, so every story aligns it to the end, its
-// header and its cells alike, as the page draws a column of numbers.
+// header and its cells alike, which sets its cells in mono with tabular
+// digits, as Kanso's page draws a column of figures.
 //
 // A column's id and a row's id share one namespace in React Aria's
 // collection, so the two sets are kept apart by prefix — a value used by
@@ -104,9 +96,7 @@ function Basic() {
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell align="end">
-                <span {...stylex.props(styles.value)}>{row.value}</span>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -143,9 +133,7 @@ function Resizable() {
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell align="end">
-                <span {...stylex.props(styles.value)}>{row.value}</span>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -230,9 +218,7 @@ function Sortable() {
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell align="end">
-                <span {...stylex.props(styles.value)}>{row.value}</span>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -284,9 +270,7 @@ const StickyHeader: Story = {
             {SCROLLING_ROWS.map((row) => (
               <Table.Row id={row.id} key={row.id}>
                 <Table.Cell>{row.name}</Table.Cell>
-                <Table.Cell align="end">
-                  <span {...stylex.props(styles.value)}>{row.value}</span>
-                </Table.Cell>
+                <Table.Cell align="end">{row.value}</Table.Cell>
               </Table.Row>
             ))}
           </Table.Body>
@@ -315,9 +299,7 @@ const LoadingMore: Story = {
           {ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
-              <Table.Cell align="end">
-                <span {...stylex.props(styles.value)}>{row.value}</span>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
           <Table.LoadMore isLoading />
@@ -346,18 +328,14 @@ const Footer: Story = {
           {ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
-              <Table.Cell align="end">
-                <span {...stylex.props(styles.value)}>{row.value}</span>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
         <Table.Footer>
           <Table.Row id="total">
             <Table.Cell>Total</Table.Cell>
-            <Table.Cell align="end">
-              <span {...stylex.props(styles.value)}>06</span>
-            </Table.Cell>
+            <Table.Cell align="end">06</Table.Cell>
           </Table.Row>
         </Table.Footer>
       </Table>
@@ -385,7 +363,35 @@ const Empty: Story = {
   ),
 }
 
+// Kanso's caption, the table's title drawn over it, which also names it
+// for a screen reader in place of an `aria-label`.
+const Caption: Story = {
+  render: () => (
+    <Card padding="none" variant="outlined">
+      <Table caption="Headline">
+        <Table.Header>
+          <Table.Column id={COLUMNS.name} isRowHeader>
+            Label
+          </Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          {ROWS.map((row) => (
+            <Table.Row id={row.id} key={row.id}>
+              <Table.Cell>{row.name}</Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table>
+    </Card>
+  ),
+}
+
 export {
+  Caption,
   Default,
   Disabled,
   Empty,

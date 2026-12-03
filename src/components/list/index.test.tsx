@@ -14,12 +14,13 @@ import {
   isPressed,
   MINIMUM_PRESS_MS,
 } from '../../hooks/useRipple.testing'
-import { rowStyles } from '../../row/styles'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import {
   disabledContentOpacity,
   opacityWithin,
 } from '../../styles/opacity.testing'
-import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
+import { stateLayers } from '../../styles/state-layer'
+import { colors } from '../../tokens/design.tokens.stylex'
 
 // StyleX hashes an atomic class from the property and value, so the same
 // declaration written here produces the same class the component produces.
@@ -30,11 +31,8 @@ import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 const FIRST = ['first']
 
 const probeStyles = stylex.create({
-  disabled: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-  },
   header: { color: colors.onSurfaceVariant },
-  selected: { color: colors.onPrimaryContainer },
+  selected: { color: colors.onAccentSoft },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -48,7 +46,7 @@ function classesOf(props: { className?: string | undefined }) {
 }
 
 const CLASSES = {
-  disabled: classesOf(stylex.props(probeStyles.disabled)),
+  disabled: classesOf(stylex.props(kansoDisabled.colorContentGray)),
   header: classesOf(stylex.props(probeStyles.header)),
   selected: classesOf(stylex.props(probeStyles.selected)),
 }
@@ -166,7 +164,7 @@ describe('list', () => {
       })
 
       expect(
-        layerClasses(rowStyles.hovered).some((name) =>
+        layerClasses(stateLayers.hovered).some((name) =>
           first.classList.contains(name),
         ),
       ).toBe(false)
@@ -182,7 +180,7 @@ describe('list', () => {
       })
 
       expect(
-        layerClasses(rowStyles.hovered).every((name) =>
+        layerClasses(stateLayers.hovered).every((name) =>
           first.classList.contains(name),
         ),
       ).toBe(true)
@@ -314,7 +312,7 @@ describe('list', () => {
       selecting.unmount()
       const plain = setup({ selectionMode: 'none' })
 
-      expect(height).toBe(56)
+      expect(height).toBe(60)
       expect(plain.getAllByRole('row')[0].offsetHeight).toBe(height)
     })
 
@@ -336,7 +334,7 @@ describe('list', () => {
       expect(headline.left - boxRect.right).toBe(
         Number.parseFloat(getComputedStyle(row).columnGap),
       )
-      expect(headline.left - rowBox.left).toBe(72)
+      expect(headline.left - rowBox.left).toBe(68)
     })
 
     // A disabled row fades what it leads with, and React Aria disables the
@@ -453,7 +451,7 @@ describe('list', () => {
   })
 
   describe('appearance', () => {
-    it('draws a selected row in the page selected roles', () => {
+    it("draws a selected row in Kanso's accent-soft pair", () => {
       const view = setup({ defaultSelectedKeys: SECOND })
       const [first, second] = view.getAllByRole('row')
 
@@ -461,7 +459,7 @@ describe('list', () => {
       expect(hasClasses(first, CLASSES.selected)).toBe(false)
     })
 
-    it('draws a disabled row in the disabled role', () => {
+    it("draws a disabled row in Kanso's disabled ink", () => {
       const view = setup({ disabledKeys: SECOND })
       const [, second] = view.getAllByRole('row')
       expect(hasClasses(second, CLASSES.disabled)).toBe(true)
@@ -487,14 +485,13 @@ describe('list', () => {
       expect(hasClasses(header, CLASSES.header)).toBe(true)
     })
 
-    // The lists page's row: a 56dp floor with 16 either side and 8 above and
-    // below, which the shared row module gives every collection item here.
-    it('draws the page row height and inset', () => {
+    // Kanso's row: a 60px floor with 16 either side and 8 above and below.
+    it("draws Kanso's row height and inset", () => {
       const view = setup()
       const [first] = view.getAllByRole('row')
       const style = getComputedStyle(first)
 
-      expect(style.minBlockSize).toBe('56px')
+      expect(style.minBlockSize).toBe('60px')
       expect(style.paddingLeft).toBe('16px')
       expect(style.paddingRight).toBe('16px')
       expect(style.paddingTop).toBe('8px')

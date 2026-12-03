@@ -11,7 +11,7 @@ import { createContext } from 'react'
  * A style laid over a large badge's mark by what the badge is drawn in,
  * after the mark's own, so it can move the mark out of its corner. A
  * navigation destination sets its label beside its icon in its horizontal
- * forms, and a count overhangs the icon by up to 22dp on that side: the
+ * forms, and a count overhangs the icon by up to 24px on that side: the
  * destination puts the mark in the flow there, so the label starts after it
  * rather than under it. See src/navigation/styles.ts.
  */

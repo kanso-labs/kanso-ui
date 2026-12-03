@@ -231,7 +231,7 @@ function GettingStartedPage() {
           </Text>
         </div>
         <CopyField value={INSTALL} />
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{USAGE}</Code>
           </pre>
@@ -256,7 +256,7 @@ function GettingStartedPage() {
             ; Vite&apos;s server rendering takes this one:
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{SERVER}</Code>
           </pre>
@@ -276,7 +276,7 @@ function GettingStartedPage() {
             other element.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{POSITIONING}</Code>
           </pre>
@@ -291,7 +291,7 @@ function GettingStartedPage() {
             stylesheet it loads first.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{LAYERS}</Code>
           </pre>
@@ -318,7 +318,7 @@ function GettingStartedPage() {
             a <Code>Card</Code> that should be a link.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{RENDERING}</Code>
           </pre>
@@ -349,7 +349,7 @@ function GettingStartedPage() {
             there follows the text beside it.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{ICONS}</Code>
           </pre>
@@ -372,7 +372,7 @@ function GettingStartedPage() {
             <Code>SupportingPane</Code>.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{LAYOUT}</Code>
           </pre>
@@ -393,7 +393,7 @@ function GettingStartedPage() {
             Neither needs a prop of its own.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{OVERLAYS}</Code>
           </pre>
@@ -415,7 +415,7 @@ function GettingStartedPage() {
             the <Code>./date</Code> subpath re-exports whole.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{UTILITIES}</Code>
           </pre>
@@ -481,7 +481,7 @@ function GettingStartedPage() {
             follows, whatever your own build tooling is.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{THEMING}</Code>
           </pre>
@@ -495,7 +495,7 @@ function GettingStartedPage() {
             opened inside included — and the rest of the page keeps its own.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{SCOPE}</Code>
           </pre>
@@ -510,7 +510,7 @@ function GettingStartedPage() {
             <Code>scheme</Code> prop does the same for what is inside it.
           </Text>
         </div>
-        <Card variant="filled">
+        <Card variant="outlined">
           <pre {...stylex.props(styles.snippet)}>
             <Code>{SCHEME}</Code>
           </pre>

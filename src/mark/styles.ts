@@ -1,6 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 
-import { colors, radii, typography } from '../tokens/design.tokens.stylex'
+import {
+  colors,
+  radii,
+  sizing,
+  typography,
+} from '../tokens/design.tokens.stylex'
 
 // The box Avatar and ProductIcon draw in, shared so a person and a thing stay
 // the same three sizes in the same five tones, and so either can fill a
@@ -47,6 +52,18 @@ import { colors, radii, typography } from '../tokens/design.tokens.stylex'
 //
 // Every size sets its line height and tracking as well as its size, so
 // nothing about the initials is inherited from what the mark sits in.
+//
+// That is ProductIcon's mark, a thing's. A person's has moved to Kanso's
+// Avatar page, and the styles prefixed `kanso` are its: 28, 36 and 56px
+// (`size-avatar-sm`, `-md`, `-lg`), the initial in the voice face, Roboto
+// Serif, at weight 400 and 13, 15 and 22px, set on a line of its own size so
+// it sits in the middle of the disc. Its tones are Kanso's three: `ink` for
+// the person signed in, the tonal `neutral` on `container` for anyone else,
+// and `accent` on `accent-soft` for a persona that speaks for the product. A
+// team is the rounded square at `radius-sm`, 8px, rather than the circle.
+// The two marks part ways here until ProductIcon's own family moves, so a
+// person and a thing no longer share a slot's size: a 36px avatar beside a
+// 40px product icon is the price of moving one before the other.
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
@@ -111,6 +128,52 @@ const markStyles = stylex.create({
   imagePending: {
     opacity: 0,
   },
+  // A person's initial in Kanso's voice face, which every Kanso size takes.
+  kansoFace: {
+    fontFamily: typography.fontFamilyVoice,
+    fontWeight: typography.weightRegular,
+    letterSpacing: 0,
+  },
+  kansoLg: {
+    blockSize: sizing.kansoAvatarLg,
+    fontSize: typography.tSectionSize,
+    inlineSize: sizing.kansoAvatarLg,
+    lineHeight: typography.tSectionSize,
+  },
+  kansoMd: {
+    blockSize: sizing.kansoAvatarMd,
+    fontSize: typography.tBodySize,
+    inlineSize: sizing.kansoAvatarMd,
+    lineHeight: typography.tBodySize,
+  },
+  // A person's disc, and a team's rounded square at Kanso's `radius-sm`.
+  kansoRound: {
+    borderRadius: radii.kansoPill,
+  },
+  kansoSm: {
+    blockSize: sizing.kansoAvatarSm,
+    fontSize: typography.tLabelSize,
+    inlineSize: sizing.kansoAvatarSm,
+    lineHeight: typography.tLabelSize,
+  },
+  kansoSquare: {
+    borderRadius: radii.kansoSm,
+  },
+  // Kanso's three avatar styles. A person keeps one everywhere, so which one
+  // is the call site's, and the initial and the name, never the colour, are
+  // what tell two people apart.
+  kansoToneAccent: {
+    backgroundColor: colors.accentSoft,
+    color: colors.onAccentSoft,
+  },
+  kansoToneInk: {
+    backgroundColor: colors.ink,
+    color: colors.onInk,
+  },
+  kansoToneNeutral: {
+    backgroundColor: colors.container,
+    color: colors.ink,
+  },
   lg: {
     blockSize: '56px',
     fontSize: typography.titleLargeSize,
@@ -169,6 +232,9 @@ type MarkSize = 'lg' | 'md' | 'sm'
 
 type MarkTone = 'negative' | 'positive' | 'primary' | 'secondary' | 'tertiary'
 
-export type { MarkSize, MarkTone }
+/** A person's tone, from Kanso's Avatar page. */
+type PersonTone = 'accent' | 'ink' | 'neutral'
+
+export type { MarkSize, MarkTone, PersonTone }
 
 export { markStyles }

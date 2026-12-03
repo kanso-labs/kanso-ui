@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useLocale } from 'react-aria-components'
 
 import type { RenderComponentProps } from '../render/useRender'
-import type { MarkSize, MarkTone } from './styles'
+import type { MarkSize, MarkTone, PersonTone } from './styles'
 
 import { PersonGlyph } from '../glyphs'
 import { useImageLoadingStatus } from '../hooks/useImageLoadingStatus'
@@ -31,6 +31,18 @@ const KINDS = {
   },
 } as const
 
+const KANSO_SIZES = {
+  lg: markStyles.kansoLg,
+  md: markStyles.kansoMd,
+  sm: markStyles.kansoSm,
+}
+
+const KANSO_TONES = {
+  accent: markStyles.kansoToneAccent,
+  ink: markStyles.kansoToneInk,
+  neutral: markStyles.kansoToneNeutral,
+}
+
 type MarkProps = {
   /**
    * Hides the mark from assistive technology, for one beside the name it
@@ -50,8 +62,6 @@ type MarkProps = {
         | 'srcSet'
       >
     | undefined
-  /** A person, which Avatar draws, or anything else, which ProductIcon does. */
-  kind: keyof typeof KINDS
   /** Supplies the fallback's initials, and the accessible name unless decorative. */
   name: string
   /**
@@ -60,10 +70,15 @@ type MarkProps = {
    */
   showPersonIcon?: boolean | undefined
   size: MarkSize
+  /**
+   * Draws a person's mark as Kanso's rounded square, for a team, rather than
+   * the circle. A thing's mark is a square already.
+   */
+  square?: boolean | undefined
   /** An image to show in place of the initials once it has loaded. */
   src?: string
-  tone: MarkTone
-} & Omit<RenderComponentProps<'span'>, 'children'>
+} & Omit<RenderComponentProps<'span'>, 'children'> &
+  ({ kind: 'person'; tone: PersonTone } | { kind: 'thing'; tone: MarkTone })
 
 /**
  * The small identity mark Avatar and ProductIcon both render: an image once
@@ -81,11 +96,15 @@ function Mark({
   render,
   showPersonIcon = true,
   size,
+  square = false,
   src,
   tone,
   ...props
 }: MarkProps) {
   const { fit, initials, shape, tintsFallback } = KINDS[kind]
+  // A person's mark is Kanso's Avatar; a thing's keeps Material Design's
+  // until ProductIcon's own family moves — see ./styles.
+  const kanso = kind === 'person'
   // The image is rendered from the start and shown once it has loaded, and
   // the initials stay until then and come back if it fails — see
   // useImageLoadingStatus.
@@ -127,7 +146,12 @@ function Mark({
     ) : null
   } else if (!showsPicture) {
     initialsNode = tintsFallback ? (
-      <span {...stylex.props(markStyles.fallback, markStyles[tone])}>
+      <span
+        {...stylex.props(
+          markStyles.fallback,
+          kind === 'thing' && markStyles[tone],
+        )}
+      >
         {fallback}
       </span>
     ) : (
@@ -184,9 +208,14 @@ function Mark({
       ...mergeStyles(
         stylex.props(
           markStyles.base,
-          shape,
-          markStyles[size],
-          !tintsFallback && markStyles[tone],
+          kanso
+            ? [
+                markStyles.kansoFace,
+                square ? markStyles.kansoSquare : markStyles.kansoRound,
+                KANSO_SIZES[size],
+                KANSO_TONES[tone],
+              ]
+            : [shape, markStyles[size], !tintsFallback && markStyles[tone]],
         ),
         props,
       ),

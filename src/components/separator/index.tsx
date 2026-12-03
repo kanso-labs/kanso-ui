@@ -1,6 +1,6 @@
 'use client'
 
-import type { RefAttributes } from 'react'
+import type { ReactNode, RefAttributes } from 'react'
 import type { SeparatorProps as RACSeparatorProps } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
@@ -11,8 +11,14 @@ import {
   useSlottedContext,
 } from 'react-aria-components'
 
+import { refCallback } from '../../render/ref'
 import { mergeStyles } from '../../styles/merge'
-import { colors, spacing } from '../../tokens/design.tokens.stylex'
+import {
+  colors,
+  radii,
+  spacing,
+  typography,
+} from '../../tokens/design.tokens.stylex'
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -20,10 +26,22 @@ import { colors, spacing } from '../../tokens/design.tokens.stylex'
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// A divider is the same colour as a border, so it draws from outlineVariant
-// rather than a role of its own — the design system treats the two as one
-// decision, and a separator that drifted from the borders around it would
-// read as a mistake.
+// Kanso's Divider page: a 1px hairline of `divider`, the full width of its
+// container, with no margin. The hairline is decoration and never the only
+// boundary of a control, which takes `outline`, so it needs no 3:1 against
+// the paper. Kanso's rows draw their own hairline between them; a separator
+// is for a break between two groups inside one block, such as the parts of a
+// total and its result.
+//
+// Given a `label`, it is the page's now line instead, `k-now`: the label in
+// a 26px `accent` pill, in `on-accent` at 12/16 and weight 700, then a 2px
+// `accent` rule filling the rest of the row, 12px after it, in a row at
+// least 36px tall. It marks the current time between the last entry before
+// it and the first after it in a list ordered by time, once per list. It is
+// text rather than a separator to a screen reader, as the page asks: the
+// label is read in its place in the list, and the rule beside it is hidden.
+// It does not move on its own, and steps without animation when the call
+// site moves it, so reduced motion needs nothing of it.
 //
 // Drawn as a background on a 1px box rather than as a border, so the rule is
 // the element itself. A border would leave the element's own box at zero
@@ -44,11 +62,12 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // parent the inline display is blockified and the floor sits below any
 // length the parent stretches it to, so neither changes the rule there.
 //
-// The divider page gives three forms and this draws all three: full width,
-// inset by 16dp at the leading end, and middle-inset by 16dp at both. The
-// page names them "inset" and "middle-inset"; the prop says `start` and
-// `both` instead, since `inset="inset"` reads as nothing at all and the two
-// words say which ends move.
+// Three forms of inset: full width, held 16px off the leading end, as
+// Kanso's inset list starts its rows and hairlines, and held 16px off both
+// ends. Material Design's divider page names the last two "inset" and
+// "middle-inset"; the prop says `start` and `both` instead, since
+// `inset="inset"` reads as nothing at all and the two words say which ends
+// move.
 //
 // The inset is drawn as a margin on the logical axis the rule runs along, so
 // it follows the writing mode and works for a vertical rule as well — the
@@ -68,7 +87,7 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // nothing else — so ours provides it, and this is the half that reads it.
 const styles = stylex.create({
   base: {
-    backgroundColor: colors.outlineVariant,
+    backgroundColor: colors.divider,
     borderWidth: 0,
     boxSizing: 'border-box',
     flexShrink: 0,
@@ -82,6 +101,9 @@ const styles = stylex.create({
   // which edge carries it is what the orientation decides. The box is 1dp on
   // that axis and sized by its border, so the border is the whole of it.
   //
+  // A hairline is decoration, but it divides content, and forced colours
+  // keep what divides.
+  //
   // Drawn where a Card's elevation and the rule under a Tabs are not: those
   // are decoration, and this divides content. `CanvasText` is the keyword a
   // forced palette gives ordinary marks on the page.
@@ -91,6 +113,51 @@ const styles = stylex.create({
     borderBlockStartStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderBlockStartWidth: { default: null, [FORCED_COLORS]: '1px' },
     inlineSize: '100%',
+  },
+  // The now line's row: the label, then the rule, 12px apart, the rule
+  // centred on the label.
+  now: {
+    alignItems: 'center',
+    boxSizing: 'border-box',
+    display: 'flex',
+    gap: spacing.kansoMd,
+    inlineSize: '100%',
+    margin: 0,
+    minBlockSize: '36px',
+  },
+  // The now line's label: Kanso's 26px accent pill, as its badge's. Under
+  // forced colours the fill is gone, so it takes a border the mode keeps.
+  nowLabel: {
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    blockSize: '26px',
+    borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+    borderRadius: radii.kansoPill,
+    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderWidth: { default: null, [FORCED_COLORS]: '1px' },
+    boxSizing: 'border-box',
+    color: colors.onAccent,
+    display: 'inline-flex',
+    flexShrink: 0,
+    fontFamily: typography.fontFamilyPlain,
+    fontSize: typography.tCaptionSize,
+    fontWeight: typography.weightBold,
+    letterSpacing: 0,
+    lineHeight: typography.tCaptionLineHeight,
+    paddingInline: '10px',
+    whiteSpace: 'nowrap',
+  },
+  // The now line's 2px accent rule. A border under forced colours, as the
+  // hairline's is, since the mode removes the fill.
+  nowLine: {
+    backgroundColor: colors.accent,
+    blockSize: '2px',
+    borderBlockStartColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+    borderBlockStartStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderBlockStartWidth: { default: null, [FORCED_COLORS]: '2px' },
+    borderRadius: '1px',
+    boxSizing: 'border-box',
+    flexGrow: 1,
   },
   vertical: {
     alignSelf: 'stretch',
@@ -104,21 +171,21 @@ const styles = stylex.create({
   },
 })
 
-// The page's 16dp, on whichever axis the rule runs along. The length is the
+// Kanso's 16px, on whichever axis the rule runs along. The length is the
 // full-width rule's `100%` less the margins, which keeps the rule inside its
 // parent — a margin outside a 100% box overflows by the inset — and still
 // gives it a width in every layout, where `auto` gives an `<hr>` with no
 // content one only in a parent that stretches it.
 const horizontalInsets = stylex.create({
   both: {
-    inlineSize: `calc(100% - ${spacing.lg} - ${spacing.lg})`,
-    marginInlineEnd: spacing.lg,
-    marginInlineStart: spacing.lg,
+    inlineSize: `calc(100% - ${spacing.kansoLg} - ${spacing.kansoLg})`,
+    marginInlineEnd: spacing.kansoLg,
+    marginInlineStart: spacing.kansoLg,
   },
   none: {},
   start: {
-    inlineSize: `calc(100% - ${spacing.lg})`,
-    marginInlineStart: spacing.lg,
+    inlineSize: `calc(100% - ${spacing.kansoLg})`,
+    marginInlineStart: spacing.kansoLg,
   },
 })
 
@@ -129,9 +196,9 @@ const horizontalInsets = stylex.create({
 // no parent to stretch to keeps its `1em` and takes the inset as space above
 // and below, since there is no length of the parent's for it to hold off.
 const verticalInsets = stylex.create({
-  both: { marginBlockEnd: spacing.lg, marginBlockStart: spacing.lg },
+  both: { marginBlockEnd: spacing.kansoLg, marginBlockStart: spacing.kansoLg },
   none: {},
-  start: { marginBlockStart: spacing.lg },
+  start: { marginBlockStart: spacing.kansoLg },
 })
 
 const insets = { horizontal: horizontalInsets, vertical: verticalInsets }
@@ -150,12 +217,22 @@ type SeparatorProps = {
   decorative?: boolean
   /**
    * How far the rule is held off the edges it runs between. `start` holds it
-   * 16dp off the leading end, which is the page's inset divider; `both`
-   * holds it off each end, which is its middle-inset one. The inset follows
-   * the writing mode rather than a fixed side.
+   * 16px off the leading end, where Kanso's inset list starts its rows;
+   * `both` holds it off each end. The inset follows the writing mode rather
+   * than a fixed side.
    * @default 'none'
    */
   inset?: SeparatorInset
+  /**
+   * Draws Kanso's now line in place of the hairline: this label in an
+   * accent pill, "Now · 14:32", then a 2px accent rule across the rest of
+   * the row. It marks the current time in a list ordered by time, between
+   * the last entry before it and the first after it, once per list. A
+   * screen reader reads the label in its place, and is not told of a
+   * separator. Horizontal only, and never decorative, since the label is
+   * what it says.
+   */
+  label?: ReactNode
   /**
    * Which way the rule runs. A vertical separator takes its length from a
    * flex or grid parent, and is one line of the text around it, `1em`, in
@@ -190,9 +267,10 @@ function decorativeRenderer(
 }
 
 /**
- * A 1px rule between items: inset between list rows, across a toolbar's
- * direction among its controls, and as `Menu.Separator` between groups of a
- * menu's items.
+ * A 1px rule between groups: between two parts of one block, across a
+ * toolbar's direction among its controls, and as `Menu.Separator` between
+ * groups of a menu's items. Given a `label`, Kanso's now line, which marks
+ * the current time in a list ordered by time.
  *
  * ```tsx
  * <Card padding="none" variant="outlined">
@@ -212,6 +290,8 @@ function decorativeRenderer(
  *   <Menu.Separator />
  *   <Menu.Item id="second">Second item</Menu.Item>
  * </Menu.Content>
+ *
+ * <Separator label={<>Now · <time>14:32</time></>} />
  * ```
  *
  * The orientation drives the accessibility tree as well as which side the
@@ -234,6 +314,7 @@ function decorativeRenderer(
 function Separator({
   decorative = false,
   inset = 'none',
+  label,
   orientation,
   render,
   ...props
@@ -246,6 +327,22 @@ function Separator({
   const requested = props.elementType ?? context?.elementType ?? 'hr'
   const element =
     requested === 'hr' && resolved === 'vertical' ? 'div' : requested
+
+  if (label !== undefined && label !== null) {
+    return (
+      <div
+        id={props.id}
+        ref={refCallback(props.ref)}
+        {...mergeStyles(
+          stylex.props(styles.now, horizontalInsets[inset]),
+          props,
+        )}
+      >
+        <span {...stylex.props(styles.nowLabel)}>{label}</span>
+        <span aria-hidden="true" {...stylex.props(styles.nowLine)} />
+      </div>
+    )
+  }
 
   return (
     <RACSeparator
