@@ -29,11 +29,16 @@ const styles = stylex.create({
     display: 'block',
     inlineSize: '24px',
   },
-  // The command palette's own column: the search bar over its results.
+  // The command palette's own column: the search bar over its results. The
+  // dialog's body scrolls, so it clips whatever reaches past it, and the bar
+  // opens focused with its ring 4px outside the pill — 2px of offset and 2px
+  // of width. The column's 4px at the top is the room that ring needs to be
+  // drawn whole under the headline.
   palette: {
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.sm,
+    paddingBlockStart: spacing.xs,
   },
   // The results, inset so they line up with the bar above them. The bar is
   // the search page's, whose padding is to a 48dp tap target with the
