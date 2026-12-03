@@ -28,7 +28,7 @@ jobs:
       contents: read
       issues: write
       packages: read
-    uses: kanso-labs/actions/.github/workflows/_check-published.yaml@v4.8.1
+    uses: kanso-labs/actions/.github/workflows/_check-published.yaml@v4.8.2
     with:
       # Three hours, so a release that lands around 20:00 UTC is checked on the
       # run that night rather than the next.
