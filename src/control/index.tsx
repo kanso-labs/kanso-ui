@@ -29,6 +29,13 @@ type ControlLabelProps = {
   isRequired?: boolean
   /** The render state React Aria hands the component. */
   state: ControlLabelState
+  /**
+   * Whether the label holds the whole of Kanso's 12px off the control, for a
+   * switch, whose track fills its layer's width, rather than the 2px a
+   * checkbox's or a radio's layer leaves it.
+   * @default false
+   */
+  wide?: boolean
 }
 
 /**
@@ -74,7 +81,9 @@ function ControlDescription({
           slot="description"
           {...stylex.props(
             fieldChromeStyles.message,
-            isDisabled && fieldChromeStyles.messageDisabled,
+            // Kanso's disabled content, as the label beside it is, so the
+            // two fade alike.
+            isDisabled && controlStyles.labelDisabled,
           )}
         >
           {children}
@@ -102,6 +111,7 @@ function ControlLabel({
   children,
   isRequired = false,
   state,
+  wide = false,
 }: ControlLabelProps) {
   if (children === undefined) {
     return null
@@ -123,6 +133,7 @@ function ControlLabel({
       onTouchStart={keepToInteractive}
       {...stylex.props(
         controlStyles.label,
+        wide && controlStyles.labelWide,
         state.isReadOnly && controlStyles.labelReadOnly,
         state.isDisabled && controlStyles.labelDisabled,
       )}

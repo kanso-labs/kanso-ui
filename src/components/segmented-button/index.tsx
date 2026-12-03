@@ -28,7 +28,9 @@ import {
 
 import type { LabelledByAttribute } from '../../render/name'
 
+import { warnDeprecated } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
+import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { useToggleGroupDisabled } from '../../hooks/useToggleGroupDisabled'
 import { ariaAttributesOf, toggleButtonRenderer } from '../../render/aria'
@@ -39,16 +41,23 @@ import {
   colors,
   motion,
   radii,
-  sizing,
+  shadows,
   spacing,
   stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 
-// The segmented buttons page's outlined segmented button: two to five
-// segments joined into one outlined track, of which one or several are
-// chosen. A segment is Button's default size and type role — a 40dp
-// container with a label-large label — which is what that page gives too.
+// Kanso's SegmentedControl page (`k-seg`): two to five segments in one
+// sunken pill, of which one or several are chosen. The track is
+// `surface-sunken` with 4px of padding and 2px between segments; a segment is
+// a 36px pill with 16px of inline padding and its label in `t-body-small`'s
+// 14px at weight 500, in `ink-muted`. The chosen segment is lifted out of the
+// track: `kanso-surface` inside a 1px `outline` edge with `shadow-kanso-1`,
+// and its label turns `ink` at weight 600. Those are its two cues — the
+// lifted, outlined surface and the heavier, darker label — and neither is a
+// hue, so the choice reads in greyscale and is ink in every product. Every
+// label keeps the width its heavier weight takes, so choosing a segment
+// moves nothing.
 //
 // What a screen reader hears follows the selection mode, and React Aria
 // decides it rather than this component. Choosing one of the segments is a
@@ -76,29 +85,25 @@ import {
 //
 // Six things are this component's own.
 //
-// **The segments are one track, not a row of buttons.** Every segment
-// carries the page's 1dp outline, and each one after the first drops its
-// leading edge so neighbours share a single rule rather than drawing two
-// against each other. The outer ends are the page's fully rounded shape and
-// the inner joins are square.
+// **The segments are one track, not a row of buttons.** The track is the
+// sunken pill and each segment a pill inside it, with a transparent 1px edge
+// the chosen container draws its outline on. Under forced colours every
+// segment draws that edge in `ButtonText`, so each keeps a visible boundary
+// in a mode that paints the track's fill away.
 //
-// **Every segment is the same width.** The page gives the segment width as
-// the container's divided by their number, so the track is a grid of equal
-// columns; the container itself is still as wide as its widest label asks,
-// plus the room described next.
+// **Every segment is the same width**, which departs from Kanso. Kanso's
+// default set, `k-seg`, is as wide as its labels, and only `k-seg--fill`
+// gives equal segments; here the track is always a grid of equal columns, as
+// it was before the set moved to Kanso, so a set's segments line up whatever
+// their labels. The container itself is still as wide as its widest label
+// asks, plus the room described next, and a `className` width makes it fill.
 //
-// **A chosen segment says so with a check.** The page draws it in the icon
-// slot, so a segment given an `icon` shows the icon while unselected and the
-// check once chosen. `showSelectedIcon` turns it off for a set whose labels
-// already read as chosen or not.
-//
-// Without the check, the page's chosen container is the only cue, and it is
-// about 1.2:1 against the page in the light theme, with the same label
-// colour either way — under WCAG's 3:1 for a state. So a set with the check
-// off draws its chosen segment on the secondary role instead, with the label
-// on it, which clears that comfortably. A departure from the page, taken
-// only where the page's own cue has been turned off; with the check drawn,
-// the chosen segment is the page's.
+// **A chosen segment draws no check.** Kanso's page has none, since the
+// lifted surface and the label's weight already say which is chosen.
+// Material Design's check is still drawn where `showSelectedIcon` asks for
+// it, which is deprecated and warns in development: in the icon slot, so a
+// segment given an `icon` shows the icon while unselected and the check once
+// chosen.
 //
 // A segment with an `icon` and no label is drawn that way whatever the set
 // says. It keeps its icon when chosen, since the icon is all that tells it
@@ -110,6 +115,12 @@ import {
 // pair the mode gives whatever is chosen — and a disabled chosen one keeps
 // a `GrayText` ring rather than a fill, which leaves its `GrayText` label
 // readable.
+//
+// **A label never changes width with the choice.** A chosen label is
+// heavier, and a heavier run of text is wider, so every label holds an
+// invisible copy of its text at the chosen weight under it, and takes
+// whichever of the two is wider. A label that is not plain text has no copy
+// to hold and is drawn as it is.
 //
 // Every segment that could ever draw that slot keeps room for it whether
 // or not it is drawing one. Sized by what it drew, the slot made the widest
@@ -129,14 +140,13 @@ import {
 // the widest label plus 26dp per segment, which is what the widest column
 // already measured while its own segment was the chosen one. A track
 // squeezed below that — long labels on a phone — gives the reserve back
-// first, then the 4dp of the page's 12dp padding beyond the 8dp a segment
+// first, then the 8px of Kanso's 16px padding beyond the 8px a segment
 // always keeps, and then the glyphs themselves. A label shows whole in a
-// segment 16dp wider than it, or 42dp while a glyph is drawn beside it, plus
-// the segment's rule, so on a phone a check or an icon is what cuts a label
+// segment 16px wider than it, or 42px while a glyph is drawn beside it, plus
+// the segment's edge, so on a phone a check or an icon is what cuts a label
 // that would otherwise fit. Once any segment's label would be cut beside its
 // glyph, the whole set stops drawing them: no check and no icons, and the
-// chosen segment on the stronger container a set without a check draws, so
-// the choice still reads. The whole set rather than the one segment, since a
+// chosen segment's lifted surface and heavier label say which it is. The whole set rather than the one segment, since a
 // set choosing several would otherwise draw one chosen segment one way and
 // the next another. And any segment rather than the chosen one, since a
 // check that would cut a label only once its segment is chosen is the same
@@ -160,9 +170,10 @@ import {
 // wraps its children in one already — worth saying, since the primitive
 // throws outside a scope wherever else it is used.
 //
-// It is the page's chosen container rather than a smaller pill: it covers
-// the segment, which is the box a background painted, so the fill is all
-// that travels. Three things follow. It is drawn behind the segments rather
+// It is Kanso's chosen container: it covers the segment, which is the box a
+// background painted, so the fill, its edge and its shadow are what travel —
+// Material Design's expressive slide, kept in Kanso's colours where Kanso's
+// page draws the change at once. Three things follow. It is drawn behind the segments rather
 // than inside one, or a container crossing a neighbour would pass over that
 // neighbour's label and the rule beside it. Its corners have to match
 // whichever segment it is in, which the segment hands down as a custom
@@ -179,27 +190,19 @@ import {
 // is; `single` names `translate` and `border-radius` as well, and the one
 // container travels between segments.
 //
-// **Two of the page's values are the library's instead**, both for
-// consistency with the controls beside them: the focus ring, which is
-// primary at 2dp offset 2dp everywhere here rather than the page's secondary
-// at 3dp, and the press, which is the library's ripple rather than a flat
-// state layer. The page names a ripple as the pressed state, so the second
-// is a departure only in how it is drawn.
+// **The states are Kanso's.** Hover, focus and press lay the label's own
+// colour over the segment at 8%, 10% and 12%, the press drawn by the ripple
+// under a pointer and by the flat layer for a key, never both. The focus
+// ring is Kanso's, 2px of `focus-ring` 2px outside the segment.
 //
-// **The density steps are not drawn.** The page removes 4dp of height per
-// step down, for denser interfaces; nothing else in the library takes a
-// density, and one component that did would be the odd one out. A shorter
-// track is a `className` away.
-//
-// Vertical is React Aria's and is not passed through, since the page draws
-// one row and a column of joined segments is a different shape — the outer
-// corners, the shared rule and the equal columns would all have to mean
-// something else.
+// Vertical is React Aria's and is not passed through, since Kanso's page
+// draws one row and a column of segments is a different shape — the equal
+// columns would have to mean something else.
 
 // Whether a chosen segment draws the check. A context rather than a prop on
 // each segment, since it is the set's decision and repeating it on every
 // segment is how the two drift.
-const ShowSelectedIconContext = createContext(true)
+const ShowSelectedIconContext = createContext(false)
 
 // Which of the two animations the chosen container plays. Read from a
 // context for the same reason, and because React Aria's own state context
@@ -224,17 +227,27 @@ type Ripple = ReturnType<typeof useRipple<FocusableElement>>
 
 type SelectionMode = NonNullable<RACToggleButtonGroupProps['selectionMode']>
 
-// The page's 18dp icon slot, and the room a segment keeps for it: the slot
+// Kanso's 18px icon slot, and the room a segment keeps for it: the slot
 // plus the gap between it and the label. Half of that room sits on each side
 // of the label while nothing is drawn, which is what keeps a bare label
 // centred; see `labelReserved`.
 const GLYPH_SIZE = '18px'
-const GLYPH_RESERVE = `calc(${GLYPH_SIZE} + ${spacing.sm})`
-const GLYPH_RESERVE_HALF = `calc((${GLYPH_SIZE} + ${spacing.sm}) / 2)`
+const GLYPH_RESERVE = `calc(${GLYPH_SIZE} + ${spacing.kansoSm})`
+const GLYPH_RESERVE_HALF = `calc((${GLYPH_SIZE} + ${spacing.kansoSm}) / 2)`
 
-// The part of the page's 12dp padding a segment gives back on a narrow
-// track: the padding is 8dp, and the rest sits in the spacers, which shrink.
-const PADDING_GIVE = `calc(${spacing.md} - ${spacing.sm})`
+// The part of Kanso's 16px padding a segment gives back on a narrow track:
+// the padding is 8px, and the rest sits in the spacers, which shrink.
+const PADDING_GIVE = `calc(${spacing.kansoLg} - ${spacing.kansoSm})`
+
+// Kanso's segment, 36px tall inside the track's 4px of padding, and the pill
+// radius taken down to what the browser draws at that height — see
+// `segment`.
+const SEGMENT_HEIGHT = '36px'
+const SEGMENT_RADIUS = `min(${radii.kansoPill}, 18px)`
+
+// Kanso's disabled content and container, `ink` at 38% and 12%.
+const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
+const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -277,9 +290,9 @@ const styles = stylex.create({
   glyphDrawn: {
     inlineSize: GLYPH_SIZE,
   },
-  // The page's 8dp between a glyph and the label beside it.
+  // 8px between a glyph and the label beside it.
   glyphGap: {
-    marginInlineEnd: spacing.sm,
+    marginInlineEnd: spacing.kansoSm,
   },
   // Sized rather than filling the slot, so that a slot part-way through its
   // transition clips the glyph instead of squashing it.
@@ -307,15 +320,22 @@ const styles = stylex.create({
   // a transition from 9999px to 0 holds the clamped shape for 99.8% of its
   // run and then collapses in the last frame — so the segment passes down a
   // value already taken down to what it draws.
+  //
+  // Kanso's lifted segment: `kanso-surface`, a 1px `outline` edge drawn over
+  // the segment's own transparent one, and `shadow-kanso-1`.
   indicator: {
     backgroundColor: {
-      default: colors.secondaryContainer,
+      default: colors.kansoSurface,
       [FORCED_COLORS]: 'Highlight',
     },
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'Highlight' },
     borderEndEndRadius: 'var(--segment-indicator-radius-end)',
     borderEndStartRadius: 'var(--segment-indicator-radius-start)',
     borderStartEndRadius: 'var(--segment-indicator-radius-end)',
     borderStartStartRadius: 'var(--segment-indicator-radius-start)',
+    borderStyle: 'solid',
+    borderWidth: '1px',
+    boxShadow: shadows.kanso1,
     boxSizing: 'border-box',
     inset: '-1px',
     // Neither this nor the state layer is a press target; the segment is.
@@ -323,19 +343,18 @@ const styles = stylex.create({
     position: 'absolute',
     zIndex: -1,
   },
-  // The container a chosen segment keeps while disabled. The page names no
-  // disabled container of its own, and dropping this one to transparent
-  // would take with it the only thing saying which segment is chosen — so it
-  // flattens to the surface at 12% instead, which is what every other
-  // disabled container here does; see `src/chip/styles.ts`.
+  // The container a chosen segment keeps while disabled. Kanso's page names
+  // no disabled segment, and dropping this one would take with it one of the
+  // two things saying which segment is chosen — so it stays, flat, with its
+  // edge at Kanso's 12%.
   indicatorDisabled: {
     backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
+      default: colors.kansoSurface,
       [FORCED_COLORS]: 'Canvas',
     },
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
-    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
-    borderWidth: { default: null, [FORCED_COLORS]: '2px' },
+    borderColor: { default: DISABLED_CONTAINER, [FORCED_COLORS]: 'GrayText' },
+    borderWidth: { default: '1px', [FORCED_COLORS]: '2px' },
+    boxShadow: 'none',
   },
   // Arriving with nowhere to move from, and leaving with nowhere to move to.
   // React Aria marks both states on the element, and the container fades
@@ -378,15 +397,8 @@ const styles = stylex.create({
     transitionProperty: 'translate, border-radius, opacity',
     transitionTimingFunction: motion.easingEmphasized,
   },
-  // The chosen container of a set that draws no check — see the header.
-  indicatorUnmarked: {
-    backgroundColor: {
-      default: colors.secondary,
-      [FORCED_COLORS]: 'Highlight',
-    },
-  },
-  // The label truncates rather than wrapping: the track is one row 40dp
-  // tall, and a second line would push its neighbours out of shape.
+  // The label truncates rather than wrapping: the track is one row, and a
+  // second line would push its neighbours out of shape.
   //
   // It holds its own width while the spacers beside it give theirs back —
   // `flexShrink: 0` is what puts the label last — and the most it can take
@@ -425,6 +437,19 @@ const styles = stylex.create({
   labelChosen: {
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
   },
+  // The invisible copy of the label at the chosen weight, under it, which is
+  // what keeps the label as wide as it will be once chosen — see the header.
+  // A block of no height, so it widens the label and draws nothing.
+  labelReserve: {
+    '::after': {
+      blockSize: 0,
+      content: 'attr(data-label)',
+      display: 'block',
+      fontWeight: typography.weightSemibold,
+      overflow: 'hidden',
+      visibility: 'hidden',
+    },
+  },
   // The track: equal columns, each as wide as the widest segment asks for,
   // which is the page's segment width of the container over their number.
   // A grid rather than a flex row because `1fr` columns are equal where
@@ -436,71 +461,66 @@ const styles = stylex.create({
   // one, so without a stacking context here "behind" would mean behind
   // whatever the page happens to provide — and the two would disappear under
   // it.
+  //
+  // Kanso's sunken pill: `surface-sunken`, 4px round the segments and 2px
+  // between them. Under forced colours its fill is painted away, and the
+  // segments' own edges are what draw the set.
   root: {
+    backgroundColor: colors.surfaceSunken,
+    borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
+    columnGap: spacing.kanso2xs,
     display: 'inline-grid',
     gridAutoColumns: '1fr',
     gridAutoFlow: 'column',
     isolation: 'isolate',
+    padding: spacing.kansoXs,
   },
-  // One segment. The leading edge is dropped on all but the first so two
-  // neighbours share one rule, and the outer ends carry the page's fully
-  // rounded shape.
+  // One segment: Kanso's 36px pill, with a transparent 1px edge.
   //
-  // The two custom properties are that shape again, taken down to the 20dp
-  // the browser draws it at — half the track's height — so that the chosen
+  // The two custom properties are that shape again, taken down to the 18px
+  // the browser draws it at — half the segment's height — so that the chosen
   // container can interpolate between them. See `indicator`.
   //
   // There is no `gap`: the label and the two spacers either side of it are
   // the only children laid out in flow, since the chosen container, the
-  // state layer and the ripple are all positioned, and the page's 8dp
-  // between a glyph and its label is the glyph's own margin — see `spacer`.
-  // The padding is 8dp of the page's 12; the spacers hold the rest.
+  // state layer and the ripple are all positioned, and the 8px between a
+  // glyph and its label is the glyph's own margin — see `spacer`. The
+  // padding is 8px of Kanso's 16; the spacers hold the rest.
   segment: {
-    '--segment-indicator-radius-end': {
-      ':last-child': `min(${radii.pill}, 20px)`,
-      default: radii.none,
-    },
-    '--segment-indicator-radius-start': {
-      ':first-child': `min(${radii.pill}, 20px)`,
-      default: radii.none,
-    },
-    // The segmented buttons page's 48dp target, over a track drawn at 40: a
-    // transparent box reaching 4dp past the top and bottom, as Button's two
-    // smallest sizes do. Not across, since the segments sit flush and a reach
-    // there would lay each one's target over its neighbour's. A pixel longer
-    // than the arithmetic, since the box is placed from inside the segment's
-    // 1px border.
+    '--segment-indicator-radius-end': SEGMENT_RADIUS,
+    '--segment-indicator-radius-start': SEGMENT_RADIUS,
+    // A 48px target over a 36px segment: a transparent box reaching 6px past
+    // the top and bottom, past the track's own 4px of padding. Not across,
+    // since the segments sit 2px apart and a reach there would lay each
+    // one's target over its neighbour's. A pixel longer than the arithmetic,
+    // since the box is placed from inside the segment's 1px border.
     '::before': {
       content: '""',
-      insetBlock: `calc((${sizing.controlSm} - 48px) / 2 - 1px)`,
+      insetBlock: `calc((${SEGMENT_HEIGHT} - 48px) / 2 - 1px)`,
       insetInline: 0,
       position: 'absolute',
     },
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     alignItems: 'center',
     backgroundColor: 'transparent',
-    blockSize: sizing.controlSm,
-    borderColor: colors.outline,
-    borderEndEndRadius: { ':last-child': radii.pill, default: radii.none },
-    borderEndStartRadius: { ':first-child': radii.pill, default: radii.none },
-    borderInlineStartWidth: { ':first-child': '1px', default: 0 },
-    borderStartEndRadius: { ':last-child': radii.pill, default: radii.none },
-    borderStartStartRadius: { ':first-child': radii.pill, default: radii.none },
+    blockSize: SEGMENT_HEIGHT,
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'ButtonText' },
+    borderRadius: radii.kansoPill,
     borderStyle: 'solid',
     borderWidth: '1px',
     boxSizing: 'border-box',
     cursor: 'pointer',
     display: 'inline-flex',
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.weightMedium,
     justifyContent: 'center',
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
     minInlineSize: 0,
     paddingBlock: 0,
-    paddingInline: spacing.sm,
+    paddingInline: spacing.kansoSm,
     // The ripple fills and clips to this, and the chosen container and the
     // state layer are placed against it, so it only has to be a positioning
     // context.
@@ -509,32 +529,23 @@ const styles = stylex.create({
     transitionProperty: 'color',
     transitionTimingFunction: motion.easingStandard,
   },
-  // The page's disabled treatment: the outline at 12% and everything in it
-  // at 38%. The container is `indicatorDisabled`, since that is the element
-  // it is drawn on.
+  // Disabled: everything in it at Kanso's 38%. The container is
+  // `indicatorDisabled`, since that is the element it is drawn on.
   segmentDisabled: {
-    borderColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
+    color: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
     cursor: 'not-allowed',
   },
+  // Chosen: the label in `ink` at weight 600, the second of the two cues.
   segmentSelected: {
-    color: {
-      default: colors.onSecondaryContainer,
-      [FORCED_COLORS]: 'HighlightText',
-    },
-  },
-  // The label on `indicatorUnmarked`.
-  segmentSelectedUnmarked: {
-    color: { default: colors.onSecondary, [FORCED_COLORS]: 'HighlightText' },
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+    fontWeight: typography.weightSemibold,
   },
   segmentUnselected: {
-    color: colors.onSurface,
+    color: colors.inkMuted,
   },
   // The two spacers either side of the label, which hold the room a glyph
-  // needs — see the header. Each is at least the 4dp of the page's padding
+  // needs — see the header. Each is at least the 8px of Kanso's padding
   // the segment does not keep, and everything in them is given back before
   // the label is cut. A width rather than a `flex-basis`, since an empty
   // element's own size is what the track's columns are measured from.
@@ -601,14 +612,16 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easingStandard,
     zIndex: -1,
   },
+  // Kanso's 10%, 8% and 12%. The pressed layer is the flat one, for a press
+  // the ripple is not drawing.
   stateLayerFocus: {
-    opacity: stateLayerOpacity.focus,
+    opacity: stateLayerOpacity.kansoFocus,
   },
   stateLayerHover: {
-    opacity: stateLayerOpacity.hover,
+    opacity: stateLayerOpacity.kansoHover,
   },
   stateLayerPressed: {
-    opacity: stateLayerOpacity.pressed,
+    opacity: stateLayerOpacity.kansoPressed,
   },
 })
 
@@ -629,11 +642,12 @@ type SegmentedButtonProps = LabelledByAttribute &
      */
     disallowEmptySelection?: boolean
     /**
-     * Whether a chosen segment draws a check before its label, as the page
-     * has it. `false` leaves the segment's own icon in place while selected,
-     * and draws the chosen segment on the stronger secondary container, since
-     * the page's own is too faint to say which is chosen by itself.
-     * @default true
+     * Deprecated: Kanso's chosen segment draws no check, since its lifted
+     * surface and heavier label say which it is. `true` still draws Material
+     * Design's check before a chosen segment's label, in place of its icon,
+     * and warns once in development.
+     * @deprecated Leave it out; Kanso draws no check.
+     * @default false
      */
     showSelectedIcon?: boolean
     /** A function may compute the style from the set's render state. */
@@ -655,8 +669,9 @@ type SegmentedButtonSegmentProps = Omit<
    */
   disableRipple?: boolean
   /**
-   * An icon before the label, in the page's 18dp size. Replaced by the check
-   * while the segment is chosen, unless the set turns that off. An icon drawn
+   * An icon before the label, in Kanso's 18px size. Replaced by the check
+   * while the segment is chosen only where the set asks for the deprecated
+   * check. An icon drawn
    * in `em` takes that size from the slot.
    *
    * Given with no label, the icon is the segment, centred in it and kept
@@ -710,7 +725,6 @@ function hasLabel(children: ReactNode) {
 function indicatorClassName(
   isDisabled: boolean,
   selectionMode: SelectionMode,
-  marked: boolean,
 ): (state: SharedElementRenderProps) => string {
   return (state) =>
     stylex.props(
@@ -718,7 +732,6 @@ function indicatorClassName(
       selectionMode === 'multiple'
         ? styles.indicatorInPlace
         : styles.indicatorSliding,
-      !marked && styles.indicatorUnmarked,
       isDisabled && styles.indicatorDisabled,
       (state.isEntering || state.isExiting) && styles.indicatorHidden,
     ).className ?? ''
@@ -737,8 +750,12 @@ function segmentContent(
   crowded: boolean,
   labelRef: (element: HTMLSpanElement | null) => void,
   labelTitle: string | undefined,
+  rippling: boolean,
 ) {
   const labelled = hasLabel(children)
+  // The label's text, for the copy at the chosen weight it keeps under it;
+  // undefined for a label that is not plain text.
+  const labelText = typeof children === 'string' ? children : undefined
   // Whether this segment can ever draw a glyph, and so whether it keeps room
   // for one. A set that draws no check and a segment with no icon of its own
   // never needs the slot, and reserving it there would be dead space in
@@ -757,18 +774,16 @@ function segmentContent(
     return (
       <>
         <RACSelectionIndicator
-          className={indicatorClassName(
-            state.isDisabled,
-            selectionMode,
-            checks,
-          )}
+          className={indicatorClassName(state.isDisabled, selectionMode)}
         />
         <span
           {...stylex.props(
             styles.stateLayer,
-            state.isHovered && styles.stateLayerHover,
+            state.isHovered &&
+              !(state.isPressed && rippling) &&
+              styles.stateLayerHover,
             state.isFocusVisible && styles.stateLayerFocus,
-            state.isPressed && styles.stateLayerPressed,
+            state.isPressed && !rippling && styles.stateLayerPressed,
           )}
         />
         <span
@@ -796,10 +811,12 @@ function segmentContent(
         </span>
         {labelled && (
           <span
+            data-label={labelText}
             ref={labelRef}
             title={labelTitle}
             {...stylex.props(
               styles.label,
+              labelText !== undefined && styles.labelReserve,
               drawn && styles.labelBeside,
               state.isSelected && !state.isDisabled && styles.labelChosen,
             )}
@@ -855,10 +872,18 @@ function SegmentedButton({
   disallowEmptySelection,
   render,
   selectionMode = 'single',
-  showSelectedIcon = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
+  showSelectedIcon = false,
   ...props
 }: RefAttributes<HTMLDivElement> & SegmentedButtonProps) {
   const single = selectionMode === 'single'
+  if (showSelectedIcon) {
+    warnDeprecated(
+      'SegmentedButton',
+      'showSelectedIcon',
+      "Kanso's chosen segment is lifted and its label heavier, with no check; leave the prop out",
+    )
+  }
   // The segments whose label a glyph would cut, by key. The set is crowded
   // while it holds any.
   const [crowding, setCrowding] = useState<ReadonlySet<Key>>(NONE_CROWDED)
@@ -967,6 +992,15 @@ function SegmentedButtonSegment({
       onPointerLeave,
       onPointerUp,
     },
+    false,
+    false,
+    'kanso',
+  )
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
   )
 
   return (
@@ -977,7 +1011,8 @@ function SegmentedButtonSegment({
       render={toggleButtonRenderer(element, render)}
       {...ripple.handlers}
       {...props}
-      {...mergeStatefulStyles(segmentStyles(marked && !crowded), props)}
+      {...press}
+      {...mergeStatefulStyles(segmentStyles, props)}
     >
       {segmentContent(
         children,
@@ -988,6 +1023,7 @@ function SegmentedButtonSegment({
         crowded,
         setLabel,
         fit.title,
+        !disableRipple && pressType !== 'keyboard',
       )}
     </RACToggleButton>
   )
@@ -996,17 +1032,14 @@ function SegmentedButtonSegment({
 // StyleX cannot target `[data-selected]` on the element it is styling, so a
 // segment's state comes from the render state React Aria hands its
 // className. `disabled` is applied last so its label colour wins over both
-// of the others. Built by a call, since a set that draws no check labels its
-// chosen segment for the container it draws instead.
-function segmentStyles(marked: boolean) {
-  return (state: ToggleButtonRenderProps) =>
-    stylex.props(
-      styles.segment,
-      focus.ring,
-      state.isSelected ? styles.segmentSelected : styles.segmentUnselected,
-      state.isSelected && !marked && styles.segmentSelectedUnmarked,
-      state.isDisabled && styles.segmentDisabled,
-    )
+// of the others.
+function segmentStyles(state: ToggleButtonRenderProps) {
+  return stylex.props(
+    styles.segment,
+    focus.kansoRing,
+    state.isSelected ? styles.segmentSelected : styles.segmentUnselected,
+    state.isDisabled && styles.segmentDisabled,
+  )
 }
 
 // Two readings of a label against its segment. `title` is the label's text
@@ -1037,10 +1070,14 @@ function useLabelFit(label: HTMLElement | null): LabelFit {
       const cut = label.scrollWidth > label.clientWidth
       const title =
         cut && label.textContent !== '' ? label.textContent : undefined
+      // A label already cut is crowded too: Chromium measures a range over
+      // text an ellipsis has cut at the cut width, so a label a fraction of a
+      // pixel too wide beside its glyph read as fitting and stayed cut.
       const crowds =
+        cut ||
         textWidthOf(label) +
           Number.parseFloat(getComputedStyle(label).scrollMarginInlineStart) >
-        contentWidthOf(segment)
+          contentWidthOf(segment)
       setFit((current) =>
         current.title === title && current.crowds === crowds
           ? current

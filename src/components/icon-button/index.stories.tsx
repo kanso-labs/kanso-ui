@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
+import { useState } from 'react'
 
 import IconButton from '.'
 import { spacing } from '../../tokens/design.tokens.stylex'
@@ -55,6 +56,22 @@ function PlusIcon() {
   )
 }
 
+// A standard toggle that swaps its glyph as it turns on, which is how its
+// state reads: with no container, its icon's colour alone is under 3:1.
+function StandardToggle({ defaultSelected }: { defaultSelected: boolean }) {
+  const [selected, setSelected] = useState(defaultSelected)
+  return (
+    <IconButton
+      aria-label="Star"
+      isSelected={selected}
+      onChange={setSelected}
+      variant="standard"
+    >
+      {selected ? <StarIcon /> : <StarOutlineIcon />}
+    </IconButton>
+  )
+}
+
 // A second glyph for the toggle samples: a plus that turns on and off reads
 // as an odd thing to do, where a star is the shape a toggle usually carries.
 function StarIcon() {
@@ -62,6 +79,23 @@ function StarIcon() {
     <svg
       aria-hidden="true"
       fill="currentColor"
+      viewBox="0 0 24 24"
+      {...stylex.props(styles.icon)}
+    >
+      <path d="m12 3 2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z" />
+    </svg>
+  )
+}
+
+// The star outlined, which a toggle rests with, for StandardToggleGlyphs.
+function StarOutlineIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinejoin="round"
+      strokeWidth="2"
       viewBox="0 0 24 24"
       {...stylex.props(styles.icon)}
     >
@@ -223,6 +257,19 @@ const ToggleVariants: Story = {
   ),
 }
 
+// A standard toggle has no container, so it needs a second glyph for its
+// selected state: the outlined star while off beside the filled star once
+// on. Its icon's colour changes too, but `ink` against `ink-muted` is under
+// 3:1, so the glyph is the cue that carries the state. Each one toggles.
+const StandardToggleGlyphs: Story = {
+  render: () => (
+    <div {...stylex.props(styles.pair)}>
+      <StandardToggle defaultSelected={false} />
+      <StandardToggle defaultSelected />
+    </div>
+  ),
+}
+
 // Given `href`, the button is a link drawn the same way, as Button's is.
 const Link: Story = {
   args: { href: '#add', variant: 'filled' },
@@ -234,6 +281,7 @@ export {
   Outlined,
   Pending,
   Sizes,
+  StandardToggleGlyphs,
   Toggle,
   ToggleDisabled,
   TogglePending,

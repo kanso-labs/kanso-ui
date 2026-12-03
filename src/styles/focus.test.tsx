@@ -14,6 +14,7 @@ import Link from '../components/link'
 import { ThemeScope } from '../theme-scope'
 import { colors } from '../tokens/design.tokens.stylex'
 import { focus } from './focus'
+import { declarationsHeld } from './stylesheet.testing'
 
 // The ring lives in one place, and every component that draws it composes it
 // at the call site — StyleX cannot share a declaration inside `create`, so the
@@ -60,7 +61,12 @@ const CASES: ReadonlyArray<{
     ring: KANSO_RING,
     role: 'button',
   },
-  { element: <Chip>Label</Chip>, name: 'Chip', role: 'button' },
+  {
+    element: <Chip>Label</Chip>,
+    name: 'Chip',
+    ring: KANSO_RING,
+    role: 'button',
+  },
   {
     element: (
       <IconButton aria-label="Label">
@@ -128,7 +134,13 @@ describe('the shared focus ring', () => {
 describe('the focus ring itself', () => {
   it('draws 3px in secondary, 2px out, on a Tab', async () => {
     const colour = secondary()
-    const view = render(<Chip>Label</Chip>)
+    // A plain button carrying the ring, since the components that drew it
+    // and are pressed with a Tab alone have moved to Kanso's.
+    const view = render(
+      <button type="button" {...stylex.props(focus.ring)}>
+        Label
+      </button>,
+    )
     await userEvent.tab()
 
     const button = view.getByRole('button')
@@ -203,4 +215,19 @@ describe("Kanso's focus ring", () => {
       ).not.toBe(accent)
     },
   )
+
+  // Under forced colours the ring names `Highlight`, so it shows inside an
+  // element that opted out of the mode's repainting, as a selected chip does.
+  // The mode cannot be turned on here, so the rule is read off the stylesheet.
+  it.each([
+    ['kansoRing', focus.kansoRing],
+    ['kansoRingVisible', focus.kansoRingVisible],
+  ] as const)('names Highlight under forced colours in %s', (_name, ring) => {
+    const view = render(<span data-testid="ring" {...stylex.props(ring)} />)
+    const held = declarationsHeld(
+      view.getByTestId('ring'),
+      'forced-colors: active',
+    )
+    expect(held.get('outline-color')).toBe('highlight')
+  })
 })

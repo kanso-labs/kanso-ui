@@ -3,6 +3,7 @@
 import type { ReactNode, RefAttributes } from 'react'
 import type {
   SliderProps as RACSliderProps,
+  SliderRenderProps,
   SliderState,
   SliderThumbRenderProps,
   SliderTrackRenderProps,
@@ -16,85 +17,70 @@ import {
   SliderTrack,
 } from 'react-aria-components'
 
+import { warnDeprecated } from '../../deprecation'
 import { FieldLabel } from '../../field'
 import { groupStyles } from '../../field/styles'
+import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import {
   colors,
   motion,
   radii,
+  shadows,
   spacing,
   stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 
-// The sliders page. At the size its tokens call extra-small, the default: a
-// 16dp track with an 8dp corner, the active part in primary and the inactive
-// part in secondary container, a 4dp stop in on secondary container 6dp from
-// the inactive end, and a handle 4dp wide and 44dp tall in primary that
-// narrows to 2dp while pressed or focused. The track parts on each side of
-// the handle, with 6dp of space between them and it, and their corners
-// against the handle are 2dp where their outer ends are full. Disabled, the
-// active part and the handle are on surface at the disabled content opacity
-// and the inactive part at the disabled container opacity.
+// Kanso's Slider page (`k-slider`). A head row holds the label, `t-label` in
+// `ink-muted`, at its start, and the value at its end, in the mono face at
+// 14px and weight 500 in `ink` — always shown, since Kanso's page says the
+// value should never be hidden. Under it, a 6px track with 3px corners: the
+// part up to the thumb in `accent`, the one place Kanso's selection family
+// lets a product's accent in, and the rest in `container`. The thumb is a
+// 24px `ink` circle in a 3px `kanso-surface` ring, raised by
+// `shadow-kanso-1`, centred in a 48px row that is the slider's press target.
+// A range is the same track with two thumbs and the accent between them,
+// and its value reads as both ends.
 //
-// `size` takes the page's four larger sizes, which thicken the track and
-// round its ends more, and lengthen the handle from M up:
+// The thumb's states lay `ink` round it at Kanso's 8% under a hovering
+// pointer, 10% for a keyboard's focus and 12% while it is dragged, as a
+// halo 8px wide — the 40dp state layer Material Design draws round a
+// control, which Kanso's states guide keeps. The focus ring is Kanso's, 2px
+// of `focus-ring` 2px outside the thumb. That departs from Kanso's page,
+// whose ring goes round the whole 48px row: on the thumb it says which of a
+// range's two thumbs has focus, which a ring round the row cannot. Material
+// Design's expressive press
+// is kept, as the owner asks, in Kanso's form: the thumb grows to 28px while
+// it is dragged. Reduced motion takes the growth at once.
 //
-// | Size | Track | Corner | Handle | Inset icon |
-// | ---- | ----- | ------ | ------ | ---------- |
-// | xs   | 16dp  | 8dp    | 44dp   |            |
-// | sm   | 24dp  | 8dp    | 44dp   |            |
-// | md   | 40dp  | 12dp   | 52dp   | 24dp       |
-// | lg   | 56dp  | 16dp   | 68dp   | 24dp       |
-// | xl   | 96dp  | 28dp   | 108dp  | 32dp       |
+// Disabled, the accent part and the thumb drop to `ink` at Kanso's 38%, and
+// the rest of the track to `ink` at 12%. The value drops to `ink-muted`
+// rather than to 38%: it is text a reader may still want, in an `<output>`
+// no disabled control exempts from WCAG's contrast minimum, and `ink-muted`
+// holds 4.5:1 on the page while still reading quieter than `ink`.
 //
-// The handle stays 4dp wide, the corners against it 2dp and the space beside
-// it 6dp at every size.
+// `showStops` keeps Material Design's stops: a 4px dot at every step, in
+// `on-accent` on the accent part and `ink-muted` on the rest, so the reader
+// can see where the thumb can land. Without it the track draws no dot.
 //
-// `showStops` is the page's stops configuration, which it used to call the
-// discrete slider: a 4dp stop at every step, in on primary on the active part
-// and on secondary container on the inactive one, so the reader can see
-// where the handle can land. The stops at the two ends sit 6dp in from them,
-// as the single stop does. A part clips what it holds, which is what hides
-// the stops beside the handle: the part ends 6dp short of it.
+// Two things Material Design had and Kanso does not keep working,
+// deprecated, and warn once in development. `size` past `xs` drew a thicker
+// track, up to 96dp; Kanso's slider has one size, and every `size` draws it.
+// `icon` drew an icon inset in a thick track's active part, which a 6px
+// track has no room for, so it is not drawn. The value indicator that rose
+// over the thumb while it moved is gone too, since the value is always in
+// the head row.
 //
-// `icon` is the page's inset icon, at the start of the active part in on
-// primary, from M up: the page gives it a size at M, L and XL alone. It is
-// 10dp in from the part's start, which is MDC-Android's padding, since the
-// page gives none, and like MDC-Android it is drawn only while the part has
-// room for it and that padding on both sides, and for a single handle.
+// React Aria's `Slider` is the root, `SliderOutput` the value in the head
+// row, `SliderTrack` the strip the thumbs are placed along by percent, and
+// `SliderThumb` each thumb around a visually hidden range input. The track's
+// parts are drawn here from those percents rather than with `SliderFill`, so
+// a range's accent sits between its thumbs. What `SliderOutput` shows is
+// what the slider announces.
 //
-// The value indicator is the page's label: inverse surface under label-large
-// in inverse on surface, 44dp tall and at least 48dp wide, 12dp above the
-// handle. It shows while the handle is dragged or has keyboard focus, and it
-// is React Aria's `SliderOutput`, so what it shows is what the slider
-// announces.
-//
-// The indicator is drawn inside the slider, as MDC-Android's `withinBounds`
-// label behaviour draws it, rather than floating over whatever is above. A
-// horizontal slider keeps the indicator's 44dp and its 12dp of clearance
-// above the track, between the label and the track, since the indicator
-// shares that space with the label and would otherwise cover it. Along the
-// track it is centred on the handle until that would carry it past either
-// end, and is then held to the track's length, so at 0 and at 100 it sits
-// over the handle without running off the slider's edge.
-//
-// React Aria's `Slider` is the root, `SliderTrack` the strip the handles are
-// placed along by percent, and `SliderThumb` each handle around a visually
-// hidden range input. The track's parts are drawn here from those percents
-// rather than with `SliderFill`, since the page's parts stop short of the
-// handle on both sides and the fill runs up to it. A range slider is the
-// same track with two handles and the active part between them.
-//
-// Vertical, the same parts run along the block axis, with the active part
-// rising from the bottom and the indicator to the start side of the handle.
-// The slider keeps the indicator's least width and its 12dp of clearance on
-// that side of the track, as a horizontal one keeps its height above, and
-// the indicator is held to the track's length at the ends the same way, so
-// at 100 it stays below the label rather than reaching up beside it. A value
-// wider than three digits grows the indicator past that room, towards the
-// slider's start edge.
+// Vertical, the same parts run along the block axis, with the accent part
+// rising from the bottom, under the same head row.
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -102,189 +88,56 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// The sliders page's own measurements, which are constants of the component
-// rather than steps of the consumer's spacing scale. The clearance used to be
-// read off `spacing.sm` — true at its default 8, since 6 plus half the
-// handle comes to the same — so a theme moving that step opened the gap
-// beside the handle while the stop, written as the literal it is, stayed
-// where the page puts it.
-const GAP = 6
-const HANDLE_WIDTH = 4
-/** How far a part stops short of a handle's centre. */
-const CLEAR = GAP + HANDLE_WIDTH / 2
-/** A stop's size. */
+// Kanso's measurements, which are constants of the component rather than
+// steps of the consumer's spacing scale.
+/** The track's thickness. */
+const TRACK = 6
+/** The thumb's diameter, and the one it grows to while dragged. */
+const THUMB = 24
+const THUMB_DRAGGED = 28
+/** The row the thumb is centred in, which is the slider's press target. */
+const ROW = 48
+/** A stop's size, and how far an end stop sits in from the track's end. */
 const STOP = 4
-/** MDC-Android's padding either side of the inset icon. */
-const ICON_PADDING = 10
-/** The value indicator's height. */
-const INDICATOR = 44
-/**
- * The value indicator's least width, which holds three digits at
- * label-large. A vertical slider keeps this much room beside its track.
- */
-const INDICATOR_WIDTH = 48
+const STOP_INSET = (TRACK - STOP) / 2
+
+// Kanso's disabled content and container, `ink` at 38% and 12%.
+const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
+const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
+
+// The thumb's state layers, as a halo of `ink` 8px wide round it beside its
+// shadow. Constants rather than a helper's return value, since the StyleX
+// compiler evaluates a template literal at module scope and not a call.
+const HALO_HOVER = `0 0 0 8px color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent), ${shadows.kanso1}`
+const HALO_FOCUS = `0 0 0 8px color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), ${shadows.kanso1}`
+const HALO_PRESSED = `0 0 0 8px color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), ${shadows.kanso1}`
 
 type SliderSize = 'lg' | 'md' | 'sm' | 'xl' | 'xs'
 
-// The sizes, as the custom properties every part reads: the track's
-// thickness, its outer corner and the handle's length, which the track
-// strip takes as its own thickness too.
-const sizes = stylex.create({
-  lg: {
-    '--slider-corner': radii.lg,
-    '--slider-handle': '68px',
-    '--slider-icon': '24px',
-    '--slider-track': '56px',
-  },
-  md: {
-    '--slider-corner': radii.md,
-    '--slider-handle': '52px',
-    '--slider-icon': '24px',
-    '--slider-track': '40px',
-  },
-  sm: {
-    '--slider-corner': radii.sm,
-    '--slider-handle': '44px',
-    '--slider-track': '24px',
-  },
-  xl: {
-    '--slider-corner': radii.xl,
-    '--slider-handle': '108px',
-    '--slider-icon': '32px',
-    '--slider-track': '96px',
-  },
-  xs: {
-    '--slider-corner': radii.sm,
-    '--slider-handle': '44px',
-    '--slider-track': '16px',
-  },
-})
-
 const styles = stylex.create({
-  // The filled part of the track. `Highlight` under forced colours is what
-  // keeps it apart from the empty part beside it: that mode paints author
-  // backgrounds in a system colour, so both segments would otherwise flatten
-  // to the same one and the slider would say nothing about its value. A
-  // system keyword is kept rather than repainted, which is what makes this
-  // the one place a background is still the right property to reach for.
+  // The accent part of the track. `Highlight` under forced colours is what
+  // keeps it apart from the rest beside it: that mode paints author
+  // backgrounds in a system colour, so both parts would otherwise flatten to
+  // the same one and the slider would say nothing about its value. A system
+  // keyword is kept rather than repainted, which is what makes this the one
+  // place a background is still the right property to reach for.
   active: {
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
   },
   activeDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    backgroundColor: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
   },
-  // The active part holding the inset icon, which asks of it how much room
-  // it has.
-  activeHoldingIcon: {
-    containerType: 'size',
-  },
-  // The inset icon: centred across the part, drawn at its size in `em` as
-  // every icon here is, in the colour on the part.
-  icon: {
-    alignItems: 'center',
-    blockSize: 'var(--slider-icon)',
-    color: { default: colors.onPrimary, [FORCED_COLORS]: 'HighlightText' },
+  // The head row: the label at the start, the value at the end, on one
+  // baseline. The value stays at the end when there is no label.
+  head: {
+    alignItems: 'baseline',
+    boxSizing: 'border-box',
+    columnGap: spacing.kansoMd,
     display: 'flex',
-    fontSize: 'var(--slider-icon)',
-    inlineSize: 'var(--slider-icon)',
-    insetBlockStart: 'calc(50% - var(--slider-icon) / 2)',
-    insetInlineStart: `${ICON_PADDING}px`,
-    justifyContent: 'center',
-    position: 'absolute',
-  },
-  iconDisabled: {
-    color: colors.inverseOnSurface,
-  },
-  // Gone while the part is shorter than the icon and its padding on both
-  // sides, which is 44dp at M and L and 52dp at XL. A container query takes
-  // a number rather than a custom property, hence one style per length.
-  iconRoomBlock: {
-    display: { '@container (block-size < 44px)': 'none', default: 'flex' },
-  },
-  iconRoomBlockXl: {
-    display: { '@container (block-size < 52px)': 'none', default: 'flex' },
-  },
-  iconRoomInline: {
-    display: { '@container (inline-size < 44px)': 'none', default: 'flex' },
-  },
-  iconRoomInlineXl: {
-    display: { '@container (inline-size < 52px)': 'none', default: 'flex' },
-  },
-  // Vertical, the part rises from the bottom, so the icon sits at its foot.
-  iconVertical: {
-    insetBlockEnd: `${ICON_PADDING}px`,
-    insetBlockStart: 'auto',
-    insetInlineStart: 'calc(50% - var(--slider-icon) / 2)',
+    justifyContent: 'space-between',
   },
   inactiveDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-  },
-  indicator: {
-    alignItems: 'center',
-    backgroundColor: colors.inverseSurface,
-    blockSize: `${INDICATOR}px`,
-    borderRadius: radii.pill,
-    boxSizing: 'border-box',
-    color: colors.inverseOnSurface,
-    display: 'flex',
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    insetBlockEnd: `calc(100% + ${spacing.md})`,
-    insetInlineStart: '50%',
-    justifyContent: 'center',
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
-    minInlineSize: `${INDICATOR_WIDTH}px`,
-    paddingInline: spacing.md,
-    position: 'absolute',
-    // Back by half its own width, to centre it on the handle, held between
-    // the track's two ends: no further back than the handle is from the
-    // track's start, `--slider-at` of its length in `cqi`, and no further on
-    // than leaves its far edge at the track's end. The inset that puts its
-    // start edge at the handle's centre is logical and the translate is
-    // physical, so under right-to-left, where that start edge is the right
-    // one, it moves the other way: a single physical translate put the
-    // indicator a whole width to the left of the handle there.
-    transform: {
-      ':dir(rtl)':
-        'translateX(clamp(calc(100% - (1 - var(--slider-at)) * 100cqi), 50%, calc(var(--slider-at) * 100cqi)))',
-      default:
-        'translateX(clamp(calc(var(--slider-at) * -100cqi), -50%, calc((1 - var(--slider-at)) * 100cqi - 100%)))',
-    },
-    whiteSpace: 'nowrap',
-  },
-  // Beside the handle, on its inline-start side, and back by half its own
-  // height to centre it on the handle, held between the track's two ends as
-  // a horizontal one is: no further up than the handle is from the track's
-  // top, `1 - --slider-at` of its length in `cqb`, and no further down than
-  // leaves its bottom edge at the track's foot. The block axis does not turn
-  // over under right-to-left, so neither does this translate.
-  indicatorVertical: {
-    insetBlockEnd: 'auto',
-    insetBlockStart: '50%',
-    insetInlineEnd: `calc(100% + ${spacing.md})`,
-    insetInlineStart: 'auto',
-    transform:
-      'translateY(clamp(calc((1 - var(--slider-at)) * -100cqb), -50%, calc(var(--slider-at) * 100cqb - 100%)))',
-  },
-  // The corners a part turns to the handle, 2dp against the full ones at
-  // its outer end. Which end is which depends on the part and the axis.
-  innerBlockEnd: {
-    borderEndEndRadius: '2px',
-    borderEndStartRadius: '2px',
-  },
-  innerBlockStart: {
-    borderStartEndRadius: '2px',
-    borderStartStartRadius: '2px',
-  },
-  innerInlineEnd: {
-    borderEndEndRadius: '2px',
-    borderStartEndRadius: '2px',
-  },
-  innerInlineStart: {
-    borderEndStartRadius: '2px',
-    borderStartStartRadius: '2px',
+    backgroundColor: DISABLED_CONTAINER,
   },
   root: {
     inlineSize: '100%',
@@ -292,44 +145,39 @@ const styles = stylex.create({
   // A vertical slider needs a height to run along; this is the one a call
   // site gets without asking, and `style` on the root sets another.
   rootVertical: {
-    alignItems: 'flex-start',
     blockSize: '240px',
     inlineSize: 'auto',
   },
-  // One part of the track: the strip, centred in the length the handle
-  // takes, placed by the insets each part is given. It clips what it holds,
-  // which is what keeps a stop beside the handle from showing.
+  // One part of the track: the 6px strip with 3px corners, centred in the
+  // row, placed by the insets each part is given. It clips what it holds,
+  // which is what keeps a stop under the thumb from showing past it.
   segment: {
-    backgroundColor: {
-      default: colors.secondaryContainer,
-      [FORCED_COLORS]: 'Canvas',
-    },
-    blockSize: 'var(--slider-track)',
+    backgroundColor: { default: colors.container, [FORCED_COLORS]: 'Canvas' },
+    blockSize: `${TRACK}px`,
     // The strip's own edge under forced colours, so the track is still a
     // shape rather than a run of page background. `Canvas` above empties it
-    // deliberately: the empty part reads as the outline alone, and `active`
-    // fills its share with `Highlight` over the top.
+    // deliberately: the rest of the track reads as the edge alone, and
+    // `active` fills its share with `Highlight` over the top.
     borderColor: { default: null, [FORCED_COLORS]: 'ButtonText' },
-    borderRadius: 'var(--slider-corner)',
+    borderRadius: `${TRACK / 2}px`,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
     boxSizing: 'border-box',
-    insetBlockStart: 'calc((var(--slider-handle) - var(--slider-track)) / 2)',
+    insetBlockStart: `${(ROW - TRACK) / 2}px`,
     overflow: 'hidden',
     position: 'absolute',
   },
   segmentVertical: {
     blockSize: 'auto',
-    inlineSize: 'var(--slider-track)',
+    inlineSize: `${TRACK}px`,
     insetBlockStart: 'auto',
-    insetInlineStart: 'calc((var(--slider-handle) - var(--slider-track)) / 2)',
+    insetInlineStart: `${(ROW - TRACK) / 2}px`,
   },
-  // A stop: 4dp, centred across the strip, in on secondary container on the
-  // inactive part. Its own 4dp is the dot's size rather than the handle's
-  // width, which happens to match.
+  // A stop: 4px, centred across the strip, in `ink-muted` on the rest of
+  // the track.
   stop: {
     backgroundColor: {
-      default: colors.onSecondaryContainer,
+      default: colors.inkMuted,
       [FORCED_COLORS]: 'ButtonText',
     },
     blockSize: `${STOP}px`,
@@ -338,32 +186,32 @@ const styles = stylex.create({
     insetBlockStart: `calc(50% - ${STOP / 2}px)`,
     position: 'absolute',
   },
-  // A stop on the active part.
+  // A stop on the accent part.
   stopActive: {
     backgroundColor: {
-      default: colors.onPrimary,
+      default: colors.onAccent,
       [FORCED_COLORS]: 'HighlightText',
     },
   },
   stopActiveDisabled: {
-    backgroundColor: colors.inverseOnSurface,
+    backgroundColor: colors.kansoSurface,
   },
   stopDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    backgroundColor: DISABLED_CONTENT,
   },
-  // The stops at the track's two ends, the page's gap in from each.
+  // The stops at the track's two ends, centred in its round ends.
   stopEnd: {
-    insetInlineEnd: `${GAP}px`,
+    insetInlineEnd: `${STOP_INSET}px`,
   },
   stopEndVertical: {
-    insetBlockStart: `${GAP}px`,
+    insetBlockStart: `${STOP_INSET}px`,
     insetInlineEnd: 'auto',
   },
   stopStart: {
-    insetInlineStart: `${GAP}px`,
+    insetInlineStart: `${STOP_INSET}px`,
   },
   stopStartVertical: {
-    insetBlockEnd: `${GAP}px`,
+    insetBlockEnd: `${STOP_INSET}px`,
     insetBlockStart: 'auto',
     insetInlineStart: 'auto',
   },
@@ -371,92 +219,92 @@ const styles = stylex.create({
     insetBlockStart: 'auto',
     insetInlineStart: `calc(50% - ${STOP / 2}px)`,
   },
-  // The handle. React Aria places it by percent along the track and centres
-  // it on that point; the 50% across the track is this side's, since React
-  // Aria only sets the axis the handle moves along. The size and the colour
-  // are the page's.
+  // The thumb: Kanso's 24px `ink` circle in a 3px `kanso-surface` ring,
+  // raised by `shadow-kanso-1`. React Aria places it by percent along the
+  // track and centres it on that point; the 50% across the track is this
+  // side's, since React Aria only sets the axis the thumb moves along.
   thumb: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
-    blockSize: 'var(--slider-handle)',
-    // The handle's own edge under forced colours. It is 4dp wide and sits on
-    // a filled track, so `Highlight` alone would lose it against the filled
-    // part it marks the end of; `ButtonText` around it is what keeps the two
-    // apart.
-    borderColor: { default: null, [FORCED_COLORS]: 'ButtonText' },
-    borderRadius: radii.pill,
-    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
-    borderWidth: { default: null, [FORCED_COLORS]: '1px' },
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    blockSize: `${THUMB}px`,
+    // Under forced colours the ring is `ButtonText`, which keeps the thumb
+    // apart from the `Highlight` part it marks the end of.
+    borderColor: {
+      default: colors.kansoSurface,
+      [FORCED_COLORS]: 'ButtonText',
+    },
+    borderRadius: radii.circle,
+    borderStyle: 'solid',
+    borderWidth: '3px',
+    boxShadow: shadows.kanso1,
     boxSizing: 'border-box',
     cursor: 'grab',
-    inlineSize: `${HANDLE_WIDTH}px`,
+    inlineSize: `${THUMB}px`,
     insetBlockStart: '50%',
-    outlineColor: { default: colors.secondary, [FORCED_COLORS]: 'Highlight' },
-    outlineOffset: '2px',
-    outlineStyle: 'none',
-    outlineWidth: '3px',
     transitionDuration: motion.durationShort2,
-    transitionProperty: 'inline-size, block-size',
+    transitionProperty: 'inline-size, block-size, box-shadow',
     transitionTimingFunction: motion.easingStandard,
   },
-  thumbActive: {
-    inlineSize: '2px',
-  },
-  thumbActiveVertical: {
-    blockSize: '2px',
-    inlineSize: 'var(--slider-handle)',
-  },
   thumbDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    backgroundColor: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
+    boxShadow: 'none',
     cursor: 'not-allowed',
   },
+  // Dragged: Material Design's expressive press in Kanso's form, the thumb
+  // grown to 28px, with the pressed layer round it.
   thumbDragging: {
+    blockSize: `${THUMB_DRAGGED}px`,
+    boxShadow: HALO_PRESSED,
     cursor: 'grabbing',
+    inlineSize: `${THUMB_DRAGGED}px`,
   },
   thumbFocused: {
-    outlineStyle: 'solid',
+    boxShadow: HALO_FOCUS,
   },
-  // A vertical slider's handle, centred across the track. React Aria sets
+  thumbHovered: {
+    boxShadow: HALO_HOVER,
+  },
+  // A vertical slider's thumb, centred across the track. React Aria sets
   // its `top` and translates it back by half its size on both axes, and the
   // translate is physical, so the other half of the centring is a physical
   // `left` too: a logical inset is the right edge under right-to-left, where
-  // the same translate would carry the handle a whole width off the track.
+  // the same translate would carry the thumb a whole width off the track.
   thumbVertical: {
-    blockSize: `${HANDLE_WIDTH}px`,
-    inlineSize: 'var(--slider-handle)',
     insetBlockStart: 'auto',
     left: '50%',
   },
-  // The strip the handles are placed along: as long across as the handle,
-  // so a press anywhere on it lands on the slider. Horizontal, the room
-  // above it is the value indicator's — its height and its clearance above
-  // the handle — so the indicator draws inside the slider rather than over
-  // the label. A container along its length, which is what the indicator
-  // measures the ends it is held between in.
+  // The strip the thumbs are placed along: Kanso's 48px row, so a press
+  // anywhere on it lands on the slider.
   track: {
-    blockSize: 'var(--slider-handle)',
+    blockSize: `${ROW}px`,
     boxSizing: 'border-box',
-    containerType: 'inline-size',
     cursor: 'pointer',
     inlineSize: '100%',
-    marginBlockStart: `calc(${INDICATOR}px + ${spacing.md})`,
     position: 'relative',
   },
   trackDisabled: {
     cursor: 'not-allowed',
   },
-  // Vertical, the indicator sits beside the handle, so its room is kept on
-  // the track's inline-start side rather than above it: its least width and
-  // its clearance from the handle. A container on both axes, since the
-  // indicator is held to the track's length along the block one.
   trackVertical: {
-    blockSize: '100%',
-    containerType: 'size',
+    blockSize: 'auto',
     flexGrow: 1,
-    inlineSize: 'var(--slider-handle)',
-    marginBlockStart: 0,
-    marginInlineStart: `calc(${INDICATOR_WIDTH}px + ${spacing.md})`,
+    inlineSize: `${ROW}px`,
     minBlockSize: 0,
+  },
+  // The value, at the head row's end: the mono face at 14px and weight 500
+  // in `ink`, with tabular figures so it holds still as it changes.
+  value: {
+    color: colors.ink,
+    fontFamily: typography.fontFamilyMono,
+    fontSize: typography.tBodySmallSize,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.weightMedium,
+    lineHeight: typography.tBodySmallLineHeight,
+    marginInlineStart: 'auto',
+    whiteSpace: 'nowrap',
+  },
+  valueDisabled: {
+    color: { default: colors.inkMuted, [FORCED_COLORS]: 'GrayText' },
   },
 })
 
@@ -464,15 +312,10 @@ const styles = stylex.create({
 // two ends, and where a stop sits inside a part. Dynamic styles, since the
 // percents come from the value at render time and StyleX compiles its
 // classes ahead of time; each writes its insets to custom properties inline.
-// `indicatorAt` is how far along the track a handle is, as a fraction, which
-// is what the value indicator over it is held to the track's ends by.
 const placements = stylex.create({
   block: (start: string, end: string) => ({
     insetBlockEnd: start,
     insetBlockStart: end,
-  }),
-  indicatorAt: (fraction: number) => ({
-    '--slider-at': fraction,
   }),
   inline: (start: string, end: string) => ({
     insetInlineEnd: end,
@@ -486,11 +329,9 @@ const placements = stylex.create({
   }),
 })
 
-/** What a track draws besides its parts and handles. */
+/** What a track draws besides its parts and thumbs. */
 type Extras = {
-  icon: ReactNode
   showStops: boolean
-  size: SliderSize
   vertical: boolean
 }
 
@@ -511,9 +352,9 @@ type Part = {
 
 type SliderProps = Omit<RACSliderProps, 'children' | 'orientation'> & {
   /**
-   * The page's inset icon, at the start of the active part, from `md` up:
-   * the page gives it a size at M, L and XL alone. Drawn for a single
-   * handle, and only while the active part has room for it.
+   * Deprecated: Kanso's 6px track has no room for an icon inset in it. It is
+   * not drawn, and warns once in development.
+   * @deprecated Leave it out; name what the slider sets in `label`.
    */
   icon?: ReactNode
   /**
@@ -528,21 +369,21 @@ type SliderProps = Omit<RACSliderProps, 'children' | 'orientation'> & {
    */
   orientation?: 'horizontal' | 'vertical'
   /**
-   * A stop at every step, the page's stops configuration, so the reader can
-   * see where the handle can land. Meant for a slider with a handful of
-   * steps: each stop is a 4dp dot, and a fine step draws a crowd of them.
+   * A stop at every step, so the reader can see where the thumb can land.
+   * Meant for a slider with a handful of steps: each stop is a 4px dot, and
+   * a fine step draws a crowd of them.
    * @default false
    */
   showStops?: boolean
   /**
-   * The page's sizes, by the track's thickness: 16dp at `xs`, 24dp at `sm`,
-   * 40dp at `md`, 56dp at `lg` and 96dp at `xl`, with the handle 44dp long
-   * up to `sm` and 52dp, 68dp and 108dp past it.
+   * Kanso's slider has one size, `xs`: a 6px track and a 24px thumb in a
+   * 48px row. `sm`, `md`, `lg` and `xl` are deprecated; each draws `xs` and
+   * warns once in development.
    * @default 'xs'
    */
   size?: SliderSize
   /**
-   * A name for each handle of a range slider, in order, since two handles
+   * A name for each thumb of a range slider, in order, since two thumbs
    * named by the same label cannot be told apart.
    */
   thumbLabels?: string[]
@@ -550,44 +391,33 @@ type SliderProps = Omit<RACSliderProps, 'children' | 'orientation'> & {
 
 const AT_END: Inset = { fraction: 0, px: 0 }
 
-// A part's start inset, clear of a handle at `fraction` of the way along. The
-// fraction lands on the handle's centre, so half the handle's width joins the
-// page's gap to reach its edge.
+// A part's start inset, at a thumb `fraction` of the way along. The parts
+// meet under the thumb's centre, which covers the join.
 function after(fraction: number): Inset {
-  return { fraction, px: CLEAR }
+  return { fraction, px: 0 }
 }
 
-// A part's end inset, clear of a handle at `fraction` of the way along.
+// A part's end inset, at a thumb `fraction` of the way along.
 function before(fraction: number): Inset {
-  return { fraction: 1 - fraction, px: CLEAR }
+  return { fraction: 1 - fraction, px: 0 }
 }
 
-// The container query that hides the inset icon for want of room: the part's
-// length along the track, against the icon and its padding at this size.
-function iconRoom(size: SliderSize, vertical: boolean) {
-  if (vertical) {
-    return size === 'xl' ? styles.iconRoomBlockXl : styles.iconRoomBlock
-  }
-  return size === 'xl' ? styles.iconRoomInlineXl : styles.iconRoomInline
-}
-
-// The inset icon, at the foot of the active part, while the part has room.
-function insetIcon(
-  { icon, size, vertical }: Extras,
-  isDisabled: boolean,
-): ReactNode {
-  const room = iconRoom(size, vertical)
+// The head row: the label, Kanso's legend, and the value React Aria's
+// `SliderOutput` formats and announces — both ends of a range.
+function headContent(label: string | undefined) {
   return (
-    <span
-      {...stylex.props(
-        styles.icon,
-        vertical && styles.iconVertical,
-        room,
-        isDisabled && styles.iconDisabled,
+    <div {...stylex.props(styles.head)}>
+      {label === undefined ? null : (
+        <FieldLabel variant="legend">{label}</FieldLabel>
       )}
-    >
-      {icon}
-    </span>
+      <SliderOutput
+        {...mergeStatefulStyles(
+          ({ isDisabled }: SliderRenderProps) =>
+            stylex.props(styles.value, isDisabled && styles.valueDisabled),
+          {},
+        )}
+      />
+    </div>
   )
 }
 
@@ -605,14 +435,13 @@ function offsetIn({ end, start }: Part, fraction: number) {
   return `calc(${scale} * (100% + ${start.px + end.px}px) - ${start.px + STOP / 2}px)`
 }
 
-// What a part holds: a stop at each step inside it, the end stops where it
-// reaches the track's ends, and the inset icon.
+// What a part holds: a stop at each step inside it, and the end stops where
+// it reaches the track's ends.
 function partContent(
   part: Part,
   extras: Extras,
   isDisabled: boolean,
   steps: number[],
-  hasIcon: boolean,
 ) {
   const { showStops, vertical } = extras
   const stop = [
@@ -631,13 +460,10 @@ function partContent(
       : []
   const place = vertical ? placements.stopBlock : placements.stopInline
   const atStart = part.start.fraction === 0 && part.start.px === 0
-  // The single stop at the inactive end is drawn with or without the stops
-  // configuration; the one at the start is the configuration's own.
-  const atEnd = part.end.fraction === 0 && part.end.px === 0 && !part.active
+  const atEnd = part.end.fraction === 0 && part.end.px === 0
 
   return (
     <>
-      {hasIcon ? insetIcon(extras, isDisabled) : null}
       {showStops && atStart ? (
         <span
           {...stylex.props(
@@ -652,7 +478,7 @@ function partContent(
           {...stylex.props(...stop, place(offsetIn(part, fraction)))}
         />
       ))}
-      {atEnd ? (
+      {showStops && atEnd ? (
         <span
           {...stylex.props(
             ...stop,
@@ -669,14 +495,15 @@ function partContent(
  * is React Aria's: pass `value` with `onChange` to control it, or
  * `defaultValue` to let it keep its own, with `minValue`, `maxValue` and
  * `step` to shape it and `formatOptions` to say how it reads. Arrow keys
- * move a handle by a step, Page Up and Page Down by ten, Home and End to
- * the ends.
+ * move a thumb by a step, Page Up and Page Down by ten, Home and End to the
+ * ends. The value is always shown, at the end of the head row.
  *
  * The call site's `className` and `style` land on the slider as a whole,
  * which is the element a layout positions and the one that gives a vertical
  * slider its height.
  */
 function Slider({
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
   icon,
   label,
   orientation = 'horizontal',
@@ -686,6 +513,20 @@ function Slider({
   ...props
 }: RefAttributes<HTMLDivElement> & SliderProps) {
   const vertical = orientation === 'vertical'
+  if (size !== 'xs') {
+    warnDeprecated(
+      'Slider',
+      `size="${size}"`,
+      "Kanso's slider has one size, which it is drawn at; leave `size` out",
+    )
+  }
+  if (icon !== undefined && icon !== null) {
+    warnDeprecated(
+      'Slider',
+      'icon',
+      "Kanso's 6px track has no room for it and it is not drawn; name what the slider sets in `label`",
+    )
+  }
 
   return (
     <RACSlider
@@ -695,15 +536,12 @@ function Slider({
         stylex.props(
           groupStyles.root,
           styles.root,
-          sizes[size],
           vertical && styles.rootVertical,
         ),
         props,
       )}
     >
-      {label === undefined ? null : (
-        <FieldLabel variant="group">{label}</FieldLabel>
-      )}
+      {headContent(label)}
       <SliderTrack
         {...mergeStatefulStyles(
           (state: SliderTrackRenderProps) =>
@@ -715,14 +553,14 @@ function Slider({
           {},
         )}
       >
-        {trackContent({ icon, showStops, size, vertical }, thumbLabels)}
+        {trackContent({ showStops, vertical }, thumbLabels)}
       </SliderTrack>
     </RACSlider>
   )
 }
 
 // The fractions of the way along the track that a step lands on, ends left
-// out: those are drawn as the end stops, the page's gap in from each end.
+// out: those are drawn as the end stops, centred in the track's round ends.
 function stepsOf(state: SliderState) {
   const min = state.getThumbMinValue(0)
   const max = state.getThumbMaxValue(state.values.length - 1)
@@ -736,44 +574,27 @@ function stepsOf(state: SliderState) {
   return fractions
 }
 
-// What a handle draws: its value while it is dragged or has keyboard focus.
-// Built by a call rather than written inline at the prop, which is what
-// react-perf's no-new-function-as-prop is after; the React Compiler memoises
-// the result on its inputs.
-function thumbContent(index: number, vertical: boolean) {
-  return (state: SliderThumbRenderProps) =>
-    state.isDragging || state.isFocusVisible ? (
-      <SliderOutput
-        {...stylex.props(
-          styles.indicator,
-          placements.indicatorAt(state.state.getThumbPercent(index)),
-          vertical && styles.indicatorVertical,
-        )}
-      >
-        {state.state.getThumbValueLabel(index)}
-      </SliderOutput>
-    ) : null
-}
-
 function thumbStyles(vertical: boolean) {
-  return (state: SliderThumbRenderProps) =>
-    stylex.props(
+  return (state: SliderThumbRenderProps) => {
+    const interactive = !state.isDisabled
+    return stylex.props(
       styles.thumb,
       vertical && styles.thumbVertical,
-      (state.isDragging || state.isFocusVisible) &&
-        (vertical ? styles.thumbActiveVertical : styles.thumbActive),
-      state.isDragging && styles.thumbDragging,
-      state.isFocusVisible && styles.thumbFocused,
+      interactive && state.isHovered && styles.thumbHovered,
+      interactive && state.isFocusVisible && styles.thumbFocused,
+      interactive && state.isDragging && styles.thumbDragging,
+      state.isFocusVisible && focus.kansoRingVisible,
       state.isDisabled && styles.thumbDisabled,
     )
+  }
 }
 
-// The track's parts and handles, from the slider's state: an inactive part
-// before the first handle of a range, the active part up to or between the
-// handles, and the inactive part after the last one carrying the stop.
+// The track's parts and thumbs, from the slider's state: a `container` part
+// before the first thumb of a range, the accent part up to or between the
+// thumbs, and the `container` part after the last one.
 function trackContent(extras: Extras, thumbLabels: string[] | undefined) {
   return ({ isDisabled, state }: SliderTrackRenderProps) => {
-    const { icon, showStops, size, vertical } = extras
+    const { showStops, vertical } = extras
     const fractions = state.values.map((_, index) =>
       state.getThumbPercent(index),
     )
@@ -799,18 +620,8 @@ function trackContent(extras: Extras, thumbLabels: string[] | undefined) {
       },
       { active: false, end: AT_END, name: 'after', start: after(last) },
     ]
-    const hasIcon =
-      icon !== undefined &&
-      icon !== null &&
-      !range &&
-      (size === 'md' || size === 'lg' || size === 'xl')
     const steps = showStops ? stepsOf(state) : []
     const place = vertical ? placements.block : placements.inline
-    // Vertical, a part starts at its block end, since the value grows from
-    // the bottom — `placements.block` turns the axis over the same way — so
-    // the corners it turns to a handle at its start are the block end's.
-    const innerStart = vertical ? styles.innerBlockEnd : styles.innerInlineStart
-    const innerEnd = vertical ? styles.innerBlockStart : styles.innerInlineEnd
 
     return (
       <>
@@ -821,33 +632,22 @@ function trackContent(extras: Extras, thumbLabels: string[] | undefined) {
               styles.segment,
               vertical && styles.segmentVertical,
               part.active && styles.active,
-              part.active && hasIcon && styles.activeHoldingIcon,
               isDisabled &&
                 (part.active ? styles.activeDisabled : styles.inactiveDisabled),
-              part.start !== AT_END && innerStart,
-              part.end !== AT_END && innerEnd,
               place(insetOf(part.start), insetOf(part.end)),
             )}
           >
-            {partContent(
-              part,
-              extras,
-              isDisabled,
-              steps,
-              part.active && hasIcon,
-            )}
+            {partContent(part, extras, isDisabled, steps)}
           </span>
         ))}
         {fractions.map((_, index) => (
           <SliderThumb
             aria-label={thumbLabels?.[index]}
             index={index}
-            // oxlint-disable-next-line react/no-array-index-key -- a handle's position is its identity
+            // oxlint-disable-next-line react/no-array-index-key -- a thumb's position is its identity
             key={index}
             {...mergeStatefulStyles(thumbStyles(vertical), {})}
-          >
-            {thumbContent(index, vertical)}
-          </SliderThumb>
+          />
         ))}
       </>
     )

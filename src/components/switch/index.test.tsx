@@ -16,36 +16,34 @@ import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
   disabledLabel: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   disabledTrack: {
-    borderColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+    borderColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   errorHoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
   },
   // Drawn as text, so a computed colour can be read off it and set beside the
   // track's rule.
-  errorText: { color: colors.error },
-  handleError: { backgroundColor: colors.error },
+  errorText: { color: colors.critical },
+  handleError: { backgroundColor: colors.critical },
   handleOff: { backgroundColor: colors.outline },
-  handleOn: { backgroundColor: colors.onPrimary },
+  handleOn: { backgroundColor: colors.onInk },
   hoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
   },
-  iconOff: { color: colors.surfaceContainerHighest },
-  iconOffDisabled: {
-    color: `color-mix(in srgb, ${colors.surfaceContainerHighest} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-  },
-  iconOn: { color: colors.onPrimaryContainer },
+  iconOff: { color: colors.surfaceSunken },
+  iconOffDisabled: { color: colors.kansoSurface },
+  iconOn: { color: colors.ink },
   // Larger than the label's text, so an icon sized by the handle is told
   // apart from one inheriting the size around it.
   largeText: { fontSize: '40px' },
   outlineText: { color: colors.outline },
   restingText: { color: colors.onSurfaceVariant },
-  trackError: { borderColor: colors.error },
-  trackOff: { backgroundColor: colors.surfaceContainerHighest },
-  trackOn: { backgroundColor: colors.primary },
+  trackError: { borderColor: colors.critical },
+  trackOff: { backgroundColor: colors.surfaceSunken },
+  trackOn: { backgroundColor: colors.ink },
 })
 
 // A box that takes its content's width, as the slot of a list row does, since
@@ -306,12 +304,12 @@ describe('switch', () => {
       expect(getComputedStyle(handle).width).toBe('16px')
     })
 
-    it('draws an on switch as a primary track with a larger handle', () => {
+    it('draws an on switch as an ink track with a larger handle', () => {
       const { input } = setup({ defaultSelected: true })
       const { handle, track } = partsOf(input)
       expect(hasClasses(track, CLASSES.trackOn)).toBe(true)
       expect(hasClasses(handle, CLASSES.handleOn)).toBe(true)
-      expect(getComputedStyle(handle).width).toBe('24px')
+      expect(getComputedStyle(handle).width).toBe('22px')
     })
 
     it('moves the handle to the other end when flipped', () => {
@@ -350,8 +348,8 @@ describe('switch', () => {
       )
     })
 
-    // Material Design fades all of a disabled control's content, so the
-    // description fades with the label it explains.
+    // A disabled control's content all fades, so the description fades with
+    // the label it explains.
     it('fades the description with the label while disabled', () => {
       const view = render(
         <>
@@ -371,7 +369,7 @@ describe('switch', () => {
 
     // React derives `onPointerEnter` from the bubbling `pointerover`, which
     // is what React Aria's hover tracking listens for.
-    it('lays the on surface state layer over the handle while hovered', () => {
+    it('lays the ink state layer over the handle while hovered', () => {
       const { input } = setup()
       const { layer } = partsOf(input)
       act(() => {
@@ -432,14 +430,14 @@ describe('switch', () => {
       expect(handle.childElementCount).toBe(0)
     })
 
-    it('grows an off handle to 24 only while it holds an icon', () => {
+    it('grows an off handle to 22 only while it holds an icon', () => {
       const plain = setup({ icon: true })
       expect(sized(partsOf(plain.input).handle)).toBe('16px')
       plain.unmount()
 
       const { input } = setup({ unselectedIcon: true })
       const { handle, seat } = partsOf(input)
-      expect(sized(handle)).toBe('24px')
+      expect(sized(handle)).toBe('22px')
 
       // Pressed, it still grows to the page's 28.
       dragBy(seat, 8)
@@ -510,7 +508,7 @@ describe('switch', () => {
   // The switch page has no error state, so these pin the checkbox's, which the
   // component takes instead — see the comment at the top of index.tsx.
   describe('error state', () => {
-    it('draws the rule and the handle of an invalid switch in error while off', () => {
+    it('draws the rule and the handle of an invalid switch in critical while off', () => {
       const { error, outline } = roleColours()
       const valid = setup()
       expect(getComputedStyle(partsOf(valid.input).track).borderTopColor).toBe(
@@ -526,7 +524,7 @@ describe('switch', () => {
       expect(hasClasses(handle, CLASSES.handleError)).toBe(true)
     })
 
-    it('keeps the primary track and handle of an invalid switch inside an error rule while on', () => {
+    it('keeps the ink track and handle of an invalid switch inside a critical rule while on', () => {
       const { error } = roleColours()
       const { input } = setup({
         defaultSelected: true,
@@ -944,7 +942,8 @@ describe('switch', () => {
       expect(getByText('Supporting line').getBoundingClientRect().left).toBe(
         start,
       )
-      expect(start - controlOf(input).getBoundingClientRect().right).toBe(8)
+      // Kanso's 12px from the track, which fills its layer's width.
+      expect(start - controlOf(input).getBoundingClientRect().right).toBe(12)
     })
   })
 })
@@ -953,7 +952,7 @@ describe('switch', () => {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   off: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
   },
 })
 

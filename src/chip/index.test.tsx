@@ -258,9 +258,11 @@ describe('chip', () => {
       expect(reduced).toBe('0s')
     })
 
-    // Folded, the slot gives back the chip's gap after it, so an unselected
-    // chip measures what one that can never be selected does.
-    it('measures nothing while folded', () => {
+    // Folded, the slot gives back the chip's gap after it, and the chip holds
+    // the room as padding instead — the slot less its 2px tuck, and the 6px
+    // gap — so it is wider than one that can never be selected by exactly
+    // that, and does not grow when it is selected.
+    it('measures nothing while folded, its room held as padding', () => {
       const view = render(
         <>
           <Chip>Label</Chip>
@@ -269,9 +271,10 @@ describe('chip', () => {
       )
       const [filter, suggestion] = view.getAllByRole('button')
 
-      expect(filter.getBoundingClientRect().width).toBe(
-        suggestion.getBoundingClientRect().width,
-      )
+      expect(
+        filter.getBoundingClientRect().width -
+          suggestion.getBoundingClientRect().width,
+      ).toBeCloseTo(22, 3)
     })
 
     it("is the group's chip's too, in a group that selects", () => {
@@ -290,9 +293,10 @@ describe('chip', () => {
       expect(transitionOf(slotOf(selecting)).properties).toEqual(
         expect.arrayContaining(['inline-size', 'opacity']),
       )
-      expect(selecting.getBoundingClientRect().width).toBe(
-        still.getBoundingClientRect().width,
-      )
+      expect(
+        selecting.getBoundingClientRect().width -
+          still.getBoundingClientRect().width,
+      ).toBeCloseTo(22, 3)
     })
 
     // An action chip and a chip in a group that selects nothing are never

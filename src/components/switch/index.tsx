@@ -28,9 +28,11 @@ import { controlStyles } from '../../control/styles'
 import { FieldMessage } from '../../field'
 import { invalidFrom, useFieldValidationBehavior } from '../../field/root'
 import { CheckGlyph, CloseGlyph } from '../../glyphs'
+import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -38,63 +40,69 @@ import {
   stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
-// The switch page: a 52 by 32dp track with a 2dp outline and a full corner,
-// a handle that is 16dp off, 24dp on and 28dp while pressed, a 16dp icon in
-// the handle when asked for, a 40dp state layer around the handle and a 48dp
-// target. Off, the track is surface container highest inside an outline
-// rule and the handle is outline, turning on surface variant while hovered,
-// pressed or focused; on, the track is primary and the handle on primary,
-// turning primary container in the same states, with the icon in on primary
-// container. Disabled, the track and its rule are on surface at the
-// disabled container opacity and the handle on surface at the disabled
-// content opacity, or surface when on. The state layer is on surface off and
-// primary on.
+// Kanso's Switch page (`k-switch`): a 52 by 32px pill track with a 2px edge.
+// Off, the track is `surface-sunken` inside an `outline` edge, with a 16px
+// `outline` thumb at its start. On, the track fills with `ink`, edge and all,
+// and the thumb grows to 22px of `on-ink` at its end. The state shows in shape
+// — the thumb's size and place — and in fill — an empty or a full track — not
+// in hue, so it reads in greyscale; there is no green and no "On" text.
+// Disabled, the track empties, and its edge and the thumb drop to `ink` at
+// Kanso's 38%, the thumb keeping its size and place.
 //
-// The page draws the icon in two forms: on the selected handle alone, which
-// is `icon`, and in both states, which adds `unselectedIcon`. An off handle
-// holding an icon is 24dp, as an on one is, and the icon in it is surface
-// container highest, faded to the disabled content opacity while disabled.
-// Either prop takes `true` for the page's own glyph, the check on and the
-// cross off, or a node to draw in its place. The handle sets the 16dp as a
-// font size and the colour as `color`, so a `1em` icon in `currentColor`
-// takes both, as the README asks of every icon.
+// Material Design's expressive forms stay, as the owner asks, in Kanso's
+// colours: the pressed thumb grows to 28px and follows a drag, and the thumb
+// can hold an icon when asked for. The thumb slides and grows over Kanso's
+// 300ms on its spring, `spring-fast`, and the track fills over 150ms on the
+// standard curve; reduced motion takes both at once.
 //
-// The page gives no error state, so an invalid switch takes the checkbox's
-// error colours rather than showing its problem in the message alone. The
-// track's rule is error, and so is the handle while the switch is off; on,
-// the track keeps its primary fill and the handle its on primary, so the
-// switch still reads as on inside an error rule. The state layer is error
-// either way, as the checkbox's is, and a disabled switch keeps its disabled
-// colours. Under forced colours the error colour goes with every other, and
-// the switch keeps the mapping below, so there the message says what is
-// wrong.
+// The thumb sits in Material Design's 40dp state layer, which Kanso's states
+// guide keeps: `ink` at Kanso's 8% under a hovering pointer, 10% for a
+// keyboard's focus and 12% while pressed, the flat pressed layer giving way to
+// the ripple while it draws so a press is 12% once. The focus ring is
+// Kanso's, 2px of `focus-ring` 2px outside the track, following its pill.
+// While any of the three is drawn, the thumb of a switch that is off turns
+// `ink-muted`, as Material Design's off handle darkens in the same states:
+// the layer darkens the track around it, and the `outline` thumb against that
+// ground fell under 3:1 in light, where `ink-muted` holds above 4.5.
+//
+// The icon forms: `icon` draws on the selected thumb, and `unselectedIcon`
+// adds one to the thumb that is off. An off thumb holding an icon is 22px, as
+// an on one is. The icon is `ink` in the `on-ink` thumb, and `surface-sunken`
+// in the `outline` thumb that is off. Either prop takes `true` for the glyph
+// of its own, the check on and the cross off, or a node to draw in its place.
+// The thumb sets the 16px as a font size and the colour as `color`, so a
+// `1em` icon in `currentColor` takes both, as the README asks of every icon.
+//
+// Kanso gives a switch no error state, so an invalid switch takes Kanso's
+// error colour, `critical`, on its edge, and on the thumb while it is off;
+// on, the track keeps its ink fill and the thumb its `on-ink`, so the switch
+// still reads as on inside a critical edge. The state layer is `critical`
+// either way, and a disabled switch keeps its disabled colours. Under forced
+// colours the error colour goes with every other, and the switch keeps the
+// mapping below, so there the message says what is wrong.
 //
 // React Aria's `SwitchField` is the root, a div holding the description and
 // error slots; its `SwitchButton` is the label around a visually hidden
 // input, and everything drawn is that label's children, chosen from the
 // render state React Aria hands them. The field is the two-column grid the
 // checkbox uses, with the label `display: contents`, so the description and
-// error line up under the text.
+// error line up under the text. A disabled switch's reason, as Kanso's page
+// asks for one, is its `description`. The adjacent label is Kanso's `t-body`
+// in `ink`, the same whichever way the switch is, 12px after the track.
 //
-// The handle travels between the two ends of the track and grows between
-// its three sizes on the same transition, `motion.durationShort2` with the
-// standard easing; the state layer and the ripple sit on a 40dp disc centred
-// on the handle, so they move with it. The adjacent label is body-large on
-// surface, which the page keeps the same whichever way the switch is.
-//
-// The page's pressed handle follows the pointer: it grows, travels with the
-// drag, and the switch flips when it is released past the middle of the
-// track or springs back when it is not. React Aria's `SwitchButton` has no
-// drag of its own, so the travel is this component's — see `useHandleDrag`.
+// The pressed thumb follows the pointer: it grows, travels with the drag, and
+// the switch flips when it is released past the middle of the track or
+// springs back when it is not. React Aria's `SwitchButton` has no drag of its
+// own, so the travel is this component's — see `useHandleDrag`.
 //
 // Under forced colours the switch names system colours for its fills. That
-// mode paints an author's fill in the page's own `Canvas`, so the handle
+// mode paints an author's fill in the page's own `Canvas`, so the thumb
 // vanished and on and off drew the same empty pill; a system colour is kept
-// rather than repainted. Off is a `ButtonText` handle in an empty track with
-// a `ButtonText` rule. On is a `HighlightText` handle in a track filled with
+// rather than repainted. Off is a `ButtonText` thumb in an empty track with
+// a `ButtonText` edge. On is a `HighlightText` thumb in a track filled with
 // `Highlight`, the pair the mode gives whatever is chosen, with the check in
-// `Highlight` over the handle. Disabled, the same shapes are `GrayText`, and
-// the handle of a switch that is on is emptied to `Canvas` so it still shows
+// `Highlight` over the thumb. Disabled, the same shapes are `GrayText`, and
+// the thumb of a switch that is on is emptied to `Canvas` so it still shows
 // against its track. Every style that sets a fill repeats its branch, since
 // one written without the query replaces the property whole, branch and all.
 
@@ -103,6 +111,9 @@ import {
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
+
+// Kanso's disabled content, `ink` at 38%, over whatever is behind it.
+const DISABLED = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
 
 const styles = stylex.create({
   // `display: contents`, so the control and the label text sit in the
@@ -143,6 +154,8 @@ const styles = stylex.create({
   // `color` and `fontSize` are the icon's, off here and on in `handleOn`.
   // Under forced colours an off icon is `ButtonFace`, the colour paired with
   // the handle's `ButtonText`.
+  // The size grows on Kanso's spring over its 300ms, and the colour fades on
+  // the standard curve over 150ms, as Kanso's page times the two.
   handle: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     alignItems: 'center',
@@ -151,73 +164,64 @@ const styles = stylex.create({
     borderRadius: radii.circle,
     boxSizing: 'border-box',
     color: {
-      default: colors.surfaceContainerHighest,
+      default: colors.surfaceSunken,
       [FORCED_COLORS]: 'ButtonFace',
     },
     display: 'flex',
     fontSize: '16px',
     inlineSize: '16px',
     justifyContent: 'center',
-    transitionDuration: motion.durationShort2,
+    transitionDuration: `${motion.durationShort2}, ${motion.durationMedium2}, ${motion.durationMedium2}`,
     transitionProperty: 'background-color, block-size, inline-size',
-    transitionTimingFunction: motion.easingStandard,
+    transitionTimingFunction: `${motion.easingStandard}, ${motion.easingSpringFast}, ${motion.easingSpringFast}`,
   },
+  // Off, under a hover, focus or pressed layer: `ink-muted`, so the thumb
+  // keeps its 3:1 against the track the layer has darkened. Under forced
+  // colours there is no layer, and the thumb stays `ButtonText`.
   handleActive: {
     backgroundColor: {
-      default: colors.onSurfaceVariant,
+      default: colors.inkMuted,
       [FORCED_COLORS]: 'ButtonText',
     },
   },
   // Under forced colours a disabled off icon is `Canvas`, the colour paired
   // with the handle's `GrayText`.
   handleDisabled: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-    color: {
-      default: `color-mix(in srgb, ${colors.surfaceContainerHighest} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'Canvas',
-    },
+    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
+    color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
   // The error state's three — see the comment at the top of this file. Each
   // repeats the forced-colours value of the style it replaces.
   handleError: {
-    backgroundColor: { default: colors.error, [FORCED_COLORS]: 'ButtonText' },
+    backgroundColor: {
+      default: colors.critical,
+      [FORCED_COLORS]: 'ButtonText',
+    },
   },
+  // On: 22px of `on-ink`, the icon in `ink`.
   handleOn: {
     backgroundColor: {
-      default: colors.onPrimary,
+      default: colors.onInk,
       [FORCED_COLORS]: 'HighlightText',
     },
-    blockSize: '24px',
-    color: {
-      default: colors.onPrimaryContainer,
-      [FORCED_COLORS]: 'Highlight',
-    },
-    inlineSize: '24px',
+    blockSize: '22px',
+    color: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    inlineSize: '22px',
   },
-  handleOnActive: {
-    backgroundColor: {
-      default: colors.primaryContainer,
-      [FORCED_COLORS]: 'HighlightText',
-    },
-  },
+  // On and disabled, the thumb keeps its size and place in `ink` at 38%, as
+  // the track around it empties, and an icon in it shows the surface.
   handleOnDisabled: {
-    backgroundColor: { default: colors.surface, [FORCED_COLORS]: 'Canvas' },
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
+    color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
   handlePressed: {
     blockSize: '28px',
     inlineSize: '28px',
   },
-  // An off handle with an icon in it, the size the on handle is.
+  // An off thumb with an icon in it, the size the on thumb is.
   handleWithIcon: {
-    blockSize: '24px',
-    inlineSize: '24px',
+    blockSize: '22px',
+    inlineSize: '22px',
   },
   // The 40dp state layer, centred on the handle: the ripple's host, and
   // where hover and press are painted.
@@ -227,6 +231,8 @@ const styles = stylex.create({
     blockSize: '40px',
     borderRadius: radii.circle,
     boxSizing: 'border-box',
+    // The ripple's colour, which it takes as `currentColor`.
+    color: colors.ink,
     inlineSize: '40px',
     inset: '-6px',
     position: 'absolute',
@@ -234,10 +240,11 @@ const styles = stylex.create({
     transitionProperty: 'background-color',
     transitionTimingFunction: motion.easingStandard,
   },
-  // The handle's travelling box: the pressed handle's 28dp, centred 16dp from
-  // the start of the track while off and 16dp from its end while on, which
-  // is where the page's handles sit. The insets are measured from inside the
-  // track's 2dp rule, so zero puts the box's centre 16dp from the edge.
+  // The thumb's travelling box: the pressed thumb's 28px, centred 16px from
+  // the start of the track while off and 16px from its end while on, which
+  // is where Kanso's thumbs sit to within a pixel. The insets are measured
+  // from inside the track's 2px edge, so zero puts the box's centre 16px
+  // from the edge. It slides on Kanso's spring, over its 300ms.
   seat: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     alignItems: 'center',
@@ -249,9 +256,9 @@ const styles = stylex.create({
     insetInlineStart: 0,
     justifyContent: 'center',
     position: 'absolute',
-    transitionDuration: motion.durationShort2,
+    transitionDuration: motion.durationMedium2,
     transitionProperty: 'inset-inline-start',
-    transitionTimingFunction: motion.easingStandard,
+    transitionTimingFunction: motion.easingSpringFast,
   },
   // Where the drag has put the handle, between the two ends. A dynamic
   // style, since StyleX compiles its classes ahead of time and the number
@@ -279,12 +286,12 @@ const styles = stylex.create({
   track: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     backgroundColor: {
-      default: colors.surfaceContainerHighest,
+      default: colors.surfaceSunken,
       [FORCED_COLORS]: 'Canvas',
     },
     blockSize: '32px',
     borderColor: { default: colors.outline, [FORCED_COLORS]: 'ButtonText' },
-    borderRadius: radii.pill,
+    borderRadius: radii.kansoPill,
     borderStyle: 'solid',
     borderWidth: '2px',
     boxSizing: 'border-box',
@@ -295,74 +302,29 @@ const styles = stylex.create({
     transitionProperty: 'background-color, border-color',
     transitionTimingFunction: motion.easingStandard,
   },
+  // Disabled, on or off, the track empties and its edge is `ink` at 38%:
+  // the thumb's size and place are what still say which way it is.
   trackDisabled: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.surfaceContainerHighest} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'Canvas',
-    },
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    backgroundColor: { default: 'transparent', [FORCED_COLORS]: 'Canvas' },
+    borderColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
   },
   trackError: {
-    borderColor: { default: colors.error, [FORCED_COLORS]: 'ButtonText' },
+    borderColor: { default: colors.critical, [FORCED_COLORS]: 'ButtonText' },
   },
   trackOn: {
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
-    borderColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
-  },
-  trackOnDisabled: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-    borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
   },
   trackOnError: {
-    borderColor: { default: colors.error, [FORCED_COLORS]: 'Highlight' },
+    borderColor: { default: colors.critical, [FORCED_COLORS]: 'Highlight' },
   },
 })
 
-// The state layer over the handle: on surface while the switch is off and
-// primary while it is on, at the hover or the pressed opacity, and error
-// either way while it is invalid.
-const hoverLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  off: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  on: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-})
-
-// A keyboard's focus draws the hover layer's colour at the focus opacity.
-const focusLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  off: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  on: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-})
-
-const pressedLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  off: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  on: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-})
+// Kanso's state layers over the thumb: `ink` at 8% under a hovering pointer,
+// 10% for a keyboard's focus and 12% while pressed, on or off, and `critical`
+// while the switch is invalid. The pressed layer is the flat one, for a press
+// the ripple is not drawing.
+// They are `controlLayers`, shared from src/styles/state-layer.ts.
 
 // How far the seat travels: the track's 48dp inside its 2dp rule, less the
 // seat's own 28dp.
@@ -381,7 +343,7 @@ const TOUCH_SLOP = TRAVEL / 2
 
 type Drag = ReturnType<typeof useHandleDrag>
 
-type Ripple = ReturnType<typeof useRipple<HTMLSpanElement>>
+type Ripple = ReturnType<typeof useRipple<HTMLLabelElement>>
 
 type SwitchProps = {
   /**
@@ -402,8 +364,8 @@ type SwitchProps = {
   description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the switch in its error state — the error colours on the track and the
-   * handle, the message and `aria-invalid` follow from it.
+   * the switch in its error state — the `critical` edge on the track, and on
+   * the thumb while it is off, the message and `aria-invalid` follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
    * field grows when this does and moves what is under it. A `Form` holds
@@ -411,18 +373,18 @@ type SwitchProps = {
    */
   error?: string
   /**
-   * The icon in the handle while the switch is on: `true` for the check, the
-   * page's "icon on selected switch" form, or a node to draw in its place.
-   * The handle draws it at 16px in its icon colour, so give a node `1em`
-   * square in `currentColor`.
+   * The icon in the thumb while the switch is on: `true` for the check,
+   * Material Design's "icon on selected switch" form, or a node to draw in its
+   * place. The thumb draws it at 16px in `ink`, so give a node `1em` square in
+   * `currentColor`.
    * @default false
    */
   icon?: ReactNode
   /**
-   * The icon in the handle while the switch is off: `true` for the cross, or a
-   * node to draw in its place. Given with `icon`, it is the page's form with
-   * an icon in both states, and the off handle grows to the on handle's 24dp
-   * to hold it.
+   * The icon in the thumb while the switch is off: `true` for the cross, or a
+   * node to draw in its place. Given with `icon`, it is Material Design's form
+   * with an icon in both states, and the off thumb grows to the on thumb's
+   * 22px to hold it.
    * @default false
    */
   unselectedIcon?: ReactNode
@@ -432,23 +394,22 @@ type SwitchProps = {
 // What the label draws, chosen from the render state React Aria hands it.
 // Built by a call rather than written inline at the prop, which is what
 // react-perf's no-new-function-as-prop is after; the React Compiler memoises
-// the result on its inputs. The ripple's handlers and surface go on the
-// state layer while the switch can change, and are left off while it
-// cannot, since a press that changes nothing should not look like one.
+// the result on its inputs. The ripple's surface goes on the state layer
+// while the switch can change, and is left off while it cannot, since a press that changes nothing should not look like one.
+// `rippling` is whether the ripple draws the press, which is when the flat
+// pressed layer steps aside.
 function buttonContent(
   children: ReactNode,
   icons: { off: ReactNode; on: ReactNode },
   ripple: Ripple,
+  rippling: boolean,
   drag: Drag,
 ) {
   return (state: SwitchButtonRenderProps) => {
     const interactive = !state.isDisabled && !state.isReadOnly
     const on = state.isSelected
-    const tone = state.isInvalid ? 'error' : on ? 'on' : 'off'
+    const error = state.isInvalid
     const dragging = interactive && drag.offset !== null
-    const active =
-      interactive &&
-      (state.isHovered || state.isPressed || state.isFocusVisible)
     const iconShown = on ? icons.on : icons.off
 
     return (
@@ -465,9 +426,8 @@ function buttonContent(
               styles.track,
               on && styles.trackOn,
               state.isInvalid && (on ? styles.trackOnError : styles.trackError),
-              state.isDisabled &&
-                (on ? styles.trackOnDisabled : styles.trackDisabled),
-              state.isFocusVisible && focus.ringVisible,
+              state.isDisabled && styles.trackDisabled,
+              state.isFocusVisible && focus.kansoRingVisible,
             )}
           >
             <span
@@ -481,12 +441,25 @@ function buttonContent(
               )}
             >
               <span
-                {...(interactive ? ripple.handlers : {})}
                 {...stylex.props(
                   styles.layer,
-                  interactive && state.isHovered && hoverLayers[tone],
-                  interactive && state.isFocusVisible && focusLayers[tone],
-                  interactive && state.isPressed && pressedLayers[tone],
+                  interactive &&
+                    state.isHovered &&
+                    !(state.isPressed && rippling) &&
+                    (error
+                      ? controlLayers.errorHovered
+                      : controlLayers.hovered),
+                  interactive &&
+                    state.isFocusVisible &&
+                    (error
+                      ? controlLayers.errorFocused
+                      : controlLayers.focused),
+                  interactive &&
+                    state.isPressed &&
+                    !rippling &&
+                    (error
+                      ? controlLayers.errorPressed
+                      : controlLayers.pressed),
                 )}
               >
                 {interactive ? ripple.surface : null}
@@ -495,7 +468,14 @@ function buttonContent(
                 {...stylex.props(
                   styles.handle,
                   on && styles.handleOn,
-                  active && (on ? styles.handleOnActive : styles.handleActive),
+                  !on &&
+                    !state.isInvalid &&
+                    interactive &&
+                    (state.isHovered ||
+                      state.isFocusVisible ||
+                      state.isPressed ||
+                      dragging) &&
+                    styles.handleActive,
                   !on && state.isInvalid && styles.handleError,
                   !on && drawsIcon(icons.off) && styles.handleWithIcon,
                   (dragging || (interactive && state.isPressed)) &&
@@ -509,7 +489,9 @@ function buttonContent(
             </span>
           </span>
         </span>
-        <ControlLabel state={state}>{children}</ControlLabel>
+        <ControlLabel state={state} wide>
+          {children}
+        </ControlLabel>
       </>
     )
   }
@@ -536,7 +518,7 @@ function fieldContent(
         <FieldMessage
           description={description}
           error={error}
-          indent
+          indent="wide"
           inset={false}
           isDisabled={isDisabled}
         />
@@ -575,7 +557,17 @@ function Switch({
   unselectedIcon = false,
   ...props
 }: RefAttributes<HTMLDivElement> & SwitchProps) {
-  const ripple = useRipple<HTMLSpanElement>()
+  // The ripple listens on the label, as Checkbox's does, so a press on the
+  // text beside the switch ripples round the thumb as one on it does. It
+  // draws only where its surface is rendered, which is while the switch can
+  // change.
+  const ripple = useRipple<HTMLLabelElement>(true, {}, true, true, 'kanso')
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
   const drag = useHandleDrag()
 
   const validationBehavior = useFieldValidationBehavior()
@@ -585,10 +577,11 @@ function Switch({
       isInvalid={invalidFrom(error)}
       validationBehavior={validationBehavior}
       {...props}
+      {...press}
       {...mergeStatefulStyles(stylex.props(controlStyles.field), props)}
     >
       {fieldContent(
-        <SwitchButton {...stylex.props(styles.button)}>
+        <SwitchButton {...ripple.handlers} {...stylex.props(styles.button)}>
           {buttonContent(
             children,
             {
@@ -606,6 +599,7 @@ function Switch({
                 ),
             },
             ripple,
+            pressType !== 'keyboard',
             drag,
           )}
         </SwitchButton>,

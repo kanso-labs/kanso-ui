@@ -1,10 +1,10 @@
-# The design system artifact
+# The Kanso UI artifact
 
-The Kanso UI design system is published as a Claude Design System artifact,
-<https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv>, and **that artifact is the
-design system's source of truth**: its tokens and their usage notes, the type
-styles and families, the brand book, the cover, and each component's guidelines
-and live preview. A person changes the design system there, in its page.
+The Kanso UI artifact, <https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv>, is
+**the source of truth for the libraries' design system**: its tokens and their
+usage notes, the type styles and families, the brand book, the cover, and each
+component's guidelines and live preview. A person changes the design system
+there, in its page.
 
 The tokens both libraries build from are
 [kanso-ui-core](https://github.com/kanso-labs/kanso-ui-core)'s

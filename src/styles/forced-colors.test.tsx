@@ -413,7 +413,9 @@ describe('a boundary drawn in a shadow or a fill', () => {
       throw new Error('expected the slider to place a handle')
     }
 
-    expect(forcedColorRules(thumb).get('border-top-style')).toBe('solid')
+    // The ring is solid in every mode; forced colours only name its colour.
+    expect(getComputedStyle(thumb).borderTopStyle).toBe('solid')
+    expect(forcedColorRules(thumb).get('border-top-color')).toBe('buttontext')
   })
 
   it('tells the filled part of that track from the empty part', () => {
@@ -661,11 +663,13 @@ describe('a state told by a fill alone', () => {
     expect(forcedColorRules(handle).get('background-color')).toBe('graytext')
   })
 
-  it('fills the track of a disabled switch that is on in GrayText', () => {
+  // Kanso empties a disabled switch's track whether it is on or off, so the
+  // handle, grown and at the end, is what says it is on.
+  it('draws a disabled switch that is on with a GrayText edge and handle', () => {
     const { handle, track } = switchOf({ isDisabled: true, isSelected: true })
 
-    expect(forcedColorRules(track).get('background-color')).toBe('graytext')
-    expect(forcedColorRules(handle).get('background-color')).toBe('canvas')
+    expect(forcedColorRules(track).get('border-top-color')).toBe('graytext')
+    expect(forcedColorRules(handle).get('background-color')).toBe('graytext')
   })
 
   // A disabled button is a faded label on a faded container or rule, which
@@ -1402,19 +1406,24 @@ describe('a disabled item', () => {
     expect(forcedColorRules(label).get('color')).toBe('graytext')
   })
 
-  it('draws the box and check of a disabled checked checkbox in GrayText', () => {
+  // Filled in GrayText with the check cut out of it in Canvas, the pair a
+  // checked box takes in Highlight and HighlightText while enabled.
+  it('fills the box of a disabled checked checkbox in GrayText', () => {
     const rules = forcedColorRules(
       checkboxOf({ isDisabled: true, isSelected: true }).box,
     )
 
+    expect(rules.get('background-color')).toBe('graytext')
     expect(rules.get('border-top-color')).toBe('graytext')
-    expect(rules.get('color')).toBe('graytext')
+    expect(rules.get('color')).toBe('canvas')
   })
 
-  it('leaves an enabled checkbox to the mode', () => {
+  // The box's edge names ButtonText, the colour of a control's boundary,
+  // rather than GrayText; the label is left to the mode.
+  it('draws an enabled checkbox in ButtonText rather than GrayText', () => {
     const { box, label } = checkboxOf({})
 
-    expect(forcedColorRules(box).get('border-top-color')).toBeUndefined()
+    expect(forcedColorRules(box).get('border-top-color')).toBe('buttontext')
     expect(forcedColorRules(label).get('color')).toBeUndefined()
   })
 
@@ -1427,7 +1436,9 @@ describe('a disabled item', () => {
     )
 
     expect(
-      forcedColorRules(drawnAfter(view.getByRole('radio'))).get('color'),
+      forcedColorRules(
+        firstChildOf(drawnAfter(view.getByRole('radio')), 'a ring'),
+      ).get('color'),
     ).toBe('graytext')
     expect(forcedColorRules(view.getByText('First item')).get('color')).toBe(
       'graytext',

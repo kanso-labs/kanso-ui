@@ -120,6 +120,10 @@ import {
 // cue beside the corner, and the one that does not rest on colour: a
 // Material Symbols glyph fills through the `FILL` axis set here, and an SVG
 // icon fills only if the call site passes a filled one while `isSelected`.
+// A standard toggle needs it rather than merely benefiting from it: it has
+// no container and so no corner, and its icon's `ink` against `ink-muted` is
+// 2.60:1 in light and 1.77:1 in dark, so the glyph is the cue that carries
+// the state.
 //
 // A toggle may be pending, though, for a state saved somewhere slow — a
 // favourite, a mute. On its own it is the plain button given `aria-pressed`,
@@ -507,11 +511,12 @@ function groupStyles(
  * pending, for a state saved somewhere slow: the ring replaces its icon and
  * a press changes nothing until it clears.
  *
- * Give a toggle a filled glyph for its selected state, which is recommended:
- * it is the second cue beside the corner, and one that does not rest on
- * colour. A Material Symbols glyph drawn as text fills on its own, through
- * the `FILL` axis the toggle sets; an SVG icon ignores that axis, so pass a
- * filled SVG while the toggle is selected.
+ * Give a toggle a filled glyph for its selected state: it is the second cue
+ * beside the corner, and one that does not rest on colour. A `standard`
+ * toggle needs one, since it has no container, so its icon's colour is the
+ * only other thing that changes. A Material Symbols glyph drawn as text
+ * fills on its own, through the `FILL` axis the toggle sets; an SVG icon
+ * ignores that axis, so pass a filled SVG while the toggle is selected.
  *
  * ```tsx
  * <IconButton

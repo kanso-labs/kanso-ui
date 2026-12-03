@@ -39,10 +39,19 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // another uses, and a documented non-inversion for the third, which costs a
 // reader more than the three short `stylex.create` calls it would replace.
 //
-// And the disc's colour. Checkbox draws it in `onSurface` and Radio in
-// `onSurfaceVariant`, which is the one declaration their otherwise identical
-// discs disagree on, so `disc` holds the other fourteen and each component
-// composes its own colour after.
+// And the disc's colour, which each component composes after `disc`, though
+// under Kanso all three draw their layer in `ink`.
+//
+// **The row is Kanso's** (its `k-check`, `k-radio` and `k-switch`): the label
+// in `t-body`, 15px on 20px, in `ink`, 12px after the control, on a row at
+// least 48px tall, and the whole row is the target. Disabled, the label is
+// `ink` at Kanso's 38%. The control keeps Material Design's 40px state layer
+// round it, which Kanso's states guide takes over as its own: the layer is
+// what a hover, a focus and a press paint, and the 20px box, ring or the
+// switch's track sits in its middle. That layer leaves 10px either side of a
+// 20px box, so the label holds the other 2px of Kanso's 12 as its padding,
+// `spacing.kanso2xs`; the switch, whose track fills its layer's width, adds
+// the 10px itself.
 // The two sizes the checkbox, radio button and switch pages each give, and
 // the decision the three of them share.
 //
@@ -143,40 +152,39 @@ const controlStyles = stylex.create({
   // address reads as part of it.
   label: {
     boxSizing: 'border-box',
-    color: colors.onSurface,
+    color: colors.ink,
     cursor: 'pointer',
-    fontFamily: typography.bodyLargeFont,
-    fontSize: typography.bodyLargeSize,
-    fontWeight: typography.bodyLargeWeight,
+    fontFamily: typography.tBodyFont,
+    fontSize: typography.tBodySize,
+    fontWeight: typography.tBodyWeight,
     // Centres the label's first line on the 40dp control, whether the label
     // is one line or wraps to several. Half of whatever the disc has spare
     // over the line it sits beside, rather than a step of the spacing scale:
-    // `sm` is that half only under the default tokens, where 8 + 24 + 8 is
-    // the target, and a scheme with a longer body line left the control
-    // sitting above the middle of its own label.
+    // a scheme with a longer body line left the control sitting above the
+    // middle of its own label when this was a fixed step.
     //
     // A padding rather than a centred 40dp cell, which would centre the
     // whole label instead of its first line and so drop a wrapping one's
-    // first line below the disc — by 8px under the default tokens, where
-    // nothing is meant to move.
+    // first line below the disc.
     //
     // A body line taller than the target has no room to centre in, and the
     // declaration falls away to nothing.
-    letterSpacing: typography.bodyLargeTracking,
-    lineHeight: typography.bodyLargeLineHeight,
+    letterSpacing: typography.tBodyTracking,
+    lineHeight: typography.tBodyLineHeight,
     minInlineSize: 0,
     overflowWrap: 'anywhere',
-    paddingBlock: `calc((${LAYER_SIZE} - ${typography.bodyLargeLineHeight}) / 2)`,
-    // The space between the control and the text, held by the label so a
-    // press there toggles the control — see `field`.
-    paddingInlineStart: spacing.sm,
+    paddingBlock: `calc((${LAYER_SIZE} - ${typography.tBodyLineHeight}) / 2)`,
+    // The 2px of Kanso's 12 between the control and the text that the layer
+    // does not already leave, held by the label so a press there toggles the
+    // control — see `field` and the header.
+    paddingInlineStart: spacing.kanso2xs,
   },
   // `GrayText` under forced colours, which greys the native input but not
   // the label beside it: without it a disabled label was drawn as an enabled
-  // one.
+  // one. Kanso's disabled content, `ink` at 38%, over whatever is behind it.
   labelDisabled: {
     color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
       [FORCED_COLORS]: 'GrayText',
     },
     cursor: 'not-allowed',
@@ -184,15 +192,21 @@ const controlStyles = stylex.create({
   labelReadOnly: {
     cursor: 'default',
   },
+  // A switch's label, beside a track that fills its layer's width: the whole
+  // of Kanso's 12, in the label, so a press there still flips the switch.
+  labelWide: {
+    paddingInlineStart: spacing.kansoMd,
+  },
   // The second column of the grid, so a message lines up under the label
   // rather than under the control.
   //
-  // The 8dp the label is held off the control by is the message line's own
+  // The 2px the label is held off the control by is the message line's own
   // here, `messageIndent` in src/field/styles.ts, rather than a padding on
-  // this column. The line is out of the flow while it has nothing to say,
-  // and a padding is not: a checkbox with no label of its own, as a list
-  // row's selection checkbox is, drew 8dp of empty column after its 40dp
-  // control and pushed the row's text that much further from it.
+  // this column, so a reason under a control lines up with its label. The
+  // line is out of the flow while it has nothing to say, and a padding is
+  // not: a checkbox with no label of its own, as a list row's selection
+  // checkbox is, drew an empty column after its 40dp control and pushed the
+  // row's text that much further from it.
   messages: {
     boxSizing: 'border-box',
     gridColumnStart: 2,

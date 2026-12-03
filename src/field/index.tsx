@@ -236,13 +236,15 @@ type FieldLabelProps = LabelProps & {
   /**
    * Where the label sits. `field` is inside a box, positioned and typed by
    * whatever renders it. `group` is above a group of controls, which has no
-   * box to float a label in, so this one carries its type itself.
+   * box to float a label in, so this one carries its type itself. `legend`
+   * is the same place in Kanso's legend type and colour, for the selection
+   * family, which has moved to Kanso.
    * @default 'field'
    */
   variant?: FieldLabelVariant
 }
 
-type FieldLabelVariant = 'field' | 'group'
+type FieldLabelVariant = 'field' | 'group' | 'legend'
 
 interface FieldMessageProps {
   /**
@@ -283,12 +285,14 @@ interface FieldMessageProps {
    */
   errorId?: string | undefined
   /**
-   * Whether the line starts 8dp in, as the label of the control above it
-   * does. For a checkbox's or a switch's line, which sits in the label's
-   * column rather than under a box.
+   * Whether the line starts in from its column as the label of the control
+   * beside it does: `true` by the 2px a checkbox's or a radio's label holds,
+   * `'wide'` by the 12px a switch's does. For a selection control's line,
+   * which sits in the label's column rather than under a box. Such a line
+   * also fades in Kanso's disabled content, as the label beside it does.
    * @default false
    */
-  indent?: boolean
+  indent?: 'wide' | boolean
   /**
    * Whether the line is indented to a box's inline padding, so it starts
    * where a value above it does. Off for a field with no box to line up with.
@@ -1041,6 +1045,7 @@ function FieldLabel({
         stylex.props(
           fieldChromeStyles.label,
           variant === 'group' && groupStyles.label,
+          variant === 'legend' && groupStyles.kansoLabel,
           isDisabled && fieldChromeStyles.labelDisabled,
           isInvalid && fieldChromeStyles.labelError,
           !isDisabled &&
@@ -1164,7 +1169,12 @@ function FieldMessage({
         slot="description"
         {...stylex.props(
           fieldChromeStyles.message,
-          isDisabled && fieldChromeStyles.messageDisabled,
+          // A selection control's line fades in Kanso's disabled content, as
+          // the control's label beside it does.
+          isDisabled &&
+            (indent === false
+              ? fieldChromeStyles.messageDisabled
+              : fieldChromeStyles.messageDisabledKanso),
         )}
       >
         {hint}
@@ -1217,7 +1227,8 @@ function FieldMessage({
       {...stylex.props(
         fieldChromeStyles.message,
         fieldChromeStyles.messageLine,
-        indent && fieldChromeStyles.messageIndent,
+        indent === true && fieldChromeStyles.messageIndent,
+        indent === 'wide' && fieldChromeStyles.messageIndentWide,
         inset && fieldChromeStyles.messageInset,
         collapsed && fieldChromeStyles.messageLineCollapsed,
       )}

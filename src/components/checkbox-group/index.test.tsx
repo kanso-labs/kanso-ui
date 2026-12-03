@@ -10,7 +10,7 @@ import Form from '../form'
 // The same declarations the checkbox writes for its states — see
 // checkbox/index.test.tsx for the pattern.
 const probeStyles = stylex.create({
-  errorRule: { borderColor: colors.error },
+  errorRule: { borderColor: colors.critical },
   errorText: { color: colors.error },
   restingText: { color: colors.onSurfaceVariant },
 })
@@ -169,7 +169,7 @@ describe('checkbox group', () => {
       expect(hasClasses(boxOf(second), CLASSES.errorRule)).toBe(true)
     })
 
-    // Material Design fades all of a disabled control's content, so the
+    // A disabled control's content all fades, so the
     // group's description and each checkbox's fade with the labels they
     // explain, the checkbox's from the group's own disabled state.
     it('fades every description with its label while the group is disabled', () => {

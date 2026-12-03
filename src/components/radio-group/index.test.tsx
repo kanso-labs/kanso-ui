@@ -14,26 +14,21 @@ import Form from '../form'
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
   disabledLabel: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   disabledTone: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   errorText: { color: colors.error },
-  hoverOnSurface: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+  hoverInk: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
   },
-  hoverPrimary: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+  pressedInk: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
   },
-  pressedOnSurface: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  pressedPrimary: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  restingTone: { color: colors.onSurfaceVariant },
-  selectedTone: { color: colors.primary },
+  restingText: { color: colors.onSurfaceVariant },
+  restingTone: { color: colors.outline },
+  selectedTone: { color: colors.ink },
   shownDot: { transform: 'scale(1)' },
 })
 
@@ -60,10 +55,8 @@ const CLASSES = {
   disabledLabel: classesOf(stylex.props(probeStyles.disabledLabel)),
   disabledTone: classesOf(stylex.props(probeStyles.disabledTone)),
   errorText: classesOf(stylex.props(probeStyles.errorText)),
-  hoverOnSurface: classesOf(stylex.props(probeStyles.hoverOnSurface)),
-  hoverPrimary: classesOf(stylex.props(probeStyles.hoverPrimary)),
-  pressedOnSurface: classesOf(stylex.props(probeStyles.pressedOnSurface)),
-  pressedPrimary: classesOf(stylex.props(probeStyles.pressedPrimary)),
+  hoverInk: classesOf(stylex.props(probeStyles.hoverInk)),
+  pressedInk: classesOf(stylex.props(probeStyles.pressedInk)),
   restingTone: classesOf(stylex.props(probeStyles.restingTone)),
   selectedTone: classesOf(stylex.props(probeStyles.selectedTone)),
   shownDot: classesOf(stylex.props(probeStyles.shownDot)),
@@ -164,7 +157,9 @@ describe('radio group', () => {
       )
     })
 
+    // Deprecated, and still drawn: Kanso stacks a group's radios.
     it('lays the options along a line when horizontal', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const { first, group, second } = setup({ orientation: 'horizontal' })
       expect(group.getAttribute('aria-orientation')).toBe('horizontal')
       expect(first.getBoundingClientRect().top).toBeCloseTo(
@@ -228,15 +223,15 @@ describe('radio group', () => {
   describe('appearance', () => {
     // The dot is drawn whatever the selection, so it has a size to grow
     // from and to.
-    it('draws an unselected ring in on surface variant, its dot at no size', () => {
+    it('draws an unselected ring in outline, its dot at no size', () => {
       const { first } = setup()
-      expect(hasClasses(controlOf(first), CLASSES.restingTone)).toBe(true)
+      expect(hasClasses(ringOf(first), CLASSES.restingTone)).toBe(true)
       expect(getComputedStyle(dotOf(first)).transform).toBe(NO_SIZE)
     })
 
-    it('draws a selected ring and its dot in primary', () => {
+    it('draws a selected ring and its dot in ink', () => {
       const { first } = setup({ defaultValue: 'first' })
-      expect(hasClasses(controlOf(first), CLASSES.selectedTone)).toBe(true)
+      expect(hasClasses(ringOf(first), CLASSES.selectedTone)).toBe(true)
       expect(getComputedStyle(dotOf(first)).transform).toBe(FULL_SIZE)
     })
 
@@ -276,19 +271,19 @@ describe('radio group', () => {
 
     it('dims the ring and the label while disabled', () => {
       const view = setup({ isDisabled: true })
-      expect(hasClasses(controlOf(view.first), CLASSES.disabledTone)).toBe(true)
+      expect(hasClasses(ringOf(view.first), CLASSES.disabledTone)).toBe(true)
       expect(
         hasClasses(view.getByText('First item'), CLASSES.disabledLabel),
       ).toBe(true)
     })
 
-    // Material Design fades all of a disabled control's content, so the
+    // A disabled control's content all fades, so the
     // line under the group and the one under each option fade with the
     // label they explain rather than reading darker than it.
     it('fades every description with its label while the group is disabled', () => {
       const view = render(
         <>
-          <span {...stylex.props(probeStyles.restingTone)}>Resting</span>
+          <span {...stylex.props(probeStyles.restingText)}>Resting</span>
           <RadioGroup description="Group hint" isDisabled label="Label">
             <Radio description="Option hint" value="first">
               First item
@@ -299,14 +294,14 @@ describe('radio group', () => {
       const colourOf = (text: string) =>
         getComputedStyle(view.getByText(text)).color
       expect(colourOf('Label')).not.toBe(colourOf('Resting'))
-      expect(colourOf('Group hint')).toBe(colourOf('Label'))
+      expect(colourOf('Group hint')).not.toBe(colourOf('Resting'))
       expect(colourOf('Option hint')).toBe(colourOf('First item'))
     })
 
     it("fades a disabled option's description alone in an enabled group", () => {
       const view = render(
         <>
-          <span {...stylex.props(probeStyles.restingTone)}>Resting</span>
+          <span {...stylex.props(probeStyles.restingText)}>Resting</span>
           <RadioGroup description="Group hint" label="Label">
             <Radio description="First hint" isDisabled value="first">
               First item
@@ -328,56 +323,52 @@ describe('radio group', () => {
 
     // React derives `onPointerEnter` from the bubbling `pointerover`, which
     // is what React Aria's hover tracking listens for.
-    it('lays the on surface state layer over an unselected control while hovered', () => {
+    it.each([
+      ['an unselected', undefined],
+      ['a selected', 'first'],
+    ])(
+      'lays the ink state layer over %s control while hovered',
+      (_case, value) => {
+        const { first } = setup({ defaultValue: value })
+        const control = controlOf(first)
+        act(() => {
+          fireEvent.pointerOver(control, { pointerType: 'mouse' })
+        })
+        expect(hasClasses(control, CLASSES.hoverInk)).toBe(true)
+
+        act(() => {
+          fireEvent.pointerOut(control, { pointerType: 'mouse' })
+        })
+        expect(hasClasses(control, CLASSES.hoverInk)).toBe(false)
+      },
+    )
+
+    // A pointer's press is the ripple's to draw, so the flat layer stays off
+    // and the press is 12% once; a key's press has no ripple and draws it.
+    it('leaves a pointer press to the ripple', () => {
       const { first } = setup()
       const control = controlOf(first)
       act(() => {
-        fireEvent.pointerOver(control, { pointerType: 'mouse' })
-      })
-      expect(hasClasses(control, CLASSES.hoverOnSurface)).toBe(true)
-
-      act(() => {
-        fireEvent.pointerOut(control, { pointerType: 'mouse' })
-      })
-      expect(hasClasses(control, CLASSES.hoverOnSurface)).toBe(false)
-    })
-
-    // The other three of the four. The layer is on surface over an unselected
-    // button and primary over a selected one while hovered, and the two swap
-    // once pressed. Swapping either pair's keys draws both of its layers in
-    // the other role, and only these four would notice.
-    it('lays the primary state layer over a selected control while hovered', () => {
-      const { first } = setup({ defaultValue: 'first' })
-      const control = controlOf(first)
-      act(() => {
-        fireEvent.pointerOver(control, { pointerType: 'mouse' })
-      })
-      expect(hasClasses(control, CLASSES.hoverPrimary)).toBe(true)
-      expect(hasClasses(control, CLASSES.hoverOnSurface)).toBe(false)
-    })
-
-    // A press starts on the pointer going down, and the selection moves only
-    // once it comes back up, so the button is read while it is still
-    // unselected.
-    it('lays the primary state layer over an unselected control while pressed', () => {
-      const { first } = setup()
-      const control = controlOf(first)
-      act(() => {
-        fireEvent.pointerDown(control, { button: 0, pointerId: 1 })
+        fireEvent.pointerDown(control, {
+          button: 0,
+          pointerId: 1,
+          pointerType: 'mouse',
+        })
       })
       expect(first).toHaveProperty('checked', false)
-      expect(hasClasses(control, CLASSES.pressedPrimary)).toBe(true)
-      expect(hasClasses(control, CLASSES.pressedOnSurface)).toBe(false)
+      expect(hasClasses(control, CLASSES.pressedInk)).toBe(false)
+      expect(hasClasses(control, CLASSES.hoverInk)).toBe(false)
     })
 
-    it('lays the on surface state layer over a selected control while pressed', () => {
-      const { first } = setup({ defaultValue: 'first' })
+    it('draws the flat ink layer for a key press', () => {
+      const { first } = setup()
       const control = controlOf(first)
       act(() => {
-        fireEvent.pointerDown(control, { button: 0, pointerId: 1 })
+        first.focus()
       })
-      expect(hasClasses(control, CLASSES.pressedOnSurface)).toBe(true)
-      expect(hasClasses(control, CLASSES.pressedPrimary)).toBe(false)
+      fireEvent.keyDown(first, { code: 'Space', key: ' ' })
+      expect(hasClasses(control, CLASSES.pressedInk)).toBe(true)
+      fireEvent.keyUp(first, { code: 'Space', key: ' ' })
     })
   })
 
@@ -408,7 +399,7 @@ describe('radio group', () => {
         view.getByText('Supporting line').getBoundingClientRect().left,
       ).toBe(start)
       expect(start - controlOf(view.second).getBoundingClientRect().right).toBe(
-        8,
+        2,
       )
     })
   })
@@ -525,7 +516,7 @@ function formOf(view: { getByRole: (role: 'form') => HTMLElement }) {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   unselected: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
   },
 })
 

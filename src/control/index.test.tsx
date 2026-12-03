@@ -24,6 +24,9 @@ const classesOf = (style: stylex.StyleXStyles) =>
 
 const FIELD = classesOf(controlStyles.field)
 const LABEL = classesOf(controlStyles.label)
+// A switch's label holds the whole of Kanso's 12px itself, so its inline
+// start is the wide one and the rest is shared.
+const WIDE_LABEL = classesOf([controlStyles.label, controlStyles.labelWide])
 const DISC = classesOf(controlStyles.disc)
 
 // A style's whole class list as one compound selector, rather than its first
@@ -69,15 +72,14 @@ const DISCED: ReadonlyArray<{ element: ReactElement; name: string }> = [
   },
 ]
 
-// A scheme whose body line is longer than the default 24, which is what
-// tells a centring derived from the line apart from one that happens to be
-// half the disc under the default tokens. `Editorial`'s values, from
-// kanso-ui-core's themes — its `sm` is here too, since a padding taken from
-// the spacing scale followed that rather than the line.
+// A scheme whose body line is longer than Kanso's 20, which is what tells a
+// centring derived from the line apart from one that happens to be half the
+// disc under the default tokens. Its `kanso2xs` moves too, since a padding
+// taken from the spacing scale would follow that rather than the line.
 const longLineType = stylex.createTheme(typography, {
-  bodyLargeLineHeight: '28px',
+  tBodyLineHeight: '28px',
 })
-const longLineSpacing = stylex.createTheme(spacing, { sm: '10px' })
+const longLineSpacing = stylex.createTheme(spacing, { kanso2xs: '3px' })
 
 // Where the label's first line actually sits, read from a Range over its own
 // text rather than inferred from the padding — so the assertion holds however
@@ -173,11 +175,16 @@ describe('the shared control row', () => {
     },
   )
 
-  it.each(LABELLED)('gives $name the shared label', ({ element, text }) => {
-    const view = render(element)
+  it.each(LABELLED)(
+    'gives $name the shared label',
+    ({ element, name, text }) => {
+      const view = render(element)
 
-    expect(missing(LABEL, view.getByText(text))).toEqual([])
-  })
+      expect(
+        missing(name === 'Switch' ? WIDE_LABEL : LABEL, view.getByText(text)),
+      ).toEqual([])
+    },
+  )
 
   it.each(DISCED)('gives $name the 40dp disc', ({ element }) => {
     const view = render(element)
@@ -220,7 +227,8 @@ describe('the shared control row', () => {
       const view = renderCheckbox(SHORT, false)
       const label = view.getByText(SHORT)
 
-      expect(getComputedStyle(label).paddingBlockStart).toBe('8px')
+      // Kanso's 20px body line, centred in the 40px layer.
+      expect(getComputedStyle(label).paddingBlockStart).toBe('10px')
       expect(label.getBoundingClientRect().height).toBe(40)
     })
   })

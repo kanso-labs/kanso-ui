@@ -21,23 +21,35 @@ import { controlStyles } from '../../control/styles'
 import { FieldMessage } from '../../field'
 import { invalidFrom, useFieldValidationBehavior } from '../../field/root'
 import { CheckGlyph, IndeterminateGlyph } from '../../glyphs'
+import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
   motion,
   stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
-// The checkbox page: an 18dp box with a 2dp corner and an 18dp glyph, inside
-// a 40dp state layer, with a 48dp target. Unselected, the box is a 2dp rule
-// in on surface variant that turns on surface while hovered, pressed or
-// focused; selected or indeterminate, it fills with primary and the glyph
-// takes on primary. The error pair is error and on error, and disabled is
-// on surface at the disabled opacity for the rule or the fill, with the
-// glyph in surface. The state layer is on surface over an unselected box and
-// primary over a selected one while hovered, and the two swap once pressed.
+// Kanso's Checkbox page (`k-check`): a 20px box with 6px corners and a 2px
+// `outline` edge on `kanso-surface`. Checked, it fills with `ink` and shows a
+// tick in `on-ink`; indeterminate, the same fill with a bar. A checked box is
+// told by its fill and its mark, not by a hue, so it reads in greyscale.
+// Disabled, the edge, the fill and the label drop to `ink` at Kanso's 38%,
+// with the mark in the surface showing through. Invalid, the edge, or the
+// fill once checked, is `critical`, Kanso's error colour, 2px as the states
+// guide asks, beside the message under the label.
+//
+// The box sits in Material Design's 40dp state layer, which Kanso's states
+// guide keeps: `ink` at Kanso's 8% under a hovering pointer, 10% for a
+// keyboard's focus and 12% while pressed. The press is that 12% once: the
+// flat pressed layer is drawn for a press the ripple is not drawing — a key
+// held down — and gives way to the ripple, which reaches the same 12%, while
+// it draws, so the two never stack. A 48dp target reaches past the layer;
+// see src/control/styles.ts. The focus ring is Kanso's, 2px of `focus-ring`
+// 2px outside the box itself, following its corners, with the focus layer
+// round it.
 //
 // React Aria's `CheckboxField` is the root, a div holding the description
 // and error slots; its `CheckboxButton` is the label around a visually
@@ -45,17 +57,20 @@ import {
 // the render state React Aria hands them. The field is a two-column grid —
 // the control, then the text — and the label is `display: contents`, so the
 // control and the label text each take a column and the description and
-// error line up under the text rather than under the box.
+// error line up under the text rather than under the box. A disabled box's
+// reason, as Kanso's page asks for one, is its `description`.
 //
-// The adjacent label is body-large on surface, which the page keeps the same
-// whether or not the box is selected. The corner is a literal: the page's
-// 2dp is a step the shape scale does not carry.
+// The adjacent label is Kanso's `t-body` in `ink`, the same whether or not
+// the box is checked. The corner is a literal: Kanso's page gives 6px, a step
+// the shape scale does not carry.
 //
-// A change of state moves together: the fill and the rule fade, and the glyph
+// A change of state moves together: the fill and the edge fade, and the mark
 // fades and grows in or shrinks out with them, over the same duration and
-// curve. Both glyphs are always drawn, one over the other, so a box moving
-// between checked and indeterminate crosses from one to the other, and one
-// being cleared fades out the mark it had.
+// curve — Material Design's expressive form, kept as the owner asks, where
+// Kanso's page draws no motion. Reduced motion takes it at once. Both marks
+// are always drawn, one over the other, so a box moving between checked and
+// indeterminate crosses from one to the other, and one being cleared fades
+// out the mark it had.
 //
 // The ripple answers every press: on the control, on the text beside it, or
 // from a key, and grows from the middle of the control whichever it is. The
@@ -69,51 +84,54 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
+// Kanso's disabled content, `ink` at 38%, over whatever is behind it.
+const DISABLED = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
+
 const styles = stylex.create({
   box: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    backgroundColor: 'transparent',
-    blockSize: '18px',
-    borderColor: colors.onSurfaceVariant,
-    borderRadius: '2px',
+    backgroundColor: colors.kansoSurface,
+    blockSize: '20px',
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'ButtonText' },
+    borderRadius: '6px',
     borderStyle: 'solid',
     borderWidth: '2px',
     boxSizing: 'border-box',
-    color: colors.onPrimary,
+    color: colors.onInk,
     display: 'block',
-    inlineSize: '18px',
+    inlineSize: '20px',
     position: 'relative',
     transitionDuration: motion.durationShort2,
     transitionProperty: 'background-color, border-color',
     transitionTimingFunction: motion.easingStandard,
   },
+  // Checked or indeterminate: the `ink` fill, its edge the same `ink`. Under
+  // forced colours the fill is `Highlight` and the mark `HighlightText`, the
+  // pair the mode gives whatever is chosen: a mode that paints an author's
+  // fill in `Canvas` would otherwise leave the box looking empty.
   boxMarked: {
-    backgroundColor: colors.primary,
-    borderColor: 'transparent',
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    color: { default: colors.onInk, [FORCED_COLORS]: 'HighlightText' },
   },
-  // Disabled, the box and the glyph are `GrayText` under forced colours,
+  // Disabled, the box and the mark are `GrayText` under forced colours,
   // which greys the hidden native input but not the box drawn for it.
   boxMarkedDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
     borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
-    color: { default: colors.surface, [FORCED_COLORS]: 'GrayText' },
+    color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
   boxMarkedError: {
-    backgroundColor: colors.error,
-    borderColor: 'transparent',
-    color: colors.onError,
-  },
-  boxUnmarkedActive: {
-    borderColor: colors.onSurface,
+    backgroundColor: { default: colors.critical, [FORCED_COLORS]: 'Highlight' },
+    borderColor: { default: colors.critical, [FORCED_COLORS]: 'Highlight' },
+    color: { default: colors.onCritical, [FORCED_COLORS]: 'HighlightText' },
   },
   boxUnmarkedDisabled: {
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    backgroundColor: 'transparent',
+    borderColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
   },
   boxUnmarkedError: {
-    borderColor: colors.error,
+    borderColor: { default: colors.critical, [FORCED_COLORS]: 'ButtonText' },
   },
   // `display: contents`, so the control and the label text below sit in the
   // field's two columns themselves. The label element is still what a click
@@ -121,26 +139,26 @@ const styles = stylex.create({
   button: {
     display: 'contents',
   },
-  // The 40dp state layer, and the host of the ripple.
-  // The disc is shared; its content colour is this component's own.
+  // The 40dp state layer, and the host of the ripple. The disc is shared;
+  // its content colour, which the layers and the ripple are drawn in, is
+  // this component's own.
   control: {
-    color: colors.onSurface,
+    color: colors.ink,
   },
-  // The box has 14dp of content inside its 2dp border, so the glyph is
-  // placed rather than laid out: it holds its own 18dp, starts 2dp out, over
-  // the border, which a marked box fills like the rest, and lies over the
-  // whole box. Fitted to the content, both marks came out a fifth smaller.
-  // Placing them is also what lets the two lie one over the other.
+  // The box has 16dp of content inside its 2dp edge, so the mark is placed
+  // rather than laid out: it holds 18dp, centred over the whole box, edge
+  // included, which a checked box fills like the rest. Placing them is also
+  // what lets the two lie one over the other.
   //
-  // Hidden, a glyph is clear and at half its size, and it fades and grows
+  // Hidden, a mark is clear and at half its size, and it fades and grows
   // with the fill. Under reduced motion it changes at once, as the box does.
   glyph: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     blockSize: '18px',
     display: 'block',
     inlineSize: '18px',
-    insetBlockStart: '-2px',
-    insetInlineStart: '-2px',
+    insetBlockStart: '-1px',
+    insetInlineStart: '-1px',
     opacity: 0,
     position: 'absolute',
     transform: 'scale(0.5)',
@@ -152,48 +170,14 @@ const styles = stylex.create({
     opacity: 1,
     transform: 'scale(1)',
   },
-  // The description and error sit under the text, in the second column.
 })
 
-// The state layer's colour follows the box: on surface over an unmarked box
-// and primary over a marked one while hovered, the two swapped once pressed,
-// and error throughout while invalid.
-const hoverLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  marked: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  unmarked: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-})
-
-// A keyboard's focus draws the hover layer's colour at the focus opacity.
-const focusLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  marked: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  unmarked: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-})
-
-const pressedLayers = stylex.create({
-  error: {
-    backgroundColor: `color-mix(in srgb, ${colors.error} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  marked: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  unmarked: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-})
+// Kanso's state layers over the box: `ink` at 8% under a hovering pointer,
+// 10% for a keyboard's focus and 12% while pressed, whether or not the box is
+// checked — the layer is the content colour, and the content is ink either
+// way. An invalid box draws its layer in `critical`, as its edge is. The
+// pressed layer is the flat one, for a press the ripple is not drawing.
+// They are `controlLayers`, shared from src/styles/state-layer.ts.
 
 type CheckboxProps = {
   /**
@@ -225,18 +209,17 @@ type CheckboxProps = {
 
 type Ripple = ReturnType<typeof useRipple<HTMLLabelElement>>
 
-type Tone = 'error' | 'marked' | 'unmarked'
-
 // What the label draws, chosen from the render state React Aria hands it.
 // Built by a call rather than written inline at the prop, which is what
 // react-perf's no-new-function-as-prop is after; the React Compiler memoises
 // the result on its inputs. The ripple's surface goes on the control while
 // the checkbox can change, and is left off while it cannot, since a press
 // that changes nothing should not look like one. Its handlers are the
-// label's, in `Checkbox` below.
+// label's, in `Checkbox` below. `rippling` is whether the ripple draws a
+// press, which is when the flat pressed layer steps aside.
 function buttonContent(
   children: ReactNode,
-  surface: Ripple['surface'],
+  ripple: { rippling: boolean; surface: Ripple['surface'] },
   inGroup: boolean,
 ) {
   return (state: CheckboxButtonRenderProps) => {
@@ -245,12 +228,7 @@ function buttonContent(
     const required = state.isRequired && !inGroup
     const marked = state.isSelected || state.isIndeterminate
     const interactive = !state.isDisabled && !state.isReadOnly
-    const tone: Tone = state.isInvalid
-      ? 'error'
-      : marked
-        ? 'marked'
-        : 'unmarked'
-    const active = state.isHovered || state.isPressed || state.isFocusVisible
+    const error = state.isInvalid
 
     return (
       <>
@@ -260,27 +238,30 @@ function buttonContent(
             styles.control,
             state.isReadOnly && controlStyles.controlReadOnly,
             state.isDisabled && controlStyles.controlDisabled,
-            interactive && state.isHovered && hoverLayers[tone],
-            interactive && state.isFocusVisible && focusLayers[tone],
-            interactive && state.isPressed && pressedLayers[tone],
-            state.isFocusVisible && focus.ringVisible,
+            interactive &&
+              state.isHovered &&
+              !(state.isPressed && ripple.rippling) &&
+              (error ? controlLayers.errorHovered : controlLayers.hovered),
+            interactive &&
+              state.isFocusVisible &&
+              (error ? controlLayers.errorFocused : controlLayers.focused),
+            interactive &&
+              state.isPressed &&
+              !ripple.rippling &&
+              (error ? controlLayers.errorPressed : controlLayers.pressed),
           )}
         >
           <span
             {...stylex.props(
               styles.box,
               marked && styles.boxMarked,
-              !marked && state.isInvalid && styles.boxUnmarkedError,
-              !marked &&
-                !state.isInvalid &&
-                interactive &&
-                active &&
-                styles.boxUnmarkedActive,
-              marked && state.isInvalid && styles.boxMarkedError,
+              !marked && error && styles.boxUnmarkedError,
+              marked && error && styles.boxMarkedError,
               state.isDisabled &&
                 (marked
                   ? styles.boxMarkedDisabled
                   : styles.boxUnmarkedDisabled),
+              state.isFocusVisible && focus.kansoRingVisible,
             )}
           >
             <CheckGlyph
@@ -296,7 +277,7 @@ function buttonContent(
               )}
             />
           </span>
-          {interactive ? surface : null}
+          {interactive ? ripple.surface : null}
         </span>
         <ControlLabel isRequired={required} state={state}>
           {children}
@@ -356,7 +337,20 @@ function Checkbox({
     props.isReadOnly !== true &&
     group?.isDisabled !== true &&
     group?.isReadOnly !== true
-  const ripple = useRipple<HTMLLabelElement>(interactive, {}, true, true)
+  const ripple = useRipple<HTMLLabelElement>(
+    interactive,
+    {},
+    true,
+    true,
+    'kanso',
+  )
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key — see the header.
+  const { press: pressType, pressType: pressedBy } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
+  const rippling = interactive && pressedBy !== 'keyboard'
 
   // Whether the line under the checkbox is drawn at all. It is drawn even
   // empty, since it holds the live region an error is read out from, and a
@@ -372,6 +366,7 @@ function Checkbox({
     description !== undefined ||
     error !== undefined
   const press = {
+    ...pressType,
     onPress: (event: PressEvent) => {
       if (event.pointerType === 'keyboard') {
         ripple.play()
@@ -390,7 +385,11 @@ function Checkbox({
     >
       {fieldContent(
         <CheckboxButton {...ripple.handlers} {...stylex.props(styles.button)}>
-          {buttonContent(children, ripple.surface, inGroup)}
+          {buttonContent(
+            children,
+            { rippling, surface: ripple.surface },
+            inGroup,
+          )}
         </CheckboxButton>,
         description,
         error,

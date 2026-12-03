@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 
-import { stateLayerOpacity } from '../tokens/design.tokens.stylex'
+import { colors, stateLayerOpacity } from '../tokens/design.tokens.stylex'
 
 // Kanso's state layers, drawn once for every component that has moved to
 // Kanso's look, beside `focus.kansoRing`. The actions family — Button,
@@ -51,4 +51,30 @@ const stateLayers = stylex.create({
   },
 })
 
-export { stateLayers }
+// The same three as flat fills, for a layer drawn as an element of its own —
+// the 40dp circle Checkbox, Radio and Switch centre on their control, which
+// is also the ripple's host. `ink` for every state, and `critical` for an
+// invalid control, whose edge is `critical` too. Each component spelled these
+// six out before; the next family's controls draw them from here.
+const controlLayers = stylex.create({
+  errorFocused: {
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+  },
+  errorHovered: {
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+  },
+  errorPressed: {
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
+  },
+  focused: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+  },
+  hovered: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+  },
+  pressed: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
+  },
+})
+
+export { controlLayers, stateLayers }

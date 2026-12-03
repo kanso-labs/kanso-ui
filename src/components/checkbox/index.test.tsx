@@ -22,18 +22,18 @@ import Form from '../form'
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
   disabledLabel: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   disabledRule: {
-    borderColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    borderColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  errorFill: { backgroundColor: colors.error },
-  errorRule: { borderColor: colors.error },
+  errorFill: { backgroundColor: colors.critical },
+  errorRule: { borderColor: colors.critical },
   hoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
   },
-  markedFill: { backgroundColor: colors.primary },
-  restingRule: { borderColor: colors.onSurfaceVariant },
+  markedFill: { backgroundColor: colors.ink },
+  restingRule: { borderColor: colors.outline },
   restingText: { color: colors.onSurfaceVariant },
   shownGlyph: { opacity: 1, transform: 'scale(1)' },
 })
@@ -259,7 +259,7 @@ describe('checkbox', () => {
   describe('appearance', () => {
     // Both glyphs are drawn whatever the box holds, so each has something to
     // fade from and to.
-    it('draws an unselected box as a rule in on surface variant, its glyphs hidden', () => {
+    it('draws an unselected box as a rule in outline, its glyphs hidden', () => {
       const { input } = setup()
       const box = boxOf(input)
       expect(hasClasses(box, CLASSES.restingRule)).toBe(true)
@@ -269,7 +269,7 @@ describe('checkbox', () => {
       expect(drawnAs(dash)).toEqual(HIDDEN)
     })
 
-    it('fills a selected box with primary and draws the check', () => {
+    it('fills a selected box with ink and draws the check', () => {
       const { input } = setup({ defaultSelected: true })
       const box = boxOf(input)
       expect(hasClasses(box, CLASSES.markedFill)).toBe(true)
@@ -308,7 +308,7 @@ describe('checkbox', () => {
       expect(hasClasses(glyphsOf(input).dash, CLASSES.shownGlyph)).toBe(false)
     })
 
-    it('takes the error pair while invalid', () => {
+    it('takes critical while invalid', () => {
       const unselected = setup({ error: 'Choose one.' })
       expect(hasClasses(boxOf(unselected.input), CLASSES.errorRule)).toBe(true)
       unselected.unmount()
@@ -326,7 +326,7 @@ describe('checkbox', () => {
       )
     })
 
-    // Material Design fades all of a disabled control's content, so the
+    // A disabled control's content all fades, so the
     // description fades with the label it explains.
     it('fades the description with the label while disabled', () => {
       const view = render(
@@ -347,7 +347,7 @@ describe('checkbox', () => {
 
     // React derives `onPointerEnter` from the bubbling `pointerover`, which
     // is what React Aria's hover tracking listens for.
-    it('lays the on surface state layer over the control while hovered', () => {
+    it('lays the ink state layer over the control while hovered', () => {
       const { input } = setup()
       const control = controlOf(input)
       expect(hasClasses(control, CLASSES.hoverLayer)).toBe(false)
@@ -374,32 +374,33 @@ describe('checkbox', () => {
   })
 
   describe('measurements', () => {
-    it('draws an 18 box inside a 40 state layer', () => {
+    it('draws a 20 box inside a 40 state layer', () => {
       const { input } = setup()
       const control = getComputedStyle(controlOf(input))
       const box = getComputedStyle(boxOf(input))
       expect(control.width).toBe('40px')
       expect(control.height).toBe('40px')
-      expect(box.width).toBe('18px')
-      expect(box.height).toBe('18px')
-      expect(box.borderTopLeftRadius).toBe('2px')
+      expect(box.width).toBe('20px')
+      expect(box.height).toBe('20px')
+      expect(box.borderTopLeftRadius).toBe('6px')
       expect(box.borderTopWidth).toBe('2px')
     })
 
-    // The spec's 18dp icon, the size of the box itself, so a mark lies over
-    // the whole fill rather than inside the border. The box's content is
-    // 14dp, which is what the glyph shrank to.
+    // An 18px glyph, centred over the whole 20px box, edge included, which
+    // a marked box fills like the rest. The box's content is 16px, which is
+    // what the glyph would otherwise have shrunk to.
     it.each([
       { mark: 'check', props: { isSelected: true } },
       { mark: 'dash', props: { isIndeterminate: true } },
     ] as const)(
-      'draws the $mark at 18 over the whole box',
+      'draws the $mark at 18, centred on the box',
       ({ mark, props }) => {
         const { input } = setup(props)
-        const glyph = glyphsOf(input)[mark]
-        expect(glyph.getBoundingClientRect().toJSON()).toEqual(
-          boxOf(input).getBoundingClientRect().toJSON(),
-        )
+        const glyph = glyphsOf(input)[mark].getBoundingClientRect()
+        const box = boxOf(input).getBoundingClientRect()
+        expect([glyph.width, glyph.height]).toEqual([18, 18])
+        expect(glyph.left - box.left).toBe(1)
+        expect(glyph.top - box.top).toBe(1)
       },
     )
 
@@ -425,9 +426,10 @@ describe('checkbox', () => {
       )
     })
 
-    // The 8dp is the line's own now rather than the column's, so a
-    // description still starts where the label's text does, and 8dp off a
-    // control that has no label.
+    // Kanso holds the label 12px off the box: the 10px the state layer
+    // leaves either side of it and 2px of the line's own, rather than the
+    // column's, so a description still starts where the label's text does,
+    // and 2px off the layer of a control that has no label.
     it('starts its description where its label does', () => {
       const { getByText, input } = setup({ description: 'Supporting line' })
       const label = getByText('Label')
@@ -438,10 +440,11 @@ describe('checkbox', () => {
       expect(getByText('Supporting line').getBoundingClientRect().left).toBe(
         start,
       )
-      expect(start - controlOf(input).getBoundingClientRect().right).toBe(8)
+      expect(start - controlOf(input).getBoundingClientRect().right).toBe(2)
+      expect(start - boxOf(input).getBoundingClientRect().right).toBe(12)
     })
 
-    it('starts the description of a checkbox with no label 8 off its control', () => {
+    it('starts the description of a checkbox with no label 2 off its control', () => {
       const view = render(
         <Checkbox aria-label="Label" description="Supporting line" />,
       )
@@ -450,7 +453,7 @@ describe('checkbox', () => {
       expect(
         view.getByText('Supporting line').getBoundingClientRect().left -
           control.getBoundingClientRect().right,
-      ).toBe(8)
+      ).toBe(2)
     })
   })
 })
@@ -591,10 +594,10 @@ describe('the ripple', () => {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   marked: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
   },
   unmarked: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
   },
 })
 

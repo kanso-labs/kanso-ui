@@ -4,114 +4,82 @@ import {
   colors,
   motion,
   radii,
-  shadows,
   sizing,
   spacing,
   stateLayerOpacity,
   typography,
 } from '../tokens/design.tokens.stylex'
 
-// The pill the chips page draws, shared by the three components that draw
-// one: Chip, which is a toggle on its own or one of the page's two action
-// chips; ChipGroup's chip, which is one of a set that can also be removed;
-// and TokenField's token, which takes `base` and `unselected` alone — a token
-// is not selectable, so it reaches for neither the selected container nor
-// the check below. The measurements and roles are the page's filter chip — a
-// 32dp container with an 8dp corner and 16dp of inline padding, an outline
-// variant border while unselected, the secondary container pair once
-// selected.
+// The pill Kanso's Chip page draws (`k-chip`), shared by the two components
+// that draw one: Chip, which is a filter chip on its own, a dropdown filter
+// chip or an assist chip; and ChipGroup's chip, which is one of a set that
+// can also be removed, Kanso's input chip. A 32px pill with a 1px `outline`
+// edge and nothing behind it, 12px of inline padding, and the label in
+// `t-body-small`'s 14px at weight 500 in `ink`. Selected, the pill fills with
+// `ink`, its edge the same, the label turns `on-ink`, and the check stands
+// before the label: the fill and the check are the two cues, and the check is
+// a shape, so a selection reads in greyscale. Selected is ink in every
+// product: Kanso's page says not to colour chips, so a product's accent never
+// reaches one.
 //
-// The assist and suggestion chips are that unselected pill, never selected.
-// The page's only difference between them is the label: on surface on an
-// assist chip, on surface variant on a suggestion chip as on a filter one.
+// TokenField's token draws the pill as it did before this family moved, from
+// `tokenStyles` below: a token is part of a field rather than of the
+// selection family, and moves with the fields.
 //
-// **An elevated chip trades the outline for a container**, surface container
-// low at the page's elevation 1, raised to 2 under a hovering pointer and
-// back to 1 while pressed, since a mouse press does not end the hover. A
-// selected one keeps the secondary container and takes the shadow with it.
-// Its 1px border stays, transparent, as every chip's does: a forced-colours
-// mode paints a transparent border in its text colour and drops the shadow
-// and the fill, so the border is the boundary left there.
+// **A selection moves nothing.** A chip that can be selected and has no icon
+// of its own keeps the room the check takes, whether or not it is drawing
+// it: unselected, that room is shared out as padding either side of the
+// label, so a bare label sits in the middle of its pill; selected, the check
+// takes it at the leading end. The two add up to the same, so the chip keeps
+// its width and the chips after it in a row stay where they are. A chip given
+// an icon keeps its width the same way, since the check takes the icon's
+// place in the same slot. A chip that can never be selected — an assist chip,
+// or one in a group that does not select — has no room to keep.
 //
-// **A flat chip lies on the page, apart from one state.** A selected filter
-// chip under a hovering pointer rises to elevation 1, and comes back down
-// while pressed, as the page's filter chip tokens give it; every other flat
-// state, and every state of an input chip, stays at 0.
+// The states are Kanso's layers, the label's own colour laid over the pill at
+// 8% under a hovering pointer, 10% for a keyboard's focus and 12% while
+// pressed — `src/styles/state-layer.ts`. The press is that 12% once: the flat
+// pressed layer is drawn for a press the ripple is not drawing — a key — and
+// gives way to the ripple, which reaches the same 12%, while it draws. The
+// focus ring is Kanso's, 2px of `focus-ring` 2px outside the pill.
 //
-// **A disabled chip is translucent**, its content at 38% and its container at
-// 12% of on surface over whatever is behind it, as the page gives them,
-// rather than mixed into the surface. Mixed into the surface, a disabled chip
-// on a coloured container drew an opaque pale patch with grey text on it.
+// **A disabled chip is translucent**, its content `ink` at Kanso's 38% and
+// its edge `ink` at 12%, over whatever is behind it; a selected one keeps a
+// fill of `ink` at 12% and its check, so it still reads as selected. Kanso's
+// page draws no disabled chip and asks for one that cannot apply to be left
+// out, so this is for the call site that keeps one.
 //
 // **A label with no room on one line is cut short, never wrapped.** The
-// container is a fixed 32dp, so a second line has nowhere to go but out of
-// the pill: a chip or a token in a room narrower than its label drew the
-// rest below its own edge, and a chip in a group's row ran past the row's
-// end instead. The pill is held to the room it is in, and the label sits in
-// a span of its own that ends in an ellipsis where the pill does — a span,
-// because a flex container ignores `text-overflow`, which is also why
-// Material's own chips carry one. The whole label stays in the DOM, so a
+// container is a fixed 32px, so a second line has nowhere to go but out of
+// the pill: a chip in a room narrower than its label drew the rest below its
+// own edge, and a chip in a group's row ran past the row's end instead. The
+// pill is held to the room it is in, and the label sits in a span of its own
+// that ends in an ellipsis where the pill does — a span, because a flex
+// container ignores `text-overflow`. The whole label stays in the DOM, so a
 // screen reader still reads all of it.
-//
-// Each state composites an on-colour over its own container at the
-// interaction state's opacity rather than swapping in a separate hover
-// colour. `calc(<opacity> * 100%)` turns the token's unitless 0-1 ratio into
-// the percentage `color-mix()` takes, and it is inlined at each property
-// because @stylexjs/babel-plugin only statically recognises expressions
-// written directly as property values.
-//
-// The selected chip drops its border rather than recolouring it: it has a
-// container of its own to define its edge, and a border on top of that reads
-// as a second, competing outline.
 //
 // Disabled is applied from render state rather than from `:disabled`. Chip is
 // a button and would match the pseudo-class; a chip in a group is React
 // Aria's `Tag`, which is a div and never will. One mechanism serves both, and
-// StyleX replaces a property whole, so the disabled styles take the hover and
-// pressed branches of whichever state they are applied over.
+// StyleX replaces a property whole, so the disabled styles take the layers
+// of whichever state they are applied over.
 //
-// A selected chip carries the page's check before its label, which is what
-// makes the selection legible without colour. The two containers differ in
-// colour alone, and under a scheme whose secondary container sits close to
-// the surface — or for a reader who does not see colour — that is no
-// difference at all.
-//
-// The chip widens when the check appears, and that is the page's behaviour
-// rather than a cost of drawing it: a chip is flow content, laid out in a
-// row that wraps, so nothing around it has a width to hold. A segmented
-// button's segments are equal columns of one track, which is a different
-// geometry answering a different question, and the two should not be read
-// across. A chip given an icon does not widen, since the check takes the
-// icon's place in the same slot.
-//
-// **A filter chip can carry an icon after its label as well**, the page's
-// trailing icon, which is what draws its dropdown filter chip: an arrow
-// saying the chip opens a menu. It takes the same 18dp slot at the other
-// end, and the chip's content role rather than the primary one the leading
-// icon takes — on surface variant, then on secondary container once
-// selected, then the disabled 38% — so it is drawn in the chip's own colour
-// rather than a role of its own. The check never displaces it.
-//
-// **The widening is animated rather than taken in one frame.** A chip with
-// no icon keeps its slot mounted while unselected, folded to nothing, and
-// selecting it opens the slot over the chip's own short duration while the
-// check fades in, so the chips after it in a wrapped row glide rather than
-// jump 18dp. Reduced motion takes the change at once, as it does the
-// colours. A chip that can never be selected, an assist or suggestion chip
-// or one in a group that does not select, has no slot to open.
+// **A filter chip can carry an icon after its label as well**, Material
+// Design's trailing icon, which is what draws its dropdown filter chip: an
+// arrow saying the chip opens a menu. It takes the same 18px slot at the
+// other end, in the chip's own colour. The check never displaces it.
 //
 // **The press ripple takes the chip's corner from here** wherever the chip
 // is a ChipGroup's. The ripple clips itself to its host's corner by
 // inheriting it, and React Aria puts a cell between a group's chip and its
 // content, so what the ripple would inherit is the cell's square corner.
 // `surfaceCorners` restates the chip's own corner on a box the ripple sits
-// in, less the 1px border every chip keeps, since the ripple fills the
-// inside of that border.
+// in.
 //
 // Apart from any component so a chip in a group and a chip on its own cannot
 // drift; see `src/row` for the same arrangement around a list's row.
 
-// The press area the chips page requires around its 32dp chip. A literal for
+// The press area a phone asks for around the 32px chip, across. A literal for
 // the reason IconButton's `TARGET_SIZE` gives.
 const TARGET_SIZE = '48px'
 
@@ -121,107 +89,98 @@ const TARGET_SIZE = '48px'
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
+// Kanso's 6px between the icon slot and the label, which no step of the
+// spacing scale holds, and the 2px its icon sits into the leading padding.
+const GAP = '6px'
+const ICON_SIZE = '18px'
+const ICON_TUCK = '2px'
+
+// The room the check takes at the leading end — its slot, less the tuck, and
+// the gap after it — shared out half and half either side of the label while
+// it is not drawn. See the header.
+const RESERVE_HALF = `calc((${ICON_SIZE} - ${ICON_TUCK} + ${GAP}) / 2)`
+
+// Kanso's disabled content and container, `ink` at 38% and 12%.
+const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
+const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
+
 const chipStyles = stylex.create({
-  // An assist chip's label, the one role the page draws it in that a
-  // suggestion chip does not.
-  assist: {
-    color: colors.onSurface,
-  },
   base: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     alignItems: 'center',
-    blockSize: sizing.controlXs,
-    borderRadius: radii.sm,
+    backgroundColor: 'transparent',
+    blockSize: sizing.kansoControlSm,
+    borderColor: colors.outline,
+    borderRadius: radii.kansoPill,
     borderStyle: 'solid',
     borderWidth: '1px',
     boxSizing: 'border-box',
+    color: colors.ink,
     cursor: 'pointer',
     display: 'inline-flex',
     flexShrink: 0,
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    gap: spacing.sm,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.weightMedium,
+    gap: GAP,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
     // Never wider than the room it is in, which is what leaves the label a
     // width to be cut short at. See the header.
     maxInlineSize: '100%',
     paddingBlock: 0,
-    paddingInline: spacing.lg,
+    paddingInline: spacing.kansoMd,
     transitionDuration: motion.durationShort2,
-    // The shadow too, for the elevated chip and a flat selected one under a
-    // hovering pointer; see the header.
-    transitionProperty: 'background-color, border-color, box-shadow, color',
+    transitionProperty: 'background-color, border-color, color, padding',
     transitionTimingFunction: motion.easingStandard,
   },
-  // The content role at 38%, over whatever is behind it, which every
-  // disabled chip takes whichever container it is on. `GrayText` under
-  // forced colours: a chip is an aria-disabled element rather than a native
-  // control, which the mode leaves in `CanvasText` like an enabled one.
+  // The content at 38%, over whatever is behind it, which every disabled
+  // chip takes. `GrayText` under forced colours: a chip is an aria-disabled
+  // element rather than a native control, which the mode leaves in
+  // `CanvasText` like an enabled one.
   disabled: {
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    color: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
     cursor: 'not-allowed',
   },
-  // The two containers a disabled chip can be on: the selected one flattens
-  // to on surface at 12%, the unselected one keeps its outline at the same.
+  // A selected chip, disabled: a fill of `ink` at 12%, under its check.
   disabledSelected: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+    backgroundColor: DISABLED_CONTAINER,
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
   },
   disabledUnselected: {
     backgroundColor: 'transparent',
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-  },
-  // An unselected elevated chip's container, in place of the outline.
-  elevated: {
-    backgroundColor: colors.surfaceContainerLow,
-    borderColor: 'transparent',
-  },
-  // A disabled elevated chip comes down to the page, its container on
-  // surface at 12% as a disabled selected one's is.
-  elevatedDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-    borderColor: 'transparent',
-    boxShadow: 'none',
+    borderColor: { default: DISABLED_CONTAINER, [FORCED_COLORS]: 'GrayText' },
   },
   // The check a selected chip carries, or the icon an unselected one does:
-  // the page's 18dp icon, before the label, in a slot of its own so the SVG
-  // has a box to fill. `fontSize` as well as the box, so a glyph drawn in
-  // `em` or an icon font lands at the size an SVG does — the same slot a
-  // segmented button's segments draw their check in.
+  // Kanso's 18px icon, before the label, tucked 2px into the padding, in a
+  // slot of its own so the SVG has a box to fill. `fontSize` as well as the
+  // box, so a glyph drawn in `em` or an icon font lands at the size an SVG
+  // does. Its colour is the chip's.
   glyph: {
     alignItems: 'center',
-    blockSize: '18px',
+    blockSize: ICON_SIZE,
     display: 'inline-flex',
     flexShrink: 0,
-    fontSize: '18px',
-    inlineSize: '18px',
+    fontSize: ICON_SIZE,
+    inlineSize: ICON_SIZE,
     justifyContent: 'center',
-    // The page's 8dp between the check and the label is the chip's own gap;
-    // what is trimmed here is the chip's inline padding, which the page
-    // draws at 8 on the side an icon is on rather than 16. `remove` trims
-    // the other end the same way, for the same line of the same table.
-    marginInlineStart: `calc(-1 * ${spacing.sm})`,
+    marginInlineStart: `calc(-1 * ${ICON_TUCK})`,
   },
   // A folded slot, on an unselected chip with no icon: no width, and the
-  // chip's gap after it taken back, so the chip measures what it would with
-  // no slot at all. The check stays inside, faded out, so deselecting fades
-  // it rather than dropping it before the slot has closed.
+  // chip's gap after it taken back, so the room it would take is the
+  // chip's padding instead — see `reserved`. The check stays inside, faded
+  // out, so deselecting fades it rather than dropping it before the slot has
+  // closed.
   glyphFolded: {
     inlineSize: 0,
-    marginInlineEnd: `calc(-1 * ${spacing.sm})`,
+    marginInlineEnd: `calc(-1 * ${GAP})`,
     marginInlineStart: 0,
     opacity: 0,
   },
   // The slot of a chip with no icon, which opens and folds as the chip is
-  // selected. It clips, so the check is uncovered from its middle out rather
-  // than drawn past a slot still opening. See the header.
+  // selected while the padding beside the label gives it the room. It
+  // clips, so the check is uncovered from its middle out rather than drawn
+  // past a slot still opening.
   glyphOpening: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     overflow: 'hidden',
@@ -230,25 +189,17 @@ const chipStyles = stylex.create({
       'inline-size, margin-inline-start, margin-inline-end, opacity',
     transitionTimingFunction: motion.easingStandard,
   },
-  // The check's own 18dp rather than the slot's width, so a slot that is
+  // The check's own 18px rather than the slot's width, so a slot that is
   // opening clips the check rather than squeezing it.
   glyphSvg: {
-    blockSize: '18px',
+    blockSize: ICON_SIZE,
     flexShrink: 0,
-    inlineSize: '18px',
-  },
-  // An unselected chip's own icon, in the primary role the page gives a
-  // filter chip's leading icon at rest, hovered, focused and pressed alike.
-  // Left off a disabled chip, whose icon fades with the label in the chip's
-  // own content colour; a selected chip draws the check in its place, in
-  // that colour too.
-  icon: {
-    color: colors.primary,
+    inlineSize: ICON_SIZE,
   },
   // A chip a press does nothing to, in a group that selects nothing and has
-  // no action for it: the arrow rather than the pointer, since nothing but
-  // its close target answers a press. React Aria reports neither hover nor
-  // press on one either, so it draws no layer to contradict.
+  // no action for it — Kanso's input chip, whose remove button is the
+  // control: the arrow rather than the pointer. React Aria reports neither
+  // hover nor press on one either, so it draws no layer to contradict.
   inert: {
     cursor: 'default',
   },
@@ -279,96 +230,106 @@ const chipStyles = stylex.create({
     unicodeBidi: 'isolate',
     whiteSpace: 'nowrap',
   },
-  // An elevated chip's shadow: the page's elevation 1 at rest, focused and
-  // pressed, and 2 under a hovering pointer.
-  raised: {
-    boxShadow: shadows.elevation1,
-  },
-  raisedHovered: {
-    boxShadow: shadows.elevation2,
-  },
-  // The trailing close target the page draws on an input chip: an 18dp glyph
-  // in the content role, in a target of its own so a press on it removes the
-  // chip rather than toggling it.
+  // The remove button Kanso's input chip draws, `k-chip__remove`: a 24px
+  // circle holding the 18px close glyph, in the chip's own colour, which is
+  // WCAG 2.2's minimum target by itself — the chip around it is a press
+  // target of its own when the group selects, so it is no spacing to lean
+  // on. The chip's padding at that end is Kanso's 4px rather than 12.
+  //
+  // Its press target reaches Kanso's 48px across, as `k-chip__remove::before`
+  // does, but all of it towards the label rather than centred: there it lies
+  // over its own chip alone, which a press there already leaves, where a
+  // centred reach would pass the chip's end into the gap before the next one.
+  // Up and down it stays the circle's 24px, inside the 32px chip, since a
+  // reach past the chip's edges would lie over the next row's targets — see
+  // `target`.
   remove: {
-    // WCAG's 24px minimum, reached by a transparent box 3px past each edge of
-    // the 18dp glyph. The chip around it is a press target of its own when
-    // the group selects, so it is no spacing to lean on: the close target has
-    // to meet the minimum by itself.
     '::before': {
       content: '""',
-      inset: '-3px',
+      insetBlock: 0,
+      insetInlineEnd: 0,
+      insetInlineStart: `calc(100% - ${TARGET_SIZE})`,
       position: 'absolute',
     },
     alignItems: 'center',
     backgroundColor: 'transparent',
-    blockSize: '18px',
-    borderRadius: radii.pill,
+    blockSize: '24px',
+    borderRadius: radii.circle,
     borderWidth: 0,
     boxSizing: 'border-box',
     color: 'inherit',
     cursor: 'pointer',
     display: 'inline-flex',
     flexShrink: 0,
-    inlineSize: '18px',
+    inlineSize: '24px',
     justifyContent: 'center',
-    // The page's 8dp between the label and the close target is the chip's own
-    // gap; what is trimmed here is the chip's inline padding, which the page
-    // draws at 8 on the side the close target is on rather than 16.
-    marginInlineEnd: `calc(-1 * ${spacing.sm})`,
-    // The chip around it already shows a ring, and a second one inside it
-    // would be two focus treatments for one focus.
+    marginInlineEnd: `calc(${spacing.kansoXs} - ${spacing.kansoMd})`,
+    // The chip around it is ink or on-ink, and the ring takes that colour
+    // rather than the `focus-ring` role, which under a product's colours would
+    // be its accent drawn on an ink fill. 2px wide, as Kanso's ring is, and
+    // flush with the circle so it stays inside the 32px pill.
     outlineColor: 'currentColor',
-    outlineOffset: '1px',
+    outlineOffset: 0,
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
+    outlineWidth: '2px',
     padding: 0,
     position: 'relative',
   },
-  // A disabled chip's close target, which a press no more reaches than the
+  // A disabled chip's remove button, which a press no more reaches than the
   // chip itself, so it takes the chip's cursor rather than the pointer.
   removeDisabled: {
     cursor: 'not-allowed',
   },
   removeGlyph: {
-    blockSize: '18px',
-    inlineSize: '18px',
+    blockSize: ICON_SIZE,
+    inlineSize: ICON_SIZE,
   },
+  // A chip that keeps the check's room while it is not drawing it — see the
+  // header — shares it out either side of the label.
+  reserved: {
+    paddingInline: `calc(${spacing.kansoMd} + ${RESERVE_HALF})`,
+  },
+  // The same room on a chip that ends in a remove button or a trailing icon,
+  // whose end stays where it is whether or not the chip is selected: all of
+  // it before the label, so only the check moves.
+  reservedStart: {
+    paddingInlineStart: `calc(${spacing.kansoMd} + 2 * ${RESERVE_HALF})`,
+  },
+  // Kanso's selected chip: the `ink` fill, its edge the same, the label in
+  // `on-ink`. Under forced colours the fill is `Highlight` and the label
+  // `HighlightText`, the pair the mode gives whatever is chosen, beside the
+  // check, which is the cue that survives any palette.
   selected: {
-    backgroundColor: colors.secondaryContainer,
-    borderColor: 'transparent',
-    color: colors.onSecondaryContainer,
-  },
-  // A flat selected filter chip under a hovering pointer, lifted to the
-  // page's elevation 1; see the header.
-  selectedHovered: {
-    boxShadow: shadows.elevation1,
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    borderColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+    color: { default: colors.onInk, [FORCED_COLORS]: 'HighlightText' },
+    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
   },
   // The box a group's chip puts its press ripple in, carrying the corner the
   // ripple inherits. `contents`, so it lays nothing out: the ripple still
   // fills the chip, which is the box it is placed against. See the header.
   surfaceCorners: {
-    borderRadius: `max(0px, calc(${radii.sm} - 1px))`,
+    borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
     display: 'contents',
   },
   // The press target around the chip: a transparent box past its edges,
   // taking the press because a pseudo-element is part of the element it
-  // belongs to, and moving nothing because it is out of flow. A chip applies
-  // this beside `base`; a token in a field does not, since a reach above or
-  // below a token would take the press meant to put the caret on the line
-  // next to it.
+  // belongs to, and moving nothing because it is out of flow.
   //
-  // Up and down it reaches halfway across the `spacing.sm` chips wrap apart,
-  // not the 8dp the page's 48dp target would ask: a full reach on each chip
+  // Up and down it departs from Kanso, whose `k-chip::before` reaches 48px:
+  // it reaches halfway across the `spacing.kansoSm` chips wrap apart, not the
+  // 8px a 48px target would ask, so two rows' targets do not overlap. A full
+  // reach on each chip
   // laid one row's target over the next one's, so a press just under one
   // chip went to the chip below it, whichever was drawn later. Halfway, the
-  // two rows' targets meet in the middle of the gap.
+  // two rows' targets meet in the middle of the gap. The 32px chip clears
+  // WCAG 2.2's 24px minimum by itself, as Kanso's page says.
   //
-  // Across it is the chip's width or the page's 48dp, whichever is wider, so
-  // a chip with a one- or two-character label — a count, a letter — still
-  // takes a 48dp-wide press, centred on it. The percentage is the chip's
-  // own padding box, the box's containing block.
+  // Across it is the chip's width or 48px, whichever is wider, so a chip
+  // with a one- or two-character label — a count, a letter — still takes a
+  // 48px-wide press, centred on it. The percentage is the chip's own padding
+  // box, the box's containing block.
   //
   // The block insets are a pixel longer than the arithmetic, because an
   // absolute box is placed from inside its parent's border, and the chip's is
@@ -376,18 +337,91 @@ const chipStyles = stylex.create({
   target: {
     '::before': {
       content: '""',
-      insetBlock: `calc(-1 * ${spacing.sm} / 2 - 1px)`,
+      insetBlock: `calc(-1 * ${spacing.kansoSm} / 2 - 1px)`,
       insetInline: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
       position: 'absolute',
     },
     position: 'relative',
   },
-  // The trailing icon's slot, over `glyph`: the chip's padding trimmed at its
-  // end rather than its start, to the page's 8 there. Its colour is the
-  // chip's own; see the header.
+  // The trailing icon's slot, over `glyph`: tucked into the padding at its
+  // end rather than its start.
   trailing: {
-    marginInlineEnd: `calc(-1 * ${spacing.sm})`,
+    marginInlineEnd: `calc(-1 * ${ICON_TUCK})`,
     marginInlineStart: 0,
+  },
+  // An input chip's end, beside its remove button: Kanso's 4px.
+  withRemove: {
+    paddingInlineEnd: spacing.kansoXs,
+  },
+})
+
+// The remove button's own layers, from its button's render state: the chip's
+// colour at Kanso's 8% and 12%.
+const chipLayers = stylex.create({
+  removeHovered: {
+    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+  },
+  removePressed: {
+    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
+  },
+})
+
+// TokenField's token, which draws the pill as Material Design's input chip
+// did before the selection family moved to Kanso: a 32dp container with an
+// 8dp corner and 16dp of inline padding, an outline variant border while
+// unselected, the secondary container pair once selected, and translucent
+// while disabled. A token is part of a field rather than of the selection
+// family, so it keeps this look until the fields move.
+const tokenStyles = stylex.create({
+  base: {
+    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
+    alignItems: 'center',
+    blockSize: sizing.controlXs,
+    borderRadius: radii.sm,
+    borderStyle: 'solid',
+    borderWidth: '1px',
+    boxSizing: 'border-box',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    flexShrink: 0,
+    fontFamily: typography.labelLargeFont,
+    fontSize: typography.labelLargeSize,
+    fontWeight: typography.labelLargeWeight,
+    gap: spacing.sm,
+    letterSpacing: typography.labelLargeTracking,
+    lineHeight: typography.labelLargeLineHeight,
+    // Never wider than the room it is in, which is what leaves the label a
+    // width to be cut short at. See the header.
+    maxInlineSize: '100%',
+    paddingBlock: 0,
+    paddingInline: spacing.lg,
+    transitionDuration: motion.durationShort2,
+    // The shadow too, for the elevated chip and a flat selected one under a
+    // hovering pointer; see the header.
+    transitionProperty: 'background-color, border-color, box-shadow, color',
+    transitionTimingFunction: motion.easingStandard,
+  },
+  disabled: {
+    color: {
+      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+    cursor: 'not-allowed',
+  },
+  disabledSelected: {
+    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+  },
+  disabledUnselected: {
+    backgroundColor: 'transparent',
+    borderColor: {
+      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+  },
+  selected: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: 'transparent',
+    color: colors.onSecondaryContainer,
   },
   unselected: {
     backgroundColor: 'transparent',
@@ -396,49 +430,4 @@ const chipStyles = stylex.create({
   },
 })
 
-// The hover and pressed layers, applied from React Aria's render state rather
-// than from `:hover` and `:active`, for Button's reasons — see its header: a
-// hover layer stayed on after a tap, and no pressed layer showed for a press
-// made from the keyboard. One pair per container, the pressed after the
-// hovered so a press wins, and one for the close target, whose own render
-// state is its button's. A token in a TokenField draws none of them: React
-// Aria reports neither state for one, since it is text the caret moves
-// through rather than a control a press acts on.
-const chipLayers = stylex.create({
-  // An unselected elevated chip's, over its own container.
-  elevatedFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), ${colors.surfaceContainerLow})`,
-  },
-  elevatedHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.surfaceContainerLow})`,
-  },
-  elevatedPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerLow})`,
-  },
-  removeHovered: {
-    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  removePressed: {
-    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  selectedFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondaryContainer})`,
-  },
-  selectedHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.hover} * 100%), ${colors.secondaryContainer})`,
-  },
-  selectedPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), ${colors.secondaryContainer})`,
-  },
-  unselectedFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  unselectedHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  unselectedPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-})
-
-export { chipLayers, chipStyles }
+export { chipLayers, chipStyles, tokenStyles }

@@ -20,7 +20,7 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { chipLabel } from '../../chip'
-import { chipStyles } from '../../chip/styles'
+import { tokenStyles } from '../../chip/styles'
 import { FieldBox, FieldMessage } from '../../field'
 import { fieldStyles, invalidFrom } from '../../field/root'
 import { fieldChromeStyles } from '../../field/styles'
@@ -231,15 +231,15 @@ function isPopulated(value: TokenFieldValue | undefined) {
 function tokenClassName({ isDisabled, isSelected }: TokenRenderProps) {
   return (
     stylex.props(
-      chipStyles.base,
+      tokenStyles.base,
       focus.ring,
-      isSelected ? chipStyles.selected : chipStyles.unselected,
+      isSelected ? tokenStyles.selected : tokenStyles.unselected,
       styles.token,
-      isDisabled && chipStyles.disabled,
+      isDisabled && tokenStyles.disabled,
       isDisabled &&
         (isSelected
-          ? chipStyles.disabledSelected
-          : chipStyles.disabledUnselected),
+          ? tokenStyles.disabledSelected
+          : tokenStyles.disabledUnselected),
     ).className ?? ''
   )
 }

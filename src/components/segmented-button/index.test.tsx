@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- `showSelectedIcon` is deprecated, still works, and is what these tests draw the check with */
 import type { ComponentProps, ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
@@ -20,26 +21,28 @@ import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  chosenContainer: { backgroundColor: colors.secondaryContainer },
-  // The chosen container and its label in a set that draws no check.
-  chosenUnmarked: { backgroundColor: colors.secondary },
+  // Kanso's chosen segment: lifted onto the surface. There is one chosen
+  // container whether or not the deprecated check is drawn, so the two
+  // names below are the same probe.
+  chosenContainer: { backgroundColor: colors.kansoSurface },
+  chosenUnmarked: { backgroundColor: colors.kansoSurface },
   disabledContainer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
+    borderColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
   disabledContent: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  focusLayer: { opacity: stateLayerOpacity.focus },
-  // The glyph slot is the only thing in a segment sized in the page's 18dp
+  focusLayer: { opacity: stateLayerOpacity.kansoFocus },
+  // The glyph slot is the only thing in a segment sized in Kanso's 18px
   // icon font, which is what tells it apart from the spacer it sits in.
   glyphSlot: { fontSize: '18px' },
   hidden: { opacity: 0 },
-  hoverLayer: { opacity: stateLayerOpacity.hover },
-  pressedLayer: { opacity: stateLayerOpacity.pressed },
-  selected: { color: colors.onSecondaryContainer },
-  selectedUnmarked: { color: colors.onSecondary },
+  hoverLayer: { opacity: stateLayerOpacity.kansoHover },
+  pressedLayer: { opacity: stateLayerOpacity.kansoPressed },
+  selected: { color: colors.ink },
+  selectedUnmarked: { color: colors.ink },
   stateLayer: { backgroundColor: 'currentColor' },
-  unselected: { color: colors.onSurface },
+  unselected: { color: colors.inkMuted },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -298,6 +301,22 @@ function setup(
   )
 }
 
+// The default set drawing the deprecated check, in a container wide enough
+// for all of it. The test frame is 414px wide, which a Kanso track holding
+// the check's room overflows, and a squeezed track drops its glyphs.
+function setupChecked(
+  props: Partial<Parameters<typeof SegmentedButton>[0]> = {},
+  children?: Parameters<typeof SegmentedButton>[0]['children'],
+) {
+  return render(
+    <div {...stylex.props(sizeStyles.width('2000px'))}>
+      <SegmentedButton aria-label="Label" showSelectedIcon {...props}>
+        {children ?? segmentsWith()}
+      </SegmentedButton>
+    </div>,
+  )
+}
+
 // The leading and trailing spacers, in that order: the children laid out
 // in flow that hold no text, which the label is the one that does.
 function spacersOf(segment: Element) {
@@ -318,7 +337,8 @@ function spacerWidths(segment: Element) {
   )
 }
 
-// The default set in a container of the given width.
+// The default set in a container of the given width, drawing the deprecated
+// check, since what a squeezed track does with a glyph is what these measure.
 function squeezed(
   width: number,
   props: Partial<Parameters<typeof SegmentedButton>[0]> = {},
@@ -329,6 +349,7 @@ function squeezed(
       <SegmentedButton
         aria-label="Label"
         defaultSelectedKeys={FIRST}
+        showSelectedIcon
         {...props}
       >
         {segmentsWith(icon)}
@@ -903,11 +924,18 @@ describe('segmented button', () => {
     })
   })
 
+  // The check is deprecated: Kanso draws none, and `showSelectedIcon` still
+  // draws Material Design's. These pin that it still works.
   describe('the check', () => {
+    it('is not drawn unless the set asks for it', () => {
+      const view = setup({ defaultSelectedKeys: SECOND })
+      expect(view.container.querySelectorAll('button svg')).toHaveLength(0)
+    })
+
     // The page draws it in the icon slot, so a segment with an icon of its
     // own shows the icon until it is chosen and the check after.
     it('is drawn on the chosen segment alone', () => {
-      const view = setup({ defaultSelectedKeys: SECOND })
+      const view = setupChecked({ defaultSelectedKeys: SECOND })
       const svgs = view.container.querySelectorAll('button svg')
       expect(svgs).toHaveLength(1)
       expect(
@@ -916,7 +944,7 @@ describe('segmented button', () => {
     })
 
     it('is left out when the set turns it off', () => {
-      const view = setup({
+      const view = setupChecked({
         defaultSelectedKeys: SECOND,
         showSelectedIcon: false,
       })
@@ -924,7 +952,7 @@ describe('segmented button', () => {
     })
 
     it('replaces the segment icon while chosen, and not before', () => {
-      const view = setup(
+      const view = setupChecked(
         { defaultSelectedKeys: FIRST },
         <>
           <SegmentedButton.Segment icon={ICON} id="first">
@@ -966,7 +994,7 @@ describe('segmented button', () => {
     // Guards the three below: a track measuring zero, or labels that were
     // all one width, would make an unchanging width prove nothing.
     it('is measurable, and its labels are of different widths', () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const segments = view.getAllByRole('radio')
       const labels = segments.map(
         (segment) => labelOf(segment).getBoundingClientRect().width,
@@ -979,7 +1007,7 @@ describe('segmented button', () => {
     })
 
     it('does not change as the choice moves between segments', async () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const segments = view.getAllByRole('radio')
       const widths = [trackOf(segments[0]).getBoundingClientRect().width]
 
@@ -997,7 +1025,7 @@ describe('segmented button', () => {
     // segment, which used to take the check out of the track and shrink it a
     // second time.
     it('does not change when the choice is cleared', async () => {
-      const view = setup({
+      const view = setupChecked({
         defaultSelectedKeys: FIRST,
         disallowEmptySelection: false,
       })
@@ -1013,7 +1041,7 @@ describe('segmented button', () => {
     // Choosing several draws several checks, so the defect compounded rather
     // than cancelling out.
     it('does not change as segments are added to the choice', async () => {
-      const view = setup({
+      const view = setupChecked({
         defaultSelectedKeys: FIRST,
         selectionMode: 'multiple',
       })
@@ -1032,7 +1060,7 @@ describe('segmented button', () => {
     // choice, so drawing one costs the label nothing: a label that fits
     // unchosen fits chosen, and none of the three ever truncates.
     it('leaves the label the same room whether or not a glyph is drawn', async () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const second = view.getAllByRole('radio')[1]
       const unchosen = labelOf(second).getBoundingClientRect().width
 
@@ -1042,7 +1070,7 @@ describe('segmented button', () => {
     })
 
     it('never truncates a label, chosen or not', async () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const segments = view.getAllByRole('radio')
       const overflowing: string[] = []
 
@@ -1065,7 +1093,7 @@ describe('segmented button', () => {
     // the widest segment, which is the one whose label fills its column
     // exactly.
     it('leaves the page gap between the glyph and the label', async () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const segments = view.getAllByRole('radio')
       const gaps: number[] = []
 
@@ -1090,7 +1118,7 @@ describe('segmented button', () => {
     // — so a segment's own borders are not symmetric and its content's
     // centre is not the centre of what it draws.
     it('centres a label with nothing drawn beside it', () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const second = view.getAllByRole('radio')[1]
       const segment = second.getBoundingClientRect()
       const label = labelOf(second).getBoundingClientRect()
@@ -1109,22 +1137,22 @@ describe('segmented button', () => {
     // the leading side, where the slot sits, once something is. The total is
     // the same in both states, so the segment asks for the same width.
     it('keeps the same room either side of the label in both states', () => {
-      const view = setup({ defaultSelectedKeys: FIRST })
+      const view = setupChecked({ defaultSelectedKeys: FIRST })
       const [chosen, unchosen] = view.getAllByRole('radio')
 
-      expect(spacerWidths(chosen)).toStrictEqual([30, 4])
-      expect(spacerWidths(unchosen)).toStrictEqual([17, 17])
+      expect(spacerWidths(chosen)).toStrictEqual([34, 8])
+      expect(spacerWidths(unchosen)).toStrictEqual([21, 21])
     })
 
     // A set that can draw neither a check nor an icon has no slot to keep
     // room for, and reserving it would be dead space in every segment.
     it('keeps no room when the set draws no check and no segment has an icon', () => {
-      const view = setup({
+      const view = setupChecked({
         defaultSelectedKeys: FIRST,
         showSelectedIcon: false,
       })
 
-      expect(spacerWidths(view.getAllByRole('radio')[0])).toStrictEqual([4, 4])
+      expect(spacerWidths(view.getAllByRole('radio')[0])).toStrictEqual([8, 8])
     })
   })
 
@@ -1136,7 +1164,7 @@ describe('segmented button', () => {
     // Columns 26px wider than the widest label: the reserve alone was 26 on
     // top of the padding, so every label but the shortest was cut, while
     // given back it leaves each one room to spare.
-    it('gives the room back before cutting a label', () => {
+    it('gives the room back before cutting a label', async () => {
       const widest = widestLabel()
       const view = squeezed(3 * (widest + 26))
       const segments = view.getAllByRole('radio')
@@ -1145,12 +1173,14 @@ describe('segmented button', () => {
         3 * (widest + 26),
         0,
       )
-      expect(
-        segments
-          .map((segment) => labelOf(segment))
-          .filter((label) => label.scrollWidth > label.clientWidth)
-          .map((label) => label.textContent),
-      ).toStrictEqual([])
+      await waitFor(() => {
+        expect(
+          segments
+            .map((segment) => labelOf(segment))
+            .filter((label) => label.scrollWidth > label.clientWidth)
+            .map((label) => label.textContent),
+        ).toStrictEqual([])
+      })
     })
 
     // The chosen segment keeps its glyph and the gap beside it whatever
@@ -1161,7 +1191,7 @@ describe('segmented button', () => {
       const [chosen, , third] = view.getAllByRole('radio')
 
       expect(spacerWidths(chosen)[0]).toBeGreaterThanOrEqual(26)
-      expect(spacerWidths(third).every((width) => width < 17)).toBe(true)
+      expect(spacerWidths(third).every((width) => width < 21)).toBe(true)
     })
 
     it('titles a label it cuts with the label, and nothing it does not', async () => {
@@ -1192,7 +1222,11 @@ describe('segmented button', () => {
 
       view.rerender(
         <div {...stylex.props(sizeStyles.width('2000px'))}>
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedButton
+            aria-label="Label"
+            defaultSelectedKeys={FIRST}
+            showSelectedIcon
+          >
             <SegmentedButton.Segment id="first">
               First item
             </SegmentedButton.Segment>
@@ -1214,7 +1248,7 @@ describe('segmented button', () => {
 
   // A track narrow enough that a glyph would cut a label the segment could
   // otherwise show whole: the set stops drawing glyphs, and the chosen
-  // segment says so with the stronger container instead. Columns 10px wider
+  // segment says so by its lifted container and heavier label alone. Columns 10px wider
   // than the widest label's content box, which holds every label bare and
   // none of them beside a glyph's 26.
   describe('a track a glyph would crowd', () => {
@@ -1237,7 +1271,7 @@ describe('segmented button', () => {
       ).toStrictEqual([0, 0, 0])
     })
 
-    it('draws the chosen segment on the stronger container', async () => {
+    it('draws the chosen segment lifted, with no glyph to say so', async () => {
       const widest = widestLabel()
       const view = squeezed(3 * (widest + 27), {}, ICON)
       const chosen = view.getAllByRole('radio')[0]
@@ -1304,7 +1338,11 @@ describe('segmented button', () => {
 
       view.rerender(
         <div {...stylex.props(sizeStyles.width('2000px'))}>
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedButton
+            aria-label="Label"
+            defaultSelectedKeys={FIRST}
+            showSelectedIcon
+          >
             {segmentsWith(ICON)}
           </SegmentedButton>
         </div>,
@@ -1315,7 +1353,6 @@ describe('segmented button', () => {
       })
       expect(glyphSlotOf(chosen).childElementCount).toBe(1)
       expect(hasClasses(chosen, CLASSES.selected)).toBe(true)
-      expect(hasClasses(chosen, CLASSES.selectedUnmarked)).toBe(false)
     })
 
     // A segment that never draws a glyph has no glyph to cut its label with,
@@ -1388,9 +1425,9 @@ describe('segmented button', () => {
     )
 
     // The icon is all that tells it from its neighbours, so a check in its
-    // place would hide which of them is chosen; the stronger container the
-    // set without a check draws says so instead.
-    it('keeps its icon while chosen, on the stronger container', () => {
+    // place would hide which of them is chosen; the lifted container and the
+    // heavier weight say so instead.
+    it('keeps its icon while chosen, on the lifted container', () => {
       const view = iconOnly('ltr')
       const chosen = view.getAllByRole('radio')[1]
 
@@ -1676,44 +1713,39 @@ describe('segmented button', () => {
 
       expect(hasClasses(first as Element, CLASSES.disabledContent)).toBe(true)
       expect(hasClasses(container, CLASSES.disabledContainer)).toBe(true)
-      // The chosen role would read as enabled, so it has to be gone rather
-      // than merely covered.
-      expect(hasClasses(container, CLASSES.chosenContainer)).toBe(false)
+      // Lifted no longer: the shadow would read as enabled.
+      expect(getComputedStyle(container).boxShadow).toBe('none')
       expect(hasContainer(second)).toBe(false)
     })
 
-    // The page's track: 40dp tall, a 1dp outline, and the outer ends fully
-    // rounded with the inner joins square.
-    it('draws the page container height', () => {
+    // Kanso's segmented control: 36px segments in a sunken pill track with
+    // 4px of padding, 44px in all.
+    it("draws Kanso's segment and track heights", () => {
       const view = setup()
-      expect(getComputedStyle(view.getAllByRole('radio')[0]).blockSize).toBe(
-        '40px',
-      )
+      const first = view.getAllByRole('radio')[0]
+      expect(getComputedStyle(first).blockSize).toBe('36px')
+      expect(trackOf(first).getBoundingClientRect().height).toBe(44)
     })
 
-    it('rounds the outer ends and squares the joins', () => {
+    it('rounds every segment to a pill', () => {
       const view = setup()
-      const [first, second, third] = view
-        .getAllByRole('radio')
-        .map((segment) => getComputedStyle(segment))
+      const corners = view.getAllByRole('radio').flatMap((segment) => {
+        const style = getComputedStyle(segment)
+        return [style.borderStartStartRadius, style.borderStartEndRadius]
+      })
 
-      expect(first.borderStartStartRadius).toBe('9999px')
-      expect(first.borderStartEndRadius).toBe('0px')
-      expect(second.borderStartStartRadius).toBe('0px')
-      expect(second.borderStartEndRadius).toBe('0px')
-      expect(third.borderStartStartRadius).toBe('0px')
-      expect(third.borderStartEndRadius).toBe('9999px')
+      expect(new Set(corners)).toStrictEqual(new Set(['999px']))
     })
 
-    // Two neighbours share one rule rather than drawing two against each
-    // other, which is what makes the track read as one outline.
-    it('drops the leading edge on every segment after the first', () => {
+    // Each segment keeps an edge of its own, transparent until forced
+    // colours draw it, so the segments stand apart in that mode too.
+    it('keeps every segment its own edge', () => {
       const view = setup()
       const widths = view
         .getAllByRole('radio')
         .map((segment) => getComputedStyle(segment).borderInlineStartWidth)
 
-      expect(widths).toStrictEqual(['1px', '0px', '0px'])
+      expect(widths).toStrictEqual(['1px', '1px', '1px'])
     })
 
     // The page gives the segment width as the container's over their number,
@@ -1780,14 +1812,14 @@ describe('segmented button', () => {
       )
     })
 
-    // The ends of the track are round and the joins square, so a container
-    // carries the shape of whichever segment it is in. The value is the
-    // token taken down to what the browser draws it at, since the token's
-    // own 9999px is clamped and a clamped value cannot be interpolated.
+    // Every segment is a pill, so the container is one in any of them. The
+    // value is the token taken down to what the browser draws it at, half
+    // the 36px segment, since the token's own 999px is clamped and a clamped
+    // value cannot be interpolated.
     it('takes the corners of the segment it is in', () => {
-      expect(cornersFor(FIRST, 0)).toStrictEqual(['20px', '0px'])
-      expect(cornersFor(SECOND, 1)).toStrictEqual(['0px', '0px'])
-      expect(cornersFor(THIRD, 2)).toStrictEqual(['0px', '20px'])
+      expect(cornersFor(FIRST, 0)).toStrictEqual(['18px', '18px'])
+      expect(cornersFor(SECOND, 1)).toStrictEqual(['18px', '18px'])
+      expect(cornersFor(THIRD, 2)).toStrictEqual(['18px', '18px'])
     })
 
     // What makes it a slide rather than a switch: React Aria puts the
@@ -1809,9 +1841,9 @@ describe('segmented button', () => {
       // so the plain inequality passes on a container that never moved.
       expect(Number.isFinite(offset)).toBe(true)
       expect(offset).not.toBe(0)
-      // The first segment's rounded end, replayed on a container whose own
-      // corners are square: the shape is animated as well as the place.
-      expect(arriving.style.borderRadius).toContain('20px')
+      // The first segment's corners, replayed on the arriving container: the
+      // shape is carried as well as the place.
+      expect(arriving.style.borderRadius).toContain('18px')
       expect(containersIn(view)).toHaveLength(2)
 
       await waitFor(() => {
@@ -1947,17 +1979,36 @@ describe('segmented button', () => {
 
     // The press layer is drawn over the hover one, which is the order the
     // three are applied in.
-    it('takes the press opacity over the hover one', () => {
+    // A pointer's press is the ripple's to draw, so the flat layer stays off
+    // and the hover layer gives way: the press is 12% once, not stacked.
+    it('leaves a pointer press to the ripple, hover included', () => {
       const view = setup({ defaultSelectedKeys: FIRST })
       const first = view.getAllByRole('radio')[0]
       const layer = layerOf(first)
 
       act(() => {
         fireEvent.pointerOver(first, { pointerType: 'mouse' })
-        fireEvent.pointerDown(first, { button: 0, pointerId: 1 })
+        fireEvent.pointerDown(first, {
+          button: 0,
+          pointerId: 1,
+          pointerType: 'mouse',
+        })
       })
-      expect(hasClasses(layer, CLASSES.pressedLayer)).toBe(true)
+      expect(hasClasses(layer, CLASSES.pressedLayer)).toBe(false)
       expect(hasClasses(layer, CLASSES.hoverLayer)).toBe(false)
+    })
+
+    // A key's press has no ripple, so the flat layer draws it.
+    it('draws the press opacity for a key press', () => {
+      const view = setup({ defaultSelectedKeys: FIRST })
+      const second = view.getAllByRole('radio')[1]
+      act(() => {
+        second.focus()
+      })
+      fireEvent.keyDown(second, { key: ' ' })
+
+      expect(hasClasses(layerOf(second), CLASSES.pressedLayer)).toBe(true)
+      fireEvent.keyUp(second, { key: ' ' })
     })
 
     it('lays the segment over while focused from the keyboard', () => {
@@ -2026,22 +2077,22 @@ describe('its accessible name', () => {
 const NAMED_FIRST = ['first']
 
 describe('the chosen segment', () => {
-  it('draws on the stronger container when the check is off', () => {
-    const view = setup({ defaultSelectedKeys: FIRST, showSelectedIcon: false })
-    const [first, second] = view.getAllByRole('radio')
+  // Two cues, neither of them a hue: the lifted surface, and the label
+  // turning heavier, whether or not the deprecated check is drawn.
+  it.each([true, false])(
+    'is lifted and heavier, with the check drawn: %s',
+    (showSelectedIcon) => {
+      const view = setup({ defaultSelectedKeys: FIRST, showSelectedIcon })
+      const [first, second] = view.getAllByRole('radio')
 
-    expect(hasClasses(containerOf(first), CLASSES.chosenUnmarked)).toBe(true)
-    expect(hasClasses(first, CLASSES.selectedUnmarked)).toBe(true)
-    expect(hasClasses(second, CLASSES.selectedUnmarked)).toBe(false)
-  })
-
-  it("keeps the page's container while the check is drawn", () => {
-    const view = setup({ defaultSelectedKeys: FIRST })
-    const [first] = view.getAllByRole('radio')
-
-    expect(hasClasses(containerOf(first), CLASSES.chosenUnmarked)).toBe(false)
-    expect(hasClasses(first, CLASSES.selectedUnmarked)).toBe(false)
-  })
+      expect(hasClasses(containerOf(first), CLASSES.chosenContainer)).toBe(true)
+      expect(hasClasses(first, CLASSES.selected)).toBe(true)
+      expect(Number(getComputedStyle(first).fontWeight)).toBeGreaterThan(
+        Number(getComputedStyle(second).fontWeight),
+      )
+      expect(hasContainer(second)).toBe(false)
+    },
+  )
 
   it.each([true, false])(
     'is Highlight under forced colours, with the check drawn: %s',
@@ -2070,8 +2121,8 @@ describe('the chosen segment', () => {
     const rules = declarationsHeld(containerOf(first), FORCED)
 
     expect(rules.get('background-color')).toBe('canvas')
-    expect(rules.get('border-top-style')).toBe('solid')
     expect(rules.get('border-top-color')).toBe('graytext')
+    expect(getComputedStyle(containerOf(first)).borderTopStyle).toBe('solid')
     expect(declarationsHeld(first, FORCED).get('color')).toBe('graytext')
   })
 })

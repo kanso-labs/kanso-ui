@@ -55,7 +55,7 @@ for (const f of ['roboto-flex', 'roboto-mono', 'roboto-serif']) {
 // lets a family edited in tokens.json reach the components.
 write(
   'components/bundle.css',
-  `${readFileSync(`${ROOT}dist/styles.css`, 'utf8')}\n/* Kanso UI design system: the type families tokens.json declares reach the components. */\n:root{--kui-typography-font-family-brand:var(--font-brand);--kui-typography-font-family-plain:var(--font-plain);--kui-typography-font-family-mono:var(--font-mono)}\n`,
+  `${readFileSync(`${ROOT}dist/styles.css`, 'utf8')}\n/* The Kanso UI artifact: the type families tokens.json declares reach the components. */\n:root{--kui-typography-font-family-brand:var(--font-brand);--kui-typography-font-family-plain:var(--font-plain);--kui-typography-font-family-mono:var(--font-mono)}\n`,
 );
 
 // components/bundle.js and the React files it reads from window. React 19

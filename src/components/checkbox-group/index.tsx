@@ -19,8 +19,9 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // the boxes; the group is what the ARIA pattern asks for around them — a
 // group named by its label, described by its description, and invalid as a
 // whole — and its label, description and error are the field chrome's, so a
-// group reads like the fields beside it. The label is label-large, the role
-// a field's label takes at rest, since a group has no box to float it in.
+// group reads like the fields beside it. The label is Kanso's legend,
+// `k-group__legend`: `t-label`, 13px at weight 500, in `ink-muted`, which
+// a screen reader says as focus enters the group.
 type CheckboxGroupProps = {
   /** The checkboxes, each with a `value` of its own. */
   children?: ReactNode
@@ -94,7 +95,7 @@ function groupContent(
         isDisabled={state.isDisabled}
         isInvalid={state.isInvalid}
         isRequired={state.isRequired}
-        variant="group"
+        variant="legend"
       >
         {label}
       </FieldLabel>
