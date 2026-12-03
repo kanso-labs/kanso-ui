@@ -625,8 +625,9 @@ describe('combo box', () => {
 
     // The ListBox inside draws the room above its first option and below
     // its last itself, so the surface around it adds none: padded as well,
-    // the list stood twice as far off both edges. Read from layout offsets rather than from the boxes on screen,
-    // since the surface is still scaling in as it opens.
+    // the list stood twice as far off both edges. Read from layout offsets
+    // rather than from the boxes on screen, since the surface is still
+    // scaling in as it opens.
     it('stands the first and last options 8dp off the surface', async () => {
       const view = setup()
 

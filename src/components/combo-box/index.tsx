@@ -105,6 +105,15 @@ const TOGGLE = <ComboToggle />
 // gives.
 const TARGET_SIZE = '48px'
 
+// How far the toggle's press target reaches past the box's gap before it,
+// over the end of the input's line: half of what the target adds to the
+// 20px glyph, less the gap and the pixel the trailing slot stands off by.
+// The input keeps that much at its end as padding, as NumberField's
+// `STACK_ROOM` does for its steppers, so its text never runs under the
+// target, and a press at the end of a long value places the caret there
+// rather than opening the list.
+const TOGGLE_ROOM = `max(0px, calc((${TARGET_SIZE} - ${sizing.kansoIconMd}) / 2 - ${spacing.kansoMd} - 1px))`
+
 const styles = stylex.create({
   // The value's line when more than one option may be chosen: the chosen
   // options, then the input taking what is left. The options are as wide as
@@ -127,6 +136,10 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  },
+  // The input, its text kept clear of the toggle's reach.
+  input: {
+    paddingInlineEnd: TOGGLE_ROOM,
   },
   // The list, under the field and as wide as it: Kanso's menu surface,
   // `k-menu` — `surface`, `radius-md` and `shadow-2` — as Select's is. The
@@ -257,6 +270,7 @@ type ComboBoxProps<
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<
   RACComboBoxProps<T, M>,
@@ -279,9 +293,9 @@ type ComboBoxSelectionMode = 'multiple' | 'single'
  * may be chosen. The chrome's `FieldValue` is the styled element and React
  * Aria's `ComboBoxValue` sits inside it, as it does in Select.
  */
-function ChosenValues() {
+function ChosenValues({ isDisabled }: { isDisabled: boolean }) {
   return (
-    <FieldValue>
+    <FieldValue isDisabled={isDisabled}>
       <RACComboBoxValue {...stylex.props(styles.chosenText)} />
     </FieldValue>
   )
@@ -366,7 +380,11 @@ function ComboBox<
         leadingIcon={leadingIcon}
         multiple={props.selectionMode === 'multiple'}
       />
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
       <RACPopover
         className={listClassName}
         triggerRef={boxRef}
@@ -422,11 +440,11 @@ function ComboBoxBox({
     >
       {multiple ? (
         <span {...stylex.props(styles.chosenLine)}>
-          <ChosenValues />
-          <FieldInput ref={inputRef} />
+          <ChosenValues isDisabled={isDisabled} />
+          <FieldInput ref={inputRef} {...stylex.props(styles.input)} />
         </span>
       ) : (
-        <FieldInput ref={inputRef} />
+        <FieldInput ref={inputRef} {...stylex.props(styles.input)} />
       )}
     </FieldBox>
   )
