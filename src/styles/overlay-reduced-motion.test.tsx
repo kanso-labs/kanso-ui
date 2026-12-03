@@ -98,8 +98,15 @@ function openTooltip() {
  * reduced-motion query is answered as matching and every other query the way
  * the page would — a stub rather than Chromium's emulation, for the reason
  * src/hooks/useRipple.test.tsx gives.
+ *
+ * The scroll that brings the panel in starts a frame after the sheet opens:
+ * React Aria first jumps the scroller past the travel where the panel is
+ * still off screen, and asks for the smooth scroll on the next frame, since
+ * both in one task can leave the browser at the jumped-to position. So the
+ * calls are read once a frame has passed and at least one has been made, which
+ * also catches a deferred smooth scroll under reduced motion.
  */
-function scrollsOfSheet({ reduced }: { reduced: boolean }) {
+async function scrollsOfSheet({ reduced }: { reduced: boolean }) {
   if (reduced) {
     const matchMedia = window.matchMedia.bind(window)
     vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
@@ -118,21 +125,32 @@ function scrollsOfSheet({ reduced }: { reduced: boolean }) {
   const scroller = view.getByRole('dialog').closest('[data-sheet-scroll]')
   const contexts: unknown[] = scrollTo.mock.contexts
   const calls: unknown[][] = scrollTo.mock.calls
+  const behaviours = () =>
+    calls.flatMap(([options], index) => {
+      if (
+        contexts[index] !== scroller ||
+        typeof options !== 'object' ||
+        options === null
+      ) {
+        return []
+      }
+      return [
+        'behavior' in options && typeof options.behavior === 'string'
+          ? options.behavior
+          : 'auto',
+      ]
+    })
 
-  return calls.flatMap(([options], index) => {
-    if (
-      contexts[index] !== scroller ||
-      typeof options !== 'object' ||
-      options === null
-    ) {
-      return []
-    }
-    return [
-      'behavior' in options && typeof options.behavior === 'string'
-        ? options.behavior
-        : 'auto',
-    ]
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
   })
+  await vi.waitFor(() => {
+    expect(behaviours()).not.toHaveLength(0)
+  })
+
+  return behaviours()
 }
 
 function showSnackbar() {
@@ -179,13 +197,13 @@ describe('a sheet, which arrives by scrolling', () => {
     vi.restoreAllMocks()
   })
 
-  it('scrolls its panel in smoothly', () => {
-    expect(scrollsOfSheet({ reduced: false })).toContain('smooth')
+  it('scrolls its panel in smoothly', async () => {
+    expect(await scrollsOfSheet({ reduced: false })).toContain('smooth')
   })
 
   // Not empty, or a sheet that stopped scrolling at all would pass.
-  it('scrolls its panel in place for a reader who asked for less motion', () => {
-    const scrolls = scrollsOfSheet({ reduced: true })
+  it('scrolls its panel in place for a reader who asked for less motion', async () => {
+    const scrolls = await scrollsOfSheet({ reduced: true })
 
     expect(scrolls).not.toHaveLength(0)
     expect(scrolls).not.toContain('smooth')

@@ -136,7 +136,12 @@ async function pressAt(element: Element) {
   }
   fireEvent.pointerUp(hit, init)
   fireEvent.mouseUp(hit, init)
-  fireEvent.click(hit, init)
+  // A mouse's click counts one press in `detail`. Dispatched without it, the
+  // click reads as a screen reader's virtual one, and React Aria then defers
+  // the dialog's own focus until every transition on the page has ended —
+  // which can be after the next layer has closed, taking focus from what
+  // opened that layer.
+  fireEvent.click(hit, { ...init, detail: 1 })
   await act(async () => {})
 }
 
