@@ -50,9 +50,9 @@ import {
 // of `focus-ring` 2px outside the thumb. That departs from Kanso's page,
 // whose ring goes round the whole 48px row: on the thumb it says which of a
 // range's two thumbs has focus, which a ring round the row cannot. Material
-// Design's expressive press
-// is kept, as the owner asks, in Kanso's form: the thumb grows to 28px while
-// it is dragged. Reduced motion takes the growth at once.
+// Design's expressive press is kept, as the owner asks, in Kanso's form: the
+// thumb grows to 28px while it is dragged. Reduced motion takes the growth at
+// once.
 //
 // Disabled, the accent part and the thumb drop to `ink` at Kanso's 38%, and
 // the rest of the track to `ink` at 12%. The value drops to `ink-muted`

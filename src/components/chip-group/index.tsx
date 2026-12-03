@@ -22,6 +22,7 @@ import {
   chipLabel,
   chipPropsFor,
   chipRemoveClassName,
+  chipRemoveSelectingClassName,
 } from '../../chip'
 import { chipStyles } from '../../chip/styles'
 import { textOf } from '../../collection/text'
@@ -54,6 +55,16 @@ import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 // focused chip too, which is React Aria's. A chosen chip's check sits at the
 // other end, so a chip that is both selected and removable carries one glyph
 // on each side of its label.
+//
+// The remove button's press target departs from Kanso's 48px in a group that
+// selects. Kanso's `k-chip__remove::before` reaches 48px across, and here it
+// does so back over its own chip, which in a group that selects nothing is no
+// target of its own. In a group that selects, that reach lay over the last
+// 18px of the label, so a press on the end of the label removed the chip
+// rather than selecting it, and nothing undoes a removal. There the target
+// stops at the label: the 24px button and the 6px gap before it, 30px, which
+// still clears WCAG 2.2's 24px minimum. See `removeBesideLabel` in
+// src/chip/styles.ts.
 //
 // A chip that is both removable and selectable holds the check's room before
 // its label while it is unselected, so the label stays still when the check
@@ -232,7 +243,11 @@ function chipContent(
       {state.allowsRemoving ? (
         <RACButton
           aria-label={removeLabel}
-          className={chipRemoveClassName}
+          className={
+            state.selectionMode === 'none'
+              ? chipRemoveClassName
+              : chipRemoveSelectingClassName
+          }
           slot="remove"
         >
           <CloseGlyph {...stylex.props(chipStyles.removeGlyph)} />

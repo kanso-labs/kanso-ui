@@ -445,6 +445,38 @@ describe('chip group', () => {
       expect(view.getAllByRole('button', { name: /Remove/ })).toHaveLength(3)
     })
 
+    // In a group that also selects, a press on the end of a chip's label
+    // selects it. `elementFromPoint` answers with what a press at that point
+    // goes to, a pseudo-element's target included: the close target's 48px
+    // reach used to lie over the last 18px of the label, so the point
+    // answered with the close target and the press removed the chip. The
+    // click is then sent to that element, rather than driven through the
+    // browser, which waits on every other test sharing the page.
+    it('selects a chip pressed on the end of its label', () => {
+      const onRemove = vi.fn<(keys: Set<unknown>) => void>()
+      const onSelectionChange = vi.fn<(keys: unknown) => void>()
+      const view = setup({
+        onRemove,
+        onSelectionChange,
+        selectionMode: 'multiple',
+      })
+      const [, second] = view.getAllByRole('row')
+      const box = view.getByText('Second item').getBoundingClientRect()
+      const pressed = document.elementFromPoint(
+        box.right - 2,
+        box.top + box.height / 2,
+      )
+
+      expect(pressed?.closest('button')).toBeNull()
+      expect(second.contains(pressed)).toBe(true)
+
+      fireEvent.click(pressed ?? second)
+
+      expect(onRemove).not.toHaveBeenCalled()
+      expect(onSelectionChange).toHaveBeenCalledTimes(1)
+      expect(second.getAttribute('aria-selected')).toBe('true')
+    })
+
     it('removes the chip the close target belongs to', async () => {
       const onRemove = vi.fn<(keys: Set<unknown>) => void>()
       const view = setup({ onRemove })
