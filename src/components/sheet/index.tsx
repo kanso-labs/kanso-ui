@@ -136,6 +136,10 @@ const styles = stylex.create({
     // sideways.
     overflowWrap: 'anywhere',
     overflowY: 'auto',
+    // Scrolling, the body clips whatever reaches past its padding box, so
+    // this is also the room a focus ring has around a control at either end
+    // of it: 16dp, against the 4px the widest ring here — the search pill's
+    // — reaches out.
     paddingBlock: spacing.lg,
     paddingInline: spacing.xl,
   },
