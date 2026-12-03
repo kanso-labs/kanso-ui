@@ -26,8 +26,8 @@ const pressed = new WeakMap<Element, HTMLElement>()
 
 /**
  * The box's press handler: a press anywhere on the box focuses the control
- * in it nearest the press, as the whole of a native text field's box does. The box is 56dp
- * and the control's line 24dp of it, so the padding above and below the
+ * in it nearest the press, as the whole of a native text field's box does. The box is 48px
+ * and the control's line 20px of it, so the padding above and below the
  * line, the padding at either end and the icons were dead to a press —
  * nothing took focus, and nothing said why. Built by a call rather than
  * written at the prop, which is what react-perf's no-new-function-as-prop is
@@ -108,7 +108,7 @@ function keepsPressedFocus(
  * The control nearest a press along the box's line: the one whose span
  * holds it, else the one whose edge is closest, the first on a tie. A field
  * with one control gets that control. A date's segments are each a control,
- * and its line is 24dp of the 56dp box, so each segment's press area is the
+ * and its line is 20px of the 48px box, so each segment's press area is the
  * box's whole height under it: a press just below the day focuses the day,
  * where it focused the month, the first segment, whatever the press was
  * nearest.

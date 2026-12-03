@@ -9,7 +9,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import {
   Token as RACToken,
   TokenField as RACTokenField,
@@ -22,9 +22,10 @@ import type { FieldVariant } from '../../field'
 import { chipLabel } from '../../chip'
 import { tokenStyles } from '../../chip/styles'
 import { FieldBox, FieldMessage } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import { fieldStyles, invalidFrom } from '../../field/root'
-import { fieldChromeStyles } from '../../field/styles'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
 
@@ -46,9 +47,7 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 //
 // **The editable area is not an input.** React Aria draws a contenteditable
 // element, since a token cannot live inside an `<input>`. So the box is drawn
-// `multiline` and grows with what it holds, and the chrome is told whether it
-// is populated rather than reading an input's value — a token field is the
-// third control the chrome cannot ask, after a select and a picker.
+// `multiline` and grows with what it holds, from Kanso's 48px.
 //
 // **The box's whole height is the editable area.** A press anywhere in the
 // box has to put the caret in the text, so the box is not covered by a press
@@ -60,11 +59,13 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 // segment's own text. Either way the pill is the page's, so a token here and
 // a chip elsewhere cannot drift.
 //
-// Disabled, the text takes the colour a disabled TextField's value does,
-// the chrome's `inputDisabled`, and each token the disabled chip's content
-// colour and outline, so the value fades with the label and the box. Both
-// name `GrayText` under forced colours, since the mode greys a native
-// disabled control by itself and neither is one.
+// The box, label and message are Kanso's field, the chrome every field
+// shares; the tokens inside are drawn as chips. Disabled, the text takes the
+// colour a disabled TextField's value does, Kanso's disabled content, and
+// each token the disabled chip's content colour and outline, so the value
+// fades with the label and the box. Both name `GrayText` under forced
+// colours, since the mode greys a native disabled control by itself and
+// neither is one.
 
 // A token's pill is 32dp tall inside a body line of 24, so the control's
 // line makes room for it or the pills overlap once the value wraps. Stated
@@ -83,37 +84,23 @@ const styles = stylex.create({
   // them on the line and wraps them with the words around them.
   input: {
     boxSizing: 'border-box',
-    color: colors.onSurface,
+    color: colors.ink,
     display: 'block',
-    fontFamily: typography.bodyLargeFont,
-    fontSize: typography.bodyLargeSize,
-    fontWeight: typography.bodyLargeWeight,
+    fontFamily: typography.tBodyFont,
+    fontSize: typography.tBodySize,
+    fontWeight: typography.tBodyWeight,
     inlineSize: '100%',
-    letterSpacing: typography.bodyLargeTracking,
+    letterSpacing: typography.tBodyTracking,
     lineHeight: TOKEN_LINE,
     minBlockSize: TOKEN_LINE,
     // The box around it draws the focus indicator, so a second ring on the
     // control inside would be two treatments for one focus. It carries the
-    // room under the control too — `boxMultiline` in src/field/styles.ts —
-    // so a padding here as well left twice as much under the tokens as
-    // above the label, where TextArea on the same box reads even.
+    // room above and below the control — `boxMultiline` in
+    // src/field/styles.ts — so a padding here as well would double it.
     outlineStyle: 'none',
     // Wrapped text keeps its spaces, which is what makes a caret between two
     // of them land where it looks like it should.
     whiteSpace: 'pre-wrap',
-  },
-  // Clears the label at the top of the box, the same way an input's value
-  // does under a floating label.
-  //
-  // Padding inside the control rather than a margin above it, so the
-  // clearance is part of the control's own height. As a margin it was not,
-  // and an empty field then measured 16dp taller than the room it drew —
-  // the box sized itself to 80 where its content came to 64, leaving 24
-  // under the caret against 8 above the label. It also means a press just
-  // under the label lands in the field rather than on dead space.
-  inputUnderLabel: {
-    minBlockSize: `calc(${TOKEN_LINE} + ${typography.bodySmallLineHeight})`,
-    paddingBlockStart: typography.bodySmallLineHeight,
   },
   // A token's own pill sits on the value's line rather than filling it, and
   // the caret has to be able to land either side of it.
@@ -132,7 +119,8 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
   description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state — the message and the red underline both
+   * the field in its error state — the 2px `critical` border and the
+   * message after its `error` icon both
    * follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
@@ -141,10 +129,11 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
    */
   error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds something. `false` keeps it small at the top in
-   * every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -153,9 +142,8 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
    */
   label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. An icon drawn in `em` takes
-   * that size from the slot.
+   * An icon at the start of the box, before the value: Kanso's 20px icon, in
+   * `ink-muted`. An icon drawn in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
   /**
@@ -166,14 +154,16 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
   /** A function may compute the style from the field's render state. */
   style?: RACTokenFieldProps<T>['style']
   /**
-   * An icon at the end of the box, after the value: the page's 24dp trailing
-   * icon, in the muted role and the error role once the field has an error.
+   * An icon at the end of the box, after the value: Kanso's 20px trailing
+   * icon, in `ink`.
    * An icon drawn in `em` takes that size from the slot.
    */
   trailingIcon?: ReactNode
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
 } & Omit<RACTokenFieldProps<T>, 'children' | 'className' | 'style'>
@@ -183,39 +173,13 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
 // `react-stately`, which this package does not depend on directly.
 type TokenSegment = Parameters<RACTokenInputProps['children']>[0]
 
-// Keeps the mirrored copy in step and then hands the change on to the call
-// site. Built by a call rather than written inline at the prop, which is what
-// react-perf's no-new-function-as-prop is after; the React Compiler memoises
-// the result on its input.
-function changeHandler<T extends TokenFieldValue>(
-  setHeld: (value: T) => void,
-  onChange: ((value: T) => void) | undefined,
-) {
-  return (value: T) => {
-    setHeld(value)
-    onChange?.(value)
-  }
-}
-
 // The editable area's class, from its render state. Built by a call rather
 // than written inline at the prop, for the reason `changeHandler` gives.
-function inputClassName(variant: FieldVariant) {
-  return ({ isDisabled }: TokenInputRenderProps) =>
-    stylex.props(
-      styles.input,
-      variant === 'filled' && styles.inputUnderLabel,
-      isDisabled && fieldChromeStyles.inputDisabled,
-    ).className ?? ''
-}
-
-// Whether the field holds anything, for the floating label. A token field's
-// editable area is a contenteditable element rather than an input, so the
-// chrome cannot read a value off it and is told instead.
-function isPopulated(value: TokenFieldValue | undefined) {
-  if (value === undefined) {
-    return undefined
-  }
-  return value.segments.some((segment) => segment.text.length > 0)
+function inputClassName({ isDisabled }: TokenInputRenderProps) {
+  return (
+    stylex.props(styles.input, isDisabled && kansoDisabled.colorContentGray)
+      .className ?? ''
+  )
 }
 
 // What each token draws. Built by a call rather than written inline at the
@@ -280,25 +244,17 @@ function tokenContent(renderToken: TokenFieldProps['renderToken']) {
 function TokenField<T extends TokenFieldValue = TokenFieldValue>({
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   label,
   leadingIcon,
   renderToken,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: RefAttributes<HTMLDivElement> & TokenFieldProps<T>) {
-  // A copy of what the field holds, kept only so the label can float from
-  // it. React Aria's token field reports `isDisabled` and `isReadOnly`
-  // through its render props and not its value, and it hands its state down
-  // a context of its own that nothing outside the module can read — so an
-  // uncontrolled field has no other way to say what it is holding now.
-  //
-  // This mirrors rather than controls: `defaultValue` still goes through, so
-  // React Aria keeps owning the value and the editing it does with it. A
-  // controlled field is read straight off the prop, which already moves.
-  const [held, setHeld] = useState(props.defaultValue)
-  const populated = isPopulated(props.value ?? held)
+  warnFieldDeprecations('TokenField', floatingLabel, variant)
 
   // The error, said to a screen reader. React Aria's token field wires up a
   // description slot and no error one, so it generates no error id and its
@@ -328,24 +284,21 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
     <RACTokenField<T>
       {...props}
       aria-describedby={describedBy}
-      onChange={changeHandler(setHeld, props.onChange)}
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
         // React Aria's `TextField` hands its group the field's disabled and
         // invalid state through context; its `TokenField` does not, so the
-        // box is told outright or its label and its underline never turn.
+        // box is told outright or its label and its border never turn.
         isDisabled={props.isDisabled}
         isInvalid={invalidFrom(error)}
-        isPopulated={populated}
+        isReadOnly={props.isReadOnly}
         label={label}
         leading={leadingIcon}
         multiline
         trailing={trailingIcon}
-        variant={variant}
       >
-        <RACTokenInput<T> className={inputClassName(variant)} ref={area}>
+        <RACTokenInput<T> className={inputClassName} ref={area}>
           {tokenContent(renderToken)}
         </RACTokenInput>
       </FieldBox>

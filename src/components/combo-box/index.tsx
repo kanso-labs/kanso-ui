@@ -26,6 +26,7 @@ import type { FieldVariant } from '../../field'
 
 import { OptionRowContext } from '../../collection/context'
 import { FieldBox, FieldInput, FieldMessage, FieldValue } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -39,17 +40,20 @@ import {
   colors,
   motion,
   radii,
+  shadows,
+  sizing,
   spacing,
+  typography,
 } from '../../tokens/design.tokens.stylex'
 import ListBox from '../list-box'
 
-// The text fields page's autocomplete text field: a text field that filters a
-// list as it is typed. Everything above the list is the field chrome in
-// `src/field` — the same box, label, supporting line and error treatment
-// every other field draws — and the list is ListBox on the shared overlay
-// surface, positioned and sized against the box exactly as Select's is, and
-// drawn as Select's is: its options are the menus page's rows, through
-// `OptionRowContext`.
+// A text field that filters a list as it is typed, in Kanso's Select look,
+// since Kanso has no page of its own for it. Everything above the list is
+// Kanso's field, the chrome in `src/field` — the same label, box, supporting
+// line and error treatment every other field draws — and the list is ListBox
+// on Kanso's menu surface, positioned and sized against the box exactly as
+// Select's is, and drawn as Select's is: its options are the menu's rows,
+// through `OptionRowContext`.
 //
 // It is Select's shape with two differences.
 //
@@ -90,25 +94,31 @@ import ListBox from '../list-box'
 //
 // Choosing more than one is `selectionMode="multiple"`, which draws the
 // chosen options before the input on its line, through React Aria's
-// `ComboBoxValue`, with the label floated over them. For a field that draws
+// `ComboBoxValue`. For a field that draws
 // each of them as a removable chip, the coverage plan has TokenField.
 
 // Hoisted so it is not a new element on every render, which is what
 // react-perf's jsx-no-jsx-as-prop is after.
 const TOGGLE = <ComboToggle />
 
+// Kanso's press target, a literal for the reason IconButton's `TARGET_SIZE`
+// gives.
+const TARGET_SIZE = '48px'
+
 const styles = stylex.create({
   // The value's line when more than one option may be chosen: the chosen
   // options, then the input taking what is left. The options are as wide as
   // their text and give way first, ending in an ellipsis where the line runs
-  // out; the input keeps 3em at least, a few characters of the value's type,
-  // so there is always somewhere to type. A grid rather than a flex row,
+  // out; the input keeps three of the value's ems at least, a few
+  // characters of `t-body`, so there is always somewhere to type. Written
+  // from the type's size rather than in `em`, which the grid would resolve
+  // on its own font rather than the input's. A grid rather than a flex row,
   // because each of the two fills its own track at the width the chrome
   // already gives it.
   chosenLine: {
-    columnGap: spacing.sm,
+    columnGap: spacing.kansoSm,
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, max-content) minmax(3em, 1fr)',
+    gridTemplateColumns: `minmax(0, max-content) minmax(calc(3 * ${typography.tBodySize}), 1fr)`,
   },
   // The chosen options' text, cut short with an ellipsis. On React Aria's
   // element rather than the chrome's `FieldValue` around it, which is a flex
@@ -118,36 +128,46 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  // The list, under the field and as wide as it. The overlay's own width
-  // range belongs to a menu opened from a button, so it is replaced here.
-  // It carries no padding of its own: the ListBox inside already stands its
-  // first and last options the menus page's 8dp off the container's edge,
-  // and padding the surface as well doubled that to 16.
+  // The list, under the field and as wide as it: Kanso's menu surface,
+  // `k-menu` — `surface`, `radius-md` and `shadow-2` — as Select's is. The
+  // overlay's own width range belongs to a menu opened from a button, so it
+  // is replaced here. It carries no padding of its own: the ListBox inside
+  // already stands its first and last options off the container's edge, and
+  // padding the surface as well doubled that.
   list: {
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radii.xs,
+    backgroundColor: colors.kansoSurface,
+    borderRadius: radii.kansoMd,
+    boxShadow: shadows.kanso2,
     inlineSize: 'var(--trigger-width)',
     maxBlockSize: 'inherit',
     maxInlineSize: 'none',
     minInlineSize: 0,
     overflowY: 'auto',
   },
-  // The button that opens the list: the page's 24dp trailing icon, pressable.
+  // The button that opens the list: Kanso's 20px trailing icon, pressable.
   // Drawn as nothing but the glyph, since the box around it already carries
-  // the fill, the underline and the focus indicator.
+  // the border and its ring, with a press target of Kanso's 48px drawn out of
+  // flow around it — the box's full height, and over the box's padding and
+  // the end of the input's line beside it.
   toggle: {
+    '::before': {
+      content: '""',
+      inset: `calc((${sizing.kansoIconMd} - ${TARGET_SIZE}) / 2)`,
+      position: 'absolute',
+    },
     alignItems: 'center',
     backgroundColor: 'transparent',
-    blockSize: '24px',
-    borderRadius: radii.circle,
+    blockSize: sizing.kansoIconMd,
+    borderRadius: radii.kansoPill,
     borderWidth: 0,
     boxSizing: 'border-box',
     color: 'inherit',
     cursor: 'pointer',
     display: 'inline-flex',
-    inlineSize: '24px',
+    inlineSize: sizing.kansoIconMd,
     justifyContent: 'center',
     padding: 0,
+    position: 'relative',
   },
   // Turned on the same step as the surface it opens: the popup's entry
   // animation is `durationShort3`, so the turn and the arrival settle
@@ -156,8 +176,8 @@ const styles = stylex.create({
   // NavigationTree's — and the standard easing is theirs too.
   toggleGlyph: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    blockSize: '24px',
-    inlineSize: '24px',
+    blockSize: sizing.kansoIconMd,
+    inlineSize: sizing.kansoIconMd,
     transform: 'rotate(90deg)',
     transitionDuration: motion.durationShort3,
     transitionProperty: 'transform',
@@ -193,8 +213,8 @@ type ComboBoxProps<
   description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state — the message, the red underline, and
-   * `aria-invalid` all follow from it.
+   * the field in its error state — the 2px `critical` border, the message
+   * after its `error` icon, and `aria-invalid` all follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
    * field grows when this does and moves what is under it. A `Form` holds
@@ -202,10 +222,11 @@ type ComboBoxProps<
    */
   error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value. `false` keeps it small at the top in
-   * every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -219,9 +240,8 @@ type ComboBoxProps<
    */
   label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. An icon drawn in `em` takes
-   * that size from the slot.
+   * An icon at the start of the box, before the value: Kanso's 20px icon, in
+   * `ink-muted`. An icon drawn in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
   /**
@@ -232,8 +252,10 @@ type ComboBoxProps<
    */
   options?: ((item: T) => ReactElement) | ReactNode
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
 } & Omit<
@@ -307,18 +329,21 @@ function ComboBox<
   container,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   inputRef,
   isDisabled = false,
   label,
   leadingIcon,
   options,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: ComboBoxProps<T, M> & RefAttributes<HTMLDivElement>) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('ComboBox', floatingLabel, variant)
   // What the list is anchored to and takes its width from: the box, not the
-  // button inside it, which is a 24dp icon.
+  // button inside it, which is a 20px icon.
   const boxRef = useRef<HTMLDivElement>(null)
 
   return (
@@ -332,15 +357,14 @@ function ComboBox<
     >
       <ComboBoxBox
         boxRef={boxRef}
-        floatingLabel={floatingLabel}
         inputRef={inputRef}
         isDisabled={isDisabled}
         isInvalid={invalidFrom(error)}
+        isReadOnly={props.isReadOnly ?? false}
         isRequired={props.isRequired ?? false}
         label={label}
         leadingIcon={leadingIcon}
         multiple={props.selectionMode === 'multiple'}
-        variant={variant}
       />
       <FieldMessage description={description} error={error} />
       <RACPopover
@@ -358,54 +382,43 @@ function ComboBox<
 }
 
 /**
- * The box and what it holds. Its own component so it can read React Aria's
- * state for what is chosen: with more than one option allowed, the input is
- * empty while options are chosen, so it cannot be what says the field holds
- * something. The box is told instead, and the label floats over the chosen
- * options rather than resting on them. Otherwise the box reads the input, as
- * it does for one option, which is what floats the label on typed text.
+ * The label and the box with what it holds: the input, and with more than
+ * one option allowed, the chosen options before it on its line.
  */
 function ComboBoxBox({
   boxRef,
-  floatingLabel,
   inputRef,
   isDisabled,
   isInvalid,
+  isReadOnly,
   isRequired,
   label,
   leadingIcon,
   multiple,
-  variant,
 }: {
   boxRef: RefObject<HTMLDivElement | null>
-  floatingLabel: boolean
   inputRef: Ref<HTMLInputElement> | undefined
   isDisabled: boolean
   isInvalid: boolean | undefined
+  isReadOnly: boolean
   isRequired: boolean
   label: string
   leadingIcon: ReactNode
   multiple: boolean
-  variant: FieldVariant
 }) {
-  const state = useContext(ComboBoxStateContext)
-  const chosen = multiple && (state?.selectedItems.length ?? 0) > 0
-
   return (
     <FieldBox
-      floatingLabel={floatingLabel}
       // React Aria's `TextField` hands its group the field's disabled and
       // invalid state through context; its `ComboBox` does not, so the box
-      // is told outright or its label and its underline never turn.
+      // is told outright or its label and its border never turn.
       isDisabled={isDisabled}
       isInvalid={isInvalid}
-      isPopulated={chosen ? true : undefined}
+      isReadOnly={isReadOnly}
       isRequired={isRequired}
       label={label}
       leading={leadingIcon}
       ref={boxRef}
       trailing={TOGGLE}
-      variant={variant}
     >
       {multiple ? (
         <span {...stylex.props(styles.chosenLine)}>
@@ -430,7 +443,7 @@ function ComboToggle() {
   const state = useContext(ComboBoxStateContext)
 
   return (
-    <RACButton {...stylex.props(styles.toggle, focus.ring)}>
+    <RACButton {...stylex.props(styles.toggle, focus.kansoRing)}>
       <ChevronEndGlyph
         {...stylex.props(
           styles.toggleGlyph,

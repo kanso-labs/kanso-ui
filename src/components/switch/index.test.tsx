@@ -247,7 +247,7 @@ describe('switch', () => {
       const input = view.getByRole('switch')
       expect(input.getAttribute('aria-invalid')).toBe('true')
       expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(
-        view.getByText('Turn this on.').id,
+        view.getByText('Turn this on.').closest('[id]')?.id,
       )
     })
 

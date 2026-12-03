@@ -87,8 +87,8 @@ function triggerOf(view: ReturnType<typeof render>, label = 'Calendar') {
 
 // How much more room the trigger leaves above it than below it, in a field
 // of one variant.
-function triggerOffCentre(variant: 'filled' | 'outlined') {
-  const view = render(<DatePicker label="Label" variant={variant} />)
+function triggerOffCentre() {
+  const view = render(<DatePicker label="Label" />)
   const { box, trigger } = parts(view.container)
   view.unmount()
   return trigger.top - box.top - (box.bottom - trigger.bottom)
@@ -102,17 +102,24 @@ describe('date picker', () => {
       expect(segmentsOf(view)).toHaveLength(3)
     })
 
-    it('keeps the segment a press on the label focused, once the click lands', () => {
+    // Kanso's label sits above the box rather than over the segments, so a
+    // press on it is React Aria's: it focuses the first segment, wherever
+    // along the label it lands.
+    it('focuses the first segment from a press anywhere on the label', () => {
       const view = render(<DatePicker defaultValue={DATE} label="Label" />)
       const label = view.getByText('Label')
-
-      for (const segment of segmentsOf(view)) {
-        const { left, width } = segment.getBoundingClientRect()
-        fireEvent.pointerDown(label, { clientX: left + width / 2 })
-        fireEvent.click(label, { detail: 1 })
-
-        expect(document.activeElement).toBe(segment)
+      const [first, last] = [
+        view.getAllByRole('spinbutton')[0],
+        view.getAllByRole('spinbutton').at(-1),
+      ]
+      if (last === undefined) {
+        throw new Error('expected the field to draw its segments')
       }
+      const { left, width } = last.getBoundingClientRect()
+      fireEvent.pointerDown(label, { clientX: left + width / 2 })
+      fireEvent.click(label, { detail: 1 })
+
+      expect(document.activeElement).toBe(first)
     })
 
     it('holds the segments and the trigger in one group', () => {
@@ -145,7 +152,7 @@ describe('date picker', () => {
       ).toBeGreaterThan(0)
     })
 
-    it('floats the label clear of the segments, even with no value', () => {
+    it('sets the label above the segments, even with no value', () => {
       const view = render(<DatePicker label="Label" />)
       const label = view.getByText('Label').getBoundingClientRect()
       const [first] = segmentsOf(view)
@@ -414,22 +421,10 @@ describe('date picker', () => {
       expect(colour).not.toBe(probe(probeStyles.onSurface))
       expect(triggerOf(view).getAttribute('disabled')).not.toBeNull()
     })
-
-    it('opens the outlined notch over segments that already show', () => {
-      const view = render(<DatePicker label="Label" variant="outlined" />)
-      // The notch is the one thing the box cannot work out for itself here:
-      // it reads React Aria's input context, which a picker does not
-      // provide, and the label's own type comes off CSS instead. An empty
-      // legend is a closed notch drawn straight through `mm/dd/yyyy`.
-      const legend = view.container.querySelector('legend')
-
-      expect(legend?.textContent).toBe('Label')
-      expect(legend?.getBoundingClientRect().width).toBeGreaterThan(0)
-    })
   })
   // The trigger is the chrome's trailing icon rather than something on the
   // segments' line. On that line it was taller than the row holding it, so
-  // it hung past the underline and pulled the segments down with it.
+  // it hung past the box's edge and pulled the segments down with it.
   describe('the calendar trigger', () => {
     it('keeps the trigger inside the box', () => {
       const view = render(<DatePicker label="Label" />)
@@ -439,19 +434,15 @@ describe('date picker', () => {
       expect(trigger.bottom).toBeLessThanOrEqual(box.bottom)
     })
 
-    // The slot stretches to the box's full height, filled or outlined, so
-    // whatever it holds centres there rather than sitting under the floated
-    // label or above the outlined box's middle.
-    it('centres the trigger in the box, filled or outlined', () => {
-      expect({
-        filled: triggerOffCentre('filled'),
-        outlined: triggerOffCentre('outlined'),
-      }).toEqual({ filled: 0, outlined: 0 })
+    // The slot is one line tall and centres what it holds, so a trigger
+    // taller than the line reaches evenly into the padding above and below.
+    it('centres the trigger in the box', () => {
+      expect(triggerOffCentre()).toBe(0)
     })
 
-    // The trigger is a 40dp button whose press reaches the text fields page's
-    // 48dp, 4dp past it on every side, still inside the 56dp box.
-    it('takes a press 4dp past the trigger on every side', () => {
+    // The trigger is a 40px button whose press reaches 48px, 4px past it on
+    // every side — the whole height of Kanso's 48px box.
+    it('takes a press 4px past the trigger on every side', () => {
       const view = render(<DatePicker label="Label" />)
       const button = triggerOf(view)
       const { box, trigger } = parts(view.container)

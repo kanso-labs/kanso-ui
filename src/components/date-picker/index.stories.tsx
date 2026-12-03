@@ -50,12 +50,6 @@ const Empty: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because the open calendar is the half a closed picker cannot
 // show, and it is the state a reviewer most wants to look at. Below the
 // medium breakpoint it is the modal picker, under its headline and over
@@ -101,15 +95,6 @@ const Narrow: Story = {
   decorators: [InNarrowColumn],
 }
 
-export {
-  Default,
-  Empty,
-  Narrow,
-  Open,
-  OpenWithMenus,
-  Outlined,
-  WithError,
-  WithMinValue,
-}
+export { Default, Empty, Narrow, Open, OpenWithMenus, WithError, WithMinValue }
 
 export default meta

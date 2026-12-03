@@ -10,11 +10,11 @@ import {
 
 import { CollectionStatus } from '../../collection'
 
-// The search page's search with suggestions, as the wrapper React Aria makes
-// it: a search input over a collection, where typing narrows what the
-// collection shows. It draws nothing of its own — the input is SearchField,
-// the collection is ListBox or Menu, and where the two sit is the page's
-// business, which is what lets the same wrapper be a searchable list, a
+// A search with suggestions, as the wrapper React Aria makes it: a search
+// input over a collection, where typing narrows what the collection shows.
+// It draws nothing of its own — the input is SearchField, Kanso's search
+// pill, the collection is ListBox or Menu, and where the two sit is the
+// page's business, which is what lets the same wrapper be a searchable list, a
 // filtered menu and a command palette inside a Dialog.
 //
 // Every other component here is a shape; this one is a behaviour, so it

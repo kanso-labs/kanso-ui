@@ -9,6 +9,7 @@ import { TextField as RACTextField } from 'react-aria-components'
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldInput, FieldMessage } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -52,9 +53,10 @@ type TextFieldProps = Omit<
    */
   description?: string
   /**
-   * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state — the message, the red underline, and
-   * `aria-invalid` all follow from it.
+   * The problem with the current value, in words, written as the fix:
+   * "Enter a number, like 12.50". Its presence is what puts the field in its
+   * error state — the 2px `critical` border, the message after its `error`
+   * icon, and `aria-invalid` all follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
    * field grows when this does and moves what is under it. A `Form` holds
@@ -62,11 +64,11 @@ type TextFieldProps = Omit<
    */
   error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as Material Design's text fields
-   * draw it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -75,14 +77,15 @@ type TextFieldProps = Omit<
    */
   inputRef?: Ref<HTMLInputElement>
   /**
-   * What the field is for. Required rather than optional: a text field with
-   * no label is a box a screen reader cannot name.
+   * What the field is for, drawn above the box and always visible. Required
+   * rather than optional: a text field with no label is a box a screen
+   * reader cannot name, and a placeholder is no substitute — it vanishes at
+   * the first keystroke.
    */
   label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. An icon drawn in `em`
-   * takes that size from the slot.
+   * An icon at the start of the box, before the value: Kanso's 20px icon,
+   * in `ink-muted`. An icon drawn in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
   /**
@@ -97,39 +100,41 @@ type TextFieldProps = Omit<
    */
   numeric?: boolean
   /**
-   * Text before the value on its line, in the muted role, shown while the
-   * field is focused or holds a value.
+   * An example value, shown in `ink-muted` while the field is empty, as
+   * Kanso's page draws it — "Ada Lovelace", say. It never stands in for the
+   * label, which stays above the box: it vanishes at the first keystroke and
+   * translation tools often skip it. Rules and instructions belong in
+   * `description`.
    */
+  placeholder?: string
+  /** Text before the value on its line, in `ink-muted`. */
   prefix?: ReactNode
-  /**
-   * Text after the value on its line, in the muted role, shown while the
-   * field is focused or holds a value.
-   */
+  /** Text after the value on its line, in `ink-muted`. */
   suffix?: ReactNode
   /**
-   * An icon at the end of the box, after the value: the page's 24dp trailing
-   * icon, in the muted role and the error role while the field has an error.
-   * An icon drawn in `em` takes that size from the slot.
+   * An icon at the end of the box, after the value: Kanso's 20px trailing
+   * icon, in `ink`. An icon drawn in `em` takes that size from the slot.
    *
    * It may be a control rather than a picture, such as an `IconButton` that
    * clears the field. A press on it is the button's own, where a press
-   * anywhere else in the box focuses the input. The button is 40px around
-   * its 24px icon, so an inline margin of -8px on each side puts the icon
-   * where a bare one sits. It draws its own colours, so it keeps the muted
-   * role while the field has an error.
+   * anywhere else in the box focuses the input. The `xs` button is 32px
+   * around its 20px icon, so an inline margin of -6px on each side puts the
+   * icon where a bare one sits, and its target still reaches 48px.
    */
   trailingIcon?: ReactNode
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats — Material Design's two text fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
 }
 
 /**
- * A labelled single-line input. Its value is React Aria's: pass `value` with
+ * A labelled single-line input, Kanso's text field: the label above a 48px
+ * box with a 1px `outline` border, the value in `ink`, and a hint or an
+ * error under it. Its value is React Aria's: pass `value` with
  * `onChange` to control it, or `defaultValue` to let it keep its own — and
  * `onChange` is handed the string, not the event. The call site's
  * `className` and `style` land on the field as a whole, which is the element
@@ -139,10 +144,10 @@ type TextFieldProps = Omit<
  * <TextField description="Supporting line" label="Label" />
  * ```
  *
- * The configurations of Material Design's text fields are props:
- * `leadingIcon` and `trailingIcon` at the box's ends, `prefix` and `suffix`
- * on the value's line, and `characterCount` opposite the supporting text,
- * counting against `maxLength`. A trailing icon that clears the field is an
+ * The field's parts are props: `leadingIcon` and `trailingIcon` at the box's
+ * ends, `prefix` and `suffix` on the value's line, and `characterCount`
+ * opposite the supporting text, counting against `maxLength`. Material
+ * Design's text field configurations, kept in Kanso's look. A trailing icon that clears the field is an
  * `IconButton` there, shown while the field holds something:
  *
  * ```tsx
@@ -172,19 +177,23 @@ function TextField({
   characterLimitReachedLabel,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   inputRef,
   isDisabled = false,
   label,
   leadingIcon,
   numeric = false,
+  placeholder,
   prefix,
   suffix,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: RefAttributes<HTMLDivElement> & TextFieldProps) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('TextField', floatingLabel, variant)
 
   return (
     <RACTextField
@@ -198,16 +207,16 @@ function TextField({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldInput
           leftToRight={numeric}
           numeric={numeric}
+          placeholder={placeholder}
           prefix={prefix}
           ref={inputRef}
           suffix={suffix}

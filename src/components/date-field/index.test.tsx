@@ -316,9 +316,9 @@ describe('date field', () => {
     })
   })
 
-  // The segments' line is 24dp of the 56dp box, and a press on the rest of
+  // The segments' line is 20px of the 48px box, and a press on the rest of
   // the box once focused the first segment wherever it landed, so the day
-  // took a press on its own 24dp alone. Each segment now takes the box's
+  // took a press on its own 20px alone. Each segment now takes the box's
   // height under it, pressed at points the page hit-tests.
   describe('pressing the box', () => {
     it.each([
@@ -345,18 +345,24 @@ describe('date field', () => {
       }
     })
 
-    it('keeps the segment a press on the label focused, once the click lands', () => {
+    // Kanso's label sits above the box rather than over the segments, so a
+    // press on it is React Aria's: it focuses the first segment, wherever
+    // along the label it lands.
+    it('focuses the first segment from a press anywhere on the label', () => {
       const view = render(<DateField defaultValue={DATE} label="Label" />)
       const label = view.getByText('Label')
-      const segments = view.getAllByRole('spinbutton')
-
-      for (const segment of segments) {
-        const { left, width } = segment.getBoundingClientRect()
-        fireEvent.pointerDown(label, { clientX: left + width / 2 })
-        fireEvent.click(label, { detail: 1 })
-
-        expect(document.activeElement).toBe(segment)
+      const [first, last] = [
+        view.getAllByRole('spinbutton')[0],
+        view.getAllByRole('spinbutton').at(-1),
+      ]
+      if (last === undefined) {
+        throw new Error('expected the field to draw its segments')
       }
+      const { left, width } = last.getBoundingClientRect()
+      fireEvent.pointerDown(label, { clientX: left + width / 2 })
+      fireEvent.click(label, { detail: 1 })
+
+      expect(document.activeElement).toBe(first)
     })
 
     it('still focuses the first segment on a click with no press before it', () => {
@@ -400,15 +406,15 @@ describe('date field', () => {
   })
 
   describe('the field chrome', () => {
-    it('floats the label clear of the segments, even with no value', () => {
+    it('sets the label above the segments, even with no value', () => {
       const view = render(<DateField label="Label" />)
       const label = view.getByText('Label').getBoundingClientRect()
       const [first] = segmentsOf(view)
       const segment = first.getBoundingClientRect()
 
       // The segments occupy the value's line from the first render — they
-      // show `mm/dd/yyyy` with no value at all — so a label that stayed down
-      // would print on top of them.
+      // show `mm/dd/yyyy` with no value at all — and the label sits above
+      // the box rather than on that line.
       expect(label.bottom).toBeLessThanOrEqual(segment.top)
     })
 
@@ -453,18 +459,6 @@ describe('date field', () => {
       expect(getComputedStyle(first).color).not.toBe(
         probe(probeStyles.onSurface),
       )
-    })
-
-    it('opens the outlined notch over segments that already show', () => {
-      const view = render(<DateField label="Label" variant="outlined" />)
-      // The notch is the one thing the box cannot work out for itself here:
-      // it reads React Aria's input context, which a date field does not
-      // provide, and the label's own type comes off CSS instead. An empty
-      // legend is a closed notch drawn straight through `mm/dd/yyyy`.
-      const legend = view.container.querySelector('legend')
-
-      expect(legend?.textContent).toBe('Label')
-      expect(legend?.getBoundingClientRect().width).toBeGreaterThan(0)
     })
   })
 })

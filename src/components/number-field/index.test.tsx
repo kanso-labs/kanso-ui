@@ -16,7 +16,7 @@ import {
 // without depending on the browser having applied a rule these tests are the
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  errorText: { color: colors.error },
+  errorText: { color: colors.critical },
   mono: { fontFamily: typography.fontFamilyMono },
 })
 
@@ -43,19 +43,10 @@ function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
 
-// A theme with longer body lines than the defaults, which is what tells the
-// stacked steppers' derived halves apart from a stated 28 — under the default
-// tokens the two agree. The type is `Editorial`'s, from kanso-ui-core's themes.
-//
-// Its `lg` is wider than Editorial's 20 so that the filled and outlined boxes
-// come out at different heights: the two derive from different expressions
-// that happen to agree at Editorial's own values, and a stepper taking the
-// wrong one would still measure right there.
-const longLineType = stylex.createTheme(typography, {
-  bodyLargeLineHeight: '28px',
-  bodySmallLineHeight: '20px',
-})
-const longLineSpacing = stylex.createTheme(spacing, { lg: '26px', sm: '10px' })
+// A theme with a taller control than the defaults, which is what tells the
+// stacked steppers' derived halves apart from a stated 23 — under the default
+// tokens the two agree.
+const tallControl = stylex.createTheme(sizing, { kansoControlLg: '56px' })
 
 // A theme with a smaller extra-small button and a tighter scale than the
 // defaults, as kanso-ui-core's Graphite has them: the gap the side-by-side
@@ -64,19 +55,18 @@ const longLineSpacing = stylex.createTheme(spacing, { lg: '26px', sm: '10px' })
 const smallControls = stylex.createTheme(sizing, { kansoControlSm: '24px' })
 const tightSpacing = stylex.createTheme(spacing, { lg: '12px' })
 
-// A frame narrower than a long label, so it is cut short and where it ends
-// is what decides whether it reaches the steppers.
+// A frame narrower than a long label, so it has to wrap.
 const frameStyles = stylex.create({
   narrow: { inlineSize: '328px' },
 })
 
 const LONG_LABEL = 'A label long enough to run the whole width of the box'
 
-// The box the control sits in: the label's column is in it.
+// The box the control sits in: the element after the label.
 function boxOf(container: HTMLElement) {
-  const box = container.querySelector('label')?.parentElement?.parentElement
+  const box = container.querySelector('label')?.nextElementSibling
   if (!(box instanceof HTMLElement)) {
-    throw new Error('expected the label to sit in a column in the box')
+    throw new Error('expected the box to follow the label')
   }
   return box
 }
@@ -134,7 +124,10 @@ describe('number field', () => {
       const view = setup({ error: 'Enter a number.' })
       expect(view.input.getAttribute('aria-invalid')).toBe('true')
       expect(
-        hasClasses(view.getByText('Enter a number.'), CLASSES.errorText),
+        hasClasses(
+          view.getByText('Enter a number.').parentElement ?? view.container,
+          CLASSES.errorText,
+        ),
       ).toBe(true)
     })
   })
@@ -142,19 +135,14 @@ describe('number field', () => {
   // A value typed rather than stepped leaves the steppers out, and the
   // keyboard is then the only way to step it.
   describe('without steppers', () => {
-    it.each(['filled', 'outlined'] as const)(
-      'draws no stepper in the %s box, where the default draws both',
-      (variant) => {
-        const none = render(
-          <NumberField label="Label" steppers="none" variant={variant} />,
-        )
-        expect(none.queryAllByRole('button')).toHaveLength(0)
-        none.unmount()
+    it('draws no stepper, where the default draws both', () => {
+      const none = render(<NumberField label="Label" steppers="none" />)
+      expect(none.queryAllByRole('button')).toHaveLength(0)
+      none.unmount()
 
-        const stepped = render(<NumberField label="Label" variant={variant} />)
-        expect(stepped.getAllByRole('button')).toHaveLength(2)
-      },
-    )
+      const stepped = render(<NumberField label="Label" />)
+      expect(stepped.getAllByRole('button')).toHaveLength(2)
+    })
 
     it('still steps the value from the keyboard', () => {
       const view = render(
@@ -172,20 +160,15 @@ describe('number field', () => {
       expect(input).toHaveProperty('value', '4')
     })
 
-    // With nothing at the end, the input runs to the box's own 16 of end
-    // padding, as a text field's does.
-    it.each(['filled', 'outlined'] as const)(
-      "runs the input to the %s box's end padding",
-      (variant) => {
-        const view = render(
-          <NumberField label="Label" steppers="none" variant={variant} />,
-        )
-        const box = view.getByRole('group').getBoundingClientRect()
-        const input = view.getByRole('textbox').getBoundingClientRect()
+    // With nothing at the end, the input runs to the box's own 14 of end
+    // padding inside its 1px border, as a text field's does.
+    it("runs the input to the box's end padding", () => {
+      const view = render(<NumberField label="Label" steppers="none" />)
+      const box = view.getByRole('group').getBoundingClientRect()
+      const input = view.getByRole('textbox').getBoundingClientRect()
 
-        expect(box.right - input.right).toBe(16)
-      },
-    )
+      expect(box.right - input.right).toBe(15)
+    })
   })
 
   describe('value', () => {
@@ -334,8 +317,8 @@ describe('number field', () => {
       expect(getComputedStyle(input).direction).toBe('rtl')
     })
 
-    // Stacked, the pair is flush with the box's top, end and bottom, each
-    // half of its 56.
+    // Stacked, the pair is flush with the inside of the box's border at its
+    // top, end and bottom, each half of what is left of the 48.
     it('stacks the steppers flush with the box, the plus over the minus, by default', () => {
       const { decrement, increment } = setup()
       const box = increment.closest('[role="group"]')
@@ -345,16 +328,47 @@ describe('number field', () => {
       const edge = box.getBoundingClientRect()
       const plus = increment.getBoundingClientRect()
       const minus = decrement.getBoundingClientRect()
-      expect(plus.top).toBe(edge.top)
-      expect(plus.right).toBe(edge.right)
+      expect(plus.top).toBe(edge.top + 1)
+      expect(plus.right).toBe(edge.right - 1)
       expect(plus.bottom).toBe(minus.top)
-      expect(minus.bottom).toBe(edge.bottom)
+      expect(minus.bottom).toBe(edge.bottom - 1)
       expect(plus.left).toBe(minus.left)
-      expect(plus.height).toBe(28)
+      expect(plus.height).toBe(23)
     })
 
-    // Side by side, the icon buttons are the page's trailing icons: 12 from
-    // the end, out of the box's 16 of padding.
+    // Each stacked stepper is drawn 23 tall (22 inside an error's 2px border)
+    // and takes a press over at least 24 rows, WCAG 2.2 AA's minimum, by
+    // reaching over the box's border away from its neighbour — so the two
+    // press areas never share a row. Hit-tested by the page a whole pixel
+    // row at a time, since a half-pixel point is rounded onto either side.
+    it.each([
+      ['at rest', {}],
+      ['inside an error border', { error: 'Enter a number.' }],
+    ] as const)(
+      'takes a press over at least 24 by 24 on each stacked stepper %s',
+      (_case, props) => {
+        const { decrement, increment } = setup(props)
+        const plus = increment.getBoundingClientRect()
+        const x = plus.left + plus.width / 2
+        const box = increment.closest('[role="group"]')?.getBoundingClientRect()
+        if (box === undefined) {
+          throw new Error('expected the steppers to sit in the box')
+        }
+        const rows = { decrement: 0, increment: 0 }
+        for (let y = Math.floor(box.top); y < box.bottom; y += 1) {
+          const button = document.elementFromPoint(x, y)?.closest('button')
+          if (button === increment) rows.increment += 1
+          if (button === decrement) rows.decrement += 1
+        }
+
+        expect(plus.width).toBeGreaterThanOrEqual(24)
+        expect(rows.increment).toBeGreaterThanOrEqual(24)
+        expect(rows.decrement).toBeGreaterThanOrEqual(24)
+      },
+    )
+
+    // Side by side, the icon buttons are Kanso's trailing icons: 12 from the
+    // end, out of the box's 14 of padding.
     it('sets the steppers side by side, 12 from the end, when asked', () => {
       const { decrement, increment } = setup({ steppers: 'horizontal' })
       const box = increment.closest('[role="group"]')
@@ -405,10 +419,10 @@ describe('number field', () => {
       },
     )
 
-    // The icon buttons page gives the extra-small button a 20dp icon. The
-    // glyph carries no size of its own, so without one drawn in `em` it
-    // fills the whole 32dp button.
-    it("draws the side-by-side glyphs at the page's 20", () => {
+    // Kanso's extra-small icon button draws a 20px icon. The glyph carries
+    // no size of its own, so without one drawn in `em` it fills the whole
+    // 32px button.
+    it("draws the side-by-side glyphs at Kanso's 20", () => {
       const { decrement, increment } = setup({ steppers: 'horizontal' })
       for (const stepper of [decrement, increment]) {
         const glyph = stepper.querySelector('svg')
@@ -428,35 +442,32 @@ describe('number field', () => {
     })
 
     // The pair is flush with the box's top and bottom, so each is half of
-    // whatever the box comes to rather than half of the page's 56 — a theme
-    // with a longer body line makes the box taller and the halves follow.
-    it.each(['filled', 'outlined'] as const)(
-      'stacks two steppers over the whole height of a %s box',
-      (variant) => {
-        const view = render(
-          <div {...stylex.props(longLineType, longLineSpacing)}>
-            <NumberField label="Label" variant={variant} />
-          </div>,
-        )
-        const box = boxOf(view.container).getBoundingClientRect().height
-        const steppers = [...view.container.querySelectorAll('button')].map(
-          (button) => button.getBoundingClientRect().height,
-        )
+    // whatever the box comes to rather than half of a stated 48 — a theme
+    // with a taller control makes the box taller and the halves follow.
+    it('stacks two steppers over the whole height of the box', () => {
+      const view = render(
+        <div {...stylex.props(tallControl)}>
+          <NumberField label="Label" />
+        </div>,
+      )
+      const box = boxOf(view.container).getBoundingClientRect().height
+      const steppers = [...view.container.querySelectorAll('button')].map(
+        (button) => button.getBoundingClientRect().height,
+      )
 
-        expect(box).toBeGreaterThan(56)
-        expect(steppers).toHaveLength(2)
-        expect(steppers[0]).toBe(box / 2)
-        expect(steppers[0]).toBe(steppers[1])
-      },
-    )
+      expect(box).toBe(56)
+      expect(steppers).toHaveLength(2)
+      expect(steppers[0]).toBe((box - 2) / 2)
+      expect(steppers[0]).toBe(steppers[1])
+    })
 
-    // In the outlined box the value sits on the box's centre, as it does with
-    // the stacked steppers and in a text field. Side by side, the buttons'
-    // 32dp made the row taller than the value's line and dropped both 4dp.
+    // The value sits on the box's centre, as it does in a text field, with
+    // the stacked steppers and with the side-by-side ones, whose 32px reach
+    // past the value's line evenly above and below.
     it.each(['vertical', 'horizontal'] as const)(
-      'centres the value and the steppers in an outlined box with %s steppers',
+      'centres the value and the steppers in the box with %s steppers',
       (steppers) => {
-        const { increment, input } = setup({ steppers, variant: 'outlined' })
+        const { increment, input } = setup({ steppers })
         const box = input.closest('[role="group"]')?.getBoundingClientRect()
         const pair = increment.parentElement?.getBoundingClientRect()
         const value = input.getBoundingClientRect()
@@ -470,108 +481,28 @@ describe('number field', () => {
       },
     )
 
-    // The label is positioned against the column the input and the steppers
-    // share, so it ran under the steppers and a long one was cut short
-    // beneath them. It ends where the input does.
-    it.each([
-      { steppers: 'vertical', variant: 'filled' },
-      { steppers: 'horizontal', variant: 'filled' },
-      { steppers: 'vertical', variant: 'outlined' },
-      { steppers: 'horizontal', variant: 'outlined' },
-    ] as const)(
-      'keeps a long label clear of $steppers steppers in a $variant box',
-      ({ steppers, variant }) => {
-        const view = render(
-          <div {...stylex.props(frameStyles.narrow)}>
-            <NumberField
-              label={LONG_LABEL}
-              steppers={steppers}
-              variant={variant}
-            />
-          </div>,
-        )
-        const label = view.container.querySelector('label')
-        if (label === null) {
-          throw new Error('expected the field to draw its label')
-        }
-        const steppersLeft = Math.min(
-          ...[...view.container.querySelectorAll('button')].map(
-            (button) => button.getBoundingClientRect().left,
-          ),
-        )
-        const input = view.getByRole('textbox').getBoundingClientRect()
-
-        expect(label.scrollWidth).toBeGreaterThan(label.clientWidth)
-        expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
-          steppersLeft,
-        )
-        expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
-          input.right + 4,
-        )
-      },
-    )
-
-    // With no steppers there is nothing to stop short of, so a long label is
-    // cut short where the value ends, at the box's end padding.
-    it.each(['filled', 'outlined'] as const)(
-      'runs a long label to the end of the value without steppers in the %s box',
-      (variant) => {
-        const view = render(
-          <div {...stylex.props(frameStyles.narrow)}>
-            <NumberField label={LONG_LABEL} steppers="none" variant={variant} />
-          </div>,
-        )
-        const label = view.container.querySelector('label')
-        if (label === null) {
-          throw new Error('expected the field to draw its label')
-        }
-        const input = view.getByRole('textbox').getBoundingClientRect()
-
-        expect(label.scrollWidth).toBeGreaterThan(label.clientWidth)
-        expect(
-          Math.abs(label.getBoundingClientRect().right - input.right),
-        ).toBeLessThanOrEqual(4)
-      },
-    )
-
-    // Floated in the outlined box, the label sits in a notch cut in the
-    // outline, which has to end where the label does: a notch running on
-    // past a cut-short label leaves a gap in the outline over the steppers.
+    // The label sits above the box, so a long one wraps there whatever the
+    // steppers take, rather than being cut short beside them.
     it.each(['vertical', 'horizontal', 'none'] as const)(
-      'ends the outlined notch with a long label beside %s steppers',
+      'wraps a long label above the box with %s steppers',
       (steppers) => {
         const view = render(
           <div {...stylex.props(frameStyles.narrow)}>
-            <NumberField
-              defaultValue={1}
-              label={LONG_LABEL}
-              steppers={steppers}
-              variant="outlined"
-            />
+            <NumberField label={LONG_LABEL} steppers={steppers} />
           </div>,
         )
         const label = view.container.querySelector('label')
-        const notch = view.container.querySelector('legend')
-        const outline = notch?.parentElement
-        if (label === null || notch === null || !outline) {
-          throw new Error('expected the outlined box to draw a notch')
+        if (label === null) {
+          throw new Error('expected the field to draw its label')
         }
-        expect(notch.getBoundingClientRect().right).toBeCloseTo(
-          label.getBoundingClientRect().right,
-          2,
-        )
+        const box = boxOf(view.container).getBoundingClientRect()
 
-        // Focused, the outline's border is two pixels rather than one, and
-        // the notch's room gives up the second as it does beside an icon.
-        act(() => {
-          view.getByRole('textbox').focus()
-        })
-        for (const animation of outline.getAnimations()) {
-          animation.finish()
-        }
-        expect(notch.getBoundingClientRect().right).toBeCloseTo(
-          label.getBoundingClientRect().right,
-          2,
+        expect(label.scrollWidth).toBe(label.clientWidth)
+        expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          box.top,
+        )
+        expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+          box.right,
         )
       },
     )
@@ -581,8 +512,8 @@ describe('number field', () => {
     it('draws the stepper column, the box column and the message border-box', () => {
       const view = render(<NumberField error="Enter a value." label="Label" />)
       const steppers = view.getAllByRole('button')[0].parentElement
-      const column = view.container.querySelector('label')?.parentElement
-      const message = view.getByText('Enter a value.')
+      const column = view.getByRole('textbox').parentElement?.parentElement
+      const message = view.getByText('Enter a value.').parentElement
       const parts = [steppers, column, message].filter(
         (part) => part instanceof HTMLElement,
       )

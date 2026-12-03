@@ -72,10 +72,10 @@ describe('the icon sizing contract', () => {
       expect(drawnSize(view)).toBe(px)
     })
 
-    it("draws a field's icon at 24px", () => {
+    it("draws a field's icon at Kanso's 20px", () => {
       const view = render(<TextField label="Label" leadingIcon={ICON} />)
 
-      expect(drawnSize(view)).toBe(24)
+      expect(drawnSize(view)).toBe(20)
     })
 
     it("draws a segment's icon at 18px", () => {

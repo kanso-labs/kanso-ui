@@ -46,14 +46,6 @@ const Empty: Story = {
   },
 }
 
-// Its own story because the outlined box is a different shape, not a
-// different state.
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because time segments change how many focus stops the field
 // has, which is what `granularity` is for.
 const WithTime: Story = {
@@ -89,6 +81,6 @@ const Locales: Story = {
   ),
 }
 
-export { Default, Empty, Locales, Outlined, WithError, WithTime }
+export { Default, Empty, Locales, WithError, WithTime }
 
 export default meta

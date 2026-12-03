@@ -6,8 +6,8 @@ import NumberField from '.'
 import { spacing } from '../../tokens/design.tokens.stylex'
 
 const styles = stylex.create({
-  // Narrower than the long label, so the label is cut short and where it
-  // stops shows against the steppers.
+  // Narrower than the long label, so the label wraps above the box, clear of
+  // the steppers under it.
   narrow: {
     display: 'flex',
     flexDirection: 'column',
@@ -56,23 +56,8 @@ const NoSteppers: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
-// The value and the side-by-side steppers on the outlined box's centre line,
-// as the stacked pair and a text field's value are.
-const OutlinedHorizontalSteppers: Story = {
-  args: {
-    steppers: 'horizontal',
-    variant: 'outlined',
-  },
-}
-
-// A label longer than the box, in each layout: it is cut short where the
-// value ends, clear of the steppers rather than under them.
+// A label longer than the box, in each layout: it wraps above the box, so a
+// long or translated label stays whole whatever the steppers take.
 const LongLabel: Story = {
   render: () => (
     <div {...stylex.props(styles.narrow)}>
@@ -85,7 +70,6 @@ const LongLabel: Story = {
         defaultValue={1234.5}
         label="A label that runs on past the width of its box"
         steppers="horizontal"
-        variant="outlined"
       />
     </div>
   ),
@@ -151,8 +135,6 @@ export {
   HorizontalSteppers,
   LongLabel,
   NoSteppers,
-  Outlined,
-  OutlinedHorizontalSteppers,
   Percent,
   ReadOnly,
   Required,

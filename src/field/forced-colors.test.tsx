@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import SearchField from '../components/search-field'
 import Select from '../components/select'
 import TextField from '../components/text-field'
 import TimeField from '../components/time-field'
@@ -54,64 +55,58 @@ function forcedColorRules(element: Element) {
   return declarationsHeld(element, FORCED_COLORS)
 }
 
+// Kanso's box draws its boundary as a real 1px border in every mode, which
+// forced colours keeps and repaints, so what the mode needs here is the ring
+// in its own system colour and a disabled box told apart.
 describe('a field under forced colours', () => {
-  it('draws the filled box a boundary, in place of its underline', () => {
-    const rules = forcedColorRules(box(<TextField label="Label" />))
-
-    expect(rules.get('border-bottom-style')).toBe('solid')
-    expect(rules.get('border-bottom-width')).toBe('1px')
-  })
-
-  it('draws the filled box a focus ring, in place of its underline', () => {
-    const rules = forcedColorRules(box(<TextField label="Label" />))
-
-    expect(rules.get('outline-style:focus-within')).toBe('solid')
-    expect(rules.get('outline-width')).toBe('3px')
-    expect(rules.get('outline-offset')).toBe('2px')
-  })
-
-  it('separates that ring from the boundary by colour', () => {
+  it('rings the focused box in Highlight, apart from its boundary', () => {
     const rules = forcedColorRules(box(<TextField label="Label" />))
 
     expect(rules.get('outline-color')).toBe('highlight')
   })
 
   it('reaches a field whose control is a button rather than an input', () => {
-    const rules = forcedColorRules(box(<Select label="Label" />))
-
-    expect(rules.get('border-bottom-style')).toBe('solid')
-    expect(rules.get('outline-style:focus-within')).toBe('solid')
-  })
-
-  it('leaves the outlined box its own border, and adds the ring', () => {
     const rules = forcedColorRules(
       box(
-        <TextField label="Label" variant="outlined" />,
-        fieldChromeStyles.boxOutlined,
+        <Select label="Label" />,
+        fieldChromeStyles.boxTrailing,
+        fieldChromeStyles.boxTrigger,
       ),
     )
 
-    expect(rules.get('border-bottom-style')).toBe('none')
-    expect(rules.get('outline-style:focus-within')).toBe('solid')
+    expect(rules.get('outline-color')).toBe('highlight')
   })
 
   it('greys a disabled box, which no UA greys for itself', () => {
-    const filled = forcedColorRules(
-      box(
-        <TextField isDisabled label="Label" />,
-        fieldChromeStyles.boxDisabled,
-      ),
-    )
-    const outlined = forcedColorRules(
-      box(
-        <TextField isDisabled label="Label" variant="outlined" />,
-        fieldChromeStyles.boxOutlined,
-        fieldChromeStyles.boxOutlinedDisabled,
-      ),
-    )
+    const view = render(<TextField isDisabled label="Label" />)
+    const disabled = view.container.querySelector('label')?.nextElementSibling
+    if (disabled === null || disabled === undefined) {
+      throw new Error('expected the box to follow the label')
+    }
 
-    expect(filled.get('border-bottom-color')).toBe('graytext')
-    expect(outlined.get('color')).toBe('graytext')
+    expect(forcedColorRules(disabled).get('border-top-color')).toBe('graytext')
+  })
+
+  // The search pill marks itself by its fill, which the mode repaints, so
+  // under forced colours alone it draws a border of its own.
+  it('draws the search pill a border, greyed while disabled', () => {
+    const view = render(
+      <>
+        <SearchField label="First" />
+        <SearchField isDisabled label="Second" />
+      </>,
+    )
+    const [pill, disabled] = view
+      .getAllByRole('searchbox')
+      .map((input) => input.parentElement)
+    if (!pill || !disabled) {
+      throw new Error('expected each input to sit in its pill')
+    }
+
+    expect(forcedColorRules(pill).get('border-top-width')).toBe('1px')
+    expect(forcedColorRules(pill).get('border-top-color')).toBe('buttontext')
+    expect(forcedColorRules(pill).get('outline-color')).toBe('highlight')
+    expect(forcedColorRules(disabled).get('border-top-color')).toBe('graytext')
   })
 })
 

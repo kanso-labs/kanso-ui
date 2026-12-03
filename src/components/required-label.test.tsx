@@ -24,8 +24,8 @@ import {
 } from '.'
 import { colors } from '../tokens/design.tokens.stylex'
 
-// A required field's label ends in an asterisk, which is how the text fields
-// page marks one. `isRequired` set only `aria-required` before, so a sighted
+// A required field's label ends in an asterisk, which is how Kanso's field
+// marks one. `isRequired` set only `aria-required` before, so a sighted
 // reader found out which fields had to be filled when the form refused to
 // submit. The mark is hidden from assistive technology, which the control
 // already tells, so the label is read once and without "star".
@@ -88,11 +88,11 @@ function markOf(label: Element) {
 }
 
 const probeStyles = stylex.create({
-  error: { color: colors.error },
+  colour: (colour: string) => ({ color: colour }),
 })
 
-function errorColour() {
-  const view = render(<span {...stylex.props(probeStyles.error)} />)
+function colourOf(role: string) {
+  const view = render(<span {...stylex.props(probeStyles.colour(role))} />)
   const colour = getComputedStyle(view.container.firstElementChild!).color
   view.unmount()
   return colour
@@ -141,32 +141,32 @@ describe('a required field', () => {
     expect(markOf(labelOf(view))).toBeNull()
   })
 
-  // In the label rather than beside it, so it takes the label's colour —
-  // the error role once the field is invalid.
-  it('turns to the error colour with its label', () => {
-    const view = render(
-      <TextField error="Supporting line" isRequired label="Label" />,
-    )
+  // In the label rather than beside it, so it takes the label's colour:
+  // `ink-muted` on a field's, which Kanso keeps while the field is invalid,
+  // and `critical` on a group's legend once the group is.
+  it.each([
+    [
+      'a field',
+      <TextField
+        error="Supporting line"
+        isRequired
+        key="field"
+        label="Label"
+      />,
+      colors.inkMuted,
+    ],
+    [
+      'a group',
+      <RadioGroup error="Supporting line" isRequired key="group" label="Label">
+        <Radio value="first">First item</Radio>
+      </RadioGroup>,
+      colors.critical,
+    ],
+  ] as const)('takes its label colour on an invalid %s', (_, field, role) => {
+    const view = render(field)
     const label = labelOf(view)
 
-    expect(getComputedStyle(markOf(label)!).color).toBe(errorColour())
-    expect(getComputedStyle(label).color).toBe(errorColour())
-  })
-
-  // The outlined box cuts its outline to the floated label's width with a
-  // hidden copy of the label, so the copy has to carry the mark too or the
-  // notch stops short of it.
-  it('cuts the outlined notch to the label and its asterisk', () => {
-    const view = render(
-      <TextField
-        defaultValue="Value"
-        isRequired
-        label="Label"
-        variant="outlined"
-      />,
-    )
-    const legend = view.container.querySelector('legend')
-
-    expect(legend?.textContent).toBe('Label*')
+    expect(getComputedStyle(label).color).toBe(colourOf(role))
+    expect(getComputedStyle(markOf(label)!).color).toBe(colourOf(role))
   })
 })

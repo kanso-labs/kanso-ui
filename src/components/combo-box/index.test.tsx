@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ComboBox from '.'
 import { rowStyles } from '../../row/styles'
 import { atFootOfWindow, originOf } from '../../styles/overlay.testing'
-import { colors, motion, typography } from '../../tokens/design.tokens.stylex'
+import { colors, motion } from '../../tokens/design.tokens.stylex'
 import ListBox from '../list-box'
 
 // StyleX hashes an atomic class from the property and value, so the same
@@ -14,8 +14,8 @@ import ListBox from '../list-box'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  error: { color: colors.error },
-  floated: { fontSize: typography.bodySmallSize },
+  error: { color: colors.critical },
+  muted: { color: colors.inkMuted },
   // The curve the rest of the library turns a chevron on, read back through
   // the browser so the assertion pins the role rather than the cubic-bezier
   // it currently resolves to.
@@ -34,7 +34,7 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   error: classesOf(stylex.props(probeStyles.error)),
-  floated: classesOf(stylex.props(probeStyles.floated)),
+  muted: classesOf(stylex.props(probeStyles.muted)),
 }
 
 const OPTIONS = (
@@ -449,15 +449,14 @@ describe('combo box', () => {
       ).toBeLessThan(1)
     })
 
-    // The input is empty while options are chosen, so it cannot be what
-    // floats the label; the chosen options are.
-    it('floats the label while an option is chosen', () => {
+    // Kanso's label sits above the box in t-label whatever is chosen.
+    it('keeps the label above the box, chosen or not', () => {
       const chosen = setupMultiple()
-      expect(getComputedStyle(chosen.label).fontSize).toBe('12px')
+      expect(getComputedStyle(chosen.label).fontSize).toBe('13px')
       chosen.unmount()
 
       const none = setupMultiple({ defaultValue: [] })
-      expect(getComputedStyle(none.label).fontSize).toBe('16px')
+      expect(getComputedStyle(none.label).fontSize).toBe('13px')
     })
 
     it('keeps the options chosen before when another is chosen', async () => {
@@ -557,22 +556,17 @@ describe('combo box', () => {
   })
 
   describe('appearance', () => {
-    it('floats the label once the field holds text', () => {
-      const empty = setup()
-      expect(hasClasses(empty.getByText('Label'), CLASSES.floated)).toBe(false)
-      empty.unmount()
-
-      const chosen = setup({ defaultValue: 'second' })
-      expect(hasClasses(chosen.getByText('Label'), CLASSES.floated)).toBe(true)
-    })
-
-    it('takes the error role when there is an error', () => {
+    // Kanso keeps a field's label in `ink-muted` while it is invalid: the
+    // border and the message say so.
+    it('keeps the label ink-muted when there is an error', () => {
       const view = setup({ error: 'Choose an item' })
-      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(true)
+      expect(hasClasses(view.getByText('Label'), CLASSES.muted)).toBe(true)
+      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(false)
     })
 
     // The control is an input, so the box is not a press target — only the
-    // chevron opens the list, and it is the page's 24dp trailing icon.
+    // chevron opens the list, Kanso's 20px trailing icon, its press reaching
+    // 48px around it (src/components/inputs.test.tsx hit-tests that).
     it('draws the chevron as the only press target in the box', () => {
       const view = setup()
       const box = view.container.querySelector('[role="group"]')
@@ -581,13 +575,13 @@ describe('combo box', () => {
       }
 
       expect(box.querySelectorAll('button')).toHaveLength(1)
-      expect(view.toggle.getBoundingClientRect().width).toBe(24)
-      expect(view.toggle.getBoundingClientRect().height).toBe(24)
+      expect(view.toggle.getBoundingClientRect().width).toBe(20)
+      expect(view.toggle.getBoundingClientRect().height).toBe(20)
     })
 
-    // The page draws the list under the field and as wide as it, which only
-    // holds because the popover is anchored to the box rather than to the
-    // 24dp button inside it.
+    // The list is drawn under the field and as wide as it, which only holds
+    // because the popover is anchored to the box rather than to the 20px
+    // button inside it.
     it('opens the list at the width of the field', async () => {
       const view = setup()
       const box = view.container.querySelector('[role="group"]')
@@ -629,10 +623,9 @@ describe('combo box', () => {
       expect(originOf(surface).y).toBeCloseTo(1)
     })
 
-    // The menus page gives the container 8dp above its first item and below
-    // its last. The ListBox inside draws that 8dp itself, so the surface
-    // around it adds none: padded as well, the list stood 16dp off both
-    // edges. Read from layout offsets rather than from the boxes on screen,
+    // The ListBox inside draws the room above its first option and below
+    // its last itself, so the surface around it adds none: padded as well,
+    // the list stood twice as far off both edges. Read from layout offsets rather than from the boxes on screen,
     // since the surface is still scaling in as it opens.
     it('stands the first and last options 8dp off the surface', async () => {
       const view = setup()

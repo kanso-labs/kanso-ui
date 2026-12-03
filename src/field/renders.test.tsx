@@ -36,45 +36,36 @@ function typeInto(input: HTMLElement, value: string) {
 }
 
 describe('typing into a field', () => {
-  // The label's colour follows focus, so focusing the field renders it. The
-  // characters after that change nothing it draws: the label has already
-  // floated for the focus, and stays in the focused colour. Before, React
-  // Aria's render state was handed down whole, a new object on every
-  // keystroke, and the label rendered once per character.
-  it.each(['filled', 'outlined'] as const)(
-    'renders the %s label as focus arrives, and not as characters do',
-    (variant) => {
-      const view = render(<TextField label="Label" variant={variant} />)
-      const input = view.getByRole('textbox')
-
-      renders.label = 0
-      act(() => {
-        input.focus()
-      })
-      expect(renders.label).toBeGreaterThan(0)
-
-      renders.label = 0
-      typeInto(input, 'a')
-      typeInto(input, 'ab')
-      typeInto(input, 'abc')
-      typeInto(input, 'abcd')
-
-      expect(input).toHaveValue('abcd')
-      expect(renders.label).toBe(0)
-    },
-  )
-
-  // What the label draws does follow the value where focus does not hide
-  // it: an empty, unfocused field holds its label in the box, and a value
-  // arriving floats it. Pinned so the test above cannot pass on a label
-  // that never renders at all.
-  it('renders the label when a value arrives in an unfocused field', () => {
+  // Kanso's label sits above the box in one colour whatever the field holds,
+  // so the characters typed change nothing it draws. Before, React Aria's
+  // render state was handed down whole, a new object on every keystroke,
+  // and the label rendered once per character. Focus may render it, since
+  // React Aria hands the label a new context as focus arrives.
+  it('renders the label as focus arrives, and not as characters do', () => {
     const view = render(<TextField label="Label" />)
     const input = view.getByRole('textbox')
 
+    act(() => {
+      input.focus()
+    })
     renders.label = 0
     typeInto(input, 'a')
+    typeInto(input, 'ab')
+    typeInto(input, 'abc')
+
+    expect(input).toHaveValue('abc')
+    expect(renders.label).toBe(0)
+  })
+
+  // Pinned so the test above cannot pass on a label that never renders at
+  // all: one whose text changes does render.
+  it('renders the label when its text changes', () => {
+    const view = render(<TextField label="Label" />)
+
+    renders.label = 0
+    view.rerender(<TextField label="Other label" />)
 
     expect(renders.label).toBeGreaterThan(0)
+    expect(view.getByText('Other label')).not.toBeNull()
   })
 })

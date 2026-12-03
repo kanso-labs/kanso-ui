@@ -141,22 +141,22 @@ describe('time field', () => {
 
     // A time opens with an invisible mark that keeps its direction, which
     // React Aria hands over as a literal. Spaced like a colon, it pushed the
-    // hour 8px off the label's edge.
-    it('starts the time at the edge the label starts at', () => {
+    // hour 8px past where the box's text starts, Kanso's 15px in.
+    it("starts the time where the box's text starts", () => {
       const view = render(
         <I18nProvider locale="en-US">
           <TimeField defaultValue={TIME} label="Label" />
         </I18nProvider>,
       )
       const [hour] = segmentsOf(view)
-      const label = view.getByText('Label').getBoundingClientRect()
+      const box = view.getAllByRole('group')[0].getBoundingClientRect()
 
       expect(
-        Math.abs(hour.getBoundingClientRect().left - label.left),
+        Math.abs(hour.getBoundingClientRect().left - (box.left + 15)),
       ).toBeLessThanOrEqual(2)
     })
 
-    it('floats the label clear of the segments, even with no value', () => {
+    it('sets the label clear of the segments, even with no value', () => {
       const view = render(<TimeField label="Label" />)
       const label = view.getByText('Label').getBoundingClientRect()
       const [first] = segmentsOf(view)

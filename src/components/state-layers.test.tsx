@@ -1,5 +1,3 @@
-import type { RenderResult } from '@testing-library/react'
-
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
@@ -13,12 +11,11 @@ import {
   DatePicker,
   Disclosure,
   ListItem,
+  NumberField,
   RangeCalendar,
-  SearchField,
   Snackbar,
   Table,
   Tabs,
-  TextField,
 } from '.'
 import { CalendarDate } from '../date'
 import { rulesReaching } from '../styles/stylesheet.testing'
@@ -59,15 +56,6 @@ const ignore = () => {}
 
 // The field's box, the group its label sits two levels inside. React Aria
 // gives the group no role a query can find, since it is presentational.
-function boxOf(view: RenderResult) {
-  const box = view.getByText('Label', { selector: 'label' }).parentElement
-    ?.parentElement
-  if (!box) {
-    throw new Error('expected the label to sit inside a box')
-  }
-  return box
-}
-
 // The value a layer leaves once it is drawn. A component that eases its
 // layer in would otherwise be read at the start of the transition, which is
 // the value it started from rather than the one it is moving to.
@@ -192,6 +180,18 @@ const CASES: Record<string, Case> = {
       ).getByRole('button', { name: 'Headline' }),
     }),
   },
+  // The stacked stepper is the one part of the inputs family drawing a
+  // layer: Kanso's field takes none on hover, so a press on the field shows
+  // only as the ring it gives focus.
+  'NumberField, a stacked stepper': {
+    press: true,
+    property: 'backgroundColor',
+    setup: () => ({
+      target: render(
+        <NumberField defaultValue={1} label="Label" />,
+      ).getAllByRole('button')[0],
+    }),
+  },
   'RangeCalendar, a date in the range': {
     press: true,
     property: 'backgroundColor',
@@ -254,30 +254,6 @@ const CASES: Record<string, Case> = {
         </Tabs>,
       ).getByRole('tab', { name: 'First item' }),
     }),
-  },
-  'TextField, outlined': {
-    press: false,
-    property: 'color',
-    setup: () => {
-      const box = boxOf(render(<TextField label="Label" variant="outlined" />))
-      return { hover: box, target: box }
-    },
-  },
-  'TextField, outlined and invalid': {
-    press: false,
-    property: 'color',
-    setup: () => {
-      const box = boxOf(
-        render(
-          <TextField
-            error="Supporting line"
-            label="Label"
-            variant="outlined"
-          />,
-        ),
-      )
-      return { hover: box, target: box }
-    },
   },
 }
 
@@ -370,18 +346,6 @@ const PLAIN: Record<
     properties: ['background-color'],
     target: () =>
       render(<ListItem interactive>Headline</ListItem>).getByRole('button'),
-  },
-  'SearchField, the bar': {
-    properties: ['background-color'],
-    target: () => {
-      const bar = render(<SearchField label="Label" />).getByRole(
-        'searchbox',
-      ).parentElement
-      if (!bar) {
-        throw new Error('expected the input to sit inside the bar')
-      }
-      return bar
-    },
   },
 }
 

@@ -16,11 +16,12 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { createContext, useContext, useId } from 'react'
+import { memo, useContext, useId } from 'react'
 import {
   FieldError,
   FieldErrorContext,
   Group,
+  GroupContext,
   Input,
   InputContext,
   Label,
@@ -34,25 +35,22 @@ import {
   VisuallyHidden,
 } from 'react-aria-components'
 
+import { ErrorGlyph } from '../glyphs'
 import { useMessages } from '../i18n'
+import { focus } from '../styles/focus'
 import { kansoDisabled } from '../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../styles/merge'
-import { spacing } from '../tokens/design.tokens.stylex'
 import {
   focusesControl,
   forgetsCancelledPress,
   keepsPressedFocus,
 } from './press'
 import { useInsideForm } from './root'
-import {
-  fieldChromeStyles,
-  groupStyles,
-  OUTLINE_FOCUSED_WIDTH,
-  OUTLINE_WIDTH,
-} from './styles'
+import { fieldChromeStyles, groupStyles } from './styles'
 
-// The chrome every field shares: the filled box with its label at the top, the
-// control inside it, and the line of supporting text under it. TextField drew
+// The chrome every field shares: the label above the box, the box with the
+// control inside it, and the line of supporting text under it — Kanso's
+// field, `k-field`, as its TextField and Select pages draw it. TextField drew
 // all of it on its own until the coverage plan brought a dozen more fields,
 // each of which would otherwise have written the same box a second time.
 //
@@ -60,67 +58,25 @@ import {
 // React Aria's field component — TextField, NumberField, DateField — and these
 // are the parts it renders inside, which is what keeps the label association,
 // the description and error wiring, and validation on React Aria's side.
-//
-// Neither the notch nor the label can select on the state that drives them.
-// Both are children of the box and the state is the box's, and the filled
-// label reads it in CSS only because it changes type alone, which the box
-// hands down inherited — where the notch changes what it holds and the
-// label changes where it sits, and neither of those inherits. So the box's
-// content computes that state in React instead: focus from the box's own
-// render state, and a value from the control's context, which is where the
-// character counter reads it too. The border's colour is the box's,
-// inherited, which is what carries the hover, focus, error and disabled
-// roles to it.
 
-// What a control needs to know about the box around it: how the label is
-// drawn, and whether the control clears it with a margin — it does under
-// the filled box's label, and not under the outlined box's, whose label
-// sits on the outline rather than over the value.
-interface BoxControl {
-  label: BoxLabel
-  underLabel: boolean
-}
-
-// How the box draws its label, for the control inside it — see the context
-// below.
-type BoxLabel = 'fixed' | 'floating' | 'none'
-
-type FieldBoxProps = Omit<GroupProps, 'children'> & {
+type FieldBoxProps = {
   children?: ReactNode
   /**
-   * How much of the inline end of the column the control's own parts take,
-   * beside the control, as a CSS length: a number field's steppers. The
-   * label, and the outlined box's notch with it, stop that far short of the
-   * column's end, so a long label is cut short beside them rather than
-   * drawn under them. A part in `trailing` needs none of this, since it sits
-   * outside the column.
-   * @default '0px'
-   */
-  endInset?: string
-  /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
-   */
-  floatingLabel?: boolean
-  /**
    * Whether the field holds focus somewhere the box cannot see, so the box
-   * draws its focused state — the floated label, the focused indicator and
-   * the label's colour — without focus inside it. A select's open list is
-   * the case: opening it moves focus into the list, on an overlay outside
-   * the box, and left to `:focus-within` the label fell back onto the
-   * placeholder the select still showed.
+   * draws its focused state — the ring and the `ink` border — without focus
+   * inside it. A select's open list is the case: opening it moves focus into
+   * the list, on an overlay outside the box, and left to `:focus-within`
+   * the box went back to rest while its list was open.
    * @default false
    */
   isFocused?: boolean
   /**
-   * Whether the control is holding anything, for a field whose control the
-   * chrome cannot ask. It reads an input and a text area; a control that is
-   * neither — a select's chosen value, a token field's editable area — says
-   * so here, and the floating label floats on it.
+   * Whether the field can be focused and read but not changed, which draws
+   * the box on `surface-sunken`. React Aria hands a field's group its
+   * disabled and invalid states, and not this one, so the field passes it.
+   * @default false
    */
-  isPopulated?: boolean
+  isReadOnly?: boolean
   /**
    * Whether the field must be filled, which marks its label with an
    * asterisk. The field passes its own `isRequired` on, since the group the
@@ -128,16 +84,17 @@ type FieldBoxProps = Omit<GroupProps, 'children'> & {
    * @default false
    */
   isRequired?: boolean
-  /** What the field is for. */
+  /** What the field is for, drawn above the box. */
   label: string
-  /** An icon at the start of the box, before the label and the control. */
+  /** An icon at the start of the box, before the control. */
   leading?: ReactNode
   /**
-   * Whether the box takes its height from the control inside it rather
-   * than the page's 56dp, for a text area.
+   * Whether the box takes its height from the control inside it, from
+   * Kanso's 48px: a token field's. `'area'` is a text area's, 96px at least,
+   * as Kanso's page gives it whatever `rows` asks for.
    * @default false
    */
-  multiline?: boolean
+  multiline?: 'area' | boolean
   /**
    * The box's own element. A field whose box is what something else is
    * anchored to needs it — a select's list is positioned against the box and
@@ -149,18 +106,11 @@ type FieldBoxProps = Omit<GroupProps, 'children'> & {
   /**
    * A press target covering the whole box, for a field whose box opens
    * something rather than taking a keystroke — {@link FieldTrigger}. Drawn
-   * in the box itself rather than in the column the label and the control
-   * share, so the padding and the icons open it too.
+   * in the box itself rather than in the column the control sits in, so the
+   * padding and the icons open it too.
    */
   trigger?: ReactNode
-  /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats.
-   * @default 'filled'
-   */
-  variant?: FieldVariant
-}
+} & Omit<GroupProps, 'children'>
 
 // `prefix` is also an HTML attribute — the RDFa one, which nothing here
 // wants — and React's element types carry it as a string, so it is left out
@@ -179,22 +129,12 @@ type FieldInputProps = Omit<InputProps, 'prefix'> & {
    * @default false
    */
   numeric?: boolean
-  /**
-   * Text before the value on its line, shown while the field is focused or
-   * holds a value.
-   */
+  /** Text before the value on its line, in `ink-muted`. */
   prefix?: ReactNode
-  /**
-   * Text after the value on its line, shown while the field is focused or
-   * holds a value.
-   */
+  /** Text after the value on its line, in `ink-muted`. */
   suffix?: ReactNode
 }
 
-// The colour follows these. Disabled wins over error, and error over focus,
-// so a focused invalid field keeps its error colour. Hover counts only while
-// focus is elsewhere, as the box's own colours do.
-//
 // Flags rather than React Aria's render state, which is a new object on
 // every render of the field — one per keystroke — so a label handed it
 // re-rendered with every character, though its colour changes only when one
@@ -206,18 +146,9 @@ type FieldLabelProps = LabelProps & {
    */
   isDisabled?: boolean
   /**
-   * Whether the field has focus, which colours the label primary.
-   * @default false
-   */
-  isFocused?: boolean
-  /**
-   * Whether the pointer is over the field, which darkens an outlined box's
-   * label or an invalid one's while focus is elsewhere.
-   * @default false
-   */
-  isHovered?: boolean
-  /**
-   * Whether the field is invalid, which colours the label in the error role.
+   * Whether the field is invalid, which colours a group's legend in
+   * `critical`. A field's label above its box keeps its colour, as Kanso's
+   * TextField page draws it; the box and the message say the error.
    * @default false
    */
   isInvalid?: boolean
@@ -228,18 +159,11 @@ type FieldLabelProps = LabelProps & {
    */
   isRequired?: boolean
   /**
-   * Whether the label sits in an outlined box, whose label darkens to on
-   * surface while the box is hovered, as its outline does. A filled box's
-   * label keeps its colour on hover.
-   * @default false
-   */
-  outlined?: boolean
-  /**
-   * Where the label sits. `field` is inside a box, positioned and typed by
-   * whatever renders it. `group` is above a group of controls, which has no
-   * box to float a label in, so this one carries its type itself. `legend`
-   * is the same place in Kanso's legend type and colour, for the selection
-   * family, which has moved to Kanso.
+   * Where the label sits. `field` is above a field's box, in Kanso's
+   * `t-label`. `group` is above a group of controls, in Material Design's
+   * label-large, for the groups that have not moved to Kanso. `legend` is
+   * the same place in Kanso's legend type and colour, for the selection
+   * family.
    * @default 'field'
    */
   variant?: FieldLabelVariant
@@ -295,8 +219,9 @@ interface FieldMessageProps {
    */
   indent?: 'wide' | boolean
   /**
-   * Whether the line is indented to a box's inline padding, so it starts
-   * where a value above it does. Off for a field with no box to line up with.
+   * Whether the line sits under a field's box, 6px below it as Kanso's page
+   * spaces the label above it. Off for a group of controls, whose line sits
+   * closer to the last of them.
    * @default true
    */
   inset?: boolean
@@ -331,12 +256,6 @@ type FieldTriggerProps = ButtonProps
 
 type FieldValueProps = HTMLAttributes<HTMLElement> & {
   /**
-   * Whether the field has focus. A hidden placeholder appears while it does,
-   * the way an input's does.
-   * @default false
-   */
-  isFocused?: boolean
-  /**
    * Whether nothing has been chosen yet, so what is drawn is the placeholder
    * rather than a value.
    * @default false
@@ -344,170 +263,31 @@ type FieldValueProps = HTMLAttributes<HTMLElement> & {
   isPlaceholder?: boolean
 }
 
+/**
+ * The two looks Material Design's text fields came in, which Kanso's single
+ * field replaces: every field draws the same bordered box whichever is
+ * given, and the `variant` prop that takes it is deprecated on every field.
+ */
 type FieldVariant = 'filled' | 'outlined'
-
-// A control under a floating label carries a placeholder so the box can
-// tell when it is populated, shown only while focused. The default is what
-// a control rendered outside any box gets — a search bar's, which has no
-// label over it and shows its placeholder in every state. The four a box
-// provides are hoisted so each is one stable object.
-const OUTSIDE_BOX: BoxControl = { label: 'none', underLabel: false }
-const BOX_CONTROLS = {
-  filled: {
-    fixed: { label: 'fixed', underLabel: true },
-    floating: { label: 'floating', underLabel: true },
-  },
-  outlined: {
-    fixed: { label: 'fixed', underLabel: false },
-    floating: { label: 'floating', underLabel: false },
-  },
-} satisfies Record<FieldVariant, Record<'fixed' | 'floating', BoxControl>>
-
-const BoxContext = createContext<BoxControl>(OUTSIDE_BOX)
 
 // Written as calls rather than function literals at the prop, which is what
 // react-perf's no-new-function-as-prop is after; the React Compiler memoises
 // each result on its inputs.
 function boxContent(
-  label: string,
   children: ReactNode,
-  endInset: string,
-  floatingLabel: boolean,
-  isFocused: boolean,
-  isPopulated: boolean | undefined,
-  isRequired: boolean,
   leading: ReactNode,
-  multiline: boolean,
   trailing: ReactNode,
   trigger: ReactNode,
-  variant: FieldVariant,
 ) {
   return (state: GroupRenderProps) => (
-    <BoxContent
-      endInset={endInset}
-      floatingLabel={floatingLabel}
-      isDisabled={state.isDisabled}
-      isFocused={isFocused}
-      isFocusWithin={state.isFocusWithin}
-      isHovered={state.isHovered}
-      isInvalid={state.isInvalid}
-      isPopulated={isPopulated}
-      isRequired={isRequired}
-      label={label}
-      leading={leading}
-      multiline={multiline}
-      trailing={trailing}
-      trigger={trigger}
-      variant={variant}
-    >
-      {children}
-    </BoxContent>
-  )
-}
-
-/**
- * What a box holds: its icons, its label and the control between them, plus
- * the outline when it has one. A component rather than the render function
- * itself, so it can read whether the control holds a value — which is what
- * the outlined box's notch and label follow, and what CSS cannot express
- * for them. See the outlined variant's note above.
- *
- * It takes the four flags it reads off the box's render state rather than
- * the state itself, for the reason `FieldLabelProps` gives: the state is a
- * new object on every keystroke, and handed down it re-rendered the label
- * and the outline with each one. It still re-renders on every keystroke
- * itself, since it reads the value; what it hands down holds.
- */
-function BoxContent({
-  children,
-  endInset,
-  floatingLabel,
-  isDisabled,
-  isFocused,
-  isFocusWithin,
-  isHovered,
-  isInvalid,
-  isPopulated,
-  isRequired,
-  label,
-  leading,
-  multiline,
-  trailing,
-  trigger,
-  variant,
-}: {
-  children: ReactNode
-  endInset: string
-  floatingLabel: boolean
-  isDisabled: boolean
-  isFocused: boolean
-  isFocusWithin: boolean
-  isHovered: boolean
-  isInvalid: boolean
-  isPopulated: boolean | undefined
-  isRequired: boolean
-  label: string
-  leading: ReactNode
-  multiline: boolean
-  trailing: ReactNode
-  trigger: ReactNode
-  variant: FieldVariant
-}) {
-  const read = useFieldPopulated()
-  const populated = isPopulated ?? read
-  const outlined = variant === 'outlined'
-  const focused = isFocusWithin || isFocused
-  const floated = !floatingLabel || focused || populated
-
-  return (
-    <BoxContext
-      value={BOX_CONTROLS[variant][floatingLabel ? 'floating' : 'fixed']}
-    >
-      {outlined ? (
-        <fieldset
-          aria-hidden="true"
-          {...stylex.props(
-            fieldChromeStyles.outline,
-            // Ahead of the icons' paddings, which name one side each where
-            // this names both.
-            focused && fieldChromeStyles.outlineFocused,
-            leading !== undefined &&
-              (focused
-                ? fieldChromeStyles.outlineLeadingFocused
-                : fieldChromeStyles.outlineLeading),
-            trailing !== undefined &&
-              (focused
-                ? fieldChromeStyles.outlineTrailingFocused
-                : fieldChromeStyles.outlineTrailing),
-            endInset !== '0px' &&
-              fieldChromeStyles.outlineEndInset(
-                `calc(${spacing.lg} - ${spacing.xs} - ${focused ? OUTLINE_FOCUSED_WIDTH : OUTLINE_WIDTH} + ${endInset})`,
-              ),
-          )}
-        >
-          <legend
-            {...stylex.props(
-              fieldChromeStyles.outlineNotch,
-              floated && fieldChromeStyles.outlineNotchOpen,
-            )}
-          >
-            {floated ? (
-              <>
-                {label}
-                {isRequired ? REQUIRED_MARK : null}
-              </>
-            ) : null}
-          </legend>
-        </fieldset>
-      ) : null}
+    <>
       {trigger}
       {leading === undefined ? null : (
         <span
           {...stylex.props(
             fieldChromeStyles.icon,
-            multiline && fieldChromeStyles.iconMultiline,
-            outlined && fieldChromeStyles.iconOutlined,
-            isDisabled && fieldChromeStyles.iconDisabled,
+            fieldChromeStyles.iconLeading,
+            state.isDisabled && kansoDisabled.colorContentGray,
           )}
         >
           {leading}
@@ -516,99 +296,67 @@ function BoxContent({
       <div
         {...stylex.props(
           fieldChromeStyles.column,
-          floatingLabel && fieldChromeStyles.columnFloating,
-          isDisabled &&
-            (floatingLabel
-              ? fieldChromeStyles.columnDisabledFloating
-              : fieldChromeStyles.columnDisabled),
+          state.isDisabled && kansoDisabled.colorContentGray,
         )}
       >
-        <FieldLabel
-          isDisabled={isDisabled}
-          isFocused={focused}
-          isHovered={isHovered}
-          isInvalid={isInvalid}
-          isRequired={isRequired}
-          outlined={outlined}
-          {...stylex.props(
-            fieldChromeStyles.boxLabel,
-            floatingLabel && floated && fieldChromeStyles.boxLabelFloated,
-            outlined && fieldChromeStyles.boxLabelOutlined,
-            outlined && floated && fieldChromeStyles.boxLabelOutlinedFloated,
-            endInset !== '0px' &&
-              fieldChromeStyles.boxLabelEndInset(
-                outlined
-                  ? `calc(100% + 2 * ${spacing.xs} - ${endInset})`
-                  : `calc(100% - ${endInset})`,
-              ),
-          )}
-        >
-          {label}
-        </FieldLabel>
         {children}
       </div>
       {trailing === undefined ? null : (
         <span
           {...stylex.props(
             fieldChromeStyles.icon,
-            multiline && fieldChromeStyles.iconMultiline,
-            outlined && fieldChromeStyles.iconOutlined,
-            isInvalid &&
-              (isHovered && !focused
-                ? fieldChromeStyles.iconErrorHovered
-                : fieldChromeStyles.iconError),
-            isDisabled && fieldChromeStyles.iconDisabled,
+            fieldChromeStyles.iconTrailing,
+            state.isDisabled && kansoDisabled.colorContentGray,
           )}
         >
           {trailing}
         </span>
       )}
-    </BoxContext>
+    </>
   )
 }
 
 function boxStyles(
-  floatingLabel: boolean,
   isFocused: boolean,
-  multiline: boolean,
+  isReadOnly: boolean,
+  multiline: 'area' | boolean,
   leading: boolean,
   trailing: boolean,
-  variant: FieldVariant,
+  trigger: boolean,
 ) {
-  const outlined = variant === 'outlined'
-
-  return (state: GroupRenderProps) =>
-    stylex.props(
+  return (state: GroupRenderProps) => {
+    const invalid = state.isInvalid && !state.isDisabled
+    return stylex.props(
       fieldChromeStyles.box,
-      floatingLabel
-        ? fieldChromeStyles.boxFloating
-        : fieldChromeStyles.boxFixed,
-      multiline && fieldChromeStyles.boxMultiline,
-      leading && fieldChromeStyles.boxLeading,
-      trailing && fieldChromeStyles.boxTrailing,
-      outlined && fieldChromeStyles.boxOutlined,
-      outlined && floatingLabel && fieldChromeStyles.boxOutlinedFloating,
-      outlined && multiline && fieldChromeStyles.boxOutlinedMultiline,
-      state.isInvalid &&
-        (outlined
-          ? fieldChromeStyles.boxOutlinedError
-          : fieldChromeStyles.boxError),
-      outlined &&
-        state.isHovered &&
-        (state.isInvalid
-          ? fieldChromeStyles.boxOutlinedErrorHovered
-          : fieldChromeStyles.boxOutlinedHovered),
-      !outlined &&
-        state.isHovered &&
-        (state.isInvalid
-          ? fieldChromeStyles.boxErrorHovered
-          : fieldChromeStyles.boxHovered),
-      isFocused && focusedStyle(outlined, state.isInvalid),
-      state.isDisabled &&
-        (outlined
-          ? fieldChromeStyles.boxOutlinedDisabled
-          : fieldChromeStyles.boxDisabled),
+      focus.kansoFieldRing,
+      // Each side's padding less the pixel an error's border takes, so the
+      // value and the icons stay where they are as the border thickens.
+      invalid && fieldChromeStyles.boxPaddedError,
+      leading &&
+        (invalid
+          ? fieldChromeStyles.boxLeadingError
+          : fieldChromeStyles.boxLeading),
+      trailing &&
+        (invalid
+          ? fieldChromeStyles.boxTrailingError
+          : fieldChromeStyles.boxTrailing),
+      trigger && fieldChromeStyles.boxTrigger,
+      isFocused && fieldChromeStyles.boxFocused,
+      isFocused && focus.kansoFieldRingVisible,
+      invalid && fieldChromeStyles.boxError,
+      // After the error, whose block padding is a single line's: a text
+      // area pads its text by its own measure.
+      multiline !== false && fieldChromeStyles.boxMultiline,
+      multiline === 'area' && fieldChromeStyles.boxArea,
+      multiline === 'area' &&
+        (invalid
+          ? fieldChromeStyles.boxMultilineAreaError
+          : fieldChromeStyles.boxMultilineArea),
+      isReadOnly && fieldChromeStyles.boxReadOnly,
+      state.isDisabled && fieldChromeStyles.boxDisabled,
+      state.isDisabled && kansoDisabled.borderContainerGray,
     )
+  }
 }
 
 /**
@@ -641,74 +389,71 @@ function commitWhileInvalid<E extends HTMLElement>(
 }
 
 /**
- * The box a control sits in, filled or outlined, with its label. React
- * Aria's `Group`, so
- * the field around it hands down `isDisabled` and `isInvalid` through context
- * and the box reports focus within it as render state, which is what the
- * label's colour follows. A field that provides no group context — one built
- * on a button rather than an input — passes the two states itself.
+ * A field's label above its box, and the box a control sits in. The box is
+ * React Aria's `Group`, so the field around it hands down `isDisabled` and
+ * `isInvalid` through context and the box reports focus within it as render
+ * state. A field that provides no group context — one built on a button
+ * rather than an input — passes the two states itself.
+ *
+ * The label is outside the box, where Kanso's page puts it, so it reads the
+ * disabled state off the same context the box does rather than off the box's
+ * render state.
  */
 function FieldBox({
   children,
-  endInset = '0px',
-  floatingLabel = true,
   isFocused = false,
-  isPopulated,
+  isReadOnly = false,
   isRequired = false,
   label,
   leading,
   multiline = false,
   trailing,
   trigger,
-  variant = 'filled',
   ...props
 }: FieldBoxProps) {
+  const group = useSlottedContext(GroupContext)
+  const isDisabled = props.isDisabled ?? group?.isDisabled ?? false
+
   return (
-    <Group
-      {...props}
-      // A box with a press target of its own has it covering the box, so it
-      // is only a box without one that answers a press itself, and keeps
-      // the control that press focused through the click it ends in.
-      onClick={
-        trigger === undefined ? keepsPressedFocus(props.onClick) : props.onClick
-      }
-      onPointerCancel={
-        trigger === undefined
-          ? forgetsCancelledPress(props.onPointerCancel)
-          : props.onPointerCancel
-      }
-      onPointerDown={
-        trigger === undefined
-          ? focusesControl(props.onPointerDown)
-          : props.onPointerDown
-      }
-      {...mergeStatefulStyles(
-        boxStyles(
-          floatingLabel,
-          isFocused,
-          multiline,
-          leading !== undefined,
-          trailing !== undefined,
-          variant,
-        ),
-        props,
-      )}
-    >
-      {boxContent(
-        label,
-        children,
-        endInset,
-        floatingLabel,
-        isFocused,
-        isPopulated,
-        isRequired,
-        leading,
-        multiline,
-        trailing,
-        trigger,
-        variant,
-      )}
-    </Group>
+    <>
+      <BoxLabel isDisabled={isDisabled} isRequired={isRequired}>
+        {label}
+      </BoxLabel>
+      <Group
+        {...props}
+        // A box with a press target of its own has it covering the box, so it
+        // is only a box without one that answers a press itself, and keeps
+        // the control that press focused through the click it ends in.
+        onClick={
+          trigger === undefined
+            ? keepsPressedFocus(props.onClick)
+            : props.onClick
+        }
+        onPointerCancel={
+          trigger === undefined
+            ? forgetsCancelledPress(props.onPointerCancel)
+            : props.onPointerCancel
+        }
+        onPointerDown={
+          trigger === undefined
+            ? focusesControl(props.onPointerDown)
+            : props.onPointerDown
+        }
+        {...mergeStatefulStyles(
+          boxStyles(
+            isFocused,
+            isReadOnly,
+            multiline,
+            leading !== undefined,
+            trailing !== undefined,
+            trigger !== undefined,
+          ),
+          props,
+        )}
+      >
+        {boxContent(children, leading, trailing, trigger)}
+      </Group>
+    </>
   )
 }
 
@@ -716,12 +461,6 @@ function FieldBox({
  * A field's text control, in a {@link FieldBox} or on its own. React Aria's
  * `Input`, which takes its label association, value and validation from the
  * field around it and reports its disabled state as render state.
- *
- * In a box it clears the label at the top, and under a floating label it
- * always carries a placeholder, since that is what the box reads to tell a
- * populated control from an empty one: its own where it was given one, a
- * blank otherwise. Outside a box it has no label over it and shows the
- * placeholder it was given in every state.
  *
  * A prefix or a suffix describes the control, ahead of its description and
  * error, so a reader hears the unit or currency the value is read against —
@@ -731,12 +470,10 @@ function FieldBox({
 function FieldInput({
   leftToRight = false,
   numeric = false,
-  placeholder,
   prefix,
   suffix,
   ...props
 }: FieldInputProps & RefAttributes<HTMLInputElement>) {
-  const box = useContext(BoxContext)
   const validation = useContext(FieldErrorContext)
   const prefixId = useId()
   const suffixId = useId()
@@ -753,7 +490,6 @@ function FieldInput({
 
   const control = (
     <Input
-      placeholder={placeholder ?? (box.label === 'floating' ? ' ' : undefined)}
       {...props}
       aria-describedby={describedBy}
       onInput={commitWhileInvalid(
@@ -764,13 +500,10 @@ function FieldInput({
         (state: InputRenderProps) =>
           stylex.props(
             fieldChromeStyles.input,
-            box.underLabel && fieldChromeStyles.inputUnderLabel,
-            box.label === 'floating' &&
-              fieldChromeStyles.inputUnderFloatingLabel,
             numeric && fieldChromeStyles.numeric,
             leftToRight && fieldChromeStyles.leftToRight,
-            state.isInvalid && fieldChromeStyles.inputInvalid,
-            state.isDisabled && fieldChromeStyles.inputDisabled,
+            state.isDisabled && kansoDisabled.colorContentGray,
+            state.isDisabled && kansoDisabled.placeholderContent,
           ),
         props,
       )}
@@ -784,25 +517,13 @@ function FieldInput({
   return (
     <span {...stylex.props(fieldChromeStyles.affixLine)}>
       {prefix === undefined ? null : (
-        <span
-          id={prefixId}
-          {...stylex.props(
-            fieldChromeStyles.affix,
-            box.underLabel && fieldChromeStyles.inputUnderLabel,
-          )}
-        >
+        <span id={prefixId} {...stylex.props(fieldChromeStyles.affix)}>
           {prefix}
         </span>
       )}
       {control}
       {suffix === undefined ? null : (
-        <span
-          id={suffixId}
-          {...stylex.props(
-            fieldChromeStyles.affix,
-            box.underLabel && fieldChromeStyles.inputUnderLabel,
-          )}
-        >
+        <span id={suffixId} {...stylex.props(fieldChromeStyles.affix)}>
           {suffix}
         </span>
       )}
@@ -813,25 +534,19 @@ function FieldInput({
 /**
  * A date or a time's segments, in a {@link FieldBox}: React Aria's
  * `DateInput`, or the group holding a range's two. This is what carries the
- * control's type and its place on the line, clearing the label at the top,
- * as {@link FieldValue} does for a value that was chosen.
+ * control's type and its place on the line, as {@link FieldValue} does for a
+ * value that was chosen.
  *
  * The line is never narrower than its segments, and the field grows to hold
  * it rather than clipping the value, since a date read in part reads wrong —
  * see `segments` in ./styles.ts.
  */
 function FieldSegments({ children }: { children: ReactNode }) {
-  const box = useContext(BoxContext)
-
   return (
     <span
       // What the column and the field's root hold their width to.
       data-field-segments=""
-      {...stylex.props(
-        fieldChromeStyles.input,
-        fieldChromeStyles.segments,
-        box.underLabel && fieldChromeStyles.inputUnderLabel,
-      )}
+      {...stylex.props(fieldChromeStyles.input, fieldChromeStyles.segments)}
     >
       {children}
     </span>
@@ -841,28 +556,25 @@ function FieldSegments({ children }: { children: ReactNode }) {
 /**
  * A field's multi-line text control, in a {@link FieldBox} drawn `multiline`.
  * React Aria's `TextArea`, with the same label association, value and
- * validation {@link FieldInput} takes from the field around it, and the same
- * placeholder under a floating label.
+ * validation {@link FieldInput} takes from the field around it.
  *
  * Given `autosize` it grows with its text from the rows it asks for. The
  * value it grows to fit is read off the field's context rather than
  * measured: the box holds a hidden replica of it in the control's own type,
  * in the same grid cell as the control, and the cell is as tall as whichever
- * of the two is taller.
+ * of the two is taller. Without it the person can drag it taller, as Kanso's
+ * text area allows.
  */
 function FieldTextArea({
   autosize = false,
-  placeholder,
   ...props
 }: FieldTextAreaProps & RefAttributes<HTMLTextAreaElement>) {
-  const box = useContext(BoxContext)
   const context = useSlottedContext(TextAreaContext)
   const validation = useContext(FieldErrorContext)
   const value = typeof context?.value === 'string' ? context.value : ''
 
   const control = (
     <TextArea
-      placeholder={placeholder ?? (box.label === 'floating' ? ' ' : undefined)}
       {...props}
       onInput={commitWhileInvalid(
         validation?.isInvalid ?? false,
@@ -872,14 +584,11 @@ function FieldTextArea({
         (state: InputRenderProps) =>
           stylex.props(
             fieldChromeStyles.input,
-            box.underLabel && fieldChromeStyles.inputUnderLabel,
-            box.label === 'floating' &&
-              fieldChromeStyles.inputUnderFloatingLabel,
             fieldChromeStyles.textArea,
             autosize && fieldChromeStyles.textAreaAutosize,
             autosize && fieldChromeStyles.autosizeCell,
-            state.isInvalid && fieldChromeStyles.inputInvalid,
-            state.isDisabled && fieldChromeStyles.inputDisabled,
+            state.isDisabled && kansoDisabled.colorContentGray,
+            state.isDisabled && kansoDisabled.placeholderContent,
           ),
         props,
       )}
@@ -899,7 +608,6 @@ function FieldTextArea({
         aria-hidden="true"
         {...stylex.props(
           fieldChromeStyles.input,
-          box.underLabel && fieldChromeStyles.inputUnderLabel,
           fieldChromeStyles.replica,
           fieldChromeStyles.autosizeCell,
         )}
@@ -917,8 +625,8 @@ function FieldTextArea({
  *
  * It covers the box rather than sitting on its value's line, so the box's
  * own padding opens the field too. It draws nothing: the box already carries
- * the fill, the underline and the focus indicator, and it lights up while
- * this has focus because the indicator follows focus within.
+ * the border and the focus ring, and the ring shows while this has focus
+ * because it follows focus within.
  */
 function FieldTrigger(props: FieldTriggerProps) {
   return (
@@ -933,26 +641,17 @@ function FieldTrigger(props: FieldTriggerProps) {
  * A field's value where it was chosen rather than typed, in a
  * {@link FieldBox}. Put React Aria's own element inside it — a select's
  * `SelectValue` — and this is what carries the input's type and its place on
- * the line, clearing the label at the top and truncating rather than
- * wrapping. A date or a time is typed, segment by segment, and takes
- * {@link FieldSegments} instead.
+ * the line, truncating rather than wrapping. A date or a time is typed,
+ * segment by segment, and takes {@link FieldSegments} instead.
  *
  * The wrapper is the styled one rather than React Aria's element, because
  * this is the box's flex item: styling the element inside instead left it
  * sizing itself against a parent that had already shrink-wrapped to it.
  *
- * `isPlaceholder` says nothing has been chosen, which takes the muted role;
- * under a floating label it is hidden until the field is focused, exactly as
- * an input's placeholder is.
+ * `isPlaceholder` says nothing has been chosen, which takes `ink-muted`, as
+ * an input's placeholder does.
  */
-function FieldValue({
-  isFocused = false,
-  isPlaceholder = false,
-  ...props
-}: FieldValueProps) {
-  const box = useContext(BoxContext)
-  const hidden = isPlaceholder && box.label === 'floating' && !isFocused
-
+function FieldValue({ isPlaceholder = false, ...props }: FieldValueProps) {
   return (
     <span
       {...props}
@@ -960,27 +659,12 @@ function FieldValue({
         stylex.props(
           fieldChromeStyles.input,
           fieldChromeStyles.value,
-          box.underLabel && fieldChromeStyles.inputUnderLabel,
           isPlaceholder && fieldChromeStyles.valuePlaceholder,
-          hidden && fieldChromeStyles.valuePlaceholderHidden,
         ),
         props,
       )}
     />
   )
-}
-
-// What `:focus-within` draws on the box, for a box told it is focused — see
-// `isFocused`. The error's own colour wins over primary, as it does there.
-function focusedStyle(outlined: boolean, invalid: boolean) {
-  if (outlined) {
-    return invalid
-      ? fieldChromeStyles.boxOutlinedErrorFocused
-      : fieldChromeStyles.boxOutlinedFocused
-  }
-  return invalid
-    ? fieldChromeStyles.boxErrorFocused
-    : fieldChromeStyles.boxFocused
 }
 
 /**
@@ -996,65 +680,67 @@ function idsOf(...lists: (string | undefined)[]) {
   return ids.size === 0 ? undefined : [...ids].join(' ')
 }
 
+// The asterisk after a required field's label. Hidden from assistive
+// technology: the control already says it is required, and read out as well
+// the label would end in "star". It is in the label rather than beside it,
+// so it takes the label's colour with it.
+const REQUIRED_MARK = <span aria-hidden="true">*</span>
+
 /**
- * Whether the control in this box is holding anything, read off React
- * Aria's context for whichever control the field renders. The filled box
- * reads the same thing in CSS through `:placeholder-shown`; this is for
- * what CSS cannot express — see the outlined variant's note above.
+ * The error's words after Kanso's `error` icon, for React Aria's
+ * `FieldError`, which hands its children the field's validation: the message
+ * the field was given, or whatever errors its validation carries — a
+ * `Form`'s from a server, or the browser's own — joined as React Aria joins
+ * them. Nothing at all where there are no words, so an icon is never drawn
+ * alone.
  */
-function useFieldPopulated() {
-  const input = useSlottedContext(InputContext)
-  const textArea = useSlottedContext(TextAreaContext)
-  // A field whose value is chosen rather than typed holds no input at all,
-  // and tells its box through `isPopulated` instead, as Select does. Reading
-  // React Aria's select state here would make its `Select` module, and the
-  // overlays it pulls in, a dependency of every field.
-  const value = input?.value ?? textArea?.value ?? ''
-  return String(value).length > 0
+function errorContent(error: string | undefined) {
+  return (validation: { validationErrors: string[] }) => (
+    <ErrorWords>{error ?? validation.validationErrors.join(' ')}</ErrorWords>
+  )
 }
 
 /**
- * A field's label: the colour alone, positioned and given its type by whatever
- * renders it. React Aria's `Label`, which the field around it associates with
- * its control through context.
+ * Kanso's `error` icon before the message, 16px and `critical`: the shape
+ * that says "error" without the colour. Hidden from the tree, since the
+ * words after it are what a reader needs.
  */
-// The asterisk after a required field's label, which is how the text fields
-// page marks one, and Material Design's own web text field draws it unless
-// told not to. Hidden from assistive technology: the control already says it
-// is required, and read out as well the label would end in "star". It is in
-// the label rather than beside it, so it floats and takes the label's colour
-// with it — the error role once the field is invalid.
-const REQUIRED_MARK = <span aria-hidden="true">*</span>
+function ErrorWords({ children }: { children: ReactNode }) {
+  if (children === undefined || children === null || children === '') {
+    return null
+  }
+  return (
+    <>
+      <ErrorGlyph {...stylex.props(fieldChromeStyles.messageErrorIcon)} />
+      <span>{children}</span>
+    </>
+  )
+}
 
+/**
+ * A field's label: its colour, and its type by `variant`. React Aria's
+ * `Label`, which the field around it associates with its control through
+ * context.
+ */
 function FieldLabel({
   children,
   isDisabled = false,
-  isFocused = false,
-  isHovered = false,
   isInvalid = false,
   isRequired = false,
-  outlined = false,
   variant = 'field',
   ...props
 }: FieldLabelProps) {
-  const hovered = !isDisabled && !isFocused && isHovered
-
   return (
     <Label
       {...props}
       {...mergeStyles(
         stylex.props(
           fieldChromeStyles.label,
+          variant === 'field' && fieldChromeStyles.fieldLabel,
           variant === 'group' && groupStyles.label,
           variant === 'legend' && groupStyles.kansoLabel,
-          isDisabled && fieldChromeStyles.labelDisabled,
-          isInvalid && fieldChromeStyles.labelError,
-          !isDisabled &&
-            !isInvalid &&
-            isFocused &&
-            fieldChromeStyles.labelFocused,
-          hovered && isInvalid && fieldChromeStyles.labelErrorHovered,
-          hovered && !isInvalid && outlined && fieldChromeStyles.labelHovered,
+          variant !== 'field' && isInvalid && fieldChromeStyles.labelError,
+          isDisabled && kansoDisabled.colorContentGray,
         ),
         props,
       )}
@@ -1064,6 +750,12 @@ function FieldLabel({
     </Label>
   )
 }
+
+// The label above a box, skipped while its props hold. The box reads React
+// Aria's group context, which a field hands down anew on every keystroke,
+// so it renders once a character; the label it draws changes with none of
+// that, and before this it rendered once a character too.
+const BoxLabel = memo(FieldLabel)
 
 /**
  * The line under a field: the error while there is one, the description
@@ -1170,11 +862,13 @@ function FieldMessage({
         slot="description"
         {...stylex.props(
           fieldChromeStyles.message,
-          // A selection control's line fades in Kanso's disabled content, as
-          // the control's label beside it does.
+          // Faded in Kanso's disabled content, as the label it explains is:
+          // `GrayText` under forced colours under a field's box, which the
+          // mode does not grey for itself, and left to the mode beside a
+          // selection control, whose label is left to it too.
           isDisabled &&
             (indent === false
-              ? fieldChromeStyles.messageDisabled
+              ? kansoDisabled.colorContentGray
               : kansoDisabled.colorContent),
         )}
       >
@@ -1215,11 +909,11 @@ function FieldMessage({
   )
   const written = errorSlot ? (
     <Text slot="errorMessage" {...messageStyles}>
-      {error}
+      <ErrorWords>{error}</ErrorWords>
     </Text>
   ) : (
     <span id={errorId} {...messageStyles}>
-      {error}
+      <ErrorWords>{error}</ErrorWords>
     </span>
   )
 
@@ -1230,7 +924,7 @@ function FieldMessage({
         fieldChromeStyles.messageLine,
         indent === true && fieldChromeStyles.messageIndent,
         indent === 'wide' && fieldChromeStyles.messageIndentWide,
-        inset && fieldChromeStyles.messageInset,
+        inset && fieldChromeStyles.messageUnderBox,
         collapsed && fieldChromeStyles.messageLineCollapsed,
       )}
     >
@@ -1260,7 +954,7 @@ function FieldMessage({
               fieldChromeStyles.messageError,
             )}
           >
-            {error}
+            {errorContent(error)}
           </FieldError>
         )}
       </span>

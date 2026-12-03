@@ -26,6 +26,7 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldMessage, FieldSegments } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -180,15 +181,17 @@ type DatePickerProps<T extends DateValue = DateValue> = Omit<
    */
   error?: string
   /**
-   * Whether the label floats into the box's top once the field holds a
-   * value, rather than sitting above it.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /** What the field is for. Always rendered; never a placeholder. */
   label: string
   /**
-   * An icon at the box's leading end, in the page's 24dp size. An icon drawn
+   * An icon at the box's leading end, at Kanso's 20px. An icon drawn
    * in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
@@ -213,8 +216,10 @@ type DatePickerProps<T extends DateValue = DateValue> = Omit<
    */
   triggerLabel?: string
   /**
-   * Which of the text fields page's two boxes to draw.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
   /**
@@ -267,18 +272,21 @@ function DatePicker<T extends DateValue>({
   container,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   isDisabled = false,
   label,
   leadingIcon,
   selectDateLabel,
   showMonthYearMenus = false,
   triggerLabel,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   visibleDuration,
   ...props
 }: DatePickerProps<T> & RefAttributes<HTMLDivElement>) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('DatePicker', floatingLabel, variant)
   const messages = useMessages()
   const months = useDockedMonths(visibleDuration)
 
@@ -291,32 +299,21 @@ function DatePicker<T extends DateValue>({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
-        // Always populated, which buys exactly one thing: the outlined
-        // notch. The box decides populated twice over — in CSS for the
-        // label's type, and in React for the notch, since CSS cannot cut an
-        // outline to a width it has no way to measure. React Aria renders a
-        // hidden `<input type="date">` carrying no placeholder, so the CSS
-        // half reads as populated on its own; the React half reads React
-        // Aria's input context, which a picker does not provide. Without
-        // this the notch stays shut across segments already showing
-        // `mm/dd/yyyy`.
-        isPopulated
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
         // In the chrome's trailing slot rather than on the segments' line,
-        // which is where Select and ComboBox put their chevron. The slot
-        // cancels the box's top padding and stretches to its full height, so
-        // it centres the 40dp trigger in the box; on the line the trigger
-        // was taller than the row that held it and hung past the underline,
-        // and the segments centred on it rather than on their own line.
+        // which is where Select and ComboBox put their chevron. The slot is
+        // one line tall and centres the 40dp trigger on it, reaching into the
+        // box's padding above and below; on the segments' line the trigger
+        // was taller than the row that held it, and the segments centred on
+        // it rather than on their own line.
         //
         // React Aria's `DatePicker` is what gives the trigger its press
         // behaviour, through context, so the slot reaches it as well as the
         // group did.
         trailing={calendarTrigger(triggerLabel)}
-        variant={variant}
       >
         <FieldSegments>
           <RACGroup {...stylex.props(picker.group)}>

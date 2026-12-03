@@ -9,6 +9,7 @@ import { ColorField as RACColorField } from 'react-aria-components'
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldInput, FieldMessage } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -50,9 +51,11 @@ type ColorFieldProps = {
    */
   error?: string
   /**
-   * Whether the label floats into the box's top once the field holds a
-   * value, rather than sitting above it.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -63,7 +66,7 @@ type ColorFieldProps = {
   /** What the field is for. Always rendered; never a placeholder. */
   label: string
   /**
-   * An icon at the box's leading end, in the page's 24dp size. A
+   * An icon at the box's leading end, at Kanso's 20px. A
    * `ColorSwatch` shows the value. An icon drawn in `em` takes that size
    * from the slot.
    */
@@ -71,13 +74,15 @@ type ColorFieldProps = {
   /** A function may compute the style from the field's render state. */
   style?: RACColorFieldProps['style']
   /**
-   * An icon at the box's trailing end, in the page's 24dp size. An icon
+   * An icon at the box's trailing end, at Kanso's 20px. An icon
    * drawn in `em` takes that size from the slot.
    */
   trailingIcon?: ReactNode
   /**
-   * Which of the text fields page's two boxes to draw.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
 } & Omit<RACColorFieldProps, 'children' | 'className' | 'style'>
@@ -102,16 +107,19 @@ type ColorFieldProps = {
 function ColorField({
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   inputRef,
   isDisabled = false,
   label,
   leadingIcon,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: ColorFieldProps & RefAttributes<HTMLDivElement>) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('ColorField', floatingLabel, variant)
 
   return (
     <RACColorField
@@ -122,12 +130,11 @@ function ColorField({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldInput ref={inputRef} />
       </FieldBox>

@@ -15,6 +15,7 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldMessage, FieldSegments } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -58,28 +59,32 @@ type TimeFieldProps<T extends TimeValue = TimeValue> = Omit<
    */
   error?: string
   /**
-   * Whether the label floats into the box's top once the field holds a
-   * value, rather than sitting above it.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /** What the field is for. Always rendered; never a placeholder. */
   label: string
   /**
-   * An icon at the box's leading end, in the page's 24dp size. An icon drawn
+   * An icon at the box's leading end, at Kanso's 20px. An icon drawn
    * in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
   /** A function may compute the style from the field's render state. */
   style?: RACTimeFieldProps<T>['style']
   /**
-   * An icon at the box's trailing end, in the page's 24dp size. An icon
+   * An icon at the box's trailing end, at Kanso's 20px. An icon
    * drawn in `em` takes that size from the slot.
    */
   trailingIcon?: ReactNode
   /**
-   * Which of the text fields page's two boxes to draw.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
   variant?: FieldVariant
 }
@@ -106,15 +111,18 @@ type TimeFieldProps<T extends TimeValue = TimeValue> = Omit<
 function TimeField<T extends TimeValue>({
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   isDisabled = false,
   label,
   leadingIcon,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: RefAttributes<HTMLDivElement> & TimeFieldProps<T>) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('TimeField', floatingLabel, variant)
 
   return (
     <RACTimeField<T>
@@ -125,16 +133,11 @@ function TimeField<T extends TimeValue>({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
-        // Always populated, for the reason DateField's own comment gives: the
-        // box reads an `<input>` to decide, and a segmented field has none —
-        // its segments hold the value's line from the first render.
-        isPopulated
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldSegments>
           <RACDateInput {...stylex.props(segmentStyles.input)}>
