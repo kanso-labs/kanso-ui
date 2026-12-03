@@ -4,7 +4,6 @@ import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { useCallback, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
 
 import ChipGroup from '.'
 import { surfaceOf } from '../../hooks/useRipple.testing'
@@ -447,10 +446,13 @@ describe('chip group', () => {
     })
 
     // In a group that also selects, a press on the end of a chip's label
-    // selects it. The browser clicks at that point, so the press goes to
-    // whatever is drawn there: the close target's 48px reach used to lie over
-    // the last 18px of the label, and the same press removed the chip.
-    it('selects a chip pressed on the end of its label', async () => {
+    // selects it. `elementFromPoint` answers with what a press at that point
+    // goes to, a pseudo-element's target included: the close target's 48px
+    // reach used to lie over the last 18px of the label, so the point
+    // answered with the close target and the press removed the chip. The
+    // click is then sent to that element, rather than driven through the
+    // browser, which waits on every other test sharing the page.
+    it('selects a chip pressed on the end of its label', () => {
       const onRemove = vi.fn<(keys: Set<unknown>) => void>()
       const onSelectionChange = vi.fn<(keys: unknown) => void>()
       const view = setup({
@@ -459,16 +461,16 @@ describe('chip group', () => {
         selectionMode: 'multiple',
       })
       const [, second] = view.getAllByRole('row')
-      const label = view.getByText('Second item')
-      const chipBox = second.getBoundingClientRect()
-      const labelBox = label.getBoundingClientRect()
+      const box = view.getByText('Second item').getBoundingClientRect()
+      const pressed = document.elementFromPoint(
+        box.right - 2,
+        box.top + box.height / 2,
+      )
 
-      await userEvent.click(second, {
-        position: {
-          x: labelBox.right - chipBox.left - 2,
-          y: chipBox.height / 2,
-        },
-      })
+      expect(pressed?.closest('button')).toBeNull()
+      expect(second.contains(pressed)).toBe(true)
+
+      fireEvent.click(pressed ?? second)
 
       expect(onRemove).not.toHaveBeenCalled()
       expect(onSelectionChange).toHaveBeenCalledTimes(1)
