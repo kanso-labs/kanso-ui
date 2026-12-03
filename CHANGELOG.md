@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.55.0](https://github.com/kanso-labs/kanso-ui/compare/v0.54.0...v0.55.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* **text-field:** Fields draw Kanso's 48px bordered box with the label above it rather than inside it, an invalid field and the selection family's message are `critical` with an error icon, and `--kui-*` overrides of Material Design roles, radii, spacing, sizing and type no longer reach the inputs family: override the Kanso properties UPGRADING.md lists instead. `floatingLabel` and `variant` are deprecated and draw the new box, warning in development.
+* **checkbox:** Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedButton and Slider draw Kanso's colours, type, metrics and focus ring. A selected or checked control is `ink` in every product, a chosen segment lifts with no check, and a slider has one size with its value always shown. `--kui-*` overrides of Material Design properties no longer reach these components, `--kui-color-primary-container`, `--kui-color-on-primary-container` and `--kui-color-on-error` among them: override `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-ink-muted`, `--kui-color-accent`, `--kui-color-critical`, `--kui-color-on-critical`, `--kui-color-focus-ring` and the `kanso-` radius, spacing, sizing, shadow, type and state-layer properties instead, as UPGRADING.md's 0.55.0 table lists. `--kui-color-error` still colours the family's legend and message. RadioGroup's horizontal orientation, Chip's `elevated` and `variant="suggestion"`, SegmentedButton's `showSelectedIcon`, and Slider's `size` past `xs` and `icon` are deprecated and warn in development.
+
+### Features
+
+* **checkbox:** move the selection family to Kanso ([#2408](https://github.com/kanso-labs/kanso-ui/issues/2408)) ([ef773e6](https://github.com/kanso-labs/kanso-ui/commit/ef773e623a51fb3545a2b183629808e02411f9d9))
+* **text-field:** move the inputs family to Kanso ([#2417](https://github.com/kanso-labs/kanso-ui/issues/2417)) ([54a42ed](https://github.com/kanso-labs/kanso-ui/commit/54a42ed3a316b998c2f109cb7e4ddfa64e918795))
+
+
+### Bug Fixes
+
+* **chip:** stop the remove reach at the label in a group that selects ([#2414](https://github.com/kanso-labs/kanso-ui/issues/2414)) ([cb10a95](https://github.com/kanso-labs/kanso-ui/commit/cb10a95c0656b7eac34b1549fdcab00b02053730))
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.17 ([#2412](https://github.com/kanso-labs/kanso-ui/issues/2412)) ([a134e40](https://github.com/kanso-labs/kanso-ui/commit/a134e40f1ed25170491b04f2b7e710c0c944e05a))
+* update dependency @kanso-labs/kanso-ui-core to v0.6.2 ([#2421](https://github.com/kanso-labs/kanso-ui/issues/2421)) ([bc00b02](https://github.com/kanso-labs/kanso-ui/commit/bc00b02a2e78d81b725ce073fa97b21d7949fee5))
+* update storybook to v11.0.2 ([#2420](https://github.com/kanso-labs/kanso-ui/issues/2420)) ([6fcd8d5](https://github.com/kanso-labs/kanso-ui/commit/6fcd8d5f01c12b7e0bd02e3eea7b46a2f924ef7b))
+
 ## [0.54.0](https://github.com/kanso-labs/kanso-ui/compare/v0.53.1...v0.54.0) (2026-12-02)
 
 
