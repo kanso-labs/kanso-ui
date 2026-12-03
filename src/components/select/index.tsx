@@ -200,6 +200,7 @@ type SelectProps<T extends object = object> = {
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<
   RACSelectProps<T>,
@@ -295,7 +296,7 @@ function SelectBox(props: Omit<FieldBoxProps, 'children'>) {
 
   return (
     <FieldBox {...props}>
-      <FieldValue isPlaceholder={!chosen}>
+      <FieldValue isDisabled={props.isDisabled} isPlaceholder={!chosen}>
         <RowOnValueLineContext value>
           <RACSelectValue {...stylex.props(styles.valueText)} />
         </RowOnValueLineContext>
@@ -339,7 +340,11 @@ function selectContent(
         trailing={chevronFor(state.isOpen)}
         trigger={TRIGGER}
       />
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={state.isDisabled}
+      />
       <RACPopover
         className={listClassName}
         triggerRef={boxRef}

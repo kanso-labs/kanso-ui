@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import * as stylex from '@stylexjs/stylex'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { cloneElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -10,6 +12,7 @@ import {
   SCHEMES,
   settle,
 } from '../styles/contrast.testing'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import ColorField from './color-field'
 import ComboBox from './combo-box'
 import DateField from './date-field'
@@ -365,6 +368,33 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme) => {
   })
 })
 
+/**
+ * Whether `element` is drawn in Kanso's disabled content: the colour a
+ * probe holding `kansoDisabled.colorContentGray` resolves to beside it,
+ * so it inherits nothing the field does not.
+ */
+function fadedLike(element: HTMLElement, root: HTMLElement) {
+  const probe = document.createElement('span')
+  probe.className = stylex.props(kansoDisabled.colorContentGray).className!
+  root.append(probe)
+  const faded = getComputedStyle(probe).color
+  probe.remove()
+  return getComputedStyle(element).color === faded
+}
+
+// The value the box draws, typed or chosen: an input or a text area
+// where there is one, and Select's chosen text, or its placeholder,
+// where there is not. Undefined for the fields whose value is segments,
+// which wait for the pickers' family.
+function valueIn(root: HTMLElement, text?: string) {
+  if (text !== undefined) {
+    return within(boxIn(root)).getByText(text)
+  }
+  return boxIn(root).querySelector<HTMLElement>(
+    'input:not([type="hidden"]), textarea',
+  )!
+}
+
 describe('the inputs family', () => {
   describe('press targets', () => {
     it("reaches Kanso's 48px around the search pill's clear button", () => {
@@ -488,6 +518,116 @@ describe('the inputs family', () => {
         expect(error.querySelector('svg')).not.toBeNull()
       },
     )
+  })
+
+  describe('disabled', () => {
+    // Every field drawn through the chrome fades its label, its value and
+    // its description together, as the selection family fades its legend
+    // and its reason. NumberField's and the pickers' label read the state
+    // off a group React Aria hands `aria-disabled` alone, which is how the
+    // label stayed at full strength over a faded box.
+    it.each([
+      ['TextField', <TextField defaultValue="Value" key="f" label="Label" />],
+      ['TextArea', <TextArea defaultValue="Value" key="f" label="Label" />],
+      ['NumberField', <NumberField defaultValue={1} key="f" label="Label" />],
+      [
+        'NumberField without steppers',
+        <NumberField defaultValue={1} key="f" label="Label" steppers="none" />,
+      ],
+      ['ComboBox', <ComboBox key="f" label="Label" options={OPTIONS} />],
+      ['ColorField', <ColorField key="f" label="Label" />],
+      ['TokenField', <TokenField key="f" label="Label" />, null],
+      [
+        'Select, its placeholder',
+        <Select key="f" label="Label" options={OPTIONS} />,
+        'Select an item',
+      ],
+      [
+        'Select, its value',
+        <Select defaultValue="first" key="f" label="Label" options={OPTIONS} />,
+        'First item',
+      ],
+      ['DateField', <DateField key="f" label="Label" />, null],
+      ['TimeField', <TimeField key="f" label="Label" />, null],
+      ['DatePicker', <DatePicker key="f" label="Label" />, null],
+      ['DateRangePicker', <DateRangePicker key="f" label="Label" />, null],
+      ['TimePicker', <TimePicker key="f" label="Label" />, null],
+    ] as [string, ReactElement, (null | string)?][])(
+      "fades %s's label, value and description",
+      (_case, field, text) => {
+        const view = render(
+          cloneElement(field, {
+            description: 'Supporting line',
+            isDisabled: true,
+          } as object),
+        )
+        const root = view.container
+
+        expect(fadedLike(labelIn(root), root)).toBe(true)
+        expect(fadedLike(screen.getByText('Supporting line'), root)).toBe(true)
+        // The segments of a date or a time, and TokenField's editable area,
+        // wait for their own families.
+        expect(text === null || fadedLike(valueIn(root, text), root)).toBe(true)
+        view.unmount()
+
+        // And none of it at rest, so the probe tells the two apart.
+        const rest = render(
+          cloneElement(field, { description: 'Supporting line' } as object),
+        )
+        expect(fadedLike(labelIn(rest.container), rest.container)).toBe(false)
+        expect(
+          fadedLike(screen.getByText('Supporting line'), rest.container),
+        ).toBe(false)
+      },
+    )
+
+    it("fades the search pill's value and description", () => {
+      const view = render(
+        <SearchField
+          defaultValue="Value"
+          description="Supporting line"
+          isDisabled
+          label="Search items"
+        />,
+      )
+      const root = view.container
+      expect(fadedLike(screen.getByRole('searchbox'), root)).toBe(true)
+      expect(fadedLike(screen.getByText('Supporting line'), root)).toBe(true)
+    })
+  })
+
+  describe("ComboBox's toggle", () => {
+    // The toggle's 48px target reaches past its 20px glyph over the box's
+    // gap toward the input. The input keeps the rest of that reach as end
+    // padding, so its text never runs under the target: a press at the end
+    // of a value too long for the box places the caret rather than opening
+    // the list.
+    it('leaves the end of the typed text to the input', () => {
+      render(
+        <div style={INSET}>
+          <ComboBox
+            defaultInputValue={'A value long enough to run under the toggle '.repeat(
+              3,
+            )}
+            label="Label"
+            options={OPTIONS}
+          />
+        </div>,
+      )
+      const input = screen.getByRole('combobox')
+      const toggle = screen.getByRole('button').getBoundingClientRect()
+      const box = input.getBoundingClientRect()
+      const textEnd =
+        box.right - Number.parseFloat(getComputedStyle(input).paddingRight)
+      const reachStart = toggle.left + toggle.width / 2 - 24
+
+      expect(textEnd).toBeLessThanOrEqual(reachStart)
+      const hit = document.elementFromPoint(
+        textEnd - 2,
+        box.top + box.height / 2,
+      )
+      expect(hit).toBe(input)
+    })
   })
 
   describe('deprecated props', () => {

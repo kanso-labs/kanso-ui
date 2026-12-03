@@ -93,6 +93,7 @@ type DateFieldProps<T extends DateValue = DateValue> = Omit<
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 }
 
@@ -153,7 +154,11 @@ function DateField<T extends DateValue>({
           </RACDateInput>
         </FieldSegments>
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
     </RACDateField>
   )
 }

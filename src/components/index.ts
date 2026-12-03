@@ -5,6 +5,7 @@
 // call site forwarding `variant` has no name for what it is forwarding.
 // `useAppBarScroll` is AppBar's hook, kept in `src/hooks` so the component's
 // module exports components alone and keeps its fast-refresh boundary.
+// oxlint-disable-next-line typescript/no-deprecated -- exported for as long as the deprecated `variant` prop takes it
 export type { FieldVariant } from '../field'
 export type {
   AppBarScroll,

@@ -195,6 +195,7 @@ type DateRangePickerProps<T extends DateValue = DateValue> = Omit<
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
   /**
    * How much of the calendar shows at once: `{ months: 2 }` draws two
@@ -277,6 +278,9 @@ function DateRangePicker<T extends DateValue>({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
+        // React Aria hands this box's group `aria-disabled` rather than
+        // `isDisabled`, so the label is told outright as well.
+        isDisabled={isDisabled}
         isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
@@ -311,7 +315,11 @@ function DateRangePicker<T extends DateValue>({
           </RACGroup>
         </FieldSegments>
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
       <RACPopover
         className={datePopoverClassName}
         // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components

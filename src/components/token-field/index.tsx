@@ -165,6 +165,7 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = {
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<RACTokenFieldProps<T>, 'children' | 'className' | 'style'>
 
@@ -302,7 +303,12 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
           {tokenContent(renderToken)}
         </RACTokenInput>
       </FieldBox>
-      <FieldMessage description={description} error={error} errorId={errorId} />
+      <FieldMessage
+        description={description}
+        error={error}
+        errorId={errorId}
+        isDisabled={props.isDisabled}
+      />
     </RACTokenField>
   )
 }

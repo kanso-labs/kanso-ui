@@ -256,6 +256,13 @@ type FieldTriggerProps = ButtonProps
 
 type FieldValueProps = HTMLAttributes<HTMLElement> & {
   /**
+   * Whether the field is disabled, which fades the value or the placeholder
+   * to Kanso's disabled content. The value sets its own colour, so the
+   * column's faded one does not reach it by inheritance.
+   * @default false
+   */
+  isDisabled?: boolean
+  /**
    * Whether nothing has been chosen yet, so what is drawn is the placeholder
    * rather than a value.
    * @default false
@@ -267,6 +274,7 @@ type FieldValueProps = HTMLAttributes<HTMLElement> & {
  * The two looks Material Design's text fields came in, which Kanso's single
  * field replaces: every field draws the same bordered box whichever is
  * given, and the `variant` prop that takes it is deprecated on every field.
+ * @deprecated Every field draws Kanso's bordered box; leave `variant` out.
  */
 type FieldVariant = 'filled' | 'outlined'
 
@@ -397,7 +405,11 @@ function commitWhileInvalid<E extends HTMLElement>(
  *
  * The label is outside the box, where Kanso's page puts it, so it reads the
  * disabled state off the same context the box does rather than off the box's
- * render state.
+ * render state. Not every field fills that context with `isDisabled`:
+ * React Aria's `NumberField`, `DatePicker` and `DateRangePicker` hand their
+ * group the props their hooks wrote for it, which say `aria-disabled` alone
+ * — React Aria's `Group` derives its own state from that, so the label does
+ * too, and those fields pass `isDisabled` outright as well.
  */
 function FieldBox({
   children,
@@ -412,7 +424,8 @@ function FieldBox({
   ...props
 }: FieldBoxProps) {
   const group = useSlottedContext(GroupContext)
-  const isDisabled = props.isDisabled ?? group?.isDisabled ?? false
+  const isDisabled =
+    props.isDisabled ?? group?.isDisabled ?? isTrue(group?.['aria-disabled'])
 
   return (
     <>
@@ -649,9 +662,14 @@ function FieldTrigger(props: FieldTriggerProps) {
  * sizing itself against a parent that had already shrink-wrapped to it.
  *
  * `isPlaceholder` says nothing has been chosen, which takes `ink-muted`, as
- * an input's placeholder does.
+ * an input's placeholder does, and `isDisabled` fades either to the disabled
+ * content, as an input's own disabled state does.
  */
-function FieldValue({ isPlaceholder = false, ...props }: FieldValueProps) {
+function FieldValue({
+  isDisabled = false,
+  isPlaceholder = false,
+  ...props
+}: FieldValueProps) {
   return (
     <span
       {...props}
@@ -660,6 +678,7 @@ function FieldValue({ isPlaceholder = false, ...props }: FieldValueProps) {
           fieldChromeStyles.input,
           fieldChromeStyles.value,
           isPlaceholder && fieldChromeStyles.valuePlaceholder,
+          isDisabled && kansoDisabled.colorContentGray,
         ),
         props,
       )}
@@ -678,6 +697,12 @@ function idsOf(...lists: (string | undefined)[]) {
   const ids = new Set(lists.flatMap((list) => list?.split(' ') ?? []))
   ids.delete('')
   return ids.size === 0 ? undefined : [...ids].join(' ')
+}
+
+// Whether an ARIA boolean attribute is set, in either of the forms React
+// accepts for one.
+function isTrue(value: 'false' | 'true' | boolean | undefined) {
+  return value === true || value === 'true'
 }
 
 // The asterisk after a required field's label. Hidden from assistive
@@ -1022,6 +1047,7 @@ export type {
   FieldLabelVariant,
   FieldMessageProps,
   FieldTextAreaProps,
+  // oxlint-disable-next-line typescript/no-deprecated -- exported for as long as the deprecated `variant` prop takes it
   FieldVariant,
 }
 

@@ -292,6 +292,7 @@ type NumberFieldProps = {
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<
   RACNumberFieldProps,
@@ -350,6 +351,9 @@ function NumberField({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
+        // React Aria hands this box's group `aria-disabled` rather than
+        // `isDisabled`, so the label is told outright as well.
+        isDisabled={isDisabled}
         isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
@@ -392,7 +396,11 @@ function NumberField({
           </>
         )}
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
     </RACNumberField>
   )
 }

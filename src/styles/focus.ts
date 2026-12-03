@@ -71,12 +71,12 @@ import { colors } from '../tokens/design.tokens.stylex'
 // ring round the whole pill, 2px outside it, on `:focus-within`, because the
 // pill is the control people see and the input inside it draws no ring.
 //
-// All the Kanso forms name `Highlight` under forced colours. The mode repaints an
-// outline in a system colour on its own, but not inside an element that has
-// opted out with `forced-color-adjust: none` — a selected chip does, to keep
-// its fill — and there the `focus-ring` role stayed as written, ink on the
-// mode's black Canvas. Naming the system colour keeps every ring visible
-// whatever its element has opted out of.
+// All the Kanso forms name `Highlight` under forced colours. The mode
+// repaints an outline in a system colour on its own, but not inside an
+// element that has opted out with `forced-color-adjust: none` — a selected
+// chip does, to keep its fill — and there the `focus-ring` role stayed as
+// written, ink on the mode's black Canvas. Naming the system colour keeps
+// every ring visible whatever its element has opted out of.
 //
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records.

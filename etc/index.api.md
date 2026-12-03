@@ -932,7 +932,7 @@ export type FeedProps = {
     minItemWidth?: string;
 } & RenderComponentProps<'div'>;
 
-// @public
+// @public @deprecated
 export type FieldVariant = 'filled' | 'outlined';
 
 // @public

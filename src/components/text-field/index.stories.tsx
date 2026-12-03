@@ -192,10 +192,23 @@ const WithCharacterCount: Story = {
   },
 }
 
+// The label, the value and the description fade together, as Checkbox's
+// `Disabled` does, and `color-contrast` is off for this story alone for the
+// reason given there: WCAG 1.4.3 exempts text that is part of an inactive
+// component, and axe passes the label tied to the disabled input but reads
+// the description under it as ordinary body text. The rest of the rules
+// still run here.
 const Disabled: Story = {
   args: {
     description: 'Supporting line',
     isDisabled: true,
+  },
+  parameters: {
+    a11y: {
+      config: {
+        rules: [{ enabled: false, id: 'color-contrast' }],
+      },
+    },
   },
 }
 

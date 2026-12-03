@@ -258,7 +258,11 @@ function fieldContent(
           </IconButton>
         )}
       </div>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={state.isDisabled}
+      />
     </>
   )
 }

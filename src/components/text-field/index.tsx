@@ -128,6 +128,7 @@ type TextFieldProps = Omit<
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 }
 
@@ -147,8 +148,9 @@ type TextFieldProps = Omit<
  * The field's parts are props: `leadingIcon` and `trailingIcon` at the box's
  * ends, `prefix` and `suffix` on the value's line, and `characterCount`
  * opposite the supporting text, counting against `maxLength`. Material
- * Design's text field configurations, kept in Kanso's look. A trailing icon that clears the field is an
- * `IconButton` there, shown while the field holds something:
+ * Design's text field configurations, kept in Kanso's look. A trailing icon
+ * that clears the field is an `IconButton` there, shown while the field
+ * holds something:
  *
  * ```tsx
  * const [value, setValue] = useState('')
@@ -228,6 +230,7 @@ function TextField({
         characterLimitReachedLabel={characterLimitReachedLabel}
         description={description}
         error={error}
+        isDisabled={isDisabled}
         maxLength={props.maxLength}
       />
     </RACTextField>

@@ -26,9 +26,10 @@ const pressed = new WeakMap<Element, HTMLElement>()
 
 /**
  * The box's press handler: a press anywhere on the box focuses the control
- * in it nearest the press, as the whole of a native text field's box does. The box is 48px
- * and the control's line 20px of it, so the padding above and below the
- * line, the padding at either end and the icons were dead to a press —
+ * in it nearest the press, as the whole of a native text field's box does.
+ * The box is 48px and the control's line 20px of it, so the padding above
+ * and below the line, the padding at either end and the icons were dead to
+ * a press —
  * nothing took focus, and nothing said why. Built by a call rather than
  * written at the prop, which is what react-perf's no-new-function-as-prop is
  * after; the React Compiler memoises it on the call site's own handler,

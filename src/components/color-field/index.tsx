@@ -84,6 +84,7 @@ type ColorFieldProps = {
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<RACColorFieldProps, 'children' | 'className' | 'style'>
 
@@ -138,7 +139,11 @@ function ColorField({
       >
         <FieldInput ref={inputRef} />
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
     </RACColorField>
   )
 }

@@ -130,6 +130,7 @@ type TextAreaProps = Omit<
    * in development.
    * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 }
 
@@ -200,6 +201,7 @@ function TextArea({
         characterLimitReachedLabel={characterLimitReachedLabel}
         description={description}
         error={error}
+        isDisabled={isDisabled}
         maxLength={props.maxLength}
       />
     </RACTextField>

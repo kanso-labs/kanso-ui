@@ -15,6 +15,7 @@ import { warnDeprecated } from '../deprecation'
 function warnFieldDeprecations(
   component: string,
   floatingLabel: boolean | undefined,
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant: FieldVariant | undefined,
 ) {
   if (floatingLabel !== undefined) {
