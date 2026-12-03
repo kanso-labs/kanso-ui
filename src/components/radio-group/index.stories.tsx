@@ -130,17 +130,6 @@ const Required: Story = {
   ),
 }
 
-const Horizontal: Story = {
-  args: {
-    orientation: 'horizontal',
-  },
-  render: (args) => (
-    <RadioGroup {...args}>
-      <Options />
-    </RadioGroup>
-  ),
-}
-
 // Its own story because an option's description is a prop of the option rather
 // than of the group, so the Controls panel cannot reach it: it is read with the
 // option, and the one under the group is read with the group.
@@ -240,7 +229,6 @@ const LongLabel: Story = {
 export {
   Default,
   Disabled,
-  Horizontal,
   LongLabel,
   ReadOnly,
   Required,

@@ -395,6 +395,23 @@ it does next belongs to the slot rather than to the icon. In an `IconButton` it
 fills the button edge to edge; in a field's icon slot or a `Button`'s it
 collapses and draws nothing. Sizing it is what avoids both.
 
+**A standard `IconButton` toggle needs a second glyph for its selected state.**
+It has no container, so while it is on only its icon's colour changes, from
+`ink-muted` to `ink`, which is under 3:1. Pass a filled icon while it is
+selected and an outlined one while it is not, which every toggle benefits from
+and a standard one depends on:
+
+```tsx
+<IconButton
+  aria-label="Star"
+  isSelected={starred}
+  onChange={setStarred}
+  variant="standard"
+>
+  {starred ? <StarFilledIcon /> : <StarIcon />}
+</IconButton>
+```
+
 ### Server components
 
 Every component is a client module, so a server component — a page or a layout
@@ -515,12 +532,14 @@ that read it, independent of your app's build tooling.
 The components move to Kanso's look family by family, and a family that has
 moved reads Kanso's roles and steps rather than Material Design's. The actions
 family — Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link —
-has moved, so an override aimed at it names Kanso's properties, and one aimed at
-the rest of the library names Material Design's. To recolour both, set both:
+and the selection family — Checkbox, CheckboxGroup, RadioGroup, Switch, Chip,
+ChipGroup, SegmentedButton and Slider — have moved, so an override aimed at them
+names Kanso's properties, and one aimed at the rest of the library names
+Material Design's. To recolour both, set both:
 
 ```css
 :root {
-  /* The actions family: the strong action and the highlighted one. */
+  /* The moved families: the strong action, a selection, and the highlight. */
   --kui-color-ink: #3e2723;
   --kui-color-on-ink: #ffffff;
   --kui-color-accent: #ff5722;
@@ -542,9 +561,12 @@ the rest of the library names Material Design's. To recolour both, set both:
 }
 ```
 
-The family's properties, and the Material Design ones that no longer reach it —
-an override of one of those still applies to every family that has not moved,
-and silently stops applying to this one:
+A selected or checked control in the selection family is `ink` in every product,
+and only a slider's filled track takes `accent`; see [UPGRADING](./UPGRADING.md)
+for the properties that stopped reaching the selection family. The actions
+family's properties, and the Material Design ones that no longer reach it — an
+override of one of those still applies to every family that has not moved, and
+silently stops applying to this one:
 
 | No longer reaches the family                                                                                                                                                                | Override instead                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |

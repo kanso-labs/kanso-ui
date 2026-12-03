@@ -8,11 +8,8 @@ import { describe, expect, it, vi } from 'vitest'
 import ChipGroup from '.'
 import { surfaceOf } from '../../hooks/useRipple.testing'
 import { rippleStyles } from '../../styles/ripple'
-import {
-  colors,
-  shadows,
-  stateLayerOpacity,
-} from '../../tokens/design.tokens.stylex'
+import { stateLayers } from '../../styles/state-layer'
+import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Popover from '../popover'
 
@@ -23,15 +20,13 @@ import Popover from '../popover'
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
   disabled: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  elevation1: { boxShadow: shadows.elevation1 },
   error: { color: colors.error },
   // The slot of an unselected chip with no icon, folded to nothing.
   folded: { inlineSize: 0, opacity: 0 },
-  icon: { color: colors.primary },
-  selected: { color: colors.onSecondaryContainer },
-  unselected: { color: colors.onSurfaceVariant },
+  selected: { color: colors.onInk },
+  unselected: { color: colors.ink },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -46,10 +41,8 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   disabled: classesOf(stylex.props(probeStyles.disabled)),
-  elevation1: classesOf(stylex.props(probeStyles.elevation1)),
   error: classesOf(stylex.props(probeStyles.error)),
   folded: classesOf(stylex.props(probeStyles.folded)),
-  icon: classesOf(stylex.props(probeStyles.icon)),
   selected: classesOf(stylex.props(probeStyles.selected)),
   unselected: classesOf(stylex.props(probeStyles.unselected)),
 }
@@ -239,7 +232,7 @@ describe('the last chip removed', () => {
     expect(root.contains(list)).toBe(true)
     expect(list.getAttribute('role')).toBe('group')
     expect(outline.outlineStyle).toBe('solid')
-    expect(outline.outlineWidth).toBe('3px')
+    expect(outline.outlineWidth).toBe('2px')
     expect(root.getBoundingClientRect().height).toBe(before)
   })
   // The emptied list drew a square ring, 2px off an empty state that
@@ -659,7 +652,7 @@ describe('chip group', () => {
   describe('appearance', () => {
     // The pill is the chip module's, shared with the standalone Chip, so a
     // chip in a group and a chip on its own cannot drift.
-    it('draws the page two containers', () => {
+    it("draws Kanso's two pills", () => {
       const view = setup({
         defaultSelectedKeys: SECOND,
         selectionMode: 'multiple',
@@ -669,7 +662,7 @@ describe('chip group', () => {
       expect(hasClasses(second, CLASSES.selected)).toBe(true)
       expect(hasClasses(first, CLASSES.unselected)).toBe(true)
       expect(getComputedStyle(first).blockSize).toBe('32px')
-      expect(getComputedStyle(first).borderTopLeftRadius).toBe('8px')
+      expect(getComputedStyle(first).borderTopLeftRadius).toBe('999px')
     })
 
     it('draws a disabled chip in the disabled role', () => {
@@ -683,32 +676,38 @@ describe('chip group', () => {
       expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(true)
     })
 
-    // A group's chip is the page's filter chip until it can be removed, and
-    // its input chip from then on. The page lifts a selected filter chip
-    // under a hovering pointer, and never an input chip.
-    it('lifts a selected chip to elevation 1 under a hovering pointer', () => {
+    // Kanso's chips lie on the page in every state, hovered or not.
+    it.each([
+      ['a selected chip', {}],
+      [
+        'a selected chip that can be removed',
+        { onRemove: vi.fn<(keys: Selection) => void>() },
+      ],
+    ])('leaves %s on the page under a hovering pointer', (_chip, props) => {
       const view = setup({
         defaultSelectedKeys: SECOND,
         selectionMode: 'single',
+        ...props,
       })
       const [, second] = view.getAllByRole('row')
 
       fireEvent.pointerOver(second, { pointerType: 'mouse' })
 
-      expect(hasClasses(second, CLASSES.elevation1)).toBe(true)
+      expect(getComputedStyle(second).boxShadow).toBe('none')
     })
 
-    it('leaves a selected chip that can be removed on the page', () => {
-      const view = setup({
-        defaultSelectedKeys: SECOND,
-        onRemove: vi.fn<(keys: Selection) => void>(),
-        selectionMode: 'single',
-      })
-      const [, second] = view.getAllByRole('row')
+    // Unselected, a chip with no icon holds the check's room as padding, so
+    // choosing one moves nothing in the row.
+    it('keeps every chip its width as the selection moves', () => {
+      const view = setup({ selectionMode: 'single' })
+      const rows = view.getAllByRole('row')
+      const widths = () => rows.map((row) => row.getBoundingClientRect().width)
+      const before = widths()
 
-      fireEvent.pointerOver(second, { pointerType: 'mouse' })
+      fireEvent.click(rows[0])
+      fireEvent.click(rows[1])
 
-      expect(hasClasses(second, CLASSES.elevation1)).toBe(false)
+      expect(widths()).toEqual(before)
     })
   })
 
@@ -764,7 +763,7 @@ describe('chip group', () => {
       ).toBeGreaterThan(0)
     })
 
-    it("draws it at the page's 18dp icon size", () => {
+    it("draws it at Kanso's 18px icon size", () => {
       const view = setup({
         defaultSelectedKeys: SECOND,
         selectionMode: 'multiple',
@@ -774,11 +773,10 @@ describe('chip group', () => {
       const border = Number.parseFloat(getComputedStyle(second).borderLeftWidth)
 
       expect(slot?.width).toBe(18)
-      // The page's 8dp padding on the side an icon is on, which the slot
-      // pulls back out of the chip's own 16.
+      // Kanso's 12px padding, less the 2px the slot tucks into it.
       expect(
         (slot?.left ?? 0) - second.getBoundingClientRect().left - border,
-      ).toBe(8)
+      ).toBe(10)
     })
   })
 
@@ -829,7 +827,7 @@ describe('chip group', () => {
       expect([slot?.width, slot?.height]).toEqual([18, 18])
       expect(
         (slot?.left ?? 0) - first.getBoundingClientRect().left - border,
-      ).toBe(8)
+      ).toBe(10)
       expect(
         icon.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeGreaterThan(0)
@@ -849,26 +847,27 @@ describe('chip group', () => {
       expect(iconIn(second)).toBeNull()
     })
 
-    // The group hands the chip's whole render state to the slot, disabled
-    // included, so a disabled chip's icon fades with its label rather than
-    // keeping the primary role.
+    // The icon is drawn in the chip's own colour, so a disabled chip's icon
+    // fades with its label.
     it('fades it with a disabled chip', () => {
       const view = setupWithIcons({ disabledKeys: SECOND })
       const [first, second] = view.getAllByRole('row')
 
-      expect(hasClasses(iconSlotOf(first), CLASSES.icon)).toBe(true)
-      expect(hasClasses(iconSlotOf(second), CLASSES.icon)).toBe(false)
+      expect(getComputedStyle(iconSlotOf(first)).color).toBe(
+        getComputedStyle(first).color,
+      )
+      expect(getComputedStyle(iconSlotOf(second)).color).toBe(
+        getComputedStyle(second).color,
+      )
+      expect(getComputedStyle(iconSlotOf(second)).color).not.toBe(
+        getComputedStyle(iconSlotOf(first)).color,
+      )
     })
   })
 })
 
-// A keyboard's focus draws the container's layer at the focus opacity, as
-// Button's does, where it once drew the ring alone.
-const focusProbeStyles = stylex.create({
-  unselected: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-})
+// A keyboard's focus lays the content colour at Kanso's 10% over the chip.
+const FOCUS_LAYER = classesOf(stylex.props(stateLayers.focused))
 
 // Focus as a keyboard brings it, which is what React Aria reports as
 // focus-visible and what the layer is drawn from.
@@ -916,12 +915,11 @@ describe('focus layer and ripple', () => {
   it('lays the focus layer over a chip for a keyboard', () => {
     const view = setup({ selectionMode: 'multiple' })
     const [first] = view.getAllByRole('row')
-    const classes = classesOf(stylex.props(focusProbeStyles.unselected))
-    expect(hasClasses(first, classes)).toBe(false)
+    expect(hasClasses(first, FOCUS_LAYER)).toBe(false)
 
     focusByKeyboard(first)
 
-    expect(hasClasses(first, classes)).toBe(true)
+    expect(hasClasses(first, FOCUS_LAYER)).toBe(true)
   })
 
   it('ripples a chip the group lets be selected', () => {
@@ -937,18 +935,22 @@ describe('focus layer and ripple', () => {
   // inheriting its corner from its parent took the cell's square one and
   // painted past the chip's rounded corners. Its box is the inside of the
   // chip's border, so its corner is the chip's less that border.
-  it("clips the ripple to the chip's corner, inside its border", () => {
+  // Kanso's chip is a pill, so the ripple's box only has to be round to its
+  // full height inside the chip's border: any corner past half of it draws
+  // the same round end.
+  it("clips the ripple to the chip's round ends, inside its border", () => {
     const view = setup({ selectionMode: 'multiple' })
     const [first] = view.getAllByRole('row')
     const chip = getComputedStyle(first)
-    const inside =
-      Number.parseFloat(chip.borderTopLeftRadius) -
-      Number.parseFloat(chip.borderTopWidth)
+    const inner =
+      first.getBoundingClientRect().height -
+      2 * Number.parseFloat(chip.borderTopWidth)
 
     pressDown(first)
 
-    expect(inside).toBeGreaterThan(0)
-    expect(getComputedStyle(surfaceOf(first)).borderRadius).toBe(`${inside}px`)
+    expect(
+      Number.parseFloat(getComputedStyle(surfaceOf(first)).borderTopLeftRadius),
+    ).toBeGreaterThanOrEqual(inner / 2)
   })
 
   // A chip in a group that selects nothing changes nothing when pressed, and

@@ -16,7 +16,8 @@ import { groupStyles } from './styles'
 // five-declaration override at its own call site — the reasoning recorded in
 // exactly one of the five.
 //
-// The label now comes from `FieldLabel variant="group"` and the column from
+// The label now comes from `FieldLabel variant="group"`, or `"legend"` for
+// the selection family, which draws Kanso's legend type, and the column from
 // `groupStyles.root`. Both are silent to lose: the component still renders,
 // the stylesheet still holds every rule, and only that label's type or that
 // column's gap goes back to a default.
@@ -27,11 +28,17 @@ const classesOf = (style: stylex.StyleXStyles) =>
   (stylex.props(style).className ?? '').split(' ').filter(Boolean)
 
 const LABEL = classesOf(groupStyles.label)
+const LEGEND = classesOf(groupStyles.kansoLabel)
 const ROOT = classesOf(groupStyles.root)
 
-const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
+const CASES: ReadonlyArray<{
+  element: ReactElement
+  label?: string[]
+  name: string
+}> = [
   {
     element: <CheckboxGroup label="Label" />,
+    label: LEGEND,
     name: 'CheckboxGroup',
   },
   {
@@ -40,6 +47,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
         <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
       </ChipGroup>
     ),
+    label: LEGEND,
     name: 'ChipGroup',
   },
   {
@@ -48,9 +56,10 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
         <Radio value="first">First item</Radio>
       </RadioGroup>
     ),
+    label: LEGEND,
     name: 'RadioGroup',
   },
-  { element: <Slider label="Label" />, name: 'Slider' },
+  { element: <Slider label="Label" />, label: LEGEND, name: 'Slider' },
   {
     // A colour slider needs a value, and the channel has to exist in that
     // value's colour space — hue is HSL's, not a hex string's.
@@ -91,10 +100,11 @@ describe("a group's label", () => {
     expect(ROOT.length).toBeGreaterThan(0)
   })
 
-  it.each(CASES)('gives $name the shared label type', ({ element }) => {
+  it.each(CASES)('gives $name the shared label type', ({ element, label }) => {
     const view = render(element)
+    const expected = label ?? LABEL
 
-    expect(missing(LABEL, find(view.container, LABEL))).toEqual([])
+    expect(missing(expected, find(view.container, expected))).toEqual([])
   })
 
   it.each(CASES)('gives $name the shared column', ({ element }) => {

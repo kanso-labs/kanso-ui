@@ -130,7 +130,7 @@ const CASES: Record<string, Case> = {
   },
   Chip: {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => ({
       target: render(<Chip>Label</Chip>).getByRole('button'),
     }),
@@ -140,7 +140,7 @@ const CASES: Record<string, Case> = {
   // draws no layer either.
   'ChipGroup, a chip': {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => ({
       target: render(
         <ChipGroup label="Label" selectionMode="multiple">

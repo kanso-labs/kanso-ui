@@ -58,13 +58,24 @@ import { colors } from '../tokens/design.tokens.stylex'
 // is the product's, so under a product's colours it draws in the product's
 // accent, where `secondary` stays ink. The actions family draws it — Button,
 // IconButton, Fab, FabMenu, Link, and the buttons inside ButtonGroup and
-// SplitButton — and every other component keeps `ring` until its own family
-// moves.
+// SplitButton — and so does the selection family: Chip, ChipGroup's chips,
+// SegmentedButton's segments and the slider's thumb. Every other component
+// keeps `ring` until its own family moves.
+//
+// `kansoRingVisible` is Kanso's form of `ringVisible`, for the selection
+// controls that draw their ring on the drawn control rather than on the input
+// holding focus: Checkbox, Radio and Switch.
 const focus = stylex.create({
   kansoRing: {
     outlineColor: colors.focusRing,
     outlineOffset: '2px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
+    outlineWidth: '2px',
+  },
+  kansoRingVisible: {
+    outlineColor: colors.focusRing,
+    outlineOffset: '2px',
+    outlineStyle: 'solid',
     outlineWidth: '2px',
   },
   ring: {

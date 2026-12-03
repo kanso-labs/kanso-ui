@@ -718,15 +718,27 @@ const fieldChromeStyles = stylex.create({
   messageDisabled: {
     color: DISABLED_TEXT,
   },
+  // Kanso's disabled content, `ink` at 38%, for a selection control's line.
+  messageDisabledKanso: {
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
+  },
   messageError: {
     color: colors.error,
   },
-  // Set 8dp in from the column it sits in, as a checkbox's or a switch's
-  // label is from the control beside it. On the line rather than around it,
-  // so a line with nothing to say, out of the flow and holding its live
-  // region alone, leaves the control no wider than it draws.
+  // Set in from the column it sits in by what a checkbox's, a radio's or a
+  // switch's label is from the control beside it: `spacing.kanso2xs`, the 2px
+  // of Kanso's 12 that the control's state layer does not already leave —
+  // see src/control/styles.ts, which holds the label to the same step. On the
+  // line rather than around it, so a line with nothing to say, out of the
+  // flow and holding its live region alone, leaves the control no wider than
+  // it draws.
   messageIndent: {
-    marginInlineStart: spacing.sm,
+    marginInlineStart: spacing.kanso2xs,
+  },
+  // A switch's, whose track fills its layer's width and so leaves the whole
+  // of Kanso's 12 to the label.
+  messageIndentWide: {
+    marginInlineStart: spacing.kansoMd,
   },
   // Indented to the box's own inline padding, so the message starts where
   // the value above it does rather than at the box's edge. A field whose
@@ -941,11 +953,24 @@ const fieldChromeStyles = stylex.create({
 // control sit in.
 //
 // The label is label-large, the role a field's label takes at rest, since a
-// group has no box to float it in.
+// group has no box to float it in — or, over the selection family, which has
+// moved to Kanso, Kanso's legend, `kansoLabel`.
 //
 // The two sliders compose an inline size of their own on the root, since a
 // slider fills the width it is given where a group of controls does not.
 const groupStyles = stylex.create({
+  // Kanso's legend, `k-group__legend`, over a group of selection controls or
+  // chips, and over a slider as its head: `t-label`, 13px at weight 500, in
+  // `ink-muted`. A colour as well as a type, written before the disabled and
+  // error colours a label takes, so those still win.
+  kansoLabel: {
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
+  },
   label: {
     fontFamily: typography.labelLargeFont,
     fontSize: typography.labelLargeSize,

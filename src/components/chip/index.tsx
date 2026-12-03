@@ -11,14 +11,14 @@ import type {
 
 import { Button, ToggleButton } from 'react-aria-components'
 
-import type { ChipKind } from '../../chip'
-
 import {
   chipGlyph,
   chipLabel,
   chipPropsFor,
   chipTrailingIcon,
 } from '../../chip'
+import { warnDeprecated } from '../../deprecation'
+import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import {
   ariaAttributesOf,
@@ -27,26 +27,32 @@ import {
 } from '../../render/aria'
 import { mergeStatefulStyles } from '../../styles/merge'
 
-// The pill, its containers, its check and its disabled treatment are the
-// chip module's in `src/chip`, shared with the chips a ChipGroup draws; what
-// is here is React Aria's button around them. Three of the chips page's four
-// chips are drawn here, and `variant` picks the button:
+// Kanso's Chip page (`k-chip`): the pill, its check, its layers and its
+// disabled treatment are the chip module's in `src/chip`, shared with the
+// chips a ChipGroup draws; what is here is React Aria's button around them.
+// Kanso has three chips — filter, assist and input — and two of them are
+// drawn here, with Material Design's dropdown filter chip beside them;
+// `variant` picks the button:
 //
 // - **A filter chip**, the default, is React Aria's `ToggleButton`: a
-//   two-state button announced through `aria-pressed`, which takes the
-//   secondary container and the check once selected.
-// - **A dropdown chip** is the page's dropdown filter chip, a menu's
-//   trigger, and React Aria's `Button`: a press opens the menu and toggles
-//   nothing, so a toggle's `aria-pressed` would announce a pressed button
-//   that is also a collapsed menu. It draws the filter chip's pill, and its
-//   selected look is the call site's `isSelected`, drawn rather than
-//   announced, since what the menu has chosen is the menu's to say.
-// - **An assist or suggestion chip** is React Aria's `Button`: an action, so
-//   nothing is announced as pressed and nothing is ever selected. The two
-//   differ in the label's role alone; see `src/chip/styles.ts`.
+//   two-state button announced through `aria-pressed`, which fills with
+//   `ink` and draws the check once selected.
+// - **A dropdown chip** is a menu's trigger, and React Aria's `Button`: a
+//   press opens the menu and toggles nothing, so a toggle's `aria-pressed`
+//   would announce a pressed button that is also a collapsed menu. It draws
+//   the filter chip's pill, and its selected look is the call site's
+//   `isSelected`, drawn rather than announced, since what the menu has
+//   chosen is the menu's to say.
+// - **An assist chip** is React Aria's `Button`: an action, so nothing is
+//   announced as pressed and nothing is ever selected.
 //
-// The page's fourth, the input chip, is ChipGroup's removable chip, and a
-// token in a TokenField.
+// Kanso's third, the input chip, is ChipGroup's removable chip.
+//
+// Two things Material Design had and Kanso does not keep working, deprecated,
+// and warn once in development. `elevated` drew the chip on a raised
+// container; it is drawn outlined, as every Kanso chip is. And
+// `variant="suggestion"`, an action the product generates, is drawn as the
+// assist chip it always matched in all but its label's colour.
 //
 // Two of the call site's props go on the element through `src/render/aria`
 // rather than through that spread, as `Button` and `IconButton` do. React
@@ -58,10 +64,14 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // on the element the handler bubbles, so an Escape pressed on a chip inside
 // a dialog still reaches the dialog.
 //
-// A press ripples, as it does on every other pressable control here: the
-// chips page names the ripple as the pressed state, beside the layer.
+// A press ripples, as it does on every other pressable control here, at
+// Kanso's 12%, and the flat pressed layer is left for a key, so the two never
+// stack.
 
-/** An assist or suggestion chip: an action, drawn as a plain button. */
+/**
+ * An assist chip: an action, drawn as a plain button. `suggestion` is
+ * deprecated and draws the assist chip.
+ */
 type ChipActionProps = ChipBaseProps &
   Omit<RACButtonProps, 'children' | 'isPending'> & {
     // Described on the filter chip's `variant` alone: the table joins the
@@ -85,14 +95,14 @@ type ChipBaseProps = {
    */
   children: ReactNode
   /**
-   * Raises the chip off the page on a container of its own, at the page's
-   * elevation 1, in place of the outline. A selected filter chip keeps the
-   * secondary container.
+   * Deprecated: Kanso draws every chip outlined. The chip is drawn outlined
+   * whatever this says, and warns once in development.
+   * @deprecated Leave it out; Kanso's chips are outlined.
    * @default false
    */
   elevated?: boolean
   /**
-   * An icon before the label, in the page's 18dp slot and the primary role.
+   * An icon before the label, in Kanso's 18px slot and the chip's own colour.
    * On a filter chip the check takes its place while the chip is selected, so
    * the chip keeps its width. An icon drawn in `em` takes its size from the
    * slot.
@@ -113,16 +123,22 @@ type ChipFilterProps = ChipBaseProps &
   ChipSelectableProps &
   Omit<RACToggleButtonProps, 'children' | 'isSelected'> & {
     /**
-     * `filter`, the default, for a two-state button; `dropdown` for the
-     * page's dropdown filter chip, which opens a menu and so is a plain
-     * button rather than a toggle; `assist` for an action the chip's context
-     * suggests, and `suggestion` for one the product generates. Either of
-     * those two is an action rather than a selection, so neither is ever
-     * selected.
+     * `filter`, the default, for a two-state button; `dropdown` for a
+     * dropdown filter chip, which opens a menu and so is a plain button
+     * rather than a toggle; `assist` for an action the chip's context
+     * suggests, which is never selected. `suggestion` is deprecated, draws
+     * the assist chip and warns once in development.
      * @default 'filter'
      */
     variant?: 'filter'
   }
+
+// What a chip tells `chipPropsFor` beside its render state.
+type ChipOptions = {
+  reserve: boolean
+  rippling: boolean
+  trailing: boolean
+}
 
 type ChipProps = ChipActionProps | ChipDropdownProps | ChipFilterProps
 
@@ -133,28 +149,29 @@ type ChipProps = ChipActionProps | ChipDropdownProps | ChipFilterProps
  */
 type ChipSelectableProps = {
   /**
-   * Draws the chip selected: the secondary container, and the check in front
-   * of the label. On a filter chip it is the toggle's state, announced
+   * Draws the chip selected: the `ink` fill, and the check in front of the
+   * label. On a filter chip it is the toggle's state, announced
    * through `aria-pressed`: pass it with `onChange` to control it. On a
    * dropdown chip it is drawn only, for a menu that has a choice, and the
    * chip's label is the place to name that choice.
    */
   isSelected?: boolean
   /**
-   * An icon after the label, in the same 18dp slot and the chip's own
-   * content role, which is the page's dropdown filter chip: an arrow here
+   * An icon after the label, in the same 18px slot and the chip's own
+   * colour, which is the dropdown filter chip: an arrow here
    * says the chip opens a menu. It stays while the chip is selected. An
    * icon drawn in `em` takes its size from the slot.
    */
   trailingIcon?: ReactNode
 }
 
-/** Which of the chips page's chips a Chip is. */
+/** Which chip a Chip is. `suggestion` is deprecated and draws `assist`. */
 type ChipVariant = 'assist' | 'dropdown' | 'filter' | 'suggestion'
 
 function ActionChip({
   children,
-  elevated = false,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
+  elevated,
   icon,
   onClick,
   onContextMenu,
@@ -168,25 +185,49 @@ function ActionChip({
   variant,
   ...props
 }: ChipActionProps & RefAttributes<HTMLButtonElement>) {
+  if (variant === 'suggestion') {
+    warnDeprecated(
+      'Chip',
+      'variant="suggestion"',
+      'Kanso has one action chip; use variant="assist", which it is drawn as',
+    )
+  }
   const element = { aria: ariaAttributesOf(props), onKeyDown, onKeyUp }
+  warnElevated(elevated)
   // Off while disabled, as on the filter chip. `onClick` goes through the
   // ripple too: on a mouse press the ripple ends on the click, so a call
   // site's own handler spread beside it would leave it pressed.
-  const ripple = useRipple<FocusableElement>(props.isDisabled !== true, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple<FocusableElement>(
+    props.isDisabled !== true,
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    'kanso',
+  )
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
 
   return (
     <Button
       render={buttonRenderer(element, render)}
       {...ripple.handlers}
       {...props}
-      {...mergeStatefulStyles(actionChipClasses(variant, elevated), props)}
+      {...press}
+      {...mergeStatefulStyles(
+        actionChipClasses(pressType !== 'keyboard'),
+        props,
+      )}
     >
       {actionChipContent(children, icon, ripple.surface)}
     </Button>
@@ -194,9 +235,9 @@ function ActionChip({
 }
 
 // An action chip's classes: the unselected pill, which it always is.
-function actionChipClasses(kind: ChipKind, elevated: boolean) {
+function actionChipClasses(rippling: boolean) {
   return (state: ButtonRenderProps) =>
-    chipPropsFor({ ...state, isSelected: false }, { elevated, kind })
+    chipPropsFor({ ...state, isSelected: false }, { rippling })
 }
 
 // What an action chip draws: its icon, if any, then the label, and the
@@ -229,14 +270,15 @@ function actionChipContent(
  * time or several, is a `ChipGroup`, which keeps the rule, moves between the
  * chips with the arrow keys and labels the set.
  *
- * `variant="dropdown"` is the page's dropdown filter chip: placed first
+ * `variant="dropdown"` is the dropdown filter chip: placed first
  * inside a `Menu`, it opens the menu, and a `trailingIcon` arrow after its
  * label says so. It is a menu button rather than a toggle, so it announces no
  * pressed state; `isSelected` draws it selected once the menu has a choice,
  * and its label is where to name that choice.
  *
- * `variant="assist"` and `variant="suggestion"` draw the page's two action
- * chips instead: plain buttons, pressed with `onPress`, never selected.
+ * `variant="assist"` draws Kanso's action chip instead: a plain button,
+ * pressed with `onPress`, never selected. `variant="suggestion"` is
+ * deprecated and draws the same.
  *
  * ```tsx
  * const [selected, setSelected] = useState(false)
@@ -282,7 +324,8 @@ function chipContent(
 
 function DropdownChip({
   children,
-  elevated = false,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
+  elevated,
   icon,
   isSelected = false,
   onClick,
@@ -301,22 +344,43 @@ function DropdownChip({
   ...props
 }: ChipDropdownProps & RefAttributes<HTMLButtonElement>) {
   const element = { aria: ariaAttributesOf(props), onKeyDown, onKeyUp }
+  warnElevated(elevated)
   // Off while disabled, and taking `onClick`, for the action chip's reasons.
-  const ripple = useRipple<FocusableElement>(props.isDisabled !== true, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple<FocusableElement>(
+    props.isDisabled !== true,
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    'kanso',
+  )
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
 
   return (
     <Button
       render={buttonRenderer(element, render)}
       {...ripple.handlers}
       {...props}
-      {...mergeStatefulStyles(dropdownChipClasses(isSelected, elevated), props)}
+      {...press}
+      {...mergeStatefulStyles(
+        dropdownChipClasses(isSelected, {
+          reserve: icon === undefined || icon === null,
+          rippling: pressType !== 'keyboard',
+          trailing: trailingIcon !== undefined && trailingIcon !== null,
+        }),
+        props,
+      )}
     >
       {dropdownChipContent(
         children,
@@ -331,9 +395,9 @@ function DropdownChip({
 
 // A dropdown chip's classes: the filter chip's pill, selected as the call
 // site says rather than as a press leaves it.
-function dropdownChipClasses(isSelected: boolean, elevated: boolean) {
+function dropdownChipClasses(isSelected: boolean, options: ChipOptions) {
   return (state: ButtonRenderProps) =>
-    chipPropsFor({ ...state, isSelected }, { elevated, kind: 'filter' })
+    chipPropsFor({ ...state, isSelected }, options)
 }
 
 // What a dropdown chip draws: what a filter chip draws, from the call site's
@@ -357,7 +421,8 @@ function dropdownChipContent(
 
 function FilterChip({
   children,
-  elevated = false,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
+  elevated,
   icon,
   onClick,
   onContextMenu,
@@ -369,30 +434,51 @@ function FilterChip({
   onPointerUp,
   render,
   trailingIcon,
-  variant = 'filter',
+  variant: _variant,
   ...props
 }: ChipFilterProps & RefAttributes<HTMLButtonElement>) {
   const element = { aria: ariaAttributesOf(props), onKeyDown, onKeyUp }
+  warnElevated(elevated)
   // Off while disabled: React Aria still forwards pointer events to a
   // disabled element, and a press that changes nothing should not look like
   // one. Typed as Button's ripple is, since React Aria types a toggle
   // button's pointer events against a <div> rather than the <button> it
   // renders. `onClick` goes through it for the action chip's reason.
-  const ripple = useRipple<FocusableElement>(props.isDisabled !== true, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple<FocusableElement>(
+    props.isDisabled !== true,
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    'kanso',
+  )
+  // How the press in progress was made: a pointer's is the ripple's to draw,
+  // and the flat pressed layer is left for a key.
+  const { press, pressType } = usePressType(
+    props.onPressStart,
+    props.onPressEnd,
+  )
 
   return (
     <ToggleButton
       render={toggleButtonRenderer(element, render)}
       {...ripple.handlers}
       {...props}
-      {...mergeStatefulStyles(filterChipClasses(variant, elevated), props)}
+      {...press}
+      {...mergeStatefulStyles(
+        filterChipClasses({
+          reserve: icon === undefined || icon === null,
+          rippling: pressType !== 'keyboard',
+          trailing: trailingIcon !== undefined && trailingIcon !== null,
+        }),
+        props,
+      )}
     >
       {chipContent(children, icon, trailingIcon, ripple.surface)}
     </ToggleButton>
@@ -400,14 +486,10 @@ function FilterChip({
 }
 
 // A filter chip's classes, from its render state.
-function filterChipClasses(kind: ChipKind, elevated: boolean) {
-  return (state: ToggleButtonRenderProps) =>
-    chipPropsFor(state, { elevated, kind })
+function filterChipClasses(options: ChipOptions) {
+  return (state: ToggleButtonRenderProps) => chipPropsFor(state, options)
 }
 
-// Whether a chip is one of the two action chips. A guard rather than a
-// comparison at the call, since TypeScript does not narrow the union through
-// React Aria's mapped prop types on `variant` alone.
 function isAction(props: ChipProps): props is ChipActionProps {
   return props.variant === 'assist' || props.variant === 'suggestion'
 }
@@ -415,6 +497,21 @@ function isAction(props: ChipProps): props is ChipActionProps {
 // Whether a chip is the dropdown chip, a guard for the same reason.
 function isDropdown(props: ChipProps): props is ChipDropdownProps {
   return props.variant === 'dropdown'
+}
+
+// Whether a chip is one of the two action chips. A guard rather than a
+// comparison at the call, since TypeScript does not narrow the union through
+// React Aria's mapped prop types on `variant` alone.
+// Says once, in development, that `elevated` is deprecated: Kanso's chips are
+// outlined, and the chip is drawn outlined whatever it says.
+function warnElevated(elevated: boolean | undefined) {
+  if (elevated === true) {
+    warnDeprecated(
+      'Chip',
+      'elevated',
+      "Kanso's chips are outlined and the chip is drawn so; leave the prop out",
+    )
+  }
 }
 
 export type {

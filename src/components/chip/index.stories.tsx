@@ -168,47 +168,22 @@ const Assist: Story = {
   args: { icon: DOT, variant: 'assist' },
 }
 
-const Suggestion: Story = {
-  args: { variant: 'suggestion' },
-}
-
-// Chosen: the secondary container, and the check in front of the label,
-// which is what tells it from an unchosen chip without colour.
+// Chosen: the ink fill, and the check in front of the label, which is what
+// tells it from an unchosen chip without colour. It is as wide as it was
+// unchosen.
 const Selected: Story = {
   args: { defaultSelected: true },
 }
 
-// Raised off the page on a container of its own, which a hovering pointer
-// lifts further and a press brings back down. A chosen chip keeps the
-// secondary container and takes the shadow with it, and an assist chip is
-// raised the same way.
-const Elevated: Story = {
-  render: () => (
-    <div {...stylex.props(styles.row)}>
-      <Chip elevated>{FILTERS[0]}</Chip>
-      <Chip defaultSelected elevated>
-        {FILTERS[1]}
-      </Chip>
-      <Chip elevated icon={DOT} variant="assist">
-        Label
-      </Chip>
-    </div>
-  ),
-}
-
-// The three containers a disabled chip can be on, then an assist chip, whose
-// icon fades with its label rather than keeping the primary role. Each is
-// translucent, so it reads as a faint version of itself on whatever it is
-// placed on.
+// A disabled chip unchosen and chosen, then an assist chip, whose icon fades
+// with its label. Each is translucent, so it reads as a faint version of
+// itself on whatever it is placed on, and the chosen one keeps its check.
 const Disabled: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
       <Chip isDisabled>{FILTERS[0]}</Chip>
       <Chip defaultSelected isDisabled>
         {FILTERS[1]}
-      </Chip>
-      <Chip elevated isDisabled>
-        {FILTERS[2]}
       </Chip>
       <Chip icon={DOT} isDisabled variant="assist">
         Label
@@ -272,10 +247,8 @@ export {
   Default,
   Disabled,
   Dropdown,
-  Elevated,
   LongLabel,
   Selected,
-  Suggestion,
   WithIcon,
 }
 

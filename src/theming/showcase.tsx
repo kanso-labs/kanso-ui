@@ -402,6 +402,10 @@ const SHOWCASE_TOKENS = new TokenFieldValue([
 ])
 
 const SHOWCASE_SELECTION = ['second']
+
+// A range for the Slider section, so its accent runs between two thumbs.
+const RANGE = [20, 60]
+const RANGE_LABELS = ['Start', 'End']
 // A palette that is the scheme's own roles rather than five fixed hexes
 // would show nothing: a swatch's colour is its content, so these stay
 // literal on purpose, and the chequer behind the transparent one is what
@@ -831,7 +835,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The box takes the on-surface-variant role while empty and the primary pair once marked, and the indeterminate dash takes that same pair."
+            description="The box draws an outline edge on Kanso's surface while empty and fills with ink once marked, with an on-ink tick or dash, so a product's accent never reaches it."
             title="Checkbox"
           >
             <div {...stylex.props(styles.row)}>
@@ -856,7 +860,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A chip leans on the container roles, which is where a scheme's secondary family shows up; a selected one takes a pair of its own, an icon takes the primary role, a trailing arrow the chip's own, and an elevated assist chip sits on the low container at elevation 1."
+            description="An outlined pill in ink, filled with ink and carrying a check once selected, at the width it has unselected. Its icon and a trailing arrow take the chip's own colour, so a product's accent never reaches it."
             title="Chip"
           >
             <div {...stylex.props(styles.row)}>
@@ -865,7 +869,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 Second item
               </Chip>
               <Chip>Third item</Chip>
-              <Chip elevated icon={<CircleIcon />} variant="assist">
+              <Chip icon={<CircleIcon />} variant="assist">
                 Fourth item
               </Chip>
               <Chip trailingIcon={<ArrowDropDownIcon />}>Fifth item</Chip>
@@ -873,7 +877,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The same chip under a field label, selectable and removable, with the remove control taking the chip's own text role."
+            description="The same chip under Kanso's legend, selectable and removable, with the remove button taking the chip's own colour."
             title="ChipGroup"
           >
             <ChipGroup
@@ -1581,7 +1585,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The ring takes the on-surface-variant role while empty and primary once chosen, the same pair the checkbox draws. A required group's label carries the asterisk, and a disabled option, or a disabled group with its choice, fades to the on-surface role every disabled control fades to."
+            description="The ring is the outline role while empty and ink with an ink dot once chosen, as the checkbox's box is. A required group's legend carries the asterisk, and a disabled option, or a disabled group with its choice, fades to ink at 38%."
             title="RadioGroup"
           >
             <div {...stylex.props(styles.inline)}>
@@ -1644,7 +1648,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="One container for the whole strip, with the chosen segment on a pair of its own and a rule between each pair of segments."
+            description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
             title="SegmentedButton"
           >
             <div {...stylex.props(styles.row)}>
@@ -1747,16 +1751,15 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The filled half of the track takes primary and the rest its container, with the handle on primary again, and the stops on each take on primary and on secondary container. At the medium size the track takes the medium corner and the inset icon on primary."
+            description="The one place in the selection family a product's accent shows: the filled part of the track, with the rest on the container role. The thumb is ink in a surface ring and the value is ink in the mono face."
             title="Slider"
           >
             <Stack gap="lg">
               <Slider defaultValue={40} label="Label" showStops step={10} />
               <Slider
-                defaultValue={40}
-                icon={<CircleIcon />}
+                defaultValue={RANGE}
                 label="Label"
-                size="md"
+                thumbLabels={RANGE_LABELS}
               />
             </Stack>
           </Section>
@@ -1815,7 +1818,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The track takes its container while off and primary once on, with the handle on the matching on-role. Disabled, the track, the handle and the icon each fade on their own, so the switch still reads as on."
+            description="The track is sunken inside an outline edge while off and fills with ink once on, with the thumb growing from the outline role to on-ink. Disabled, the track empties and the thumb keeps its size and place, so the switch still reads as on."
             title="Switch"
           >
             <div {...stylex.props(styles.row)}>

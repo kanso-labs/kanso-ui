@@ -106,9 +106,8 @@ const IconOnly: Story = {
 }
 
 // The set on a phone-width container, narrower than the track asks for.
-// "First item" has room for its check, but "Second item" would not if it were
-// chosen, so the set draws no check whichever segment is chosen, and the
-// chosen one takes the stronger container instead. Every label shows whole.
+// The columns share the container out equally, and every label shows whole
+// or ends in an ellipsis with its full text in a tooltip.
 const Narrow: Story = {
   render: (args) => (
     <div {...stylex.props(styles.narrow)}>
@@ -118,9 +117,9 @@ const Narrow: Story = {
 }
 
 // The same container with an icon on every segment, where an icon would cut
-// a label that fits on its own. The set draws no check and no icons, and the
-// chosen segment takes the stronger container instead, so every label shows
-// whole and the choice still reads.
+// a label that fits on its own. The set draws no icons, so every label shows
+// whole, and the lifted segment and its heavier label still say which is
+// chosen.
 const NarrowWithIcons: Story = {
   args: {
     children: ICON_SEGMENTS,
@@ -130,10 +129,6 @@ const NarrowWithIcons: Story = {
       <SegmentedButton {...args} />
     </div>
   ),
-}
-
-const WithoutSelectedIcon: Story = {
-  args: { showSelectedIcon: false },
 }
 
 const TwoSegments: Story = {
@@ -203,7 +198,6 @@ export {
   NarrowWithIcons,
   TwoSegments,
   WithIcons,
-  WithoutSelectedIcon,
 }
 
 export default meta

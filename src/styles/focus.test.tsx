@@ -60,7 +60,12 @@ const CASES: ReadonlyArray<{
     ring: KANSO_RING,
     role: 'button',
   },
-  { element: <Chip>Label</Chip>, name: 'Chip', role: 'button' },
+  {
+    element: <Chip>Label</Chip>,
+    name: 'Chip',
+    ring: KANSO_RING,
+    role: 'button',
+  },
   {
     element: (
       <IconButton aria-label="Label">
@@ -128,7 +133,13 @@ describe('the shared focus ring', () => {
 describe('the focus ring itself', () => {
   it('draws 3px in secondary, 2px out, on a Tab', async () => {
     const colour = secondary()
-    const view = render(<Chip>Label</Chip>)
+    // A plain button carrying the ring, since the components that drew it
+    // and are pressed with a Tab alone have moved to Kanso's.
+    const view = render(
+      <button type="button" {...stylex.props(focus.ring)}>
+        Label
+      </button>,
+    )
     await userEvent.tab()
 
     const button = view.getByRole('button')

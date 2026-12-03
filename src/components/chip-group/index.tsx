@@ -9,7 +9,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
 import {
   Button as RACButton,
   Tag as RACTag,
@@ -34,8 +34,8 @@ import { focus } from '../../styles/focus'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 
-// The chips page's filter and input chips as a set: one or more chosen from a
-// row, each one removable. The pill is the chip module's in `src/chip`,
+// Kanso's chip set: filter chips chosen from a row, and input chips, each one
+// removable. The pill is the chip module's in `src/chip`,
 // shared with the standalone Chip, so the two cannot drift; what is here is
 // the group around them.
 //
@@ -48,9 +48,9 @@ import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 // the error are the field chrome's, so a group reads like the fields beside
 // it, exactly as CheckboxGroup and RadioGroup do.
 //
-// **A chip can be removed.** Give the group `onRemove` and each chip draws
-// the page's trailing close target, an 18dp glyph in a target of its own so a
-// press there removes rather than toggles. Backspace and Delete remove the
+// **A chip can be removed.** Give the group `onRemove` and each chip is
+// Kanso's input chip, ending in its 24px remove button so a press there
+// removes rather than toggles. Backspace and Delete remove the
 // focused chip too, which is React Aria's. A chosen chip's check sits at the
 // other end, so a chip that is both selected and removable carries one glyph
 // on each side of its label.
@@ -88,8 +88,8 @@ const styles = stylex.create({
   // The chips draw their own rings, and the list draws one only when it
   // holds focus itself — which it does once the last chip is removed, when
   // React Aria moves focus onto the empty list, or onto the empty state it
-  // holds. That ring is `focus.ring` with a chip's corner, so the group's
-  // focus keeps the shape it had on the chip.
+  // holds. That ring is Kanso's, `focus.kansoRing`, with a chip's pill, so
+  // the group's focus keeps the shape it had on the chip.
   //
   // The list keeps a chip's height when it empties, so removing the last
   // chip leaves what sits under the group where it was rather than drawing
@@ -103,13 +103,13 @@ const styles = stylex.create({
   // label.
   list: {
     alignItems: 'center',
-    borderRadius: radii.sm,
+    borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: spacing.sm,
-    minBlockSize: sizing.controlXs,
-    paddingInline: { ':is([data-empty])': spacing.lg, default: 0 },
+    gap: spacing.kansoSm,
+    minBlockSize: sizing.kansoControlSm,
+    paddingInline: { ':is([data-empty])': spacing.kansoMd, default: 0 },
   },
 })
 
@@ -246,11 +246,6 @@ const RemoveLabelContext = createContext<string | undefined>(undefined)
 // target's name is one.
 const GroupActionContext = createContext(false)
 
-// The pill of a chip with an action, which a press always reaches.
-function actingChipPropsFor(state: TagRenderProps) {
-  return chipPropsFor(state, { kind: kindOf(state) })
-}
-
 /**
  * A labelled set of chips, one or more of which can be chosen, each of which
  * can be removed. Selection is React Aria's: set `selectionMode` to `single`
@@ -303,7 +298,7 @@ function ChipGroup<T extends object = object>({
       {/* React Aria's tag group has no disabled state of its own — a chip is
           disabled through the group's `disabledKeys` — so the label follows
           validity alone. */}
-      <FieldLabel isInvalid={invalid} variant="group">
+      <FieldLabel isInvalid={invalid} variant="legend">
         {label}
       </FieldLabel>
       <RemoveLabelContext value={removeLabel}>
@@ -311,7 +306,7 @@ function ChipGroup<T extends object = object>({
           <RACTagList<T>
             items={items}
             renderEmptyState={renderEmptyState}
-            {...stylex.props(styles.list, focus.ring)}
+            {...stylex.props(styles.list, focus.kansoRing)}
           >
             {children}
           </RACTagList>
@@ -346,17 +341,37 @@ function ChipGroupChip({
   // The press ripple a list's rows draw — see ListItem there. A chip in a
   // group is a collection row, whose clicks React Aria keeps for itself, so
   // the press ends when the pointer is released rather than on a click.
+  // Whether a pointer is pressing the chip, which is when the ripple draws
+  // the press and the flat pressed layer steps aside. React Aria's tag takes
+  // no press handlers to read a press's type from, so the pointer's own
+  // events say it.
+  const [pointerDown, setPointerDown] = useState(false)
   const ripple = useRipple<HTMLDivElement>(
     true,
     {
       onContextMenu,
-      onPointerCancel,
-      onPointerDown,
-      onPointerLeave,
-      onPointerUp,
+      onPointerCancel: (event) => {
+        setPointerDown(false)
+        onPointerCancel?.(event)
+      },
+      onPointerDown: (event) => {
+        setPointerDown(true)
+        onPointerDown?.(event)
+      },
+      onPointerLeave: (event) => {
+        setPointerDown(false)
+        onPointerLeave?.(event)
+      },
+      onPointerUp: (event) => {
+        setPointerDown(false)
+        onPointerUp?.(event)
+      },
     },
     true,
+    false,
+    'kanso',
   )
+  const reserve = icon === undefined || icon === null
 
   return (
     <RACTag
@@ -364,7 +379,7 @@ function ChipGroupChip({
       {...ripple.handlers}
       {...props}
       {...mergeStatefulStyles(
-        acts ? actingChipPropsFor : groupChipPropsFor,
+        groupChipPropsFor(acts, reserve, pointerDown),
         props,
       )}
     >
@@ -376,18 +391,19 @@ function ChipGroupChip({
 // The pill a standalone Chip draws, from `src/chip`, touch target included:
 // every chip's reaches halfway across the gap its rows wrap at. Inert where
 // the group selects nothing and the chip has no action — see the header.
-function groupChipPropsFor(state: TagRenderProps) {
-  return chipPropsFor(state, {
-    inert: state.selectionMode === 'none',
-    kind: kindOf(state),
-  })
-}
-
-// Which of the page's chips a group's chip is: an input chip once it can be
-// removed, and a filter chip until then, which is what decides whether a
-// selected one lifts under a hovering pointer.
-function kindOf(state: TagRenderProps) {
-  return state.allowsRemoving ? 'input' : 'filter'
+// A chip in a group that selects keeps the check's room while it has no
+// icon, so selecting it moves nothing; and one that can be removed is
+// Kanso's input chip, ending in its remove button.
+function groupChipPropsFor(acts: boolean, reserve: boolean, rippling: boolean) {
+  return (state: TagRenderProps) => {
+    const selects = state.selectionMode !== 'none'
+    return chipPropsFor(state, {
+      inert: !acts && !selects,
+      removable: state.allowsRemoving,
+      reserve: reserve && selects,
+      rippling,
+    })
+  }
 }
 
 ChipGroup.Chip = ChipGroupChip

@@ -18,10 +18,9 @@ import {
   MINIMUM_PRESS_MS,
 } from '../../hooks/useRipple.testing'
 import { rippleStyles } from '../../styles/ripple'
-import { transitionOf } from '../../styles/stylesheet.testing'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
-  shadows,
   spacing,
   stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
@@ -35,38 +34,23 @@ import meta, { Dropdown } from './index.stories'
 // the styles, with no dependency on the browser having applied a rule that
 // these tests are the first thing to use.
 const probeStyles = stylex.create({
-  assistColor: { color: colors.onSurface },
-  // A coloured container to set a chip on, which is not the surface.
-  backdrop: { backgroundColor: colors.primary },
-  // A disabled chip's content: on surface at 38%, over whatever is behind it.
+  backdrop: { backgroundColor: colors.accent },
   disabledColor: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  // The containers a disabled chip draws: on surface at 12%, over whatever
-  // is behind it.
   disabledContainer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
   },
-  elevatedBackground: { backgroundColor: colors.surfaceContainerLow },
-  elevation1: { boxShadow: shadows.elevation1 },
-  elevation2: { boxShadow: shadows.elevation2 },
-  // The slot of an unselected chip with no icon, folded to nothing.
   folded: { inlineSize: 0, opacity: 0 },
-  grounded: { boxShadow: 'none' },
-  icon: { color: colors.primary },
-  padding: { paddingInline: spacing.lg },
-  selectedBackground: { backgroundColor: colors.secondaryContainer },
-  selectedBorder: { borderColor: 'transparent' },
-  selectedColor: { color: colors.onSecondaryContainer },
+  padding: { paddingInline: spacing.kansoMd },
+  selectedBackground: { backgroundColor: colors.ink },
+  selectedBorder: { borderColor: colors.ink },
+  selectedColor: { color: colors.onInk },
   unselectedBackground: { backgroundColor: 'transparent' },
-  unselectedBorder: { borderColor: colors.outlineVariant },
-  unselectedColor: { color: colors.onSurfaceVariant },
+  unselectedBorder: { borderColor: colors.outline },
+  unselectedColor: { color: colors.ink },
 })
 
-// Takes the result of stylex.props() rather than the style itself: the
-// function is variadic and its parameter type is not extractable — both
-// `Parameters<...>[0]` and the whole tuple resolve to never, which only
-// `tsc -b` reports. Calling it at each site keeps the types honest.
 function classesOf(props: { className?: string | undefined }) {
   const classes = (props.className ?? '').split(' ').filter(Boolean)
   // A style that produced no classes would make every `every` below vacuously
@@ -78,15 +62,9 @@ function classesOf(props: { className?: string | undefined }) {
 }
 
 const CLASSES = {
-  assistColor: classesOf(stylex.props(probeStyles.assistColor)),
   disabledColor: classesOf(stylex.props(probeStyles.disabledColor)),
   disabledContainer: classesOf(stylex.props(probeStyles.disabledContainer)),
-  elevatedBackground: classesOf(stylex.props(probeStyles.elevatedBackground)),
-  elevation1: classesOf(stylex.props(probeStyles.elevation1)),
-  elevation2: classesOf(stylex.props(probeStyles.elevation2)),
   folded: classesOf(stylex.props(probeStyles.folded)),
-  grounded: classesOf(stylex.props(probeStyles.grounded)),
-  icon: classesOf(stylex.props(probeStyles.icon)),
   padding: classesOf(stylex.props(probeStyles.padding)),
   selectedBackground: classesOf(stylex.props(probeStyles.selectedBackground)),
   selectedBorder: classesOf(stylex.props(probeStyles.selectedBorder)),
@@ -98,8 +76,6 @@ const CLASSES = {
   unselectedColor: classesOf(stylex.props(probeStyles.unselectedColor)),
 }
 
-// The alpha of a computed colour, which Chromium writes as `rgba(…)` or as
-// `color(srgb … / a)`, and leaves out where it is 1.
 function alphaOf(colour: string) {
   const alpha =
     /\/\s*([\d.]+)\)$/.exec(colour) ?? /rgba\([^)]*,\s*([\d.]+)\)$/.exec(colour)
@@ -409,33 +385,28 @@ describe('chip', () => {
   // and report an unstyled button, which made this file pass or fail
   // depending on what had run before it.
   describe('appearance', () => {
-    it('takes the secondary container pair when selected', () => {
+    it('takes the ink fill and on-ink label when selected', () => {
       const { chip } = setup({ defaultSelected: true })
       expect(hasClasses(chip, CLASSES.selectedBackground)).toBe(true)
+      expect(hasClasses(chip, CLASSES.selectedBorder)).toBe(true)
       expect(hasClasses(chip, CLASSES.selectedColor)).toBe(true)
     })
 
-    it('is transparent with an outline variant border when unselected', () => {
+    it('is transparent with an outline border and an ink label when unselected', () => {
       const { chip } = setup()
       expect(hasClasses(chip, CLASSES.unselectedBackground)).toBe(true)
       expect(hasClasses(chip, CLASSES.unselectedBorder)).toBe(true)
       expect(hasClasses(chip, CLASSES.unselectedColor)).toBe(true)
     })
 
-    // The chips spec page gives 16dp of inline padding for a chip without
-    // icons, pinned to the token rather than the number.
-    it("pads its label by the spec's 16dp at either end", () => {
-      const { chip } = setup()
+    // Kanso's chip is padded 12px at either end, pinned to the token rather
+    // than the number. An action chip shows it bare; a filter chip with no
+    // icon adds the check's room to it while unselected — see below.
+    it("pads its label by Kanso's 12px at either end", () => {
+      const view = render(<Chip variant="assist">Label</Chip>)
+      const chip = view.getByRole('button')
       expect(hasClasses(chip, CLASSES.padding)).toBe(true)
-      expect(getComputedStyle(chip).paddingLeft).toBe('16px')
-    })
-
-    // The selected chip has a container of its own to define its edge, so a
-    // border on top of it would read as a second, competing outline.
-    it('drops the border once selected', () => {
-      const { chip } = setup({ defaultSelected: true })
-      expect(hasClasses(chip, CLASSES.selectedBorder)).toBe(true)
-      expect(hasClasses(chip, CLASSES.unselectedBorder)).toBe(false)
+      expect(getComputedStyle(chip).paddingLeft).toBe('12px')
     })
 
     // Styling comes from React Aria's state callback rather than from a CSS
@@ -450,10 +421,8 @@ describe('chip', () => {
     })
   })
 
-  // The two containers differ in colour alone, so without the check a reader
-  // who does not see colour has nothing to read the selection off — and a
-  // scheme whose secondary container sits near the surface loses it for
-  // everyone.
+  // The fill is one cue and the check the other, so a reader who does not
+  // see colour still has the selection to read.
   describe('the check', () => {
     it('draws the check once selected and none before', () => {
       const { chip, unmount } = setup()
@@ -473,7 +442,7 @@ describe('chip', () => {
       expect(checkIn(chip)).toBeNull()
     })
 
-    it("draws it at the page's 18dp icon size", () => {
+    it("draws it at Kanso's 18px icon size", () => {
       const { chip } = setup({ defaultSelected: true })
       const check = checkIn(chip)
       const box = check?.parentElement?.getBoundingClientRect()
@@ -482,30 +451,27 @@ describe('chip', () => {
       expect(box?.height).toBe(18)
     })
 
-    // The page gives 16dp of inline padding for a chip without icons and 8dp
-    // on the side an icon is on. The chip keeps the 16 and the slot pulls
-    // back 8, which is what leaves the padding test above reading 16px on an
-    // unselected chip while a selected one measures the page's 8.
-    it("insets it by the page's 8dp rather than the bare 16", () => {
+    // The 12px padding less the 2px the slot tucks into it.
+    it('insets it by 10px', () => {
       const { chip } = setup({ defaultSelected: true })
       const check = checkIn(chip)
       const slot = check?.parentElement?.getBoundingClientRect()
       const box = chip.getBoundingClientRect()
       const border = Number.parseFloat(getComputedStyle(chip).borderLeftWidth)
 
-      expect((slot?.left ?? 0) - box.left - border).toBe(8)
+      expect((slot?.left ?? 0) - box.left - border).toBe(10)
     })
 
-    // A chip is flow content in a row that wraps, so it is free to grow: the
-    // slot plus the chip's own 8dp gap, less the 8dp the padding gives back.
-    it('widens the chip by the slot it adds', () => {
+    // The room the check takes is held as padding while it is not drawn, so
+    // a chip in a wrapping row moves nothing when it is selected.
+    it('keeps the chip its width when the check arrives', () => {
       const { chip, unmount } = setup()
       const unselected = chip.getBoundingClientRect().width
       unmount()
 
       const { chip: selected } = setup({ defaultSelected: true })
 
-      expect(selected.getBoundingClientRect().width - unselected).toBe(18)
+      expect(selected.getBoundingClientRect().width).toBeCloseTo(unselected, 3)
     })
 
     // `aria-pressed` is what announces the selection, so a check that also
@@ -521,7 +487,7 @@ describe('chip', () => {
   // slot the check is drawn in, and the check takes its place once the chip
   // is selected.
   describe('the icon', () => {
-    it("draws it before the label, in the page's 18dp slot inset by 8dp", () => {
+    it("draws it before the label, in Kanso's 18px slot inset by 10px", () => {
       const { chip } = setup({ icon: ICON })
       const slot = iconSlotOf(chip)
       const box = slot.getBoundingClientRect()
@@ -530,7 +496,7 @@ describe('chip', () => {
       expect([box.width, box.height]).toEqual([18, 18])
       // Drawn in `em`, so the slot's font size is what sizes the icon.
       expect(iconIn(chip)?.getBoundingClientRect().width).toBe(18)
-      expect(box.left - chip.getBoundingClientRect().left - border).toBe(8)
+      expect(box.left - chip.getBoundingClientRect().left - border).toBe(10)
       expect(
         slot.compareDocumentPosition(labelOf(chip)) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -559,19 +525,20 @@ describe('chip', () => {
       expect(chip.getBoundingClientRect().width).toBe(unselected)
     })
 
-    // The page draws a filter chip's icon in the primary role where its
-    // label is on-surface variant, and fades it with the label once the chip
-    // is disabled.
-    it('draws it in the primary role until the chip is disabled', () => {
+    // Kanso draws the icon in the chip's own colour, ink, and fades it with
+    // the label once the chip is disabled: accent is not a chip's colour.
+    it("draws it in the chip's own colour, disabled or not", () => {
       const { chip, unmount } = setup({ icon: ICON })
-      expect(hasClasses(iconSlotOf(chip), CLASSES.icon)).toBe(true)
+      expect(getComputedStyle(iconSlotOf(chip)).color).toBe(
+        getComputedStyle(chip).color,
+      )
+      expect(getComputedStyle(chip).color).toBe(
+        roleColour(stylex.props(probeStyles.unselectedColor)),
+      )
       unmount()
 
       const { chip: disabled } = setup({ icon: ICON, isDisabled: true })
-      const slot = iconSlotOf(disabled)
-
-      expect(hasClasses(slot, CLASSES.icon)).toBe(false)
-      expect(getComputedStyle(slot).color).toBe(
+      expect(getComputedStyle(iconSlotOf(disabled)).color).toBe(
         getComputedStyle(disabled).color,
       )
     })
@@ -580,7 +547,7 @@ describe('chip', () => {
   // The page's dropdown filter chip: an icon after the label, which an arrow
   // there makes a menu's trigger.
   describe('the trailing icon', () => {
-    it("draws it after the label, in the page's 18dp slot inset by 8dp", () => {
+    it("draws it after the label, in Kanso's 18px slot inset by 10px", () => {
       const { chip } = setup({ trailingIcon: TRAILING })
       const slot = trailingSlotOf(chip)
       const box = slot.getBoundingClientRect()
@@ -590,8 +557,8 @@ describe('chip', () => {
       expect([box.width, box.height]).toEqual([18, 18])
       // Drawn in `em`, so the slot's font size is what sizes the icon.
       expect(trailingIn(chip)?.getBoundingClientRect().width).toBe(18)
-      expect(chip.getBoundingClientRect().right - border - box.right).toBe(8)
-      expect(box.left - label.right).toBeCloseTo(8, 3)
+      expect(chip.getBoundingClientRect().right - border - box.right).toBe(10)
+      expect(box.left - label.right).toBeCloseTo(6, 3)
     })
 
     it('draws it at the left end of a right-to-left chip', () => {
@@ -604,7 +571,7 @@ describe('chip', () => {
       const box = trailingSlotOf(chip).getBoundingClientRect()
       const border = Number.parseFloat(getComputedStyle(chip).borderLeftWidth)
 
-      expect(box.left - chip.getBoundingClientRect().left - border).toBe(8)
+      expect(box.left - chip.getBoundingClientRect().left - border).toBe(10)
     })
 
     it('keeps it while the chip is selected, after the check', () => {
@@ -622,8 +589,7 @@ describe('chip', () => {
       ).toBeGreaterThan(0)
     })
 
-    // The page gives the trailing icon the chip's own content roles rather
-    // than the primary one its leading icon takes.
+    // The trailing icon takes the chip's own content colour in each state.
     it.each([
       ['unselected', false, probeStyles.unselectedColor],
       ['selected', true, probeStyles.selectedColor],
@@ -633,7 +599,6 @@ describe('chip', () => {
         const { chip } = setup({ defaultSelected, trailingIcon: TRAILING })
         const slot = trailingSlotOf(chip)
 
-        expect(hasClasses(slot, CLASSES.icon)).toBe(false)
         expect(getComputedStyle(slot).color).toBe(
           roleColour(stylex.props(role)),
         )
@@ -659,21 +624,14 @@ describe('chip', () => {
         chip.getBoundingClientRect().right -
           border -
           label.getBoundingClientRect().right,
-      ).toBeCloseTo(16, 3)
+      ).toBeCloseTo(23, 3)
     })
   })
 })
 
-// A keyboard's focus draws the container's layer at the focus opacity, as
-// Button's does, where it once drew the ring alone.
-const focusProbeStyles = stylex.create({
-  selected: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondaryContainer})`,
-  },
-  unselected: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-})
+// A keyboard's focus lays the content colour at Kanso's 10% over whatever
+// the chip is filled with, as Button's does, beside the focus ring.
+const FOCUS_LAYER = classesOf(stylex.props(stateLayers.focused))
 
 // Focus as a keyboard brings it, which is what React Aria reports as
 // focus-visible and what the layer is drawn from.
@@ -771,7 +729,7 @@ describe('its press target', () => {
   // A count or a letter makes a chip narrower than the page's 48dp, and the
   // target was only as wide as the chip.
   it('is 48px wide on a chip narrower than that', () => {
-    const view = render(<Chip>1</Chip>)
+    const view = render(<Chip variant="assist">1</Chip>)
     const chip = view.getByRole('button', { name: '1' })
     const width = chip.getBoundingClientRect().width
 
@@ -787,18 +745,17 @@ describe('its press target', () => {
 
 describe('focus layer and ripple', () => {
   it.each([
-    ['an unselected', {}, focusProbeStyles.unselected],
-    ['a selected', { defaultSelected: true }, focusProbeStyles.selected],
+    ['an unselected', {}],
+    ['a selected', { defaultSelected: true }],
   ] as const)(
     'lays the focus layer over %s chip for a keyboard',
-    (_name, props, layer) => {
+    (_name, props) => {
       const { chip } = setup(props)
-      const classes = classesOf(stylex.props(layer))
-      expect(hasClasses(chip, classes)).toBe(false)
+      expect(hasClasses(chip, FOCUS_LAYER)).toBe(false)
 
       focusByKeyboard(chip)
 
-      expect(hasClasses(chip, classes)).toBe(true)
+      expect(hasClasses(chip, FOCUS_LAYER)).toBe(true)
     },
   )
 
@@ -855,31 +812,25 @@ describe('assist and suggestion chips', () => {
     expect(checkIn(chip)).toBeNull()
   })
 
-  // The one role the page changes between the two.
-  it('draws an assist label in on surface and a suggestion label in on surface variant', () => {
-    const assist = render(<Chip variant="assist">Label</Chip>)
-    expect(hasClasses(assist.getByRole('button'), CLASSES.assistColor)).toBe(
-      true,
-    )
-    assist.unmount()
+  // Kanso has one action chip, so the deprecated suggestion chip is drawn as
+  // it: the same ink label, and the same icon colour.
+  it.each(['assist', 'suggestion'] as const)(
+    'draws the %s label and its icon in ink',
+    (variant) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const view = render(
+        <Chip icon={ICON} variant={variant}>
+          Label
+        </Chip>,
+      )
+      const chip = view.getByRole('button')
 
-    const suggestion = render(<Chip variant="suggestion">Label</Chip>)
-    const chip = suggestion.getByRole('button')
-    expect(hasClasses(chip, CLASSES.unselectedColor)).toBe(true)
-    expect(hasClasses(chip, CLASSES.assistColor)).toBe(false)
-  })
-
-  it('draws its icon in the primary role', () => {
-    const view = render(
-      <Chip icon={ICON} variant="assist">
-        Label
-      </Chip>,
-    )
-
-    expect(hasClasses(iconSlotOf(view.getByRole('button')), CLASSES.icon)).toBe(
-      true,
-    )
-  })
+      expect(hasClasses(chip, CLASSES.unselectedColor)).toBe(true)
+      expect(getComputedStyle(iconSlotOf(chip)).color).toBe(
+        getComputedStyle(chip).color,
+      )
+    },
+  )
 
   // As on the filter chip and every other button here: React Aria drops a
   // non-labelling `aria-*` and wraps a keyboard handler so it stops there.
@@ -953,151 +904,48 @@ describe('assist and suggestion chips', () => {
   })
 })
 
-// The page's elevated chips: a container at elevation 1 in place of the
-// outline, raised to 2 under a hovering pointer.
-describe('elevated chips', () => {
-  it('trades the outline for surface container low at elevation 1', () => {
+// `elevated` is deprecated: Kanso's chips lie on the page, so an elevated chip
+// is drawn as a flat one, and no chip takes a shadow in any state.
+describe('elevation', () => {
+  it.each([
+    ['an elevated assist chip', { elevated: true, variant: 'assist' }],
+    [
+      'an elevated selected filter chip',
+      { defaultSelected: true, elevated: true },
+    ],
+    ['a selected filter chip', { defaultSelected: true }],
+  ] as const)('leaves %s on the page, hovered or not', (_chip, props) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const view = render(<Chip {...props}>Label</Chip>)
+    const chip = view.getByRole('button')
+
+    expect(getComputedStyle(chip).boxShadow).toBe('none')
+    fireEvent.pointerOver(chip, { pointerType: 'mouse' })
+    expect(getComputedStyle(chip).boxShadow).toBe('none')
+  })
+
+  it('draws an elevated chip with the flat outline', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const view = render(
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
       <Chip elevated variant="assist">
         Label
       </Chip>,
     )
-    const chip = view.getByRole('button')
 
-    expect(hasClasses(chip, CLASSES.elevatedBackground)).toBe(true)
-    expect(hasClasses(chip, CLASSES.selectedBorder)).toBe(true)
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(true)
-  })
-
-  it('raises to elevation 2 under a hovering pointer', () => {
-    const view = render(
-      <Chip elevated variant="suggestion">
-        Label
-      </Chip>,
+    expect(hasClasses(view.getByRole('button'), CLASSES.unselectedBorder)).toBe(
+      true,
     )
-    const chip = view.getByRole('button')
-
-    fireEvent.pointerOver(chip, { pointerType: 'mouse' })
-
-    expect(hasClasses(chip, CLASSES.elevation2)).toBe(true)
-  })
-
-  // A selected filter chip keeps its secondary container and takes the
-  // shadow with it.
-  it('keeps a selected filter chip on the secondary container, raised', () => {
-    const { chip } = setup({ defaultSelected: true, elevated: true })
-
-    expect(hasClasses(chip, CLASSES.selectedBackground)).toBe(true)
-    expect(hasClasses(chip, CLASSES.elevatedBackground)).toBe(false)
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(true)
-  })
-
-  it('comes down to the page while disabled', () => {
-    const view = render(
-      <Chip elevated isDisabled variant="assist">
-        Label
-      </Chip>,
-    )
-    const chip = view.getByRole('button')
-
-    expect(hasClasses(chip, CLASSES.grounded)).toBe(true)
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-  })
-
-  // The selected container has no shadow of its own to override the raised
-  // one, so this is the case that shows the shadow follows the disabled state.
-  it('comes down to the page while disabled and selected', () => {
-    const { chip } = setup({
-      defaultSelected: true,
-      elevated: true,
-      isDisabled: true,
-    })
-
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-  })
-
-  // Elevated is a choice of the call site's, never the default.
-  it('is not raised unless asked', () => {
-    const { chip } = setup()
-
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-    expect(hasClasses(chip, CLASSES.unselectedBorder)).toBe(true)
-  })
-
-  // A mouse press does not end the hover, so the lift has to give way to the
-  // press of its own accord. A selected one is the same.
-  it.each([
-    ['an assist chip', { elevated: true, variant: 'assist' }],
-    ['a selected filter chip', { defaultSelected: true, elevated: true }],
-  ] as const)(
-    'comes back to elevation 1 while a hovering pointer presses %s',
-    (_chip, props) => {
-      const view = render(<Chip {...props}>Label</Chip>)
-      const chip = view.getByRole('button')
-
-      fireEvent.pointerOver(chip, { pointerType: 'mouse' })
-      expect(hasClasses(chip, CLASSES.elevation2)).toBe(true)
-
-      pressDown(chip)
-
-      expect(hasClasses(chip, CLASSES.elevation2)).toBe(false)
-      expect(hasClasses(chip, CLASSES.elevation1)).toBe(true)
-    },
-  )
-})
-
-// A flat chip lies on the page, but the page's filter chip tokens lift a
-// selected one to elevation 1 under a hovering pointer.
-describe('flat chips', () => {
-  it('lifts a selected filter chip to elevation 1 under a hovering pointer', () => {
-    const { chip } = setup({ defaultSelected: true })
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-
-    fireEvent.pointerOver(chip, { pointerType: 'mouse' })
-
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(true)
-  })
-
-  it('lays it back down while the pointer presses it', () => {
-    const { chip } = setup({ defaultSelected: true })
-
-    fireEvent.pointerOver(chip, { pointerType: 'mouse' })
-    pressDown(chip)
-
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-  })
-
-  it('leaves an unselected filter chip on the page under a hovering pointer', () => {
-    const { chip } = setup()
-
-    fireEvent.pointerOver(chip, { pointerType: 'mouse' })
-
-    expect(hasClasses(chip, CLASSES.elevation1)).toBe(false)
-  })
-
-  it('moves its shadow with the colours', () => {
-    const { chip } = setup({ defaultSelected: true })
-    const { durations, properties } = transitionOf(chip)
-    // A list of durations shorter than the properties repeats, as CSS does.
-    const durationOf = (property: string) =>
-      durations[properties.indexOf(property) % durations.length]
-
-    expect(properties).toContain('box-shadow')
-    expect(durationOf('box-shadow')).toBe(durationOf('background-color'))
-    expect(durationOf('box-shadow')).not.toBe('0s')
   })
 })
 
-// The page gives a disabled chip's content and container as on surface at
-// 38% and 12% over whatever is behind it, so on a coloured container the
-// chip is a faint tint rather than a pale patch.
+// Kanso gives a disabled chip's content and container as ink at 38% and 12%
+// over whatever is behind it, so on a coloured container the chip is a faint
+// tint rather than a pale patch.
 describe('a disabled chip', () => {
-  it.each([
-    ['selected', { defaultSelected: true }],
-    ['elevated', { elevated: true }],
-  ] as const)('draws a %s container translucent', (_state, props) => {
+  it('draws a selected container translucent', () => {
     const chip = onBackdrop(
-      <Chip isDisabled {...props}>
+      <Chip defaultSelected isDisabled>
         Label
       </Chip>,
     )

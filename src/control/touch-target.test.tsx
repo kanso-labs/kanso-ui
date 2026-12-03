@@ -192,7 +192,8 @@ const STACKED: ReadonlyArray<{ element: ReactElement; name: string }> = [
     name: 'RadioGroup',
   },
   // Too narrow for two options on a line, so a horizontal group wraps each
-  // onto a line of its own and stacks them after all.
+  // onto a line of its own and stacks them after all. `horizontal` is
+  // deprecated and still drawn, so it still has to keep its targets apart.
   {
     element: (
       <div style={WRAPPING}>
@@ -480,9 +481,9 @@ describe('the button, of which the page requires two sizes', () => {
   })
 })
 
-describe('the segmented button, whose track is 40', () => {
+describe('the segmented button, whose segment is 36', () => {
   it('takes a press out to 48 above and below a segment', () => {
-    expect(reaches(segment(), (TARGET - 40) / 2 - 1)).toEqual({
+    expect(reaches(segment(), (TARGET - 36) / 2 - 1)).toEqual({
       above: true,
       before: false,
       below: true,
@@ -490,7 +491,7 @@ describe('the segmented button, whose track is 40', () => {
   })
 
   it('stops at 48 for a segment', () => {
-    expect(reaches(segment(), (TARGET - 40) / 2 + 1)).toMatchObject({
+    expect(reaches(segment(), (TARGET - 36) / 2 + 1)).toMatchObject({
       above: false,
       below: false,
     })
@@ -544,7 +545,8 @@ describe('the chip, which is 32', () => {
 
   // The close target sits inside a chip that is itself a press target when
   // the group selects, so WCAG's 24px minimum is its own box to meet: the
-  // chip around it is no spacing to lean on.
+  // chip around it is no spacing to lean on. Kanso's remove button is that
+  // 24px circle, and reaches no further.
   it('gives the close target 24px of its own', () => {
     const view = renderWithRoom(
       <ChipGroup label="Label" onRemove={noop} selectionMode="multiple">
@@ -553,13 +555,8 @@ describe('the chip, which is 32', () => {
     )
     const remove = view.getByRole('button', { name: /Remove/ })
 
-    expect(remove.getBoundingClientRect().width).toBe(18)
-    expect(reaches(remove, 2)).toEqual({
-      above: true,
-      before: true,
-      below: true,
-    })
-    expect(reaches(remove, 4)).toEqual({
+    expect(remove.getBoundingClientRect().width).toBe(24)
+    expect(reaches(remove, 1)).toEqual({
       above: false,
       before: false,
       below: false,
