@@ -5,15 +5,8 @@ import {
   motion,
   radii,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../tokens/design.tokens.stylex'
-
-// Windows High Contrast and the rest of the forced-colours modes. Spelled
-// here rather than imported, for the reason src/field/styles.ts records: the
-// StyleX compiler resolves a constant across files only out of a `.stylex.ts`
-// module, and the generated one holds design tokens rather than queries.
-const FORCED_COLORS = '@media (forced-colors: active)'
 
 // The row a selection control draws, shared by Checkbox, Switch and Radio.
 // Each wrote it out in full: the two-column grid, the body-large label with
@@ -179,14 +172,11 @@ const controlStyles = stylex.create({
     // control — see `field` and the header.
     paddingInlineStart: spacing.kanso2xs,
   },
-  // `GrayText` under forced colours, which greys the native input but not
-  // the label beside it: without it a disabled label was drawn as an enabled
-  // one. Kanso's disabled content, `ink` at 38%, over whatever is behind it.
+  // A disabled label's cursor. Its colour is `kansoDisabled.colorContentGray`,
+  // applied after this: `GrayText` under forced colours, which greys the
+  // native input but not the label beside it, and without it a disabled label
+  // was drawn as an enabled one.
   labelDisabled: {
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     cursor: 'not-allowed',
   },
   labelReadOnly: {

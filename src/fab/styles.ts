@@ -7,7 +7,6 @@ import {
   shadows,
   sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../tokens/design.tokens.stylex'
 
@@ -52,18 +51,11 @@ const fabStyles = stylex.create({
   },
   // Kanso gives no disabled FAB, since logging is always possible; one
   // takes the disabled look every Kanso button takes, and drops its shadow.
+  // Its container and content colours are `kansoDisabled`'s, applied after it.
   disabled: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'transparent',
-    },
     backgroundImage: 'none',
     borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
     boxShadow: 'none',
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     cursor: 'not-allowed',
   },
   // The extended FAB: Kanso's 16px at the start and 20px at the end around

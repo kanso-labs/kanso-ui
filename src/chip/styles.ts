@@ -100,10 +100,6 @@ const ICON_TUCK = '2px'
 // it is not drawn. See the header.
 const RESERVE_HALF = `calc((${ICON_SIZE} - ${ICON_TUCK} + ${GAP}) / 2)`
 
-// Kanso's disabled content and container, `ink` at 38% and 12%.
-const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
-const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
-
 const chipStyles = stylex.create({
   base: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
@@ -137,19 +133,18 @@ const chipStyles = stylex.create({
   // The content at 38%, over whatever is behind it, which every disabled
   // chip takes. `GrayText` under forced colours: a chip is an aria-disabled
   // element rather than a native control, which the mode leaves in
-  // `CanvasText` like an enabled one.
+  // `CanvasText` like an enabled one. The colour is
+  // `kansoDisabled.colorContentGray`, applied after this.
   disabled: {
-    color: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
     cursor: 'not-allowed',
   },
-  // A selected chip, disabled: a fill of `ink` at 12%, under its check.
+  // A selected chip, disabled: a fill of `ink` at 12%, under its check, from
+  // `kansoDisabled` as an unselected one's edge is.
   disabledSelected: {
-    backgroundColor: DISABLED_CONTAINER,
     borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
   },
   disabledUnselected: {
     backgroundColor: 'transparent',
-    borderColor: { default: DISABLED_CONTAINER, [FORCED_COLORS]: 'GrayText' },
   },
   // The check a selected chip carries, or the icon an unselected one does:
   // Kanso's 18px icon, before the label, tucked 2px into the padding, in a

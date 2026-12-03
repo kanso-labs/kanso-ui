@@ -35,6 +35,7 @@ import {
 } from 'react-aria-components'
 
 import { useMessages } from '../i18n'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../styles/merge'
 import { spacing } from '../tokens/design.tokens.stylex'
 import {
@@ -1174,7 +1175,7 @@ function FieldMessage({
           isDisabled &&
             (indent === false
               ? fieldChromeStyles.messageDisabled
-              : fieldChromeStyles.messageDisabledKanso),
+              : kansoDisabled.colorContent),
         )}
       >
         {hint}

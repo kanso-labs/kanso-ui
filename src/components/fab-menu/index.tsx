@@ -31,6 +31,7 @@ import { fabStyles, fabTones } from '../../fab/styles'
 import { CloseGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { stateLayers } from '../../styles/state-layer'
 import {
@@ -502,6 +503,8 @@ function triggerClasses(isOpen: boolean, tone: FabTone, ripples: boolean) {
       // button it becomes stays the circle.
       state.isPressed && !isOpen && fabStyles.pressed,
       state.isDisabled && fabStyles.disabled,
+      state.isDisabled && kansoDisabled.backgroundContainerClear,
+      state.isDisabled && kansoDisabled.colorContentGray,
     )
 }
 

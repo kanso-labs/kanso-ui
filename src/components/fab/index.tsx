@@ -16,6 +16,7 @@ import { warnDeprecatedSize } from '../../button/size'
 import { fabStyles, fabTones } from '../../fab/styles'
 import { useClippedTitle } from '../../hooks/useClippedTitle'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
 
 // Kanso's floating action button, from its Fab page and the `k-fab`
@@ -193,6 +194,8 @@ function fabClasses(
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && fabStyles.pressed,
       state.isDisabled && fabStyles.disabled,
+      state.isDisabled && kansoDisabled.backgroundContainerClear,
+      state.isDisabled && kansoDisabled.colorContentGray,
     )
 }
 

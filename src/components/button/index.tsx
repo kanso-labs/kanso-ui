@@ -28,6 +28,7 @@ import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
@@ -36,7 +37,6 @@ import {
   shadows,
   sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 
@@ -220,19 +220,12 @@ const styles = stylex.create({
     backgroundColor: colors.critical,
     color: colors.onCritical,
   },
-  // Kanso's one disabled look, for every variant — see the header.
+  // Kanso's one disabled look, for every variant — see the header. Its
+  // container and content colours are `kansoDisabled`'s, applied after it.
   disabled: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'transparent',
-    },
     backgroundImage: 'none',
     borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
     boxShadow: 'none',
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     cursor: 'not-allowed',
   },
   // Deprecated: Kanso's raised layer — see the header.
@@ -768,6 +761,8 @@ function buttonClasses(
       groupStyles(group, size, variant === 'outlined', state),
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
+      state.isDisabled && kansoDisabled.backgroundContainerClear,
+      state.isDisabled && kansoDisabled.colorContentGray,
     )
 }
 
@@ -831,6 +826,8 @@ function toggleClasses(
       groupStyles(group, size, edged, state),
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
+      state.isDisabled && kansoDisabled.backgroundContainerClear,
+      state.isDisabled && kansoDisabled.colorContentGray,
     )
   }
 }

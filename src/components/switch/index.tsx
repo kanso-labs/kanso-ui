@@ -31,14 +31,10 @@ import { CheckGlyph, CloseGlyph } from '../../glyphs'
 import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { controlLayers } from '../../styles/state-layer'
-import {
-  colors,
-  motion,
-  radii,
-  stateLayerOpacity,
-} from '../../tokens/design.tokens.stylex'
+import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 
 // Kanso's Switch page (`k-switch`): a 52 by 32px pill track with a 2px edge.
 // Off, the track is `surface-sunken` inside an `outline` edge, with a 16px
@@ -112,9 +108,6 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// Kanso's disabled content, `ink` at 38%, over whatever is behind it.
-const DISABLED = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
-
 const styles = stylex.create({
   // `display: contents`, so the control and the label text sit in the
   // field's two columns themselves. The label element is still what a click
@@ -185,9 +178,9 @@ const styles = stylex.create({
     },
   },
   // Under forced colours a disabled off icon is `Canvas`, the colour paired
-  // with the handle's `GrayText`.
+  // with the handle's `GrayText`, which `kansoDisabled.backgroundContentGray`
+  // gives it after this.
   handleDisabled: {
-    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
     color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
   // The error state's three — see the comment at the top of this file. Each
@@ -209,9 +202,9 @@ const styles = stylex.create({
     inlineSize: '22px',
   },
   // On and disabled, the thumb keeps its size and place in `ink` at 38%, as
-  // the track around it empties, and an icon in it shows the surface.
+  // the track around it empties, and an icon in it shows the surface. The
+  // thumb's fill is `kansoDisabled.backgroundContentGray`, applied after it.
   handleOnDisabled: {
-    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
     color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
   handlePressed: {
@@ -303,10 +296,10 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easingStandard,
   },
   // Disabled, on or off, the track empties and its edge is `ink` at 38%:
-  // the thumb's size and place are what still say which way it is.
+  // the thumb's size and place are what still say which way it is. The edge
+  // is `kansoDisabled.borderContentGray`, applied after this.
   trackDisabled: {
     backgroundColor: { default: 'transparent', [FORCED_COLORS]: 'Canvas' },
-    borderColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
   },
   trackError: {
     borderColor: { default: colors.critical, [FORCED_COLORS]: 'ButtonText' },
@@ -427,6 +420,7 @@ function buttonContent(
               on && styles.trackOn,
               state.isInvalid && (on ? styles.trackOnError : styles.trackError),
               state.isDisabled && styles.trackDisabled,
+              state.isDisabled && kansoDisabled.borderContentGray,
               state.isFocusVisible && focus.kansoRingVisible,
             )}
           >
@@ -482,6 +476,7 @@ function buttonContent(
                     styles.handlePressed,
                   state.isDisabled &&
                     (on ? styles.handleOnDisabled : styles.handleDisabled),
+                  state.isDisabled && kansoDisabled.backgroundContentGray,
                 )}
               >
                 {iconShown}

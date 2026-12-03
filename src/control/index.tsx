@@ -5,6 +5,7 @@ import { Text } from 'react-aria-components'
 
 import { RequiredMark } from '../field'
 import { fieldChromeStyles } from '../field/styles'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import { controlStyles } from './styles'
 
 type ControlDescriptionProps = {
@@ -84,6 +85,7 @@ function ControlDescription({
             // Kanso's disabled content, as the label beside it is, so the
             // two fade alike.
             isDisabled && controlStyles.labelDisabled,
+            isDisabled && kansoDisabled.colorContentGray,
           )}
         >
           {children}
@@ -136,6 +138,7 @@ function ControlLabel({
         wide && controlStyles.labelWide,
         state.isReadOnly && controlStyles.labelReadOnly,
         state.isDisabled && controlStyles.labelDisabled,
+        state.isDisabled && kansoDisabled.colorContentGray,
       )}
     >
       {children}

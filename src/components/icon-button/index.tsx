@@ -27,6 +27,7 @@ import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
@@ -34,7 +35,6 @@ import {
   radii,
   shadows,
   sizing,
-  stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
 // Kanso's icon button, from its IconButton page and the `k-iconbtn`
@@ -208,24 +208,17 @@ const styles = stylex.create({
       'background-color, border-color, border-radius, box-shadow, color, inline-size',
     transitionTimingFunction: `${motion.easingStandard}, ${motion.easingStandard}, ${motion.easingEmphasized}, ${motion.easingStandard}, ${motion.easingStandard}, ${motion.easingEmphasized}`,
   },
-  // Kanso's disabled icon button — see the header.
+  // Kanso's disabled icon button — see the header. Its edge and content
+  // colours are `kansoDisabled`'s, applied after it.
   disabled: {
     backgroundColor: 'transparent',
     backgroundImage: 'none',
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     boxShadow: 'none',
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     cursor: 'not-allowed',
   },
   // A disabled toggle that is on keeps a container — see the header.
+  // Its container is `kansoDisabled.backgroundContainer`, applied after it.
   disabledSelected: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`,
     // The edge drawn clear at every variant, so a disabled outlined toggle
     // keeps its width, and drawn in GrayText under forced colours, where
     // the container it shows on is painted over.
@@ -648,6 +641,8 @@ function iconButtonClasses(
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
+      state.isDisabled && kansoDisabled.borderContainerGray,
+      state.isDisabled && kansoDisabled.colorContentGray,
       state.isDisabled && roundShapes[size],
       groupStyles(group, size, state),
     )
@@ -681,8 +676,11 @@ function toggleStyleProps(
       state.isPressed && selectedShapes[size],
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
+      state.isDisabled && kansoDisabled.borderContainerGray,
+      state.isDisabled && kansoDisabled.colorContentGray,
       state.isDisabled && roundShapes[size],
       state.isDisabled && isSelected && styles.disabledSelected,
+      state.isDisabled && isSelected && kansoDisabled.backgroundContainer,
       isSelected && selectedShapes[size],
       groupStyles(group, size, state),
     )
