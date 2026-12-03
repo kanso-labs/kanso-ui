@@ -21,7 +21,10 @@ const OTHER_ICON = (
 
 const THREE_LINES = 'First line.\nSecond line.\nThird line.'
 const FIVE_LINES = `${THREE_LINES}\nFourth line.\nFifth line.`
-const LONG_WORD = 'Supercalifragilisticexpialidocious'.repeat(4)
+// Long enough to break onto more lines than Kanso's 96px minimum holds,
+// whichever font draws it: three lines fit inside that minimum, so a word
+// that broke onto three would leave the box exactly as tall as an empty one.
+const LONG_WORD = 'Supercalifragilisticexpialidocious'.repeat(8)
 // A holder narrower than the word, so the word has to break to fit.
 const NARROW = { inlineSize: '320px' }
 

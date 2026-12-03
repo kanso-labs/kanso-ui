@@ -50,8 +50,6 @@ function parts(container: HTMLElement) {
   }
 }
 
-// A phone's 360dp less the page's 16dp margins either side.
-const PHONE = { inlineSize: '328px' }
 // Narrower than the start date and the dash together.
 const SLIVER = { inlineSize: '120px' }
 
@@ -89,6 +87,24 @@ function lineOf(view: ReturnType<typeof render>) {
     throw new Error('expected the segments to sit on a line that clips')
   }
   return line.getBoundingClientRect()
+}
+
+// A column too narrow for both empty dates on one line, by 24px: measured
+// from the picker itself rather than written as a phone's width, since how
+// wide a date is depends on the font the browser draws its digits in, and a
+// fixed width that wrapped under one machine's fonts fitted under another's.
+function narrow() {
+  const wide = render(
+    <div style={WIDE}>
+      <DateRangePicker label="Label" />
+    </div>,
+  )
+  const chrome =
+    parts(wide.container).box.width -
+    groupOf(wide).getBoundingClientRect().width
+  const width = chrome + oneLineWidthOf(wide) - 24
+  wide.unmount()
+  return { inlineSize: `${width}px` }
 }
 
 // How wide the two dates and the dash are on one line, gaps included.
@@ -447,7 +463,7 @@ describe('date range picker', () => {
   describe('a field too narrow for both dates', () => {
     it('keeps every segment of the field in sight', () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
@@ -466,7 +482,7 @@ describe('date range picker', () => {
     // start of a range and the second as its end.
     it('puts the end date on a line of its own, after the dash', () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
@@ -503,7 +519,7 @@ describe('date range picker', () => {
     // end date takes a line of its own.
     it('grows the box by a line and keeps the trigger on the first', () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
@@ -557,7 +573,7 @@ describe('date range picker', () => {
 
     it('brings the end date back up once the field is wide enough', async () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
