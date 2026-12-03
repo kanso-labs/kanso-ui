@@ -324,8 +324,11 @@ describe('a boundary drawn in a shadow or a fill', () => {
   // A rule that divides content rather than decorating it, so it is held to
   // the same bar as a boundary — unlike a Card's elevation or the rule under
   // a Tabs, which this library lets flatten.
+  // Found by its accessible role rather than a `role` attribute: a horizontal
+  // rule is an `<hr>`, whose separator role is implicit, so React Aria writes
+  // no attribute for it.
   it('gives the separator a border, in place of its fill', () => {
-    const rules = forcedColorRules(find(<Separator />, '[role="separator"]'))
+    const rules = forcedColorRules(render(<Separator />).getByRole('separator'))
 
     expect(rules.get('border-top-style')).toBe('solid')
     expect(rules.get('border-top-color')).toBe('canvastext')

@@ -671,21 +671,38 @@ describe('tabs', () => {
       expect(box.transitionDuration).not.toBe('0s')
     })
 
-    it('measures the new panel and animates the box to it', () => {
+    // At rest React Aria holds the box at `auto`, so it takes its panel's
+    // height rather than one it measured.
+    it('measures the new panel and animates the box to it', async () => {
       const view = withPanels()
       const box = view.getByTestId('panels')
+      const from = box.getBoundingClientRect().height
 
-      expect(box.style.getPropertyValue('--tab-panel-height')).toBe('')
+      expect(box.style.getPropertyValue('--tab-panel-height')).toBe('auto')
 
+      // React Aria measures a frame after the change, once the old panel has
+      // gone, then puts the old height back and sets the new one, so the
+      // transition carries the box between them, and returns to `auto` when
+      // it ends. Every height it writes is recorded, since the transition can
+      // end before a poll would see it.
+      const heights: number[] = []
+      const observer = new MutationObserver(() => {
+        heights.push(
+          Number.parseFloat(box.style.getPropertyValue('--tab-panel-height')),
+        )
+      })
+      observer.observe(box, { attributeFilter: ['style'] })
       fireEvent.click(view.getByRole('tab', { name: 'Second item' }))
+      const to = Number.parseFloat(TALL.blockSize)
 
-      // React Aria puts the old height back and then sets the new one, so
-      // the transition carries the box between them.
-      const height = Number.parseFloat(
-        box.style.getPropertyValue('--tab-panel-height'),
-      )
-      expect(Number.isFinite(height)).toBe(true)
-      expect(height).toBeGreaterThan(200)
+      try {
+        await waitFor(() => {
+          expect(heights).toContain(to)
+        })
+      } finally {
+        observer.disconnect()
+      }
+      expect(from).toBeLessThan(to)
     })
 
     it('is optional, and panels work without it', () => {
