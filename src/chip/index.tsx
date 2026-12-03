@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import { CheckGlyph } from '../glyphs'
 import { focus } from '../styles/focus'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import { stateLayers } from '../styles/state-layer'
 import { ChipLabel } from './label'
 import { chipLayers, chipStyles } from './styles'
@@ -143,10 +144,15 @@ function chipPropsFor(
     layered && state.isFocusVisible && stateLayers.focused,
     layered && state.isPressed && !rippling && stateLayers.pressed,
     state.isDisabled && chipStyles.disabled,
+    state.isDisabled && kansoDisabled.colorContentGray,
     state.isDisabled &&
       (state.isSelected
         ? chipStyles.disabledSelected
         : chipStyles.disabledUnselected),
+    state.isDisabled &&
+      (state.isSelected
+        ? kansoDisabled.backgroundContainer
+        : kansoDisabled.borderContainerGray),
   )
 }
 

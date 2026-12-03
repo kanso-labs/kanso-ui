@@ -35,6 +35,7 @@ import { useRipple } from '../../hooks/useRipple'
 import { useToggleGroupDisabled } from '../../hooks/useToggleGroupDisabled'
 import { ariaAttributesOf, toggleButtonRenderer } from '../../render/aria'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { toggleGroupRenderer, useRadioItem } from '../../toggle-group'
 import {
@@ -245,10 +246,6 @@ const PADDING_GIVE = `calc(${spacing.kansoLg} - ${spacing.kansoSm})`
 const SEGMENT_HEIGHT = '36px'
 const SEGMENT_RADIUS = `min(${radii.kansoPill}, 18px)`
 
-// Kanso's disabled content and container, `ink` at 38% and 12%.
-const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
-const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
-
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
@@ -352,7 +349,6 @@ const styles = stylex.create({
       default: colors.kansoSurface,
       [FORCED_COLORS]: 'Canvas',
     },
-    borderColor: { default: DISABLED_CONTAINER, [FORCED_COLORS]: 'GrayText' },
     borderWidth: { default: '1px', [FORCED_COLORS]: '2px' },
     boxShadow: 'none',
   },
@@ -533,7 +529,6 @@ const styles = stylex.create({
   // `indicatorDisabled`, since that is the element it is drawn on.
   segmentDisabled: {
     borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
-    color: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
     cursor: 'not-allowed',
   },
   // Chosen: the label in `ink` at weight 600, the second of the two cues.
@@ -733,6 +728,7 @@ function indicatorClassName(
         ? styles.indicatorInPlace
         : styles.indicatorSliding,
       isDisabled && styles.indicatorDisabled,
+      isDisabled && kansoDisabled.borderContainerGray,
       (state.isEntering || state.isExiting) && styles.indicatorHidden,
     ).className ?? ''
 }
@@ -1031,14 +1027,15 @@ function SegmentedButtonSegment({
 
 // StyleX cannot target `[data-selected]` on the element it is styling, so a
 // segment's state comes from the render state React Aria hands its
-// className. `disabled` is applied last so its label colour wins over both
-// of the others.
+// className. The disabled styles are applied last so their label colour,
+// `kansoDisabled.colorContentGray`, wins over both of the others.
 function segmentStyles(state: ToggleButtonRenderProps) {
   return stylex.props(
     styles.segment,
     focus.kansoRing,
     state.isSelected ? styles.segmentSelected : styles.segmentUnselected,
     state.isDisabled && styles.segmentDisabled,
+    state.isDisabled && kansoDisabled.colorContentGray,
   )
 }
 

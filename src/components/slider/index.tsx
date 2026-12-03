@@ -21,6 +21,7 @@ import { warnDeprecated } from '../../deprecation'
 import { FieldLabel } from '../../field'
 import { groupStyles } from '../../field/styles'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import {
   colors,
@@ -101,10 +102,6 @@ const ROW = 48
 const STOP = 4
 const STOP_INSET = (TRACK - STOP) / 2
 
-// Kanso's disabled content and container, `ink` at 38% and 12%.
-const DISABLED_CONTENT = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
-const DISABLED_CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContainer} * 100%), transparent)`
-
 // The thumb's state layers, as a halo of `ink` 8px wide round it beside its
 // shadow. Constants rather than a helper's return value, since the StyleX
 // compiler evaluates a template literal at module scope and not a call.
@@ -124,9 +121,6 @@ const styles = stylex.create({
   active: {
     backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
   },
-  activeDisabled: {
-    backgroundColor: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
-  },
   // The head row: the label at the start, the value at the end, on one
   // baseline. The value stays at the end when there is no label.
   head: {
@@ -135,9 +129,6 @@ const styles = stylex.create({
     columnGap: spacing.kansoMd,
     display: 'flex',
     justifyContent: 'space-between',
-  },
-  inactiveDisabled: {
-    backgroundColor: DISABLED_CONTAINER,
   },
   root: {
     inlineSize: '100%',
@@ -196,9 +187,6 @@ const styles = stylex.create({
   stopActiveDisabled: {
     backgroundColor: colors.kansoSurface,
   },
-  stopDisabled: {
-    backgroundColor: DISABLED_CONTENT,
-  },
   // The stops at the track's two ends, centred in its round ends.
   stopEnd: {
     insetInlineEnd: `${STOP_INSET}px`,
@@ -245,8 +233,8 @@ const styles = stylex.create({
     transitionProperty: 'inline-size, block-size, box-shadow',
     transitionTimingFunction: motion.easingStandard,
   },
+  // Its fill is `kansoDisabled.backgroundContentGray`, applied after it.
   thumbDisabled: {
-    backgroundColor: { default: DISABLED_CONTENT, [FORCED_COLORS]: 'GrayText' },
     boxShadow: 'none',
     cursor: 'not-allowed',
   },
@@ -449,7 +437,9 @@ function partContent(
     vertical && styles.stopVertical,
     part.active && styles.stopActive,
     isDisabled &&
-      (part.active ? styles.stopActiveDisabled : styles.stopDisabled),
+      (part.active
+        ? styles.stopActiveDisabled
+        : kansoDisabled.backgroundContent),
   ]
   const from = part.start.fraction
   const to = 1 - part.end.fraction
@@ -585,6 +575,7 @@ function thumbStyles(vertical: boolean) {
       interactive && state.isDragging && styles.thumbDragging,
       state.isFocusVisible && focus.kansoRingVisible,
       state.isDisabled && styles.thumbDisabled,
+      state.isDisabled && kansoDisabled.backgroundContentGray,
     )
   }
 }
@@ -633,7 +624,9 @@ function trackContent(extras: Extras, thumbLabels: string[] | undefined) {
               vertical && styles.segmentVertical,
               part.active && styles.active,
               isDisabled &&
-                (part.active ? styles.activeDisabled : styles.inactiveDisabled),
+                (part.active
+                  ? kansoDisabled.backgroundContentGray
+                  : kansoDisabled.backgroundContainer),
               place(insetOf(part.start), insetOf(part.end)),
             )}
           >

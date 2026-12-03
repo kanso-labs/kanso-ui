@@ -718,10 +718,6 @@ const fieldChromeStyles = stylex.create({
   messageDisabled: {
     color: DISABLED_TEXT,
   },
-  // Kanso's disabled content, `ink` at 38%, for a selection control's line.
-  messageDisabledKanso: {
-    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-  },
   messageError: {
     color: colors.error,
   },

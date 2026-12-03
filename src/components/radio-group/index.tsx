@@ -25,6 +25,7 @@ import { groupStyles as fieldGroupStyles } from '../../field/styles'
 import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { controlLayers } from '../../styles/state-layer'
 import {
@@ -32,7 +33,6 @@ import {
   motion,
   radii,
   spacing,
-  stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
 // Kanso's RadioGroup page (`k-radio`): a 20px circle with a 2px `outline`
@@ -149,17 +149,8 @@ const styles = stylex.create({
   ringDisabled: {
     backgroundColor: 'transparent',
   },
-  // The ring's colour in each state, which the dot follows.
-  //
-  // `GrayText` under forced colours, which the ring follows: the mode greys
-  // the hidden native input but not the ring drawn for it, so a disabled
-  // unselected radio was drawn as an enabled one.
-  toneDisabled: {
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-  },
+  // The ring's colour when selected, which the dot follows. Disabled, it is
+  // `kansoDisabled.colorContentGray` — see where the ring is drawn.
   toneSelected: {
     color: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
   },
@@ -246,7 +237,11 @@ function buttonContent(children: ReactNode, ripple: Ripple, rippling: boolean) {
             {...stylex.props(
               styles.ring,
               state.isSelected && styles.toneSelected,
-              state.isDisabled && styles.toneDisabled,
+              // Disabled, Kanso's disabled content, which the dot follows.
+              // `GrayText` under forced colours: the mode greys the hidden
+              // native input but not the ring drawn for it, so a disabled
+              // unselected radio was drawn as an enabled one.
+              state.isDisabled && kansoDisabled.colorContentGray,
               state.isDisabled && styles.ringDisabled,
               state.isFocusVisible && focus.kansoRingVisible,
             )}

@@ -24,13 +24,10 @@ import { CheckGlyph, IndeterminateGlyph } from '../../glyphs'
 import { usePressType } from '../../hooks/usePressType'
 import { useRipple } from '../../hooks/useRipple'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { controlLayers } from '../../styles/state-layer'
-import {
-  colors,
-  motion,
-  stateLayerOpacity,
-} from '../../tokens/design.tokens.stylex'
+import { colors, motion } from '../../tokens/design.tokens.stylex'
 
 // Kanso's Checkbox page (`k-check`): a 20px box with 6px corners and a 2px
 // `outline` edge on `kanso-surface`. Checked, it fills with `ink` and shows a
@@ -84,9 +81,6 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// Kanso's disabled content, `ink` at 38%, over whatever is behind it.
-const DISABLED = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`
-
 const styles = stylex.create({
   box: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
@@ -115,9 +109,10 @@ const styles = stylex.create({
     color: { default: colors.onInk, [FORCED_COLORS]: 'HighlightText' },
   },
   // Disabled, the box and the mark are `GrayText` under forced colours,
-  // which greys the hidden native input but not the box drawn for it.
+  // which greys the hidden native input but not the box drawn for it. The
+  // fill of a marked box and the edge of an unmarked one are Kanso's disabled
+  // content, from `kansoDisabled`, applied after these.
   boxMarkedDisabled: {
-    backgroundColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
     borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
     color: { default: colors.kansoSurface, [FORCED_COLORS]: 'Canvas' },
   },
@@ -128,7 +123,6 @@ const styles = stylex.create({
   },
   boxUnmarkedDisabled: {
     backgroundColor: 'transparent',
-    borderColor: { default: DISABLED, [FORCED_COLORS]: 'GrayText' },
   },
   boxUnmarkedError: {
     borderColor: { default: colors.critical, [FORCED_COLORS]: 'ButtonText' },
@@ -261,6 +255,10 @@ function buttonContent(
                 (marked
                   ? styles.boxMarkedDisabled
                   : styles.boxUnmarkedDisabled),
+              state.isDisabled &&
+                (marked
+                  ? kansoDisabled.backgroundContentGray
+                  : kansoDisabled.borderContentGray),
               state.isFocusVisible && focus.kansoRingVisible,
             )}
           >

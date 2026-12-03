@@ -18,12 +18,9 @@ import { Link as RACLink } from 'react-aria-components'
 
 import { ariaAttributesOf, linkRenderer } from '../../render/aria'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
-import {
-  colors,
-  radii,
-  stateLayerOpacity,
-} from '../../tokens/design.tokens.stylex'
+import { colors, radii } from '../../tokens/design.tokens.stylex'
 
 // Kanso's link, from its Link page and the `k-link` classes: underlined text
 // that takes people to another place, inside a sentence or in supporting
@@ -75,12 +72,9 @@ const styles = stylex.create({
   //
   // Under forced colours the mode repaints the mix in the colour of enabled
   // text, so the text and the rule name `GrayText` there, as every other
-  // disabled control here does.
+  // disabled control here does. The text's colour is
+  // `kansoDisabled.colorContentGray`, applied after this.
   disabled: {
-    color: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
     cursor: 'not-allowed',
     textDecorationColor: {
       default: 'currentColor',
@@ -208,6 +202,7 @@ function Link({
             state.isHovered && hovered.rule,
             state.isHovered && underline === 'hover' && hovered.underline,
             state.isDisabled && styles.disabled,
+            state.isDisabled && kansoDisabled.colorContentGray,
           ),
         props,
       )}
