@@ -15,6 +15,7 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldMessage, FieldSegments } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -38,12 +39,10 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // and `granularity` of `minute` adds two more. So the segments are rendered
 // from what React Aria hands the input, never written out.
 //
-// **A segment not yet filled is muted, and the label floats from the
-// start.** The placeholder text is the segment's own — `mm`, `dd`, `yyyy` —
-// and it takes the muted role so a half-typed date reads as half-typed. The
-// segments show it whether or not a date is in them, so the floating label
-// sits above them even while the field is empty, rather than resting on top
-// of the placeholders.
+// **A segment not yet filled is muted.** The placeholder text is the
+// segment's own — `mm`, `dd`, `yyyy` — and it takes the muted role so a
+// half-typed date reads as half-typed. The label sits above the box, as
+// every field's does, so the placeholders never sit under it.
 //
 // **A focused segment is a filled shape rather than a ring.** A caret cannot
 // show which of three spinbuttons has focus, since React Aria hides it — the
@@ -67,29 +66,34 @@ type DateFieldProps<T extends DateValue = DateValue> = Omit<
    */
   error?: string
   /**
-   * Whether the label floats into the box's top once the field holds a
-   * value, rather than sitting above it.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /** What the field is for. Always rendered; never a placeholder. */
   label: string
   /**
-   * An icon at the box's leading end, in the page's 24dp size. An icon drawn
+   * An icon at the box's leading end, at Kanso's 20px. An icon drawn
    * in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
   /** A function may compute the style from the field's render state. */
   style?: RACDateFieldProps<T>['style']
   /**
-   * An icon at the box's trailing end, in the page's 24dp size. An icon
+   * An icon at the box's trailing end, at Kanso's 20px. An icon
    * drawn in `em` takes that size from the slot.
    */
   trailingIcon?: ReactNode
   /**
-   * Which of the text fields page's two boxes to draw.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 }
 
@@ -116,15 +120,18 @@ type DateFieldProps<T extends DateValue = DateValue> = Omit<
 function DateField<T extends DateValue>({
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   isDisabled = false,
   label,
   leadingIcon,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: DateFieldProps<T> & RefAttributes<HTMLDivElement>) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('DateField', floatingLabel, variant)
 
   return (
     <RACDateField<T>
@@ -135,21 +142,11 @@ function DateField<T extends DateValue>({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
-        // Always populated, which buys the outlined notch. The box decides
-        // populated twice over — in CSS for the label's type, and in React
-        // for the notch, since CSS cannot cut an outline to a width it has
-        // no way to measure. React Aria renders a hidden
-        // `<input type="date">` carrying no placeholder, so the CSS half
-        // reads as populated on its own; the React half reads React Aria's
-        // input context, which a date field does not provide. Without this
-        // the notch stays shut across segments already showing `mm/dd/yyyy`.
-        isPopulated
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldSegments>
           <RACDateInput {...stylex.props(segmentStyles.input)}>
@@ -157,7 +154,11 @@ function DateField<T extends DateValue>({
           </RACDateInput>
         </FieldSegments>
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
     </RACDateField>
   )
 }

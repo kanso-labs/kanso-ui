@@ -19,7 +19,7 @@ const probeStyles = stylex.create({
   disabledTone: {
     color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  errorText: { color: colors.error },
+  errorText: { color: colors.critical },
   hoverInk: {
     backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
   },
@@ -150,11 +150,14 @@ describe('radio group', () => {
       const view = setup({ error: 'Choose one.' })
       expect(view.group.getAttribute('aria-invalid')).toBe('true')
       expect(view.group.getAttribute('aria-describedby')?.split(' ')).toContain(
-        view.getByText('Choose one.').id,
+        view.getByText('Choose one.').closest('[id]')?.id,
       )
-      expect(hasClasses(view.getByText('Choose one.'), CLASSES.errorText)).toBe(
-        true,
-      )
+      expect(
+        hasClasses(
+          view.getByText('Choose one.').closest('[id]') ?? view.container,
+          CLASSES.errorText,
+        ),
+      ).toBe(true)
     })
 
     // Deprecated, and still drawn: Kanso stacks a group's radios.

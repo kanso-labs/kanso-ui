@@ -69,11 +69,6 @@ const Chosen: Story = {
   render: Default.render,
 }
 
-const Outlined: Story = {
-  args: { variant: 'outlined' },
-  render: Default.render,
-}
-
 const WithDescription: Story = {
   args: { description: 'Supporting line' },
   render: Default.render,
@@ -160,7 +155,6 @@ export {
   Multiple,
   NoResults,
   Open,
-  Outlined,
   WithDescription,
 }
 

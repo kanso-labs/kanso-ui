@@ -150,8 +150,8 @@ describe('form', () => {
         </Form>,
       )
       const formHeight = inForm.container.getBoundingClientRect().height
-      // The line is 4 of padding and its own 16.
-      expect(formHeight - aloneHeight).toBe(20)
+      // The line is Kanso's 6 under the box and its own 16.
+      expect(formHeight - aloneHeight).toBe(22)
     })
 
     it('does not move the field below when a server error arrives', () => {
@@ -228,7 +228,7 @@ describe('form', () => {
       )
 
       expect(view.getByText('Choose another name.')).not.toBeNull()
-      expect(secondOf() - before).toBe(20)
+      expect(secondOf() - before).toBe(22)
     })
   })
 

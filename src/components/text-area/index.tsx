@@ -9,6 +9,7 @@ import { TextField as RACTextField } from 'react-aria-components'
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldMessage, FieldTextArea } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
@@ -16,14 +17,13 @@ import {
 } from '../../field/root'
 import { mergeStatefulStyles } from '../../styles/merge'
 
-// The text fields page's multi-line configuration of the filled field: the
-// same box, floating label, icons, underline and message as TextField,
-// holding a text area rather than an input. The page gives the box 56dp by
-// default and 8dp of padding above and below, with the label vertically
-// centred while the field is empty; a box holding more than one line keeps
-// the padding and grows, which is the chrome's `multiline` box, and its
-// icons stay centred in its height as it does. The page draws no resize
-// handle, and none is drawn here.
+// Kanso's multiline text field, `textarea.k-field__input`: the same label,
+// box, icons and message as TextField, holding a text area rather than an
+// input. Kanso's page gives it 96px at least, with 12px above and below the
+// text and 14px beside it, and lets the person drag it taller — which is the
+// handle a field that does not `autosize` draws. One that does grows with
+// its text instead, and has nothing to drag. The icons sit on the first
+// line.
 //
 // Its own component rather than a prop of TextField, so `rows` and
 // `autosize` stay off TextField's type and `numeric` stays off this one.
@@ -34,7 +34,8 @@ type TextAreaProps = Omit<
 > & {
   /**
    * Whether the field grows with the text it holds, from `rows` up. `false`
-   * keeps it at `rows` and scrolls the text inside.
+   * keeps it at `rows`, scrolls the text inside, and lets the person drag
+   * it taller, as Kanso's text area does.
    * @default true
    */
   autosize?: boolean
@@ -71,8 +72,8 @@ type TextAreaProps = Omit<
   description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state — the message, the red underline, and
-   * `aria-invalid` all follow from it.
+   * the field in its error state — the 2px `critical` border, the message
+   * after its `error` icon, and `aria-invalid` all follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
    * field grows when this does and moves what is under it. A `Form` holds
@@ -80,10 +81,11 @@ type TextAreaProps = Omit<
    */
   error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -98,11 +100,18 @@ type TextAreaProps = Omit<
    */
   label: string
   /**
-   * An icon at the start of the box, before the label and the text: the
-   * page's 24dp leading icon, in the muted role. An icon drawn in `em` takes
-   * that size from the slot.
+   * An icon at the start of the box, before the text: Kanso's 20px icon, in
+   * `ink-muted`. An icon drawn in `em` takes that size from the slot.
    */
   leadingIcon?: ReactNode
+  /**
+   * An example value, shown in `ink-muted` while the field is empty, as
+   * Kanso's page draws it — "Ada Lovelace", say. It never stands in for the
+   * label, which stays above the box: it vanishes at the first keystroke and
+   * translation tools often skip it. Rules and instructions belong in
+   * `description`.
+   */
+  placeholder?: string
   /**
    * How many lines of text the field shows: the least it shows while it
    * grows, or all it shows when it does not.
@@ -110,17 +119,18 @@ type TextAreaProps = Omit<
    */
   rows?: number
   /**
-   * An icon at the end of the box, after the text: the page's 24dp trailing
-   * icon, in the muted role and the error role while the field has an error.
+   * An icon at the end of the box, after the text: Kanso's 20px trailing
+   * icon, in `ink`.
    * An icon drawn in `em` takes that size from the slot.
    */
   trailingIcon?: ReactNode
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats — the text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 }
 
@@ -146,17 +156,21 @@ function TextArea({
   characterLimitReachedLabel,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   inputRef,
   isDisabled = false,
   label,
   leadingIcon,
+  placeholder,
   rows = 3,
   trailingIcon,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: RefAttributes<HTMLDivElement> & TextAreaProps) {
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('TextArea', floatingLabel, variant)
 
   return (
     <RACTextField
@@ -167,15 +181,19 @@ function TextArea({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        floatingLabel={floatingLabel}
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
-        multiline
+        multiline="area"
         trailing={trailingIcon}
-        variant={variant}
       >
-        <FieldTextArea autosize={autosize} ref={inputRef} rows={rows} />
+        <FieldTextArea
+          autosize={autosize}
+          placeholder={placeholder}
+          ref={inputRef}
+          rows={rows}
+        />
       </FieldBox>
       <FieldMessage
         characterCount={characterCount}
@@ -183,6 +201,7 @@ function TextArea({
         characterLimitReachedLabel={characterLimitReachedLabel}
         description={description}
         error={error}
+        isDisabled={isDisabled}
         maxLength={props.maxLength}
       />
     </RACTextField>

@@ -667,7 +667,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           />
 
           <Section
-            description="A search field wired to a list box, so the filtering is the component and the bar and the rows are all it draws. The card is the page's, giving the pair an edge and a measure the wrapper itself never sets."
+            description="A search field wired to a list box, so the filtering is the component and the pill and the rows are all it draws. The card is the page's, giving the pair an edge and a measure the wrapper itself never sets."
             title="Autocomplete"
           >
             <div {...stylex.props(styles.autocomplete)}>
@@ -921,7 +921,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The text fields page's box holding a colour, so what a scheme reaches is the field chrome — the swatch beside it is the value rather than a role."
+            description="Kanso's field holding a colour, so what a scheme reaches is the field chrome — the swatch beside it is the value rather than a role."
             title="ColorField"
           >
             <ColorField
@@ -989,7 +989,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A text field that filters a list box, so it draws the field chrome and the popover surface at once."
+            description="A text field that filters a list box, in Select's look, so it draws Kanso's field and the menu surface at once."
             title="ComboBox"
           >
             <ComboBox label="Label" options={SHOWCASE_OPTIONS} />
@@ -1026,7 +1026,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Segments edited one at a time inside the box the text field draws, so the field's own chrome is what a scheme reaches."
+            description="Segments edited one at a time inside Kanso's field, so the field's own chrome is what a scheme reaches."
             title="DateField"
           >
             <DateField defaultValue={SHOWCASE_DATE} label="Label" />
@@ -1492,7 +1492,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The text field's chrome around a value the field formats itself, in the tabular figures the type scale carries. The outlined box centres the value and the side-by-side steppers on one line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."
+            description="Kanso's field around a value the field formats itself, in the tabular figures the type scale carries. The stacked steppers sit inside the box's end, under its corner radius; the side-by-side ones share the value's line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."
             title="NumberField"
           >
             <NumberField defaultValue={1234.5} label="Label" />
@@ -1500,7 +1500,6 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               defaultValue={1234.5}
               label="Label"
               steppers="horizontal"
-              variant="outlined"
             />
             <NumberField
               defaultValue={10}
@@ -1612,7 +1611,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The field with a glyph at its leading edge, which takes the same muted role the supporting text does, and a ring in the error role once there is a message."
+            description="Kanso's search pill on the sunken surface, its icon and placeholder in the muted ink that marks it as a field, and a 2px critical border once there is a message."
             title="SearchField"
           >
             <Stack gap="md">
@@ -1670,7 +1669,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A control that reads as a field with its options on a popover surface, so it draws both at once."
+            description="Kanso's field with a chevron at its end, its options on the menu surface, so a scheme reaches the field's border and the menu's shadow at once."
             title="Select"
           >
             <Select
@@ -1934,7 +1933,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The field grown to several lines, which keeps the label floated and the underline the full width of the box."
+            description="Kanso's field grown to several lines, at least 96px tall, with the label above it as every field's is."
             title="TextArea"
           >
             <TextArea
@@ -1944,7 +1943,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The filled field carries its own surface, a label that floats to the top once the field holds a value, and an underline that takes the primary role while focused, or the error role once there is a message. The outlined one moves that rule to the whole box, with a notch where the label sits."
+            description="Kanso's field: a label above a bordered box on the raised surface, the border in the outline role at 3:1, turning ink and ringed in the focus colour while focused, or 2px of critical once there is a message, which carries its own icon. A read-only field sinks into the sunken surface."
             title="TextField"
           >
             <Stack gap="md">
@@ -1970,11 +1969,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 maxLength={20}
                 suffix="Suffix"
               />
-              <TextField
-                defaultValue="Label"
-                label="Label"
-                variant="outlined"
-              />
+              <TextField defaultValue="Label" isReadOnly label="Label" />
             </Stack>
           </Section>
 

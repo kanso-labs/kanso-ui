@@ -29,7 +29,9 @@ const styles = stylex.create({
     display: 'block',
     inlineSize: '24px',
   },
-  // The command palette's own column: the search bar over its results.
+  // The command palette's own column: the search bar over its results. The
+  // bar opens focused with its ring 4px outside the pill, which the dialog's
+  // body leaves room for itself.
   palette: {
     display: 'flex',
     flexDirection: 'column',

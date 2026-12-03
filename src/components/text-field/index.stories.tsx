@@ -6,15 +6,15 @@ import { expect } from 'storybook/test'
 
 import TextField, { type TextFieldProps } from '.'
 import { CloseGlyph, SearchGlyph } from '../../glyphs'
-import { spacing } from '../../tokens/design.tokens.stylex'
+import { sizing, spacing } from '../../tokens/design.tokens.stylex'
 import IconButton from '../icon-button'
 
 const styles = stylex.create({
-  // The button is 40px around its 24px icon, 8px more on each side than the
-  // icon alone, so it reaches 8px into the gap before it and the padding
+  // The `xs` button is 32px around its 20px icon, 6px more on each side than
+  // the icon alone, so it reaches 6px into the gap before it and the padding
   // after it, and its icon lands where a bare trailing icon sits.
   clear: {
-    marginInline: `calc(-1 * ${spacing.sm})`,
+    marginInline: `calc((${sizing.kansoIconMd} - ${sizing.kansoControlSm}) / 2)`,
   },
   // A field fills its container, so the samples need a width to fill.
   columns: {
@@ -22,7 +22,7 @@ const styles = stylex.create({
     gap: spacing.lg,
     gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
   },
-  // Sized in `em`, so the icon takes the slot's 24.
+  // Sized in `em`, so the icon takes the slot's 20.
   icon: {
     blockSize: '1em',
     inlineSize: '1em',
@@ -69,6 +69,7 @@ function clearButton(value: string, clear: () => void) {
     <IconButton
       aria-label="Clear"
       onPress={clear}
+      size="xs"
       {...stylex.props(styles.clear)}
     >
       {CLOSE_ICON}
@@ -77,7 +78,7 @@ function clearButton(value: string, clear: () => void) {
 }
 
 const LONG_LABEL =
-  'A label long enough that it has nowhere left to go on one line'
+  'A label long enough that it has nowhere left to go on one line, so it wraps'
 
 const meta = {
   args: {
@@ -92,18 +93,12 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
-// The resting label, which no populated story can show.
+// Nothing typed yet: the placeholder shows an example value in `ink-muted`,
+// under a label that stays where it is.
 const Empty: Story = {
   args: {
     defaultValue: '',
-  },
-}
-
-// The label held small at the top whatever the field holds.
-const FixedLabel: Story = {
-  args: {
-    defaultValue: '',
-    floatingLabel: false,
+    placeholder: 'Placeholder',
   },
 }
 
@@ -114,7 +109,8 @@ const WithDescription: Story = {
 }
 
 // Its own story because the error state is three changes at once — the
-// underline, the label, and the message that replaces the description.
+// border thickens to 2px in `critical`, the `error` icon appears, and the
+// message replaces the description — so it is never told by colour alone.
 const WithError: Story = {
   args: {
     defaultValue: '',
@@ -140,19 +136,6 @@ const NumericRightToLeft: Story = {
     numeric: true,
   },
   globals: { locale: 'ar-EG' },
-}
-
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
-const OutlinedEmpty: Story = {
-  args: {
-    defaultValue: '',
-    variant: 'outlined',
-  },
 }
 
 // A leading icon, and a trailing one that is a control: an icon button that
@@ -209,26 +192,42 @@ const WithCharacterCount: Story = {
   },
 }
 
+// The label, the value and the description fade together, as Checkbox's
+// `Disabled` does, and `color-contrast` is off for this story alone for the
+// reason given there: WCAG 1.4.3 exempts text that is part of an inactive
+// component, and axe passes the label tied to the disabled input but reads
+// the description under it as ordinary body text. The rest of the rules
+// still run here.
 const Disabled: Story = {
   args: {
+    description: 'Supporting line',
     isDisabled: true,
+  },
+  parameters: {
+    a11y: {
+      config: {
+        rules: [{ enabled: false, id: 'color-contrast' }],
+      },
+    },
   },
 }
 
-// A label is one line of the box, as the value is. One with no room ends in an
-// ellipsis where the column does, before a trailing icon when there is one, and
-// an outlined box opens its notch only as far as the label goes.
+// A value that can be read, selected and copied but not changed: the box on
+// `surface-sunken`, its border and its ring as they are.
+const ReadOnly: Story = {
+  args: {
+    description: 'Supporting line',
+    isReadOnly: true,
+  },
+}
+
+// A label sits above the box and wraps rather than being cut off, so a long
+// or translated one stays whole, with or without a trailing icon.
 const LongLabels: Story = {
   render: () => (
     <div {...stylex.props(styles.columns)}>
       <TextField defaultValue="" label={LONG_LABEL} />
       <ClearableField defaultValue="Value" label={LONG_LABEL} />
-      <TextField defaultValue="" label={LONG_LABEL} variant="outlined" />
-      <ClearableField
-        defaultValue="Value"
-        label={LONG_LABEL}
-        variant="outlined"
-      />
     </div>
   ),
 }
@@ -238,12 +237,10 @@ export {
   Default,
   Disabled,
   Empty,
-  FixedLabel,
   LongLabels,
   Numeric,
   NumericRightToLeft,
-  Outlined,
-  OutlinedEmpty,
+  ReadOnly,
   Search,
   WithCharacterCount,
   WithDescription,

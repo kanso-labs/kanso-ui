@@ -3,13 +3,10 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import Select from '.'
+import { fieldChromeStyles } from '../../field/styles'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { atFootOfWindow, originOf } from '../../styles/overlay.testing'
-import {
-  colors,
-  motion,
-  stateLayerOpacity,
-  typography,
-} from '../../tokens/design.tokens.stylex'
+import { colors, motion } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Dialog from '../dialog'
 import ListBox from '../list-box'
@@ -20,19 +17,11 @@ import ListBox from '../list-box'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  disabledIcon: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-  },
-  error: { color: colors.error },
-  floated: { fontSize: typography.bodySmallSize },
-  // The label's colour while the field is focused.
-  focusedLabel: { color: colors.primary },
-  // The focused indicator, in each variant: the filled box's 2dp underline
-  // and the outlined box's primary outline.
-  focusedOutline: { color: colors.primary },
-  focusedUnderline: { boxShadow: `inset 0 -2px 0 0 ${colors.primary}` },
-  // The muted role, which the placeholder and the leading icon both take.
-  muted: { color: colors.onSurfaceVariant },
+  error: { color: colors.critical },
+  // The focused border, which the box keeps while the list is open.
+  focusedBorder: { borderColor: colors.ink },
+  // `ink-muted`, which the placeholder, the label and the leading icon take.
+  muted: { color: colors.inkMuted },
   // The curve the rest of the library turns a chevron on, read back through
   // the browser so the assertion pins the role rather than the cubic-bezier
   // it currently resolves to.
@@ -55,13 +44,11 @@ const rowProbeStyles = stylex.create({
 })
 
 const CLASSES = {
-  disabledIcon: classesOf(stylex.props(probeStyles.disabledIcon)),
+  disabledIcon: classesOf(stylex.props(kansoDisabled.colorContentGray)),
   error: classesOf(stylex.props(probeStyles.error)),
-  floated: classesOf(stylex.props(probeStyles.floated)),
-  focusedLabel: classesOf(stylex.props(probeStyles.focusedLabel)),
-  focusedOutline: classesOf(stylex.props(probeStyles.focusedOutline)),
-  focusedUnderline: classesOf(stylex.props(probeStyles.focusedUnderline)),
+  focusedBorder: classesOf(stylex.props(probeStyles.focusedBorder)),
   muted: classesOf(stylex.props(probeStyles.muted)),
+  value: classesOf(stylex.props(fieldChromeStyles.value)),
 }
 
 const OPTIONS = (
@@ -72,7 +59,7 @@ const OPTIONS = (
   </>
 )
 
-// Sized in `em`, so it takes the slot's 24.
+// Sized in `em`, so it takes the slot's 20.
 const ICON = <svg data-testid="icon" style={{ height: '1em', width: '1em' }} />
 
 function hasClasses(element: Element, classes: string[]) {
@@ -94,10 +81,9 @@ function boxOf(view: ReturnType<typeof render>) {
   return box
 }
 
-// How far the chevron's middle sits from the box's, in a field of one
-// variant.
-function chevronOffCentre(variant: 'filled' | 'outlined') {
-  const view = setup({ variant })
+// How far the chevron's middle sits from the box's.
+function chevronOffCentre() {
+  const view = setup()
   const box = view.container.querySelector('[role="group"]')
   if (box === null) {
     throw new Error('expected the field to draw a box')
@@ -176,10 +162,9 @@ async function surfaceOf(view: ReturnType<typeof render>) {
 
 /** The element React Aria draws the value in, styled by the field chrome. */
 function valueOf(view: ReturnType<typeof render>) {
-  // The label and the value share a column, the value last. Found through
-  // the label rather than by position in the box, which a leading icon
-  // shifts by one.
-  const value = view.getByText('Label').parentElement?.lastElementChild
+  const value = [...boxOf(view).querySelectorAll('*')].find((element) =>
+    hasClasses(element, CLASSES.value),
+  )
   if (!(value instanceof HTMLElement)) {
     throw new Error('expected the box to draw a value')
   }
@@ -214,7 +199,7 @@ describe('select', () => {
     })
 
     // The error is what puts the field in its error state — the message,
-    // the underline and aria-invalid all follow from it.
+    // the 2px border and aria-invalid all follow from it.
     it('reports an error on the field and shows it once', () => {
       const view = setup({
         description: 'Supporting line',
@@ -247,13 +232,22 @@ describe('select', () => {
       }
     })
 
-    it('opens the list from a press on the label', async () => {
+    it('opens the list from a press in the middle of the box', async () => {
       const view = setup()
-      pressAt(view.getByText('Label'))
+      pressAt(boxOf(view))
       await waitFor(() => {
         expect(view.getByRole('listbox')).not.toBeNull()
       })
       expect(view.trigger.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    // Kanso's label sits above the box, as a native select's `<label>` does,
+    // and a press on it moves focus to the field rather than opening it.
+    it('focuses the field from a press on the label', () => {
+      const view = setup()
+      fireEvent.click(view.getByText('Label'))
+      expect(view.trigger.contains(document.activeElement)).toBe(true)
+      expect(view.queryByRole('listbox')).toBeNull()
     })
 
     it('opens the list inside a dialog and leaves the dialog open', async () => {
@@ -270,7 +264,8 @@ describe('select', () => {
           </Dialog.Content>
         </Dialog>,
       )
-      pressAt(await view.findByText('Label'))
+      await view.findByText('Label')
+      pressAt(view.getByRole('button', { name: /Label/ }))
       await waitFor(() => {
         expect(view.getByRole('listbox')).not.toBeNull()
       })
@@ -356,67 +351,46 @@ describe('select', () => {
   })
 
   describe('the label', () => {
-    // The box shrinks its label through CSS keyed on an input that is not
-    // showing its placeholder. A select has no input to ask, so the chrome
-    // reads the select's own state instead — without that the label never
-    // floats, however much is chosen, and sits over the value.
-    it('floats once something is chosen', () => {
-      const empty = setup()
-      expect(hasClasses(empty.getByText('Label'), CLASSES.floated)).toBe(false)
-      empty.unmount()
-
-      const chosen = setup({ defaultValue: 'second' })
-      expect(hasClasses(chosen.getByText('Label'), CLASSES.floated)).toBe(true)
+    // Kanso's label sits above the box whatever is chosen.
+    it('sits above the box, chosen or not', () => {
+      for (const defaultValue of [undefined, 'second']) {
+        const view = setup({ defaultValue })
+        expect(
+          view.getByText('Label').getBoundingClientRect().bottom,
+        ).toBeLessThanOrEqual(boxOf(view).getBoundingClientRect().top)
+        view.unmount()
+      }
     })
 
-    it('stays floated when it was told not to float at all', () => {
-      const view = setup({ floatingLabel: false })
-      expect(hasClasses(view.getByText('Label'), CLASSES.floated)).toBe(false)
-    })
-
-    it('takes the error role when there is an error', () => {
+    // Kanso keeps a field's label in `ink-muted` while it is invalid: the
+    // border and the message say so.
+    it('stays ink-muted when there is an error', () => {
       const view = setup({ error: 'Choose an item' })
-      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(true)
+      expect(hasClasses(view.getByText('Label'), CLASSES.muted)).toBe(true)
+      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(false)
     })
+  })
 
+  describe('focus', () => {
     // Opening the list moves focus into it, on an overlay outside the box,
     // so the box's `:focus-within` lets go. The box stays focused anyway,
-    // which is what keeps the label from falling back onto the placeholder
-    // the select still shows.
-    it('stays floated and focused while the list is open', async () => {
+    // which is what keeps its ring and its ink border while the list it
+    // opened is up.
+    it('keeps the box focused while the list is open', async () => {
       const view = setup()
-      const label = view.getByText('Label')
-      expect(hasClasses(label, CLASSES.floated)).toBe(false)
-      expect(hasClasses(boxOf(view), CLASSES.focusedUnderline)).toBe(false)
+      expect(hasClasses(boxOf(view), CLASSES.focusedBorder)).toBe(false)
 
-      pressAt(label)
+      pressAt(boxOf(view))
       await view.findByRole('listbox')
 
       expect(view.trigger.contains(document.activeElement)).toBe(false)
-      expect(hasClasses(label, CLASSES.floated)).toBe(true)
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(true)
-      expect(hasClasses(boxOf(view), CLASSES.focusedUnderline)).toBe(true)
-    })
-
-    it('keeps an outlined box focused while the list is open', async () => {
-      const view = setup({ variant: 'outlined' })
-      expect(hasClasses(boxOf(view), CLASSES.focusedOutline)).toBe(false)
-
-      fireEvent.keyDown(view.trigger, { key: 'ArrowDown' })
-      await view.findByRole('listbox')
-
-      // The outline's notch repeats the label, hidden, to cut the outline
-      // to its width; the label drawn is the one outside it.
-      const label = view
-        .getAllByText('Label')
-        .find((element) => element.closest('legend') === null)
-      expect(label && hasClasses(label, CLASSES.floated)).toBe(true)
-      expect(hasClasses(boxOf(view), CLASSES.focusedOutline)).toBe(true)
+      expect(hasClasses(boxOf(view), CLASSES.focusedBorder)).toBe(true)
+      expect(getComputedStyle(boxOf(view)).outlineStyle).toBe('solid')
     })
 
     it('lets go of the focused state once the list closes', async () => {
       const view = setup()
-      pressAt(view.getByText('Label'))
+      pressAt(boxOf(view))
       await view.findByRole('listbox')
 
       fireEvent.click(view.getByRole('option', { name: 'Second item' }))
@@ -427,7 +401,7 @@ describe('select', () => {
         view.trigger.blur()
       })
 
-      expect(hasClasses(boxOf(view), CLASSES.focusedUnderline)).toBe(false)
+      expect(hasClasses(boxOf(view), CLASSES.focusedBorder)).toBe(false)
     })
   })
 
@@ -488,7 +462,7 @@ describe('select', () => {
     it('cuts a long placeholder short with an ellipsis', () => {
       const LONG =
         'A placeholder long enough to run past the box and into the chevron'
-      const view = setup({ floatingLabel: false, placeholder: LONG })
+      const view = setup({ placeholder: LONG })
       const text = within(valueOf(view)).getByText(LONG)
 
       expect(getComputedStyle(text).textOverflow).toBe('ellipsis')
@@ -499,24 +473,22 @@ describe('select', () => {
       )
     })
 
-    // With no floating label there is nothing for the placeholder to hide
-    // behind, so it shows in the muted role from the start.
-    it('draws the placeholder in the muted role', () => {
-      const view = setup({ floatingLabel: false, placeholder: 'Pick one' })
+    // The label is above the box, so the placeholder shows in `ink-muted`
+    // from the start.
+    it('draws the placeholder in ink-muted', () => {
+      const view = setup({ placeholder: 'Pick one' })
       expect(hasClasses(valueOf(view), CLASSES.muted)).toBe(true)
       expect(valueOf(view).textContent).toBe('Pick one')
     })
 
-    // Under a floating label the placeholder waits until the field is
-    // focused, exactly as an input's does — otherwise it and the label sit
-    // on top of each other in the empty box.
-    it('hides the placeholder under a floating label', () => {
-      const view = setup({ placeholder: 'Pick one' })
-      expect(getComputedStyle(valueOf(view)).color).toBe('rgba(0, 0, 0, 0)')
+    // Kanso's Select asks for the hand, since the whole box opens the list.
+    it('shows the hand over the box', () => {
+      const view = setup()
+      expect(getComputedStyle(boxOf(view)).cursor).toBe('pointer')
     })
 
     // The press target covers the box rather than the value's line, so the
-    // padding, the label and the icons all open the list.
+    // padding and the icons all open the list.
     it('covers the whole box with the press target', () => {
       const view = setup()
       const box = view.container.querySelector('[role="group"]')
@@ -524,6 +496,7 @@ describe('select', () => {
         throw new Error('expected the field to draw a box')
       }
 
+      // The trigger covers the box, its 1px border included.
       expect(box.getBoundingClientRect().width).toBe(
         view.trigger.getBoundingClientRect().width,
       )
@@ -532,17 +505,15 @@ describe('select', () => {
       )
     })
 
-    // The chevron is the field's trailing icon, centred in the box whichever
-    // box it is: the filled one's 8 above the label and nothing below, or
-    // the outlined one's 16 above and below the value.
-    it('centres the chevron in the box, filled or outlined', () => {
-      expect({
-        filled: chevronOffCentre('filled'),
-        outlined: chevronOffCentre('outlined'),
-      }).toEqual({ filled: 0, outlined: 0 })
+    // The chevron is Kanso's 20px trailing icon, in `ink`, centred in the
+    // box.
+    it('centres the 20px chevron in the box', () => {
+      expect(chevronOffCentre()).toBe(0)
+      const view = setup()
+      expect(glyphOf(view).getBoundingClientRect().width).toBe(20)
     })
 
-    // The page draws the list under the field and as wide as it, which only
+    // The list is drawn under the field and as wide as it, which only
     // holds because the popover is anchored to the box rather than to the
     // button inside it.
     it('opens the list at the width of the field', async () => {
@@ -591,11 +562,11 @@ describe('select', () => {
       expect(originOf(surface).y).toBeCloseTo(1)
     })
 
-    // The menus page gives the container 8dp above its first item and below
-    // its last. The ListBox inside draws that 8dp itself, so the surface
-    // around it adds none: padded as well, the list stood 16dp off both
-    // edges. Read from layout offsets rather than from the boxes on screen,
-    // since the surface is still scaling in as it opens.
+    // The ListBox inside draws the room above its first option and below
+    // its last itself, so the surface around it adds none: padded as well,
+    // the list stood twice as far off both edges. Read from layout offsets
+    // rather than from the boxes on screen, since the surface is still
+    // scaling in as it opens.
     it('stands the first and last options 8dp off the surface', async () => {
       const view = setup()
 
@@ -614,30 +585,23 @@ describe('select', () => {
       ).toBe(8)
     })
   })
-  // The turn is drawn from the motion tokens rather than written as literals,
-  // which is what lets an app retime it: redeclaring
-  // `--kui-motion-duration-short3` is the documented way to do that from
-  // outside the StyleX toolchain, and a hard-coded duration ignores it.
-  // The page's 24dp leading icon, in the slot every field draws: 12 from the
-  // box's edge, with the label and the value moved past it.
+  // Kanso's 20px leading icon, in the slot every field draws: 12 from the
+  // box's outer edge, with the value 45 in, as Kanso's page puts it.
   describe('the leading icon', () => {
-    it('draws the icon 12 from the edge and moves the label and the value past it', () => {
+    it('draws the icon 12 from the edge and moves the value past it', () => {
       const view = setup({ defaultValue: 'second', leadingIcon: ICON })
       const box = boxOf(view).getBoundingClientRect()
       const icon = view.getByTestId('icon').getBoundingClientRect()
 
-      expect(icon.width).toBe(24)
+      expect(icon.width).toBe(20)
       expect(icon.left - box.left).toBe(12)
-      expect(
-        view.getByText('Label').getBoundingClientRect().left - box.left,
-      ).toBe(52)
-      expect(valueOf(view).getBoundingClientRect().left - box.left).toBe(52)
+      expect(valueOf(view).getBoundingClientRect().left - box.left).toBe(45)
       expect(valueOf(view).textContent).toBe('Second item')
     })
 
-    // The error goes to the label and the underline, and the page leaves
-    // the leading icon in the muted role through it.
-    it('draws the icon in the muted role, with or without an error', () => {
+    // The error goes to the border and the message, and the leading icon
+    // stays `ink-muted` through it.
+    it('draws the icon in ink-muted, with or without an error', () => {
       for (const error of [undefined, 'Choose an item']) {
         const view = setup({ error, leadingIcon: ICON })
         const slot = view.getByTestId('icon').parentElement
@@ -677,6 +641,10 @@ describe('select', () => {
     })
   })
 
+  // The turn is drawn from the motion tokens rather than written as literals,
+  // which is what lets an app retime it: redeclaring
+  // `--kui-motion-duration-short3` is the documented way to do that from
+  // outside the StyleX toolchain, and a hard-coded duration ignores it.
   describe('the turn', () => {
     // On the document element rather than on a wrapper: StyleX compiles a
     // token into a variable of its own, declared once at the root as the

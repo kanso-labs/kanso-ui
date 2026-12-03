@@ -45,14 +45,6 @@ import { colors } from '../tokens/design.tokens.stylex'
 //   for a focused element whose own edge is not the boundary a reader sees:
 //   a Popover's dialog, inset inside its panel.
 //
-// The field chrome's box and SearchField's bar draw no ring outside forced
-// colours, and that is not a departure from this one. Their input holds
-// focus, and what marks it is the text field page's own focused state — the
-// active indicator, drawn as a shadow inside the box under `:focus-within` —
-// which follows that page's thickness and its primary role rather than the
-// focus indicator's. Under forced colours, where the shadow is gone, each
-// draws an outline at this ring's width and offset instead.
-//
 // `kansoRing` is Kanso's form of `ring`, for the components that have moved to
 // Kanso's look: 2px in the `focus-ring` role, 2px outside the element. The role
 // is the product's, so under a product's colours it draws in the product's
@@ -66,18 +58,43 @@ import { colors } from '../tokens/design.tokens.stylex'
 // controls that draw their ring on the drawn control rather than on the input
 // holding focus: Checkbox, Radio and Switch.
 //
-// Both Kanso forms name `Highlight` under forced colours. The mode repaints an
-// outline in a system colour on its own, but not inside an element that has
-// opted out with `forced-color-adjust: none` — a selected chip does, to keep
-// its fill — and there the `focus-ring` role stayed as written, ink on the
-// mode's black Canvas. Naming the system colour keeps every ring visible
-// whatever its element has opted out of.
+// `kansoFieldRing` and `kansoFieldRingVisible` are the inputs family's: the
+// field chrome's box, around TextField, NumberField, Select and every other
+// field drawn through src/field. Kanso's TextField and Select pages draw the
+// ring 1px outside the box rather than 2px, since the box's own `ink` border
+// changes with it, and show it on every focus, pointer or keyboard, since
+// typing goes there — so it keys on `:focus-within`, the input inside holding
+// focus, rather than on `:focus-visible`. The visible form is for a box whose
+// field holds focus outside it, a select's open list.
+//
+// `kansoRingWithin` is SearchField's pill: Kanso's SearchField page puts the
+// ring round the whole pill, 2px outside it, on `:focus-within`, because the
+// pill is the control people see and the input inside it draws no ring.
+//
+// All the Kanso forms name `Highlight` under forced colours. The mode
+// repaints an outline in a system colour on its own, but not inside an
+// element that has opted out with `forced-color-adjust: none` — a selected
+// chip does, to keep its fill — and there the `focus-ring` role stayed as
+// written, ink on the mode's black Canvas. Naming the system colour keeps
+// every ring visible whatever its element has opted out of.
 //
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
 const focus = stylex.create({
+  kansoFieldRing: {
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '1px',
+    outlineStyle: { ':focus-within': 'solid', default: 'none' },
+    outlineWidth: '2px',
+  },
+  kansoFieldRingVisible: {
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '1px',
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+  },
   kansoRing: {
     outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '2px',
@@ -88,6 +105,12 @@ const focus = stylex.create({
     outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '2px',
     outlineStyle: 'solid',
+    outlineWidth: '2px',
+  },
+  kansoRingWithin: {
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '2px',
+    outlineStyle: { ':focus-within': 'solid', default: 'none' },
     outlineWidth: '2px',
   },
   ring: {

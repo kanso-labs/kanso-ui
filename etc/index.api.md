@@ -932,7 +932,7 @@ export type FeedProps = {
     minItemWidth?: string;
 } & RenderComponentProps<'div'>;
 
-// @public (undocumented)
+// @public @deprecated
 export type FieldVariant = 'filled' | 'outlined';
 
 // @public
@@ -2506,6 +2506,7 @@ export type TextAreaProps = Omit<TextFieldProps_2, 'children' | 'isInvalid' | 'v
     inputRef?: Ref<HTMLTextAreaElement>;
     label: string;
     leadingIcon?: ReactNode;
+    placeholder?: string;
     rows?: number;
     trailingIcon?: ReactNode;
     variant?: FieldVariant;
@@ -2526,6 +2527,7 @@ export type TextFieldProps = Omit<TextFieldProps_2, 'children' | 'isInvalid' | '
     label: string;
     leadingIcon?: ReactNode;
     numeric?: boolean;
+    placeholder?: string;
     prefix?: ReactNode;
     suffix?: ReactNode;
     trailingIcon?: ReactNode;

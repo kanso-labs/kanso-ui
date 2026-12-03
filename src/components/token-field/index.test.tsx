@@ -6,11 +6,7 @@ import { describe, expect, it } from 'vitest'
 import TokenField from '.'
 import { leftOf } from '../../chip/label.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import {
-  colors,
-  stateLayerOpacity,
-  typography,
-} from '../../tokens/design.tokens.stylex'
+import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import TextField from '../text-field'
 
 const FORCED_COLORS = 'forced-colors: active'
@@ -30,8 +26,7 @@ const probeStyles = stylex.create({
   chipDisabledOutline: {
     borderColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
   },
-  error: { color: colors.error },
-  floated: { fontSize: typography.bodySmallSize },
+  error: { color: colors.critical },
   selected: { color: colors.onSecondaryContainer },
 })
 
@@ -50,7 +45,6 @@ const CLASSES = {
   chipDisabled: classesOf(stylex.props(probeStyles.chipDisabled)),
   chipDisabledOutline: classesOf(stylex.props(probeStyles.chipDisabledOutline)),
   error: classesOf(stylex.props(probeStyles.error)),
-  floated: classesOf(stylex.props(probeStyles.floated)),
   selected: classesOf(stylex.props(probeStyles.selected)),
 }
 
@@ -143,7 +137,7 @@ function spacingOf(view: ReturnType<typeof render>) {
   const padBelow = parseFloat(getComputedStyle(control).paddingBlockEnd)
 
   return {
-    above: view.getByText('Label').getBoundingClientRect().top - boxBox.top,
+    above: controlBox.top - boxBox.top,
     below: boxBox.bottom - (controlBox.bottom - padBelow),
     height: boxBox.height,
   }
@@ -260,7 +254,7 @@ describe('token field', () => {
       }
     })
 
-    // Disabled, the label, box and underline faded and the value did not:
+    // Disabled, the label and box faded and the value did not:
     // the text stayed on surface and the tokens kept their colour and
     // outline, so the field looked editable beside a disabled TextField.
     // The text takes the colour a disabled TextField's value does, and each
@@ -342,16 +336,16 @@ describe('token field', () => {
   })
 
   describe('the label', () => {
-    // The chrome reads an input, a text area or a select to tell a populated
-    // field from an empty one, and a token field is none of those — so it is
-    // told, and without that the label sits over the value.
-    it('floats once the field holds something', () => {
-      const empty = setup({ defaultValue: EMPTY })
-      expect(hasClasses(empty.getByText('Label'), CLASSES.floated)).toBe(false)
-      empty.unmount()
-
-      const held = setup()
-      expect(hasClasses(held.getByText('Label'), CLASSES.floated)).toBe(true)
+    // Kanso's label sits above the box whatever the field holds.
+    it('sits above the box, empty or full', () => {
+      for (const defaultValue of [EMPTY, undefined]) {
+        const view = setup(defaultValue === undefined ? {} : { defaultValue })
+        const control = view.getByRole('textbox', { name: 'Label' })
+        expect(
+          view.getByText('Label').getBoundingClientRect().bottom,
+        ).toBeLessThanOrEqual(control.getBoundingClientRect().top)
+        view.unmount()
+      }
     })
 
     // A field that is typed into is checked in index.stories.tsx's `Typed`
@@ -362,9 +356,18 @@ describe('token field', () => {
     // times out under a parallel run, which is the same reason the media
     // queries in this suite are read rather than emulated.
 
-    it('takes the error role when there is an error', () => {
+    // Kanso keeps a field's label in `ink-muted` while it is invalid: the
+    // border and the message say so.
+    it('keeps the label out of the error role when there is an error', () => {
       const view = setup({ error: 'Add at least one tag' })
-      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(true)
+      expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(false)
+      expect(
+        hasClasses(
+          view.getByText('Add at least one tag').parentElement ??
+            view.container,
+          CLASSES.error,
+        ),
+      ).toBe(true)
     })
   })
 
@@ -387,7 +390,7 @@ describe('token field', () => {
 
     // React Aria's token field generates no error id of its own, so the field
     // names the message itself and points the editable area at it. Without
-    // that a screen reader saw the underline turn and was never told why.
+    // that a screen reader saw the border turn and was never told why.
     it('announces the error as the editable area describes itself', () => {
       const view = setup({ error: 'Add at least one tag' })
       const control = view.getByRole('textbox', { name: 'Label' })
@@ -423,11 +426,11 @@ describe('token field', () => {
     })
   })
 
-  // The box draws as much under the tokens as above the label, which is what
-  // the chrome's multiline box gives TextArea and what it gives this once the
+  // The box draws as much under the tokens as above them, which is what the
+  // chrome's multiline box gives TextArea and what it gives this once the
   // control stops adding room of its own on top of it.
   describe('the room around the tokens', () => {
-    it('leaves as much under the tokens as above the label', () => {
+    it('leaves as much under the tokens as above them', () => {
       const { above, below } = spacingOf(setup())
 
       expect(below).toBe(above)
@@ -454,13 +457,13 @@ describe('token field', () => {
       expect(empty).toBeLessThanOrEqual(spacingOf(setup()).height)
     })
 
-    // Outlined, the box has the page's 16 above and below what it holds, and
-    // grows with the lines the tokens wrap onto rather than staying at 56
-    // while they run on through the outline.
-    it('grows the outlined box with the lines the tokens wrap onto', () => {
+    // The box keeps Kanso's 12 above and below what it holds, and grows with
+    // the lines the tokens wrap onto rather than staying at 48 while they
+    // run on through its border.
+    it('grows the box with the lines the tokens wrap onto', () => {
       const view = render(
         <div {...stylex.props(layoutStyles.narrow)}>
-          <TokenField defaultValue={MANY} label="Label" variant="outlined" />
+          <TokenField defaultValue={MANY} label="Label" />
         </div>,
       )
       const control = view.getByRole('textbox', { name: 'Label' })
@@ -472,10 +475,7 @@ describe('token field', () => {
       const inner = control.getBoundingClientRect()
 
       expect(inner.height).toBeGreaterThan(32)
-      expect({
-        above: inner.top - outer.top,
-        below: outer.bottom - inner.bottom,
-      }).toEqual({ above: 16, below: 16 })
+      expect(inner.top - outer.top).toBe(outer.bottom - inner.bottom)
     })
   })
 })

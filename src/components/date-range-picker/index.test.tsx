@@ -50,16 +50,14 @@ function parts(container: HTMLElement) {
   }
 }
 
-// A phone's 360dp less the page's 16dp margins either side.
-const PHONE = { inlineSize: '328px' }
 // Narrower than the start date and the dash together.
 const SLIVER = { inlineSize: '120px' }
 
-// The page's 56dp box, and the segments' body-large line.
-const BOX_HEIGHT = 56
-const LINE_HEIGHT = 24
+// Kanso's 48px box, and the field's 20px t-body line.
+const BOX_HEIGHT = 48
+const LINE_HEIGHT = 20
 
-// Wide enough for both dates and the dash on one line, in any variant.
+// Wide enough for both dates and the dash on one line.
 const WIDE = { inlineSize: '1000px' }
 
 // Whether the end date has a line of its own, below the start date's.
@@ -89,6 +87,24 @@ function lineOf(view: ReturnType<typeof render>) {
     throw new Error('expected the segments to sit on a line that clips')
   }
   return line.getBoundingClientRect()
+}
+
+// A column too narrow for both empty dates on one line, by 24px: measured
+// from the picker itself rather than written as a phone's width, since how
+// wide a date is depends on the font the browser draws its digits in, and a
+// fixed width that wrapped under one machine's fonts fitted under another's.
+function narrow() {
+  const wide = render(
+    <div style={WIDE}>
+      <DateRangePicker label="Label" />
+    </div>,
+  )
+  const chrome =
+    parts(wide.container).box.width -
+    groupOf(wide).getBoundingClientRect().width
+  const width = chrome + oneLineWidthOf(wide) - 24
+  wide.unmount()
+  return { inlineSize: `${width}px` }
 }
 
 // How wide the two dates and the dash are on one line, gaps included.
@@ -439,48 +455,34 @@ describe('date range picker', () => {
       expect(segmentColour).not.toBe(probe(probeStyles.onSurface))
       expect(triggerColour).not.toBe(probe(probeStyles.onSurfaceVariant))
     })
-
-    it('opens the outlined notch over segments that already show', () => {
-      const view = render(<DateRangePicker label="Label" variant="outlined" />)
-      // The notch is the one thing the box cannot work out for itself here:
-      // it reads React Aria's input context, which a picker does not
-      // provide, and the label's own type comes off CSS instead.
-      const legend = view.container.querySelector('legend')
-
-      expect(legend?.textContent).toBe('Label')
-      expect(legend?.getBoundingClientRect().width).toBeGreaterThan(0)
-    })
   })
   // Two dates and the dash are wider than a phone's field, and the line the
   // segments sit on clips them, so at 328px the empty field hid most of the
   // end date. The end date takes a line of its own there, and the box grows
   // by a line to hold it.
   describe('a field too narrow for both dates', () => {
-    it.each(['filled', 'outlined'] as const)(
-      'keeps every segment of the %s field in sight',
-      (variant) => {
-        const view = render(
-          <div style={PHONE}>
-            <DateRangePicker label="Label" variant={variant} />
-          </div>,
-        )
-        const line = lineOf(view)
+    it('keeps every segment of the field in sight', () => {
+      const view = render(
+        <div style={narrow()}>
+          <DateRangePicker label="Label" />
+        </div>,
+      )
+      const line = lineOf(view)
 
-        for (const segment of view.getAllByRole('spinbutton')) {
-          const box = segment.getBoundingClientRect()
-          expect(box.left).toBeGreaterThanOrEqual(line.left)
-          expect(box.right).toBeLessThanOrEqual(line.right)
-          expect(box.top).toBeGreaterThanOrEqual(line.top)
-          expect(box.bottom).toBeLessThanOrEqual(line.bottom)
-        }
-      },
-    )
+      for (const segment of view.getAllByRole('spinbutton')) {
+        const box = segment.getBoundingClientRect()
+        expect(box.left).toBeGreaterThanOrEqual(line.left)
+        expect(box.right).toBeLessThanOrEqual(line.right)
+        expect(box.top).toBeGreaterThanOrEqual(line.top)
+        expect(box.bottom).toBeLessThanOrEqual(line.bottom)
+      }
+    })
 
     // The dash stays after the start date, so the first line reads as the
     // start of a range and the second as its end.
     it('puts the end date on a line of its own, after the dash', () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
@@ -512,23 +514,20 @@ describe('date range picker', () => {
       expect(end.top).toBeLessThan(start.bottom + start.height + 1)
     })
 
-    it.each(['filled', 'outlined'] as const)(
-      'grows the %s box by a line and keeps the trigger centred',
-      (variant) => {
-        const view = render(
-          <div style={PHONE}>
-            <DateRangePicker label="Label" variant={variant} />
-          </div>,
-        )
-        const { box, trigger } = parts(view.container)
+    // The trigger stays on the first line, as a text area's icons do, so it
+    // sits where it does in a one-line box rather than drifting down as the
+    // end date takes a line of its own.
+    it('grows the box by a line and keeps the trigger on the first', () => {
+      const view = render(
+        <div style={narrow()}>
+          <DateRangePicker label="Label" />
+        </div>,
+      )
+      const { box, trigger } = parts(view.container)
 
-        expect(box.height).toBe(BOX_HEIGHT + LINE_HEIGHT)
-        expect(trigger.top - box.top).toBeCloseTo(
-          box.bottom - trigger.bottom,
-          0,
-        )
-      },
-    )
+      expect(box.height).toBe(BOX_HEIGHT + LINE_HEIGHT)
+      expect((trigger.top + trigger.bottom) / 2 - box.top).toBe(BOX_HEIGHT / 2)
+    })
 
     // A date is narrower filled than empty, so between the two widths the
     // end date would lift back up beside the start while the start date was
@@ -574,7 +573,7 @@ describe('date range picker', () => {
 
     it('brings the end date back up once the field is wide enough', async () => {
       const view = render(
-        <div style={PHONE}>
+        <div style={narrow()}>
           <DateRangePicker label="Label" />
         </div>,
       )
@@ -592,30 +591,23 @@ describe('date range picker', () => {
       expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
     })
 
-    // Where both fit, nothing moves: one line, and the page's 56dp box.
-    it.each(['filled', 'outlined'] as const)(
-      'keeps both dates on one line in a %s field that fits them',
-      (variant) => {
-        const view = render(
-          <DateRangePicker
-            defaultValue={RANGE}
-            label="Label"
-            variant={variant}
-          />,
-        )
-        const tops = view
-          .getAllByRole('spinbutton')
-          .map((segment) => segment.getBoundingClientRect().top)
+    // Where both fit, nothing moves: one line, and Kanso's 48px box.
+    it('keeps both dates on one line in a field that fits them', () => {
+      const view = render(
+        <DateRangePicker defaultValue={RANGE} label="Label" />,
+      )
+      const tops = view
+        .getAllByRole('spinbutton')
+        .map((segment) => segment.getBoundingClientRect().top)
 
-        expect(new Set(tops).size).toBe(1)
-        expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
-      },
-    )
+      expect(new Set(tops).size).toBe(1)
+      expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
+    })
   })
 
   // The trigger is the chrome's trailing icon rather than something on the
   // segments' line. On that line it was taller than the row holding it, so
-  // it hung past the underline and pulled the segments down with it.
+  // it hung past the box's edge and pulled the segments down with it.
   describe('the calendar trigger', () => {
     it('keeps the trigger inside the box', () => {
       const view = render(<DateRangePicker label="Label" />)
@@ -625,8 +617,8 @@ describe('date range picker', () => {
       expect(trigger.bottom).toBeLessThanOrEqual(box.bottom)
     })
 
-    // The slot stretches to the box's full height, so whatever it holds
-    // centres there rather than sitting under the floated label.
+    // The slot is one line tall and centres what it holds, so the trigger
+    // reaches evenly into the padding above and below.
     it('centres the trigger in the box', () => {
       const view = render(<DateRangePicker label="Label" />)
       const { box, trigger } = parts(view.container)

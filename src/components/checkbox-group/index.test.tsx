@@ -11,7 +11,7 @@ import Form from '../form'
 // checkbox/index.test.tsx for the pattern.
 const probeStyles = stylex.create({
   errorRule: { borderColor: colors.critical },
-  errorText: { color: colors.error },
+  errorText: { color: colors.critical },
   restingText: { color: colors.onSurfaceVariant },
 })
 
@@ -118,10 +118,14 @@ describe('checkbox group', () => {
       expect(view.first.getAttribute('aria-invalid')).toBe('true')
       expect(view.second.getAttribute('aria-invalid')).toBe('true')
       expect(view.group.getAttribute('aria-describedby')?.split(' ')).toContain(
-        view.getByText('Choose at least one.').id,
+        view.getByText('Choose at least one.').closest('[id]')?.id,
       )
       expect(
-        hasClasses(view.getByText('Choose at least one.'), CLASSES.errorText),
+        hasClasses(
+          view.getByText('Choose at least one.').closest('[id]') ??
+            view.container,
+          CLASSES.errorText,
+        ),
       ).toBe(true)
     })
   })

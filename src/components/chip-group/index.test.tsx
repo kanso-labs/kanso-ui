@@ -22,7 +22,7 @@ const probeStyles = stylex.create({
   disabled: {
     color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  error: { color: colors.error },
+  error: { color: colors.critical },
   // The slot of an unselected chip with no icon, folded to nothing.
   folded: { inlineSize: 0, opacity: 0 },
   selected: { color: colors.onInk },
@@ -338,8 +338,10 @@ describe('chip group', () => {
       expect(described ?? '').not.toBe('')
 
       const ids = (described ?? '').split(' ').filter(Boolean)
-      const message = view.getByText(text)
-      expect(ids).toContain(message.id)
+      // The error's words sit beside its icon, inside the element that
+      // carries the id.
+      const message = view.getByText(text).closest('[id]')
+      expect(ids).toContain(message?.id)
     })
 
     it('reports a disabled chip as one', () => {
@@ -703,6 +705,7 @@ describe('chip group', () => {
       expect(hasClasses(second, CLASSES.disabled)).toBe(true)
     })
 
+    // Kanso's legend turns `critical` with the group's error.
     it('takes the error role on the label when there is an error', () => {
       const view = setup({ error: 'Choose one' })
       expect(hasClasses(view.getByText('Label'), CLASSES.error)).toBe(true)

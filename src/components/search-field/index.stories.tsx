@@ -5,8 +5,8 @@ import * as stylex from '@stylexjs/stylex'
 import SearchField from '.'
 
 const styles = stylex.create({
-  // A bar fills its container up to the page's 720, so the samples need a
-  // width to fill.
+  // A pill fills its container up to 720px, so the samples need a width to
+  // fill.
   sample: {
     maxInlineSize: '420px',
   },
@@ -16,8 +16,8 @@ const styles = stylex.create({
 // only text a sighted reader has to call the field by.
 const meta = {
   args: {
-    label: 'Search',
-    placeholder: 'Search',
+    label: 'Search items',
+    placeholder: 'Search items',
   },
   component: SearchField,
   title: 'Components/SearchField',
@@ -56,7 +56,7 @@ const WithError: Story = {
 }
 
 const LONG_PLACEHOLDER =
-  'Supporting text long enough to run well past the end of the bar it sits in'
+  'Supporting text long enough to run well past the end of the pill it sits in'
 
 // Supporting text wider than the input ends in an ellipsis rather than being
 // cut off mid-letter, which a translated placeholder runs into first.
@@ -84,6 +84,20 @@ const Disabled: Story = {
   ),
 }
 
-export { Default, Disabled, LongPlaceholder, WithError, WithValue }
+// Focus rings the whole pill — 2px of `focus-ring`, 2px outside it — rather
+// than the input inside it. Focused from the story so the ring is in the
+// snapshot.
+const Focused: Story = {
+  play: ({ canvas }) => {
+    canvas.getByRole('searchbox').focus()
+  },
+  render: (args) => (
+    <div {...stylex.props(styles.sample)}>
+      <SearchField {...args} />
+    </div>
+  ),
+}
+
+export { Default, Disabled, Focused, LongPlaceholder, WithError, WithValue }
 
 export default meta

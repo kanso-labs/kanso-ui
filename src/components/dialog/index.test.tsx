@@ -108,6 +108,17 @@ function containerOf(dialog: HTMLElement) {
   return container
 }
 
+/**
+ * Where the first line inside `element` starts: the top of its content box,
+ * below whatever padding it keeps — the body keeps a focus ring's room.
+ */
+function contentTopOf(element: HTMLElement) {
+  return (
+    element.getBoundingClientRect().top +
+    Number.parseFloat(getComputedStyle(element).paddingTop)
+  )
+}
+
 // What a dismissal needs before its outcome can be read. A dialog that is
 // closing stays on screen until the animations on it end, and its entry one
 // is still running straight after it opens; and even with none left, React
@@ -1136,11 +1147,15 @@ describe('dialog', () => {
       expect(paddingOf(title).bottom).toBe('4px')
       expect(paddingOf(body).left).toBe('24px')
       expect(paddingOf(body).right).toBe('24px')
-      // None of its own at either end: the header and the footer are what
-      // carry the container's 24, and the 16 and 24 they leave in front of
-      // and after the body are the page's two gaps.
-      expect(paddingOf(body).top).toBe('0px')
-      expect(paddingOf(body).bottom).toBe('0px')
+      // Only a focus ring's room at either end: the header and the footer
+      // are what carry the container's 24, and the 16 and 24 they leave in
+      // front of and after the body are the page's two gaps. The body takes
+      // the 4 back from them as a negative margin, so its text lands where
+      // it would with none — see `contentTopOf`.
+      expect(paddingOf(body).top).toBe('4px')
+      expect(paddingOf(body).bottom).toBe('4px')
+      expect(getComputedStyle(body).marginTop).toBe('-4px')
+      expect(getComputedStyle(body).marginBottom).toBe('-4px')
       expect(paddingOf(footer)).toEqual({
         bottom: '24px',
         left: '24px',
@@ -1229,7 +1244,7 @@ describe('dialog', () => {
 
         expect(line.bottom - line.top).toBe(32)
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+        expect(contentTopOf(body) - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },
@@ -1251,7 +1266,7 @@ describe('dialog', () => {
         const line = lineOf(title)
 
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+        expect(contentTopOf(body) - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },

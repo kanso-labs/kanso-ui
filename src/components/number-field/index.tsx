@@ -15,52 +15,61 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldInput, FieldMessage } from '../../field'
+import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
   invalidFrom,
   useFieldValidationBehavior,
 } from '../../field/root'
 import { MinusGlyph, PlusGlyph } from '../../glyphs'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { controlLayers } from '../../styles/state-layer'
 import {
   colors,
-  motion,
   radii,
   sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 import IconButton from '../icon-button'
 
-// The text fields page's field, holding a number: the same box, floating
-// label, underline and message as TextField, with the value in the mono
-// face and tabular figures by default, since a number is what those are
-// for, and two steppers at the trailing end.
+// Windows High Contrast and the rest of the forced-colours modes. Spelled
+// here rather than imported, for the reason src/field/styles.ts records.
+const FORCED_COLORS = '@media (forced-colors: active)'
+
+// Kanso's text field, holding a number: the same label, box and message as
+// TextField, with the value in the mono face and tabular figures by default,
+// since a number is what those are for, and two steppers at the trailing
+// end. Kanso has no page of its own for it, so it takes TextField's metrics
+// and states, and its steppers take Kanso's icon button colours and layers.
 //
 // The steppers come in two layouts. Stacked, the plus over the minus, they
-// are a column flush with the box's top, end and bottom, each half of the
-// box's 56dp and 32dp wide, drawn here since the smallest icon button is
-// 32dp and two of those do not fit; the glyph is the icon buttons page's
-// 20dp for that size, and the hover, pressed, focus and disabled treatments
-// are the standard icon button's. Side by side, they are extra-small icon
-// buttons, the page's trailing icons in the library's own control, 12dp
-// from the end where the page puts a field's icons — the box's 16dp of
-// padding less the 4dp they pull back.
+// are a column flush with the box's top, end and bottom, inside its border,
+// each half of the box's height and 32px wide, drawn here since the smallest
+// icon button is 32px and two of those do not fit; the glyph is Kanso's 20px,
+// and the hover, pressed, focus and disabled treatments are Kanso's icon
+// button's: `ink`, with its 8% and 12% layers. Side by side, they are
+// extra-small icon buttons, 12px from the end where Kanso puts a field's
+// icons.
 //
-// **The stacked pair is the one control here that does not reach the 48dp
-// target**, and it is the layout rather than an oversight. Every other small
-// control in the library draws that target out of flow, over whatever sits
-// beside it — src/control/styles.ts carries the decision. These two have only
-// each other beside them: the column is 56dp tall in total, so two 48dp
-// targets inside it would overlap across most of their height, and the half
-// of a press that landed in the overlap would go to whichever box was
-// uppermost rather than to the glyph under the finger. Incrementing when a
-// reader meant to decrement is worse than a target that is short, so the
-// stacked layout keeps its 32 by 28 and the reader who needs the larger one
-// has `steppers="horizontal"`, where each is an extra-small icon button and
-// gets the target from there — with the gap that keeps those two targets off
-// each other, which is the room the column has none of.
+// **The stacked pair departs from Kanso's 48px target**, and it is the
+// layout rather than an oversight. Every other small control in the library
+// draws that target out of flow, over whatever sits beside it —
+// src/control/styles.ts carries the decision. These two have only each other
+// beside them: the column is 46px tall in total, so two 48px targets inside
+// it would overlap across most of their height, and the half of a press that
+// landed in the overlap would go to whichever box was uppermost rather than
+// to the glyph under the finger. Incrementing when a reader meant to
+// decrement is worse than a target that is short. So each stepper is drawn
+// 32 by 23 and takes its press over at least 24 by 24, WCAG 2.2 AA's minimum
+// for a target on its own: a `::before` reaches outward from the pair, over
+// the box's border, the plus upward and the minus downward, so the two never
+// share a pixel — under an error's 2px border too, where each is drawn 22
+// tall. A touch-first layout that wants Kanso's whole 48px has
+// `steppers="horizontal"`, where each is an extra-small icon button and gets
+// the target from there, with the gap that keeps those two targets off each
+// other, which is the room the column has none of.
 //
 // A value that is typed rather than stepped — an amount, a year, an
 // identifier — can leave the steppers out with `steppers="none"`. The box is
@@ -72,171 +81,138 @@ import IconButton from '../icon-button'
 // are its increment and decrement buttons through context, disabled at the
 // ends of the range and kept out of the tab order, and the formatting is its
 // `formatOptions`.
-// Half the box, spelled from the same tokens the box derives its height
-// from rather than as the 28 that half of 56 comes to. A theme with a longer
-// body line makes the box taller — `Editorial` in kanso-ui-core's themes does
-// — and a stated half leaves the pair short of the bottom edge they are
-// flush with.
-//
-// Written here rather than imported from src/field/styles.ts, which spells
-// the same two expressions: the StyleX compiler resolves a constant across
-// files only out of a `.stylex.ts` module, the same reason that file gives
-// for re-declaring the forced-colours query. The two have to move together.
-const BOX_HALF = `calc((2 * ${spacing.sm} + ${typography.bodySmallLineHeight} + ${typography.bodyLargeLineHeight}) / 2)`
-const BOX_OUTLINED_HALF = `calc((2 * ${spacing.lg} + ${typography.bodyLargeLineHeight}) / 2)`
-
-// How much of the end of the box's column the steppers take, with the 8dp
-// between them and the input, which the label stops short of — FieldBox's
-// `endInset`. Without it the label ran the column's width, under the
-// steppers, and a long one was cut short beneath them. Each is the input's
-// own end, so the label ends where the value does.
-//
-// Stacked, the 32dp column less the 16dp of the box's padding it reaches
-// into; side by side, the two extra-small buttons and the gap between them,
-// less the 4dp they reach into the padding.
-// How far a side-by-side stepper reaches past the control's line above and
-// below it: a negative margin, half the difference between the two.
-const STEPPER_REACH = `calc((${typography.bodyLargeLineHeight} - ${sizing.controlXs}) / 2)`
 
 // The press area an extra-small icon button draws around itself, a literal
-// for the reason IconButton's `TARGET_SIZE` gives, and spelled again here
-// rather than imported for the reason `BOX_HALF` gives. Two of them side by
-// side need the target less the button between them, 16dp at the defaults,
-// for their targets to meet edge to edge. It is worked out from the button
+// for the reason IconButton's `TARGET_SIZE` gives. Two of them side by side
+// need the target less the button between them, 16px at the defaults, for
+// their targets to meet edge to edge. It is worked out from the button
 // rather than taken from the spacing scale, so a theme that resizes either
 // keeps the two apart.
 const TARGET_SIZE = '48px'
 const STEPPER_GAP = `max(0px, calc(${TARGET_SIZE} - ${sizing.kansoControlSm}))`
 
-const STACKED_INSET = `calc(32px - ${spacing.lg} + ${spacing.sm})`
-const INLINE_INSET = `calc(2 * ${sizing.kansoControlSm} + ${STEPPER_GAP} + ${spacing.md} - ${spacing.lg} + ${spacing.sm})`
+// The stacked column's width, and the room the input leaves it with Kanso's
+// 8px beside it. The box's own end padding is 14px; the input stops that far
+// short of the column's edge less the padding it already has.
+const STACK_WIDTH = '32px'
 
-// Each layout's inset, keyed by the prop. With no steppers there is nothing
-// for the label to stop short of, so the box's own default holds.
-const END_INSETS = {
-  horizontal: INLINE_INSET,
-  none: undefined,
-  vertical: STACKED_INSET,
-} as const
+// The least press area a stacked stepper takes, WCAG 2.2 AA's target
+// minimum. A literal, since it is the guideline's number and no theme's.
+const STACK_TARGET = '24px'
+const STACK_ROOM = `calc(${STACK_WIDTH} + ${spacing.kansoSm} - ${spacing.kansoMd} - ${spacing.kanso2xs})`
+
+// How far a side-by-side stepper reaches past the control's line above and
+// below it: a negative margin, half the difference between the two.
+const STEPPER_REACH = `calc((${typography.tBodyLineHeight} - ${sizing.kansoControlSm}) / 2)`
 
 const styles = stylex.create({
-  // The input and the steppers on one line, the input taking the room. The
-  // input keeps the 16 of margin that clears the label, so the row lines it
-  // up with the top rather than centring it, and the stacked steppers fill
-  // the 48 beside it.
+  // The input and the side-by-side steppers on one line, the input taking
+  // the room and the buttons centred on its line.
   row: {
-    alignItems: 'flex-start',
+    alignItems: 'center',
     boxSizing: 'border-box',
     display: 'flex',
-    gap: spacing.sm,
+    gap: spacing.kansoSm,
   },
-  // Side by side, the icon buttons centre on the input's line instead.
-  rowInline: {
-    alignItems: 'center',
+  // Stacked, the input leaves the column its room at the end of the line.
+  rowStacked: {
+    paddingInlineEnd: STACK_ROOM,
   },
   stepper: {
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
+    // The press area, at least `STACK_TARGET` tall: the stepper's own height
+    // where that is enough, and past its outer edge over the box's border
+    // where it is not — `stepperUp` and `stepperDown` say which edge.
+    '::before': {
+      blockSize: `max(100%, ${STACK_TARGET})`,
+      content: '""',
+      insetInline: 0,
+      position: 'absolute',
+    },
     alignItems: 'center',
     backgroundColor: 'transparent',
-    blockSize: BOX_HALF,
     borderRadius: 0,
     borderWidth: 0,
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
+    color: colors.ink,
     cursor: 'pointer',
     display: 'flex',
-    inlineSize: '32px',
+    flexBasis: 0,
+    flexGrow: 1,
     justifyContent: 'center',
-    outlineColor: colors.secondary,
-    outlineOffset: '-3px',
+    // Inside the stepper rather than around it, since the column sits flush
+    // with the box's border and a ring outside would run over it.
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
     outlineStyle: 'none',
-    outlineWidth: '3px',
+    outlineWidth: '2px',
     padding: 0,
-    transitionDuration: motion.durationShort2,
-    transitionProperty: 'background-color, color',
-    transitionTimingFunction: motion.easingStandard,
-  },
-  // The top stepper takes the box's own top-end corner, so the two read as
-  // one edge, and the bottom one the outlined box's bottom-end corner — the
-  // filled box is square there.
-  stepperBottomOutlined: {
-    borderEndEndRadius: radii.xs,
+    position: 'relative',
   },
   stepperDisabled: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
     cursor: 'not-allowed',
+  },
+  // The minus, against the column's bottom, its press area growing down.
+  stepperDown: {
+    '::before': { insetBlockStart: 0 },
+    borderEndEndRadius: `calc(${radii.kansoMd} - 1px)`,
   },
   stepperFocused: {
     outlineStyle: 'solid',
   },
   // Stacked, the buttons are drawn here rather than by IconButton, so the
-  // glyph takes that same 20dp itself.
+  // glyph takes Kanso's 20px itself.
   stepperGlyph: {
-    blockSize: '20px',
+    blockSize: sizing.kansoIconMd,
     display: 'block',
-    inlineSize: '20px',
+    inlineSize: sizing.kansoIconMd,
   },
   // Side by side, the button sizes its icon through its font size, and an
   // icon drawn in `em` follows it — which is what gives the extra-small
-  // button the icon buttons page's 20dp.
+  // button Kanso's 20px.
   stepperGlyphInline: {
     blockSize: '1em',
     display: 'block',
     inlineSize: '1em',
   },
-  stepperHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  // The outlined box holds its own padding twice and the control's line
-  // alone, so its halves come from that expression instead.
-  stepperOutlined: {
-    blockSize: BOX_OUTLINED_HALF,
-  },
-  stepperPressed: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurfaceVariant} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-  },
-  // Stacked: the column reaches out of the box's padding to sit flush with
-  // its top, end and bottom.
+  // Stacked: a column laid over the box's end, inside its border — the box
+  // is what it is positioned against, and its padding box is the border's
+  // inside edge, so the column stays flush however wide an error makes the
+  // border. It clips nothing, so each stepper's press area can reach over
+  // the border; the steppers round their own end corners instead.
   steppers: {
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    flexShrink: 0,
-    marginBlockStart: `calc(-1 * ${spacing.sm})`,
-    marginInlineEnd: `calc(-1 * ${spacing.lg})`,
+    inlineSize: STACK_WIDTH,
+    insetBlock: 0,
+    insetInlineEnd: 0,
+    position: 'absolute',
   },
-  // Side by side: 12dp from the end, as the page places a field's icons,
-  // out of the box's 16dp of padding.
   // Side by side, the two need the room their targets take. An extra-small
-  // icon button is 32dp drawing a 48dp target, so each reaches 8dp past its
-  // own edge — flush against each other, every press on the inner 8dp of one
+  // icon button is 32px drawing a 48px target, so each reaches 8px past its
+  // own edge — flush against each other, every press on the inner 8px of one
   // glyph would land on its neighbour's target, and a reader pressing minus
   // would increment. The gap is twice that reach, `STEPPER_GAP`, so the two
-  // targets meet edge to edge in its middle and each keeps its whole 48dp.
-  // With the gap only one reach wide, each target ran to the other's glyph
-  // and the later, plus, took the whole gap, which left minus a target 40dp
-  // across.
+  // targets meet edge to edge in its middle and each keeps its whole 48px.
   //
   // They take no more of the row's height than the control's line, the
-  // 32dp buttons reaching past it by the same amount above and below. As
-  // tall as the buttons, the row sat on the outlined box's 16dp of padding
-  // and dropped the value and the buttons 4dp below the box's centre; the
-  // filled box's row is as tall as its input and its label, which holds
-  // either way.
+  // 32px buttons reaching past it by the same amount above and below, and
+  // they pull 3px into the box's 14px of padding, so the last one ends 12px
+  // from the box's outer edge, over its 1px border, where Kanso puts a
+  // field's icons.
   steppersInline: {
+    display: 'flex',
     flexDirection: 'row',
     gap: STEPPER_GAP,
     marginBlockEnd: STEPPER_REACH,
     marginBlockStart: STEPPER_REACH,
-    marginInlineEnd: `calc(${spacing.md} - ${spacing.lg})`,
+    marginInlineEnd: `calc(-1 * (${spacing.kanso2xs} + 1px))`,
   },
-  // In the outlined box the column starts 16dp down rather than 8, so the
-  // stack reaches up that far to sit on the outline.
-  steppersOutlined: {
-    marginBlockStart: `calc(-1 * ${spacing.lg})`,
-  },
-  stepperTop: {
-    borderStartEndRadius: radii.xs,
+  // The plus, against the column's top: its corner is the box's, and its
+  // press area grows upward from its bottom edge.
+  stepperUp: {
+    '::before': { insetBlockEnd: 0 },
+    borderStartEndRadius: `calc(${radii.kansoMd} - 1px)`,
   },
 })
 
@@ -254,8 +230,8 @@ type NumberFieldProps = {
   description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state — the message, the red underline, and
-   * `aria-invalid` all follow from it.
+   * the field in its error state — the 2px `critical` border, the message
+   * after its `error` icon, and `aria-invalid` all follow from it.
    *
    * Outside a `Form` the message line arrives with the message, so the
    * field grows when this does and moves what is under it. A `Form` holds
@@ -263,10 +239,11 @@ type NumberFieldProps = {
    */
   error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   floatingLabel?: boolean
   /**
@@ -310,11 +287,12 @@ type NumberFieldProps = {
    */
   steppers?: 'horizontal' | 'none' | 'vertical'
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats — the text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
 } & Omit<
   RACNumberFieldProps,
@@ -345,7 +323,8 @@ function NumberField({
   decrementLabel,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  floatingLabel,
   incrementLabel,
   inputRef,
   isDisabled = false,
@@ -353,12 +332,14 @@ function NumberField({
   label,
   numeric = true,
   steppers = 'vertical',
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
+  variant,
   ...props
 }: NumberFieldProps & RefAttributes<HTMLDivElement>) {
   const inline = steppers === 'horizontal'
 
   const validationBehavior = useFieldValidationBehavior()
+  warnFieldDeprecations('NumberField', floatingLabel, variant)
 
   return (
     <RACNumberField
@@ -370,64 +351,56 @@ function NumberField({
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
-        endInset={END_INSETS[steppers]}
-        floatingLabel={floatingLabel}
+        // React Aria hands this box's group `aria-disabled` rather than
+        // `isDisabled`, so the label is told outright as well.
+        isDisabled={isDisabled}
+        isReadOnly={props.isReadOnly}
         isRequired={props.isRequired}
         label={label}
-        variant={variant}
       >
         {steppers === 'none' ? (
           <FieldInput numeric={numeric} ref={inputRef} />
-        ) : (
-          <div {...stylex.props(styles.row, inline && styles.rowInline)}>
+        ) : inline ? (
+          <div {...stylex.props(styles.row)}>
             <FieldInput numeric={numeric} ref={inputRef} />
-            <div
-              {...stylex.props(
-                styles.steppers,
-                inline && styles.steppersInline,
-                !inline && variant === 'outlined' && styles.steppersOutlined,
-              )}
-            >
-              {inline ? (
-                <>
-                  <IconButton
-                    aria-label={decrementLabel}
-                    size="xs"
-                    slot="decrement"
-                  >
-                    <MinusGlyph {...stylex.props(styles.stepperGlyphInline)} />
-                  </IconButton>
-                  <IconButton
-                    aria-label={incrementLabel}
-                    size="xs"
-                    slot="increment"
-                  >
-                    <PlusGlyph {...stylex.props(styles.stepperGlyphInline)} />
-                  </IconButton>
-                </>
-              ) : (
-                <>
-                  <StackedStepper
-                    label={incrementLabel}
-                    outlined={variant === 'outlined'}
-                    slot="increment"
-                  >
-                    <PlusGlyph {...stylex.props(styles.stepperGlyph)} />
-                  </StackedStepper>
-                  <StackedStepper
-                    label={decrementLabel}
-                    outlined={variant === 'outlined'}
-                    slot="decrement"
-                  >
-                    <MinusGlyph {...stylex.props(styles.stepperGlyph)} />
-                  </StackedStepper>
-                </>
-              )}
+            <div {...stylex.props(styles.steppersInline)}>
+              <IconButton
+                aria-label={decrementLabel}
+                size="xs"
+                slot="decrement"
+              >
+                <MinusGlyph {...stylex.props(styles.stepperGlyphInline)} />
+              </IconButton>
+              <IconButton
+                aria-label={incrementLabel}
+                size="xs"
+                slot="increment"
+              >
+                <PlusGlyph {...stylex.props(styles.stepperGlyphInline)} />
+              </IconButton>
             </div>
           </div>
+        ) : (
+          <>
+            <div {...stylex.props(styles.row, styles.rowStacked)}>
+              <FieldInput numeric={numeric} ref={inputRef} />
+            </div>
+            <div {...stylex.props(styles.steppers)}>
+              <StackedStepper label={incrementLabel} slot="increment">
+                <PlusGlyph {...stylex.props(styles.stepperGlyph)} />
+              </StackedStepper>
+              <StackedStepper label={decrementLabel} slot="decrement">
+                <MinusGlyph {...stylex.props(styles.stepperGlyph)} />
+              </StackedStepper>
+            </div>
+          </>
         )}
       </FieldBox>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={isDisabled}
+      />
     </RACNumberField>
   )
 }
@@ -435,12 +408,10 @@ function NumberField({
 function StackedStepper({
   children,
   label,
-  outlined,
   slot,
 }: {
   children: ReactNode
   label: string | undefined
-  outlined: boolean
   slot: 'decrement' | 'increment'
 }) {
   return (
@@ -448,7 +419,7 @@ function StackedStepper({
       aria-label={label}
       slot={slot}
       {...mergeStatefulStyles(
-        stepperStyles(slot === 'increment', outlined),
+        (state: ButtonRenderProps) => stepperStyles(state, slot),
         {},
       )}
     >
@@ -458,21 +429,21 @@ function StackedStepper({
 }
 
 // A stacked stepper: React Aria's button with the slot the field's context
-// looks for, drawn from its render state. Built by a call rather than
-// written inline at the prop, which is what react-perf's
-// no-new-function-as-prop is after.
-function stepperStyles(top: boolean, outlined: boolean) {
-  return (state: ButtonRenderProps) =>
-    stylex.props(
-      styles.stepper,
-      outlined && styles.stepperOutlined,
-      top && styles.stepperTop,
-      !top && outlined && styles.stepperBottomOutlined,
-      state.isHovered && !state.isDisabled && styles.stepperHovered,
-      state.isPressed && !state.isDisabled && styles.stepperPressed,
-      state.isFocusVisible && styles.stepperFocused,
-      state.isDisabled && styles.stepperDisabled,
-    )
+// looks for, drawn from its render state, with Kanso's shared layers.
+function stepperStyles(
+  state: ButtonRenderProps,
+  slot: 'decrement' | 'increment',
+) {
+  const active = !state.isDisabled
+  return stylex.props(
+    styles.stepper,
+    slot === 'increment' ? styles.stepperUp : styles.stepperDown,
+    active && state.isHovered && !state.isPressed && controlLayers.hovered,
+    active && state.isPressed && controlLayers.pressed,
+    state.isFocusVisible && styles.stepperFocused,
+    state.isDisabled && kansoDisabled.colorContentGray,
+    state.isDisabled && styles.stepperDisabled,
+  )
 }
 
 export type { NumberFieldProps }

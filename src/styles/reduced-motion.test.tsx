@@ -195,8 +195,8 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'Tabs',
   },
-  // Every part of the field chrome that moves at once: the box, the label that
-  // floats, the icons at its ends and the affixes beside the value.
+  // Every part of the field chrome that moves at once: the box's border and
+  // ring, the icons at its ends and the affixes beside the value.
   {
     element: (
       <TextField
@@ -208,11 +208,6 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
       />
     ),
     name: 'TextField',
-  },
-  // The outlined variant draws a second box the filled one does not.
-  {
-    element: <TextField label="Label" variant="outlined" />,
-    name: 'TextField (outlined)',
   },
   // Nested for the same reason NavigationTree is.
   {

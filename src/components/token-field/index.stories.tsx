@@ -6,19 +6,6 @@ import { TokenFieldValue } from 'react-aria-components'
 import { expect, waitFor } from 'storybook/test'
 
 import TokenField from '.'
-import { typography } from '../../tokens/design.tokens.stylex'
-
-// The class StyleX hashes for the floated label's own size, which is the
-// observable signal that the box considers the field populated — the same
-// probe index.test.tsx reads, since the hash is a pure function of the
-// declaration rather than of where it was written.
-const probeStyles = stylex.create({
-  floated: { fontSize: typography.bodySmallSize },
-})
-
-const floatedClassNames = (stylex.props(probeStyles.floated).className ?? '')
-  .split(' ')
-  .filter(Boolean)
 
 // What counts as a token is the call site's, which is what subclassing the
 // value is for: here, a word beginning with a hash, once a space after it
@@ -45,15 +32,6 @@ class TaggedValue extends TokenFieldValue {
 // A token, as React Aria draws it: the one element inside the editable area
 // the caret cannot enter.
 const TOKEN = '[contenteditable="false"]'
-
-function isFloated(label: HTMLElement) {
-  // The length check matters: `[].every()` is vacuously true, so an empty
-  // class list would report "floated" unconditionally.
-  return (
-    floatedClassNames.length > 0 &&
-    floatedClassNames.every((name) => label.classList.contains(name))
-  )
-}
 
 // The zero-width space React Aria pads either side of a token with, so the
 // caret has somewhere to land beside it.
@@ -133,11 +111,6 @@ const Empty: Story = {
   render: Default.render,
 }
 
-const Outlined: Story = {
-  args: { variant: 'outlined' },
-  render: Default.render,
-}
-
 const WithDescription: Story = {
   args: { description: 'Supporting line' },
   render: Default.render,
@@ -188,29 +161,22 @@ const Editing: Story = {
   ),
 }
 
-// The floating label, driven by real typing rather than by a prop. It is here
-// and not in index.test.tsx because nothing else moves this component's
-// value: React Aria drives it from the target ranges on a `beforeinput`, so a
-// dispatched event changes nothing and `execCommand` edits the DOM without
-// the state hearing of it. Only a genuine key press does — and a genuine key
-// press is a page-level resource, which under the unit project's parallel run
-// timed out rather than failing, the same pathology this suite documents for
-// media emulation.
+// Typing into the field and taking it back out, driven by real key presses.
+// It is here and not in index.test.tsx because nothing else moves this
+// component's value: React Aria drives it from the target ranges on a
+// `beforeinput`, so a dispatched event changes nothing and `execCommand`
+// edits the DOM without the state hearing of it. Only a genuine key press
+// does — and a genuine key press is a page-level resource, which under the
+// unit project's parallel run timed out rather than failing, the same
+// pathology this suite documents for media emulation.
 //
-// Both readings are taken with focus elsewhere, which is the whole point: the
-// box floats its label while focus is within it, so a field checked while
-// still focused floats whatever it holds.
-//
-// So each edit is waited for in the box before focus leaves. The label floats
-// while focus is within the box or while the field holds something, so once
-// focus has gone the float depends only on the edit having landed. React Aria
-// draws the box's text from the value it holds, and the copy the label reads
-// moves in the same render, so the text is the signal the edit committed.
-// Leaving before then reads a race, not a state.
+// The label sits above the box whatever the field holds, so it is read
+// before and after: a label that moved, or changed size, with what the field
+// holds would be the floating label coming back.
 //
 // Every wait here takes `UNDER_LOAD` rather than `waitFor`'s default second.
 // A key press goes through the page every story in the run shares, and with
-// six stories at once one float landed after that second, a failure that
+// six stories at once one edit landed after that second, a failure that
 // would not come back with the file run alone. Five seconds still leaves room
 // for every wait inside the story's own fifteen.
 //
@@ -228,8 +194,8 @@ const Typed: Story = {
   play: async ({ canvas, step, userEvent }) => {
     const label = canvas.getByText('Label')
     const box = canvas.getByRole('textbox', { name: 'Label' })
-
-    await expect(isFloated(label)).toBe(false)
+    const resting = label.getBoundingClientRect()
+    const restingSize = getComputedStyle(label).fontSize
 
     // One character, so the backspace below is a whole round trip rather than
     // a partial deletion — a token would go in one press and plain text a
@@ -243,9 +209,8 @@ const Typed: Story = {
       await userEvent.tab()
     })
 
-    await waitFor(async () => {
-      await expect(isFloated(label)).toBe(true)
-    }, UNDER_LOAD)
+    await expect(label.getBoundingClientRect().top).toBe(resting.top)
+    await expect(getComputedStyle(label).fontSize).toBe(restingSize)
 
     await step('take it back out, then leave again', async () => {
       await userEvent.click(box)
@@ -256,23 +221,12 @@ const Typed: Story = {
       await userEvent.tab()
     })
 
-    await waitFor(async () => {
-      await expect(isFloated(label)).toBe(false)
-    }, UNDER_LOAD)
+    await expect(label.getBoundingClientRect().top).toBe(resting.top)
   },
   render: Default.render,
   tags: ['!autodocs', '!dev'],
 }
 
-export {
-  Default,
-  Disabled,
-  Editing,
-  Empty,
-  Invalid,
-  Outlined,
-  Typed,
-  WithDescription,
-}
+export { Default, Disabled, Editing, Empty, Invalid, Typed, WithDescription }
 
 export default meta

@@ -3,7 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import SearchField from '.'
-import { entriesOf, rulesReaching } from '../../styles/stylesheet.testing'
+import { rulesReaching } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 // StyleX hashes an atomic class from the property and value, so the same
@@ -12,11 +12,11 @@ import { colors } from '../../tokens/design.tokens.stylex'
 // without depending on the browser having applied a rule these tests are the
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  errorText: { color: colors.error },
-  onSurfaceText: { color: colors.onSurface },
-  onSurfaceVariantText: { color: colors.onSurfaceVariant },
-  primaryText: { color: colors.primary },
-  surface: { backgroundColor: colors.surfaceContainerHigh },
+  errorText: { color: colors.critical },
+  focusRing: { color: colors.focusRing },
+  inkMutedText: { color: colors.inkMuted },
+  inkText: { color: colors.ink },
+  surface: { backgroundColor: colors.surfaceSunken },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -116,7 +116,10 @@ describe('search field', () => {
       const view = setup({ error: 'Enter a keyword.' })
       expect(view.input.getAttribute('aria-invalid')).toBe('true')
       expect(
-        hasClasses(view.getByText('Enter a keyword.'), CLASSES.errorText),
+        hasClasses(
+          view.getByText('Enter a keyword.').parentElement ?? view.container,
+          CLASSES.errorText,
+        ),
       ).toBe(true)
     })
   })
@@ -179,58 +182,72 @@ describe('search field', () => {
   })
 
   describe('focus', () => {
-    it('draws the ring inside the bar while the input is focused', () => {
+    // Kanso rings the whole pill, 2px of `focus-ring` 2px outside it, while
+    // the input inside it is focused, and changes nothing else.
+    it('rings the pill while the input is focused', () => {
+      const ring = resolvedColor(probeStyles.focusRing)
       const { input } = setup()
       const bar = barOf(input)
-      expect(getComputedStyle(bar).boxShadow).toBe('none')
-      input.focus()
+      const resting = getComputedStyle(bar).backgroundColor
+      expect(getComputedStyle(bar).outlineStyle).toBe('none')
+
+      act(() => {
+        input.focus()
+      })
       settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toContain('inset')
-      input.blur()
+      expect({
+        background: getComputedStyle(bar).backgroundColor,
+        colour: getComputedStyle(bar).outlineColor,
+        offset: getComputedStyle(bar).outlineOffset,
+        style: getComputedStyle(bar).outlineStyle,
+        width: getComputedStyle(bar).outlineWidth,
+      }).toEqual({
+        background: resting,
+        colour: ring,
+        offset: '2px',
+        style: 'solid',
+        width: '2px',
+      })
+
+      act(() => {
+        input.blur()
+      })
       settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toBe('none')
+      expect(getComputedStyle(bar).outlineStyle).toBe('none')
     })
 
-    // The search page names no error state, so the bar takes the text
-    // fields page's: the outline in the error role, 1dp at rest and 2dp
-    // focused. The valid bar's ring is pinned beside it, so an error ring
-    // drawn whatever the state fails as surely as one never drawn.
-    it('rings an invalid bar in the error colour, focused or not', () => {
-      const error = resolvedColor(probeStyles.errorText)
+    // Kanso's search page names no error state, so the pill takes
+    // TextField's: a 2px `critical` border, with the padding giving the
+    // border's width back so the magnifier and the text stay still.
+    it('draws an invalid pill a 2px critical border without moving its contents', () => {
+      const critical = resolvedColor(probeStyles.errorText)
+      const valid = setup()
+      const before = magnifierOf(barOf(valid.input)).getBoundingClientRect()
+      const left = before.left - barOf(valid.input).getBoundingClientRect().left
+      valid.unmount()
+
       const { input } = setup({ error: 'Enter a keyword.' })
       const bar = barOf(input)
-      settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toBe(
-        `${error} 0px 0px 0px 1px inset`,
-      )
-      input.focus()
-      settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toBe(
-        `${error} 0px 0px 0px 2px inset`,
-      )
+      const style = getComputedStyle(bar)
+      expect({
+        colour: style.borderTopColor,
+        style: style.borderTopStyle,
+        width: style.borderTopWidth,
+      }).toEqual({ colour: critical, style: 'solid', width: '2px' })
+      expect(
+        magnifierOf(bar).getBoundingClientRect().left -
+          bar.getBoundingClientRect().left,
+      ).toBe(left)
     })
 
-    it('rings a valid bar in the primary colour while focused', () => {
-      const primary = resolvedColor(probeStyles.primaryText)
-      const { input } = setup()
-      const bar = barOf(input)
-      input.focus()
-      settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toBe(
-        `${primary} 0px 0px 0px 2px inset`,
-      )
-    })
-
-    it('draws no error ring on a disabled bar', () => {
+    it('draws no error border on a disabled pill', () => {
       const { input } = setup({ error: 'Enter a keyword.', isDisabled: true })
-      const bar = barOf(input)
-      settle(bar)
-      expect(getComputedStyle(bar).boxShadow).toBe('none')
+      expect(getComputedStyle(barOf(input)).borderTopWidth).toBe('0px')
     })
 
-    // The bar is 56dp and the input's line 24dp of it: a press on the
-    // magnifier, the padding or the strips above and below the text focused
-    // nothing, though the bar darkened for it.
+    // The input's line is only part of the pill: a press on the magnifier,
+    // the padding or the strips above and below the text focused nothing
+    // until the pill handed it on.
     it.each([
       ['the bar around the input', (bar: HTMLElement) => bar],
       ['the magnifier', (bar: HTMLElement) => bar.querySelector('svg') ?? bar],
@@ -293,58 +310,33 @@ describe('search field', () => {
   })
 
   describe('appearance', () => {
-    it('draws the bar on surface container high', () => {
+    it('draws the pill on surface-sunken', () => {
       const { input } = setup()
       expect(hasClasses(barOf(input), CLASSES.surface)).toBe(true)
     })
 
-    // The page's level 3 is the tone of the container, and Google's own
-    // search bars cast no shadow for it, so every shadow the bar declares,
-    // resting or focused, is a ring inside the pill.
-    it.each([
-      ['a valid bar', {}],
-      ['an invalid bar', { error: 'Enter a keyword.' }],
-      ['a disabled bar', { isDisabled: true }],
-    ])('casts no shadow from %s', (_case, props) => {
-      const { input } = setup(props)
-      const shadows = rulesReaching(barOf(input), { holding: 'hover: hover' })
-        .map((rule) => rule.style.getPropertyValue('box-shadow'))
-        .filter((shadow) => shadow !== '')
-      expect(shadows).not.toEqual([])
-      expect(
-        shadows
-          .flatMap((shadow) => entriesOf(shadow))
-          .filter((entry) => entry !== 'none' && !entry.startsWith('inset ')),
-      ).toEqual([])
-    })
-
-    // The page's leading icon is on surface, a step stronger than the
-    // supporting text beside it. The magnifier took the bar's on surface
-    // variant and drew in the placeholder's colour.
-    it('draws the magnifier in on surface beside an on surface variant placeholder', () => {
-      const onSurface = resolvedColor(probeStyles.onSurfaceText)
-      const onSurfaceVariant = resolvedColor(probeStyles.onSurfaceVariantText)
-      expect(onSurface).not.toBe(onSurfaceVariant)
+    // Kanso's magnifier is `ink-muted`, as the placeholder is, and the value
+    // the person types is `ink`.
+    it('draws the magnifier and the placeholder in ink-muted and the value in ink', () => {
+      const inkMuted = resolvedColor(probeStyles.inkMutedText)
+      const ink = resolvedColor(probeStyles.inkText)
+      expect(ink).not.toBe(inkMuted)
       const { input } = setup()
       const bar = barOf(input)
       expect({
-        bar: getComputedStyle(bar).color,
         magnifier: getComputedStyle(magnifierOf(bar)).color,
         placeholder: getComputedStyle(input, '::placeholder').color,
-      }).toEqual({
-        bar: onSurfaceVariant,
-        magnifier: onSurface,
-        placeholder: onSurfaceVariant,
-      })
+        value: getComputedStyle(input).color,
+      }).toEqual({ magnifier: inkMuted, placeholder: inkMuted, value: ink })
     })
 
-    // The magnifier's own colour would otherwise hold against the bar's faded
-    // one, as it would against the `GrayText` forced colours gives the bar.
-    it('fades the magnifier with the rest of a disabled bar', () => {
+    // The magnifier's own colour would otherwise hold against the pill's
+    // faded one, as it would against the `GrayText` forced colours gives it.
+    it('fades the magnifier with the rest of a disabled pill', () => {
       const { input } = setup({ isDisabled: true })
       const bar = barOf(input)
       const faded = getComputedStyle(bar).color
-      expect(faded).not.toBe(resolvedColor(probeStyles.onSurfaceText))
+      expect(faded).not.toBe(resolvedColor(probeStyles.inkMutedText))
       expect(getComputedStyle(magnifierOf(bar)).color).toBe(faded)
     })
 
@@ -358,57 +350,23 @@ describe('search field', () => {
       expect(getComputedStyle(input).textOverflow).toBe('ellipsis')
     })
 
-    // The clear button draws its own hovered and pressed layers, and `:hover`
-    // and `:active` hold on the bar whenever they hold on the button. Neither
-    // state can be driven from here, since no event moves the browser's own
-    // pointer, so the rules are read: under the button, pressed or hovered,
-    // the bar takes its resting colour, both for a touch and inside the
-    // query a pointer that can hover matches.
-    it('draws no layer of its own under the clear button', () => {
+    // Kanso's pill changes only the cursor on hover, and the clear button
+    // draws its own layers, so no rule reaching the pill, hovered, pressed
+    // or under the button, paints it anything but its resting fill.
+    it('paints no layer of its own on hover or press', () => {
       const { input } = setup({ defaultValue: 'typed' })
-      const rules = rulesReaching(barOf(input), { holding: 'hover: hover' })
-      const backgroundOf = (rule: (typeof rules)[number]) =>
-        rule.style.getPropertyValue('background-color')
-      const resting = rules.find(
-        (rule) =>
-          !rule.held &&
-          backgroundOf(rule) !== '' &&
-          rule.selectors.every((selector) => !selector.includes(':')),
+      const backgrounds = new Set(
+        rulesReaching(barOf(input), { holding: 'hover: hover' })
+          .map((rule) => rule.style.getPropertyValue('background-color'))
+          .filter((colour) => colour !== ''),
       )
-      if (resting === undefined) {
-        throw new Error('expected the bar to carry a resting background')
-      }
-
-      // A set, since the sheet can hold a rule twice and a rule can carry
-      // more than one of these selectors.
-      const underButton = new Set<string>()
-      for (const rule of rules) {
-        for (const selector of rule.selectors) {
-          if (selector.includes(':has(button:')) {
-            const state = selector.includes(':has(button:active)')
-              ? 'pressed'
-              : 'hovered'
-            const colour =
-              backgroundOf(rule) === backgroundOf(resting) ? 'resting' : 'layer'
-            underButton.add(
-              `${rule.held ? 'hover-capable' : 'any'} ${state} ${colour}`,
-            )
-          }
-        }
-      }
-
-      expect(underButton).toEqual(
-        new Set([
-          'any pressed resting',
-          'hover-capable hovered resting',
-          'hover-capable pressed resting',
-        ]),
-      )
+      expect(backgrounds.size).toBe(1)
     })
 
-    // The search page's bar: 56 tall with a full corner, the magnifier 28 in
-    // and the text 68 in, and the clear icon ending 28 from the end.
-    it('lays the bar out to the page', () => {
+    // Kanso's pill: 48 tall with the pill corner, the magnifier 16 in and
+    // the text 10 past it, and the small clear button's icon ending 6 inside
+    // the button, itself at the 16 of end padding.
+    it("lays the pill out to Kanso's page", () => {
       const { input } = setup({ defaultValue: 'typed' })
       const bar = barOf(input)
       const edge = bar.getBoundingClientRect()
@@ -422,14 +380,15 @@ describe('search field', () => {
           'expected the bar to hold the magnifier and the clear icon',
         )
       }
-      expect(edge.height).toBe(56)
+      expect(edge.height).toBe(48)
       // A full corner: any radius from half the height up draws a pill.
       expect(
         Number.parseFloat(getComputedStyle(bar).borderTopLeftRadius),
-      ).toBeGreaterThanOrEqual(28)
-      expect(glyph.getBoundingClientRect().left - edge.left).toBe(28)
-      expect(input.getBoundingClientRect().left - edge.left).toBe(68)
-      expect(edge.right - clearIcon.getBoundingClientRect().right).toBe(28)
+      ).toBeGreaterThanOrEqual(24)
+      expect(glyph.getBoundingClientRect().width).toBe(20)
+      expect(glyph.getBoundingClientRect().left - edge.left).toBe(16)
+      expect(input.getBoundingClientRect().left - edge.left).toBe(46)
+      expect(edge.right - clearIcon.getBoundingClientRect().right).toBe(22)
     })
   })
 })

@@ -1198,6 +1198,7 @@ describe('components barrel', () => {
   })
 
   it('re-exports the FieldVariant type', () => {
+    // oxlint-disable-next-line typescript/no-deprecated -- exported for as long as the deprecated `variant` prop takes it
     const value: FieldVariant = 'filled'
     expect(value).toBe('filled')
   })

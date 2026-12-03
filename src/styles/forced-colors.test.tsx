@@ -308,13 +308,16 @@ describe('a boundary drawn in a shadow or a fill', () => {
     expect(rules.get('outline-color')).toBe('highlight')
   })
 
-  it('gives the search bar a boundary and a ring, in place of its shadow', () => {
+  // The pill's ring is an outline in every mode, so only its colour is
+  // written for this one; its edge is the fill, which the mode repaints, so
+  // the border's width is this mode's alone.
+  it('gives the search pill a boundary, and its ring the highlight', () => {
     const rules = forcedColorRules(
       parentOf(find(<SearchField label="Label" />, 'input')),
     )
 
-    expect(rules.get('border-top-style')).toBe('solid')
-    expect(rules.get('outline-style:focus-within')).toBe('solid')
+    expect(rules.get('border-top-width')).toBe('1px')
+    expect(rules.get('border-top-color')).toBe('buttontext')
     expect(rules.get('outline-color')).toBe('highlight')
   })
 

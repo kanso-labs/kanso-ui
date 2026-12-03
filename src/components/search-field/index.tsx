@@ -23,14 +23,14 @@ import {
   useFieldValidationBehavior,
 } from '../../field/root'
 import { CloseGlyph, SearchGlyph } from '../../glyphs'
+import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
 import {
   colors,
-  motion,
   radii,
   sizing,
   spacing,
-  stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 import IconButton from '../icon-button'
 
@@ -40,163 +40,85 @@ import IconButton from '../icon-button'
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// A pointer that can hover: a mouse or a trackpad, not a finger. The bar is a
-// plain element around the input rather than a part React Aria hosts, so its
-// hover layer is a pseudo-class, and Chromium leaves `:hover` on whatever a
-// touch last tapped. Inside this query a touch screen draws no hover at all;
-// a touchscreen laptop still matches it for its trackpad.
-const HOVER_CAPABLE = '@media (hover: hover)'
-
-// The search page's search bar, on its own: a 56dp container with a full
-// corner on surface container high, a 24dp magnifier in on surface at the
-// start, the supporting text in on surface variant and the input text in on
-// surface, both body-large, and a trailing icon button in on surface
-// variant that clears the field while it holds anything. The page's
-// 16dp of padding is to a 48dp tap target, and the icon sits 12dp inside
-// that, so the magnifier starts 28dp in and the text 4dp past the target,
-// at 68dp; the clear button is the medium icon button, 40dp around a 24dp
-// icon, set 4dp in from the padding so its icon ends 28dp from the end. The
-// container follows its own width up to the page's 720dp; the page's 360dp
-// floor is left to the call site, since a phone's width less its margins is
-// under it. The list of suggestions the page draws under the bar is
-// Autocomplete's, and nothing here.
+// Kanso's search pill, `k-search`: 48px tall, `surface-sunken`, the pill
+// corner, 16px of padding at either end and 10px between its parts. The
+// search icon is Kanso's 20px `search` in `ink-muted`, decorative; the value
+// is `t-body` in `ink` and the placeholder `ink-muted`, as every field's are;
+// and Clear search is Kanso's small icon button, 32px around a 20px `close`,
+// shown only while there is text, its target reaching Kanso's 48px. Kanso's
+// page gives the pill 44px in words and its stylesheet 48px, the field's
+// height, which is what this draws: the input fills it, so the whole pill
+// takes a tap.
 //
-// The page gives the container level 3 elevation, and the bar casts no
-// shadow for it. Surface container high is the tone that level stands for,
-// and Google's own search bars draw it so: Compose's defaults give the bar
-// a shadow elevation of level 0, and the Android library keeps its 6dp but
-// makes the shadow transparent. The docked SearchView, which floats over
-// the page, is what casts level 3.
+// The states are the page's. Hover changes only the cursor. Focus rings the
+// whole pill — 2px of `focus-ring`, 2px outside it, on `:focus-within`,
+// `focus.kansoRingWithin` — because the pill is the control people see; the
+// input draws no ring of its own, and the fill does not change. Disabled
+// fades the content to Kanso's disabled `ink` at 38%.
 //
-// The page's hovered and pressed states are on surface state layers over
-// the container, at the opacities the tokens hold. It names a focused state
-// and draws nothing for it, so the bar takes the 2dp primary ring the text
-// fields page gives a focused field, drawn inside the pill as a shadow for
-// the reason the chrome's box draws its underline that way: a shadow
-// changes nothing about the bar's size, and clipped to the corner it stays
-// inside the pill. It shows on any focus, as the underline does; a text
-// control matches `:focus-visible` on every focus anyway. Disabled takes
-// the chrome's dimmed container and content, since the page has no disabled
-// state and the sibling fields already agree on one.
+// **The fill is a recess, not a 3:1 boundary**, and that is Kanso's page
+// rather than an oversight: `surface-sunken` on `paper` is a soft step,
+// about 1.1:1 in light and 1.2:1 in dark. WCAG 2.2's 1.4.11 asks 3:1 of the
+// visual information needed to identify a control, and the pill's edge is
+// not that information here: the search icon, at 3:1 or better in every
+// scheme, and the placeholder, at 4.5:1, are what identify it as a field —
+// which is why the icon is never dropped — the label names it to a screen
+// reader, and focus draws the 2px ring, which does hold 3:1. Under forced
+// colours, where the fill is repainted, the pill draws a 1px border in the
+// mode's button text, so it keeps an edge there.
+//
+// Kanso's page names no error state, so an invalid pill takes TextField's:
+// a 2px `critical` border, drawn inside the pill as the border of a field's
+// box is, with the message and its `error` icon under it. The padding gives
+// the border's width back, so the icon and the text stay still.
 //
 // React Aria's `SearchField` is the root, a div holding the label,
-// description and error slots and the clear button's context; the bar is
+// description and error slots and the clear button's context; the pill is
 // its own element around the field chrome's input, and the label is
-// visually hidden, since the bar carries no label of its own and the
-// supporting text is what a person reads.
+// visually hidden, since the pill carries no label of its own and the
+// placeholder is what a person reads.
+const GAP = `calc(${spacing.kansoSm} + ${spacing.kanso2xs})`
+const ERROR_BORDER = '2px'
+
 const styles = stylex.create({
   bar: {
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
     alignItems: 'center',
-    // `:active` is written twice, bare for a touch and again inside the
-    // query: StyleX orders a rule by the sum of its conditions, so a hover
-    // inside the query would otherwise come after a bare press and win while
-    // both held.
-    //
-    // The clear button draws its own hovered and pressed layers, and `:hover`
-    // and `:active` hold on the bar whenever they hold on anything inside it,
-    // so under the button the bar goes back to its resting colour rather
-    // than stacking a second layer beneath the button's. Each `:has` rule is
-    // more specific than the state it undoes, so it wins over that state
-    // wherever the two are written.
-    backgroundColor: {
-      ':active': {
-        ':has(button:active)': colors.surfaceContainerHigh,
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerHigh})`,
-        [HOVER_CAPABLE]: {
-          ':has(button:active)': colors.surfaceContainerHigh,
-          default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerHigh})`,
-        },
-      },
-      ':hover': {
-        default: null,
-        [HOVER_CAPABLE]: {
-          ':has(button:hover)': colors.surfaceContainerHigh,
-          default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.surfaceContainerHigh})`,
-        },
-      },
-      default: colors.surfaceContainerHigh,
-    },
-    blockSize: sizing.controlLg,
-    // What the bar draws under forced colours, where the shadow below is
-    // gone. That mode drops box shadows outright and paints the background
-    // in a system colour, so the bar's boundary and its only focus indicator
-    // — one shadow in two states — would disappear together, exactly as the
-    // field chrome's box would without its own branch. The border is the
-    // boundary and the outline is focus, which is how that box splits them.
-    borderColor: { default: null, [FORCED_COLORS]: 'ButtonText' },
-    borderRadius: radii.pill,
-    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
-    borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: {
-      ':focus-within': `inset 0 0 0 2px ${colors.primary}`,
-      default: 'none',
-    },
+    backgroundColor: colors.surfaceSunken,
+    blockSize: sizing.kansoControlLg,
+    // The pill's edge under forced colours alone, where the fill that marks
+    // it is repainted. Transparent and 0 wide outside the mode, so the pill
+    // is the size Kanso's page draws.
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'ButtonText' },
+    borderRadius: radii.kansoPill,
+    borderStyle: 'solid',
+    borderWidth: { default: 0, [FORCED_COLORS]: '1px' },
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
-    // The whole bar takes a press for the input — see `fieldContent` — so
+    color: colors.inkMuted,
+    // The whole pill takes a press for the input — see `fieldContent` — so
     // it says as much under a pointer, not only over the input's own line.
     cursor: 'text',
     display: 'flex',
-    gap: spacing.lg,
+    gap: GAP,
     inlineSize: '100%',
     maxInlineSize: '720px',
-    // The outline repeats the 3px width and 2px offset of `focus.ring` in
-    // src/styles/focus.ts, so the bar's focus is the size every other
-    // component's is, rather than importing it: that style draws on the
-    // element's own `:focus-visible` in every mode, and this one draws on
-    // `:focus-within`, since the input inside holds focus, and under forced
-    // colours alone, where the shadow above is gone.
-    outlineColor: { default: null, [FORCED_COLORS]: 'Highlight' },
-    outlineOffset: { default: null, [FORCED_COLORS]: '2px' },
-    outlineStyle: {
-      default: null,
-      [FORCED_COLORS]: { ':focus-within': 'solid', default: null },
-    },
-    outlineWidth: { default: null, [FORCED_COLORS]: '3px' },
-    paddingInlineEnd: spacing.lg,
-    paddingInlineStart: `calc(${spacing.lg} + ${spacing.md})`,
-    transitionDuration: motion.durationShort2,
-    transitionProperty: 'background-color, box-shadow',
-    transitionTimingFunction: motion.easingStandard,
+    paddingInline: spacing.kansoLg,
   },
   barDisabled: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContainer} * 100%), ${colors.surface})`,
-    // Grey under forced colours, which no UA greys for itself: the fades
-    // above are author colours the mode repaints, so a disabled bar would
-    // otherwise be drawn exactly like one that can be typed into.
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
-    // Applied after `barError`, so a disabled field is never drawn invalid,
-    // as the chrome's disabled box takes over its error underline.
-    boxShadow: 'none',
-    color: {
-      default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-      [FORCED_COLORS]: 'GrayText',
-    },
+    // Grey under forced colours, which no UA greys for itself, so a disabled
+    // pill is not drawn exactly like one that can be typed into.
+    borderColor: { default: 'transparent', [FORCED_COLORS]: 'GrayText' },
     // The cursor the disabled clear button inside it shows, as every
-    // disabled button here does, so a pointer crossing a disabled bar is
-    // told one thing from end to end. The input takes it from the bar.
+    // disabled control here does, so a pointer crossing a disabled pill is
+    // told one thing from end to end. The input takes it from the pill.
     cursor: 'not-allowed',
   },
-  // The text fields page's error state, which the search page does not
-  // name: the outline in the error role, 1dp at rest and 2dp once focused,
-  // so a focused invalid bar keeps its error colour rather than taking the
-  // primary ring. The chrome's `boxError` draws an underline, which a pill
-  // has no edge for, so the bar draws the whole ring, as its focus does.
-  // Forced colours drops the ring with every other shadow and leaves the
-  // border and outline above as they are: the error state changes a colour,
-  // not a shape, so what says so in that mode is the message under the bar
-  // and `aria-invalid` on the input, as for the chrome's box.
+  // TextField's error, a 2px `critical` border, with the padding less the
+  // border so nothing inside moves. Applied before `barDisabled`, so a
+  // disabled field is never drawn invalid.
   barError: {
-    boxShadow: {
-      ':focus-within': `inset 0 0 0 2px ${colors.error}`,
-      default: `inset 0 0 0 1px ${colors.error}`,
-    },
-  },
-  // 4dp in from the padding, so the icon inside the 40dp button ends 28dp
-  // from the end, where the page's 48dp target puts it.
-  clear: {
-    marginInlineEnd: spacing.xs,
+    borderColor: colors.critical,
+    borderWidth: ERROR_BORDER,
+    paddingInline: `calc(${spacing.kansoLg} - ${ERROR_BORDER})`,
   },
   // The button sizes its icon through its font size.
   clearGlyph: {
@@ -204,23 +126,17 @@ const styles = stylex.create({
     display: 'block',
     inlineSize: '1em',
   },
-  // The page's leading icon is on surface, a step stronger than the
-  // supporting text beside it, which takes the bar's on surface variant.
+  // Kanso's 20px `search`, in the pill's `ink-muted`.
   glyph: {
-    blockSize: '24px',
-    color: colors.onSurface,
+    blockSize: sizing.kansoIconMd,
     display: 'block',
     flexShrink: 0,
-    inlineSize: '24px',
+    inlineSize: sizing.kansoIconMd,
   },
-  // The disabled bar's faded colour, and its `GrayText` under forced
-  // colours, which the glyph's own colour would otherwise hold against.
-  glyphDisabled: {
-    color: 'inherit',
-  },
-  // The chrome's input, taking the room between the two icons. A search
-  // input is the one type the browser decorates on its own — WebKit's
-  // rounded field and its cancel button — and the bar draws both itself.
+  // The chrome's input, taking the room between the two icons and the
+  // pill's whole height. A search input is the one type the browser
+  // decorates on its own — WebKit's rounded field and its cancel button —
+  // and the pill draws both itself.
   input: {
     '::-webkit-search-cancel-button': {
       display: 'none',
@@ -228,9 +144,10 @@ const styles = stylex.create({
     '::-webkit-search-decoration': {
       display: 'none',
     },
+    alignSelf: 'stretch',
     appearance: 'none',
-    // The bar's, rather than the one a browser gives a disabled input, so a
-    // disabled bar shows one cursor over its whole length.
+    // The pill's, rather than the one a browser gives a disabled input, so a
+    // disabled pill shows one cursor over its whole length.
     cursor: 'inherit',
     flexGrow: 1,
     minInlineSize: 0,
@@ -245,7 +162,7 @@ type SearchFieldProps = {
    */
   clearLabel?: string
   /**
-   * A hint shown under the bar. Replaced by `error` when there is one, so
+   * A hint shown under the pill. Replaced by `error` when there is one, so
    * the two never stack.
    */
   description?: string
@@ -275,7 +192,7 @@ type SearchFieldProps = {
    */
   inputRef?: Ref<HTMLInputElement>
   /**
-   * What the field searches, for a screen reader. The bar draws no label,
+   * What the field searches, for a screen reader. The pill draws no label,
    * so this is read and never shown; `placeholder` is what is seen.
    *
    * Write it so it contains the placeholder's words — `Search` beside a
@@ -285,24 +202,27 @@ type SearchFieldProps = {
    * leaves them nothing to say.
    */
   label: string
-  /** The supporting text in the empty bar, which is what a person reads. */
+  /**
+   * What the empty pill shows, naming what can be found — "Search items,
+   * files, people". It is what a person reads, so `label` repeats its words.
+   */
   placeholder?: string
 } & Omit<
   RACSearchFieldProps,
   'children' | 'enterKeyHint' | 'isInvalid' | 'validationBehavior'
 >
 
-// What the bar draws, from the field's render state: the clear button only
-// while the field holds something, and the error ring while it is invalid. Built by a call rather than written
-// inline at the prop, which is what react-perf's no-new-function-as-prop is
-// after; the React Compiler memoises the result on its inputs.
+// What the pill draws, from the field's render state: the clear button only
+// while the field holds something, and the error border while it is
+// invalid. Built by a call rather than written inline at the prop, which is
+// what react-perf's no-new-function-as-prop is after; the React Compiler
+// memoises the result on its inputs.
 //
-// A press anywhere on the bar focuses the input, as a press anywhere on the
-// box of every other field does. The bar is 56dp and the input's line 24dp
-// of it, so the magnifier, the padding at either end and the strips above
-// and below the text took a press, darkened the bar for it, and focused
-// nothing. A press on the input itself or on the clear button is left to
-// them, and a disabled field takes none.
+// A press anywhere on the pill focuses the input, as a press anywhere on the
+// box of every other field does: the search icon and the padding at either
+// end would otherwise take a press and focus nothing. A press on the input
+// itself or on the clear button is left to them, and a disabled field takes
+// none.
 function fieldContent(
   label: string,
   placeholder: string | undefined,
@@ -320,34 +240,35 @@ function fieldContent(
         onPointerDown={focusesControl(undefined)}
         {...stylex.props(
           styles.bar,
-          state.isInvalid && styles.barError,
+          focus.kansoRingWithin,
+          state.isInvalid && !state.isDisabled && styles.barError,
           state.isDisabled && styles.barDisabled,
+          state.isDisabled && kansoDisabled.colorContentGray,
         )}
       >
-        <SearchGlyph
-          {...stylex.props(
-            styles.glyph,
-            state.isDisabled && styles.glyphDisabled,
-          )}
-        />
+        <SearchGlyph {...stylex.props(styles.glyph)} />
         <FieldInput
           placeholder={placeholder}
           ref={inputRef}
           {...stylex.props(styles.input)}
         />
         {state.isEmpty ? null : (
-          <IconButton aria-label={clearLabel} {...stylex.props(styles.clear)}>
+          <IconButton aria-label={clearLabel} size="xs">
             <CloseGlyph {...stylex.props(styles.clearGlyph)} />
           </IconButton>
         )}
       </div>
-      <FieldMessage description={description} error={error} />
+      <FieldMessage
+        description={description}
+        error={error}
+        isDisabled={state.isDisabled}
+      />
     </>
   )
 }
 
 /**
- * A search bar: a keyword typed into a pill, submitted with Enter and
+ * Kanso's search pill: a keyword typed into a pill, submitted with Enter and
  * cleared with Escape or its button. Its value is React Aria's: pass
  * `value` with `onChange` to control it, or `defaultValue` to let it keep
  * its own; `onSubmit` is handed the value on Enter and `onClear` is called
@@ -360,7 +281,7 @@ function fieldContent(
  * The call site's `className` and `style` land on the field as a whole,
  * which is the element a layout positions. The input and the message are
  * drawn as every field in the library draws them; the pill around them is
- * Material Design's search bar rather than the box of its text fields.
+ * Kanso's search pill rather than the box of its text field.
  */
 function SearchField({
   clearLabel,

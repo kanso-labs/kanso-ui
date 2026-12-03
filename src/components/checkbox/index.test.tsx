@@ -191,7 +191,7 @@ describe('checkbox', () => {
       const input = view.getByRole('checkbox')
       expect(input.getAttribute('aria-invalid')).toBe('true')
       expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(
-        view.getByText('Choose one.').id,
+        view.getByText('Choose one.').closest('[id]')?.id,
       )
     })
 

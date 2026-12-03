@@ -41,12 +41,6 @@ const Empty: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because the band across the selected days is the half a
 // closed picker cannot show, and it is the state a reviewer most wants to
 // look at.
@@ -97,14 +91,6 @@ const WithMinValue: Story = {
   parameters: { docs: { story: { height: '500px', inline: false } } },
 }
 
-export {
-  Default,
-  Empty,
-  Open,
-  OpenTwoMonths,
-  Outlined,
-  WithError,
-  WithMinValue,
-}
+export { Default, Empty, Open, OpenTwoMonths, WithError, WithMinValue }
 
 export default meta

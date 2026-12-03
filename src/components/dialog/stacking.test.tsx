@@ -190,10 +190,11 @@ describe('a dialog hosting other overlays', () => {
     })
     expect(view.getByRole('dialog', { name: 'Headline' })).not.toBeNull()
 
-    // Pressed on the label, which the field draws over the press target's
-    // middle, so the press reaches the select only if the target is on top.
+    // Pressed in the box's middle, where the field draws its value over the
+    // press target, so the press reaches the select only if the target is on
+    // top.
     const selectTrigger = view.getByRole('button', { name: /Label/ })
-    await pressAt(view.getByText('Label'))
+    await pressAt(selectTrigger)
     await view.findByRole('listbox')
     expect(selectTrigger.getAttribute('aria-expanded')).toBe('true')
     settle()

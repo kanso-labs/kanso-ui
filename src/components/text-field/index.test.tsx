@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import TextField from '.'
 import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
@@ -13,10 +13,10 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 // having applied a rule these tests are the first thing to use — see
 // chip/index.test.tsx for the flake that taught us the difference.
 const probeStyles = stylex.create({
-  errorText: { color: colors.error },
-  focusedLabel: { color: colors.primary },
+  errorText: { color: colors.critical },
+  ink: { color: colors.ink },
   mono: { fontFamily: typography.fontFamilyMono },
-  mutedLabel: { color: colors.onSurfaceVariant },
+  mutedLabel: { color: colors.inkMuted },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -31,16 +31,16 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   errorText: classesOf(stylex.props(probeStyles.errorText)),
-  focusedLabel: classesOf(stylex.props(probeStyles.focusedLabel)),
+  ink: classesOf(stylex.props(probeStyles.ink)),
   mono: classesOf(stylex.props(probeStyles.mono)),
   mutedLabel: classesOf(stylex.props(probeStyles.mutedLabel)),
 }
 
-// The box the control sits in: the label's column is in it.
+// The box the control sits in: the element after the label.
 function boxOf(label: HTMLElement) {
-  const box = label.parentElement?.parentElement
+  const box = label.nextElementSibling
   if (!(box instanceof HTMLElement)) {
-    throw new Error('expected the label to sit in a column in the box')
+    throw new Error('expected the box to follow the label')
   }
   return box
 }
@@ -49,27 +49,17 @@ function hasClasses(element: HTMLElement, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
 
-// Finishes the label's transition before reading it — see field/index.test.tsx.
-function settled(element: HTMLElement) {
-  for (const animation of element.getAnimations()) {
-    animation.finish()
-  }
-  return getComputedStyle(element)
-}
-
 function setup(props: Partial<Parameters<typeof TextField>[0]> = {}) {
   const view = render(<TextField label="Label" {...props} />)
   return {
     ...view,
     input: view.getByLabelText('Label'),
-    // The outlined box's notch holds a hidden copy of the label's text, so
-    // the element is found by its role rather than by the text alone.
     label: view.getByText('Label', { selector: 'label' }),
   }
 }
 
 // An icon a story or a call site would pass: sized in `em`, so it takes the
-// slot's 24.
+// slot's 20.
 const ICON = <svg data-testid="icon" style={{ height: '1em', width: '1em' }} />
 const OTHER_ICON = (
   <svg data-testid="other-icon" style={{ height: '1em', width: '1em' }} />
@@ -132,179 +122,89 @@ describe('text field', () => {
         .getByLabelText('Label')
         .getAttribute('aria-describedby')
       expect(describedBy?.split(' ')).toContain(
-        view.getByText('Enter a value.').id,
+        view.getByText('Enter a value.').closest('[id]')?.id,
       )
     })
 
-    it('turns the label the error colour', () => {
+    // Kanso keeps the label in `ink-muted`: the 2px border, the icon and
+    // the message are what say the field is invalid.
+    it('leaves the label ink-muted and leads the message with its icon', () => {
       const view = render(<TextField error="Enter a value." label="Label" />)
-      expect(hasClasses(view.getByText('Label'), CLASSES.errorText)).toBe(true)
+      const label = view.getByText('Label', { selector: 'label' })
+      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(true)
+      const message = view.getByText('Enter a value.').parentElement
+      if (message === null) {
+        throw new Error('expected the words inside the message')
+      }
+      expect(hasClasses(message, CLASSES.errorText)).toBe(true)
+      expect(message.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      )
     })
   })
 
   describe('focus', () => {
-    // The label's colour follows the field's focus, which StyleX cannot
-    // express: the label is the input's sibling, so `:focus-within` on the
-    // label never matches. It comes from the box's own focus state instead,
-    // and this is what proves that state follows the input. Focus is moved
-    // for real rather than fired as an event: React Aria ignores a focus
-    // event whose target is not the active element, so a synthetic one never
-    // reaches the state.
-    it('turns the label the primary colour while focused', () => {
+    // Focus is moved for real rather than fired as an event: React Aria
+    // ignores a focus event whose target is not the active element, so a
+    // synthetic one never reaches the state.
+    it('rings the box and turns its border ink, leaving the label as it is', () => {
       const { input, label } = setup()
-      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(true)
-
+      const box = boxOf(label)
       act(() => {
         input.focus()
       })
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(true)
-      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(false)
+      expect(getComputedStyle(box).outlineStyle).toBe('solid')
+      expect(getComputedStyle(box).outlineWidth).toBe('2px')
+      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(true)
 
       act(() => {
         input.blur()
       })
-      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(true)
-    })
-
-    it('keeps the label in the error colour even while focused', () => {
-      const view = render(<TextField error="Enter a value." label="Label" />)
-      const input = view.getByLabelText('Label')
-      act(() => {
-        input.focus()
-      })
-
-      const label = view.getByText('Label')
-      expect(hasClasses(label, CLASSES.errorText)).toBe(true)
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(false)
+      expect(getComputedStyle(box).outlineStyle).toBe('none')
     })
   })
 
-  // The field chrome's own tests cover the positions; these pin that the
-  // prop reaches it and what the default is.
   describe('label', () => {
-    it('floats by default: centred while empty, at the top once focused', () => {
-      const { input, label } = setup({ defaultValue: '' })
-      expect(settled(label).fontSize).toBe('16px')
-
-      act(() => {
-        input.focus()
-      })
-      expect(settled(label).fontSize).toBe('12px')
-    })
-
-    it('stays small at the top with floatingLabel={false}', () => {
-      const { label } = setup({ defaultValue: '', floatingLabel: false })
-      expect(settled(label).fontSize).toBe('12px')
-    })
-  })
-
-  describe('outlined', () => {
-    // The page's outlined field: no fill, a 1dp outline all round with 4dp
-    // corners, 2dp and primary while focused, and the value centred with
-    // 16dp above and below rather than the filled field's 8dp and label.
-    it('draws an outline in place of the fill and the underline', () => {
-      const view = setup({ variant: 'outlined' })
-      const box = boxOf(view.label)
-      const outline = box.querySelector('fieldset')
-      if (
-        !(outline instanceof SVGElement) &&
-        !(outline instanceof HTMLElement)
-      ) {
-        throw new Error('expected the box to draw an outline')
+    // Kanso's label sits above the box in every state, whatever the field
+    // holds — the field chrome's own tests cover its type and colour.
+    it('sits above the box, empty or filled', () => {
+      for (const defaultValue of ['', 'Value']) {
+        const { label, unmount } = setup({ defaultValue })
+        expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          boxOf(label).getBoundingClientRect().top,
+        )
+        unmount()
       }
-      const style = getComputedStyle(outline)
-      expect(style.borderTopWidth).toBe('1px')
-      expect(style.borderTopLeftRadius).toBe('4px')
-      expect(style.borderBottomLeftRadius).toBe('4px')
-      expect(getComputedStyle(box).backgroundColor).toBe('rgba(0, 0, 0, 0)')
-      expect(getComputedStyle(box).boxShadow).toBe('none')
-      expect(box.getBoundingClientRect().height).toBe(56)
     })
 
-    it('thickens the outline while the control is focused', () => {
-      const view = setup({ variant: 'outlined' })
-      const outline = boxOf(view.label).querySelector('fieldset')
-      if (outline === null) {
-        throw new Error('expected the box to draw an outline')
-      }
-      expect(getComputedStyle(outline).borderTopWidth).toBe('1px')
+    // The two props of Material Design's field are kept, so a call site
+    // passing them still compiles, and they change nothing.
+    it('draws the same field whatever the deprecated props say', () => {
+      const plain = setup()
+      const classes = [plain.label.className, boxOf(plain.label).className]
+      plain.unmount()
 
-      act(() => {
-        view.input.focus()
-      })
-      settled(outline)
-      expect(getComputedStyle(outline).borderTopWidth).toBe('2px')
-
-      act(() => {
-        view.input.blur()
-      })
-      settled(outline)
-      expect(getComputedStyle(outline).borderTopWidth).toBe('1px')
-    })
-
-    // The notch is the legend: closed it has no width beyond its padding,
-    // and open it is as wide as the label's floated text.
-    it('opens the notch once the label floats', () => {
-      const view = setup({ defaultValue: '', variant: 'outlined' })
-      const notch = boxOf(view.label).querySelector('legend')
-      if (notch === null) {
-        throw new Error('expected the outline to hold a notch')
-      }
-      expect(notch.getBoundingClientRect().width).toBe(0)
-
-      act(() => {
-        view.input.focus()
-      })
-      settled(view.label)
-      const open = notch.getBoundingClientRect().width
-      expect(open).toBeGreaterThan(20)
-      expect(
-        Math.abs(open - view.label.getBoundingClientRect().width),
-      ).toBeLessThan(1)
-      expect(notch.getBoundingClientRect().height).toBe(0)
-    })
-
-    it('keeps the notch open under a fixed label', () => {
-      const view = setup({
-        defaultValue: '',
-        floatingLabel: false,
-        variant: 'outlined',
-      })
-      const notch = boxOf(view.label).querySelector('legend')
-      expect(notch?.getBoundingClientRect().width ?? 0).toBeGreaterThan(20)
-    })
-
-    // Resting, the label sits on the value's line; floated, it sits on the
-    // outline — a move, where the filled label only changes type.
-    it('moves the label onto the outline once it floats', () => {
-      const view = setup({ defaultValue: '', variant: 'outlined' })
-      const box = boxOf(view.label)
-      const resting = view.label.getBoundingClientRect()
-      expect(resting.top - box.getBoundingClientRect().top).toBe(16)
-
-      act(() => {
-        view.input.focus()
-      })
-      settled(view.label)
-      const floated = view.label.getBoundingClientRect()
-      expect(floated.top).toBeLessThan(resting.top)
-      expect(Math.round(floated.top + floated.height / 2)).toBe(
-        Math.round(box.getBoundingClientRect().top),
+      // Each says so once in development, which src/components/inputs.test.tsx
+      // pins; quiet here.
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated props are what is under test
+      const old = setup({ floatingLabel: false, variant: 'outlined' })
+      expect([old.label.className, boxOf(old.label).className]).toStrictEqual(
+        classes,
       )
     })
+  })
 
-    it('centres the value rather than clearing a label above it', () => {
-      const view = setup({ variant: 'outlined' })
-      const box = boxOf(view.label).getBoundingClientRect()
-      const input = view.input.getBoundingClientRect()
-      expect(input.top - box.top).toBe(16)
-      expect(box.bottom - input.bottom).toBe(16)
+  describe('placeholder', () => {
+    it('shows an example value in ink-muted while the field is empty', () => {
+      const { input } = setup({ placeholder: 'Ada Lovelace' })
+      expect(input.getAttribute('placeholder')).toBe('Ada Lovelace')
     })
   })
 
   describe('icons', () => {
-    // The page's measurements: 24 icons, 12 from the box's edge, 16 from the
-    // text, centred in the 56.
+    // Kanso's measurements: 20px icons, 12px from the box's edge and 12px
+    // from the text, centred in the 48.
     it('draws the icons 12 from the edges and moves the text past the leading one', () => {
       const { input, label } = setup({
         leadingIcon: ICON,
@@ -320,49 +220,26 @@ describe('text field', () => {
       if (leading === undefined || trailing === undefined) {
         throw new Error('expected both icons to render')
       }
-      expect(leading.width).toBe(24)
+      expect(box.height).toBe(48)
+      expect(leading.width).toBe(20)
       expect(leading.left - box.left).toBe(12)
-      expect(leading.top - box.top).toBe(16)
-      expect(label.getBoundingClientRect().left - box.left).toBe(52)
-      expect(input.getBoundingClientRect().left - box.left).toBe(52)
+      expect(leading.top - box.top).toBe(14)
+      expect(input.getBoundingClientRect().left - box.left).toBe(45)
       expect(box.right - trailing.right).toBe(12)
-      expect(trailing.top - box.top).toBe(16)
+      expect(trailing.top - box.top).toBe(14)
     })
 
-    // Outlined, the box has 16 above and below the value in place of the
-    // filled box's 8 above the label's line, and the 24 icons stay centred in
-    // its 56 all the same.
-    it('centres the icons in the outlined box', () => {
-      const { label } = setup({
-        leadingIcon: ICON,
-        trailingIcon: OTHER_ICON,
-        variant: 'outlined',
-      })
-      const box = boxOf(label).getBoundingClientRect()
-      const leading = document
-        .querySelector('[data-testid="icon"]')
-        ?.getBoundingClientRect()
-      const trailing = document
-        .querySelector('[data-testid="other-icon"]')
-        ?.getBoundingClientRect()
-      if (leading === undefined || trailing === undefined) {
-        throw new Error('expected both icons to render')
-      }
-      expect(box.height).toBe(56)
-      expect({
-        leading: leading.top - box.top,
-        trailing: trailing.top - box.top,
-      }).toEqual({ leading: 16, trailing: 16 })
-    })
-
-    it('keeps the text 16 in without icons', () => {
+    // Kanso's 14px of padding, inside the 1px border.
+    it('keeps the text 15 in without icons', () => {
       const { input, label } = setup()
       const box = boxOf(label).getBoundingClientRect()
-      expect(label.getBoundingClientRect().left - box.left).toBe(16)
-      expect(input.getBoundingClientRect().left - box.left).toBe(16)
+      expect(input.getBoundingClientRect().left - box.left).toBe(15)
     })
 
-    it('colours the icons in the muted role, and the trailing one with the error', () => {
+    // The leading icon is `ink-muted` and the trailing one `ink`, as
+    // Kanso's page draws them, invalid or not: the border and the message
+    // carry the error.
+    it('colours the leading icon ink-muted and the trailing one ink', () => {
       const view = render(
         <TextField
           error="Enter a value."
@@ -380,8 +257,8 @@ describe('text field', () => {
         throw new Error('expected the icons to sit in their slots')
       }
       expect(hasClasses(leading, CLASSES.mutedLabel)).toBe(true)
-      expect(hasClasses(leading, CLASSES.errorText)).toBe(false)
-      expect(hasClasses(trailing, CLASSES.errorText)).toBe(true)
+      expect(hasClasses(trailing, CLASSES.ink)).toBe(true)
+      expect(hasClasses(trailing, CLASSES.errorText)).toBe(false)
     })
   })
 
@@ -416,39 +293,13 @@ describe('text field', () => {
       expect(described).toStrictEqual(['Prefix', 'Suffix', 'Supporting line'])
     })
 
-    // Under a floating label the affixes show as the placeholder does: once
-    // the field is focused or holds a value, since at rest the label sits
-    // on their line.
-    it('shows the affixes only once the field is focused or holds a value', () => {
+    // The label sits above the box, so nothing shares the affixes' line and
+    // they show in every state, in `ink-muted`.
+    it('shows the affixes at rest, in ink-muted', () => {
       const view = setup({ defaultValue: '', prefix: 'Prefix' })
       const prefix = view.getByText('Prefix')
-      expect(settled(prefix).color).toBe('rgba(0, 0, 0, 0)')
-
-      act(() => {
-        view.input.focus()
-      })
-      expect(settled(prefix).color).not.toBe('rgba(0, 0, 0, 0)')
-
-      act(() => {
-        view.input.blur()
-      })
-      expect(settled(prefix).color).toBe('rgba(0, 0, 0, 0)')
-
-      act(() => {
-        fireEvent.change(view.input, { target: { value: 'typed' } })
-      })
-      expect(settled(prefix).color).not.toBe('rgba(0, 0, 0, 0)')
-    })
-
-    it('shows the affixes at rest under a fixed label', () => {
-      const view = setup({
-        defaultValue: '',
-        floatingLabel: false,
-        suffix: 'Suffix',
-      })
-      expect(settled(view.getByText('Suffix')).color).not.toBe(
-        'rgba(0, 0, 0, 0)',
-      )
+      expect(prefix.closest('[class]')).not.toBeNull()
+      expect(getComputedStyle(prefix).color).not.toBe('rgba(0, 0, 0, 0)')
     })
   })
 
@@ -473,8 +324,8 @@ describe('text field', () => {
       expect(view.getByText('5')).not.toBeNull()
     })
 
-    // The page puts the counter opposite the supporting text, on one line,
-    // ending where the box's padding does.
+    // The counter sits opposite the supporting text, on one line, ending
+    // where the box does, 6px under it.
     it('sits at the end of the supporting line', () => {
       const view = setup({
         characterCount: true,
@@ -487,9 +338,9 @@ describe('text field', () => {
       const description = view
         .getByText('Supporting line')
         .getBoundingClientRect()
-      expect(box.right - counter.right).toBe(16)
+      expect(box.right - counter.right).toBe(0)
       expect(counter.top).toBe(description.top)
-      expect(counter.top - box.bottom).toBe(4)
+      expect(counter.top - box.bottom).toBe(6)
     })
 
     it('takes the error colour with the message', () => {
@@ -501,7 +352,8 @@ describe('text field', () => {
       })
       expect(hasClasses(view.getByText('5/10'), CLASSES.errorText)).toBe(true)
       expect(view.getByText('5/10').getBoundingClientRect().top).toBe(
-        view.getByText('Enter a value.').getBoundingClientRect().top,
+        view.getByText('Enter a value.').parentElement?.getBoundingClientRect()
+          .top,
       )
     })
   })

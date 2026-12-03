@@ -1,5 +1,3 @@
-import type { StyleXStyles } from '@stylexjs/stylex'
-
 import * as stylex from '@stylexjs/stylex'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Form, TextField } from 'react-aria-components'
@@ -13,30 +11,26 @@ import {
   FieldTrigger,
   FieldValue,
 } from '.'
-import {
-  colors,
-  spacing,
-  stateLayerOpacity,
-  typography,
-} from '../tokens/design.tokens.stylex'
+import { kansoDisabled } from '../styles/kanso-disabled'
+import { colors, sizing, typography } from '../tokens/design.tokens.stylex'
 import { FIELD_VALIDATION_BEHAVIOR, invalidFrom } from './root'
 import { fieldChromeStyles, groupStyles } from './styles'
+
+// Kanso's field, `k-field`, read off what the browser draws: the label above
+// the box, the 48px box with its 1px `outline` border, the 2px `focus-ring`
+// outside it on focus, the 2px `critical` border while invalid, and the line
+// under it. Each value is written in Kanso's own numbers and tokens rather
+// than through the module's names for them, so a value that drifts from
+// Kanso's page fails here even where the module still agrees with itself.
 
 // The same declarations the module writes for its states, so they hash to the
 // same atomic classes — see chip/index.test.tsx for the pattern and the flake
 // behind reading computed colours instead.
 const probeStyles = stylex.create({
-  disabledText: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-  },
-  errorText: { color: colors.error },
-  focusedLabel: { color: colors.primary },
+  errorText: { color: colors.critical },
   mono: { fontFamily: typography.fontFamilyMono },
-  mutedLabel: { color: colors.onSurfaceVariant },
-  onErrorContainerText: { color: colors.onErrorContainer },
-  onSurfaceText: { color: colors.onSurface },
-  // Narrower than a long label on one line, which is where wrapping it and
-  // cutting it short part ways.
+  mutedText: { color: colors.inkMuted },
+  // Narrower than a long label on one line, which is where it wraps.
   room: { inlineSize: '240px' },
 })
 
@@ -51,44 +45,55 @@ function classesOf(props: { className?: string | undefined }) {
 }
 
 const CLASSES = {
-  disabledText: classesOf(stylex.props(probeStyles.disabledText)),
+  disabledText: classesOf(stylex.props(kansoDisabled.colorContentGray)),
   errorText: classesOf(stylex.props(probeStyles.errorText)),
-  focusedLabel: classesOf(stylex.props(probeStyles.focusedLabel)),
   mono: classesOf(stylex.props(probeStyles.mono)),
-  mutedLabel: classesOf(stylex.props(probeStyles.mutedLabel)),
-  onErrorContainerText: classesOf(
-    stylex.props(probeStyles.onErrorContainerText),
-  ),
-  onSurfaceText: classesOf(stylex.props(probeStyles.onSurfaceText)),
+  mutedText: classesOf(stylex.props(probeStyles.mutedText)),
   trigger: classesOf(stylex.props(fieldChromeStyles.trigger)),
   value: classesOf(stylex.props(fieldChromeStyles.value)),
 }
 
-// A theme with longer body lines than the defaults, which is what tells a
-// derived box height apart from a stated one — under the default tokens the
-// two agree by construction, so a fixed 56 looks right there whatever it is
-// made of. The type is `Editorial`'s from kanso-ui-core's themes, the scheme
-// the showcase drew the overflow on.
-//
-// Its `lg` is wider than Editorial's 20 on purpose. The filled box derives
-// from `sm` and both body lines, the outlined one from `lg` and the control's
-// line alone, and at Editorial's own values those two expressions happen to
-// come to the same 68 — so a box taking the wrong one of them would still
-// measure right. At 26 they come to 68 and 80, which tells them apart.
-const longLineType = stylex.createTheme(typography, {
-  bodyLargeLineHeight: '28px',
-  bodySmallLineHeight: '20px',
-})
-const longLineSpacing = stylex.createTheme(spacing, {
-  lg: '26px',
-  sm: '10px',
+// What Kanso's page draws in each state, as probes the browser resolves, so
+// the tokens turn into the colours the box is compared with.
+const specStyles = stylex.create({
+  critical: { color: colors.critical },
+  disabledBorder: {
+    color: `color-mix(in srgb, ${colors.ink} 12%, transparent)`,
+  },
+  disabledContent: {
+    color: `color-mix(in srgb, ${colors.ink} 38%, transparent)`,
+  },
+  focusRing: { color: colors.focusRing },
+  ink: { color: colors.ink },
+  inkMuted: { color: colors.inkMuted },
+  outline: { color: colors.outline },
+  sunken: { color: colors.surfaceSunken },
+  surface: { color: colors.kansoSurface },
 })
 
-// The box the control sits in: the label's column is in it.
+/** The colour a probe drawn in `style` resolves to. */
+function resolved(style: stylex.StyleXStyles) {
+  const probe = document.createElement('div')
+  probe.className = stylex.props(style).className ?? ''
+  document.body.append(probe)
+  const value = getComputedStyle(probe).color
+  probe.remove()
+  return value
+}
+
+// A theme with longer body lines and a taller control than the defaults,
+// which is what tells a box drawn from the tokens apart from one with a
+// number written into it — under the default tokens the two agree by
+// construction.
+const tallerControl = stylex.createTheme(sizing, {
+  kansoControlLg: '56px',
+})
+
+// The box the control sits in: the element after the label.
 function boxOf(container: HTMLElement) {
-  const box = container.querySelector('label')?.parentElement?.parentElement
+  const box = container.querySelector('label')?.nextElementSibling
   if (!(box instanceof HTMLElement)) {
-    throw new Error('expected the label to sit in a column in the box')
+    throw new Error('expected the box to follow the label')
   }
   return box
 }
@@ -101,6 +106,15 @@ function controlIn(container: HTMLElement) {
   return input
 }
 
+/** The error under the field: React Aria's `FieldError`, holding the words. */
+function errorIn(container: HTMLElement) {
+  const error = container.querySelector('[slot="errorMessage"]')
+  if (!(error instanceof HTMLElement)) {
+    throw new Error('expected the field to show an error')
+  }
+  return error
+}
+
 // What a server sent back for the field named `first`, hoisted rather than
 // written at the prop, which is what react-perf's no-new-object-as-prop is
 // after.
@@ -110,130 +124,12 @@ function hasClasses(element: HTMLElement, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
 
-function placeholderColorOf(input: HTMLElement) {
-  return getComputedStyle(input, '::placeholder').color
-}
-
-// The label moves through a transition, and a computed value read while one
-// is running is the value part way along it. Finishing every animation on the
-// element first reads the state it is heading for, without waiting for it.
-function settled(element: HTMLElement) {
-  for (const animation of element.getAnimations()) {
-    animation.finish()
-  }
-  return getComputedStyle(element)
-}
-
-const TRANSPARENT = 'rgba(0, 0, 0, 0)'
-
-// What the text fields page draws in each state, written in its own numbers
-// rather than through the module's names for them, so a value that drifts
-// from the page fails here even where the module still agrees with itself.
-// Read off a probe the browser resolves, which turns the tokens into the
-// colours the box is compared with.
-const specStyles = stylex.create({
-  disabledFill: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} 4%, ${colors.surface})`,
-  },
-  disabledOutline: {
-    color: `color-mix(in srgb, ${colors.onSurface} 12%, ${colors.surface})`,
-  },
-  disabledUnderline: {
-    boxShadow: `inset 0 -1px 0 0 color-mix(in srgb, ${colors.onSurface} 38%, transparent)`,
-  },
-  errorCaret: { caretColor: colors.error },
-  errorFocusedUnderline: { boxShadow: `inset 0 -2px 0 0 ${colors.error}` },
-  errorHoveredUnderline: {
-    boxShadow: `inset 0 -1px 0 0 ${colors.onErrorContainer}`,
-  },
-  focusedUnderline: { boxShadow: `inset 0 -2px 0 0 ${colors.primary}` },
-  hoveredFill: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} 8%, ${colors.surfaceContainerHighest})`,
-  },
-  hoveredUnderline: { boxShadow: `inset 0 -1px 0 0 ${colors.onSurface}` },
-  primaryCaret: { caretColor: colors.primary },
-  restingFill: { backgroundColor: colors.surfaceContainerHighest },
-  restingUnderline: { boxShadow: `inset 0 -1px 0 0 ${colors.outline}` },
-})
-
-/** `property` of a probe drawn in `style`, as the browser resolves it. */
-function resolved(
-  style: StyleXStyles,
-  property: 'backgroundColor' | 'boxShadow' | 'caretColor' | 'color',
-) {
-  const probe = document.createElement('div')
-  probe.className = stylex.props(style).className ?? ''
-  document.body.append(probe)
-  const value = getComputedStyle(probe)[property]
-  probe.remove()
-  return value
-}
-
 const LONG_LABEL =
   'A label long enough that it has nowhere left to go on one line'
 
-// Where a long label ends up, read once its transition has settled. The
-// column is what the label is positioned in, and so the room it has: the
-// width between the box's padding and any icon at either end. An outlined
-// label pads itself either side, which is why the text is measured inside
-// that padding.
-//
-// An ellipsis is paint, which nothing here can read, so `cutShort` is every
-// condition CSS sets for drawing one: text wider than its box, a box that
-// clips, and `text-overflow` asking for it.
-function fitOf(label: HTMLElement) {
-  const column = label.parentElement
-  if (column === null) {
-    throw new Error('expected the label to sit in a column')
-  }
-  const style = settled(label)
-  const own = label.getBoundingClientRect()
-  const room = column.getBoundingClientRect()
-  return {
-    cutShort:
-      style.textOverflow === 'ellipsis' &&
-      style.overflowX !== 'visible' &&
-      label.scrollWidth > label.clientWidth,
-    inColumn: own.right - Number.parseFloat(style.paddingRight) <= room.right,
-    oneLine: own.height === Number.parseFloat(style.lineHeight),
-  }
-}
-
-const FITS = { cutShort: true, inColumn: true, oneLine: true }
-
-// A box of either variant around a long label, in a room too narrow for it.
-function renderLong(
-  props: {
-    defaultValue?: string
-    trailing?: boolean
-    variant?: 'filled' | 'outlined'
-  } = {},
-) {
-  const view = render(
-    <div {...stylex.props(probeStyles.room)}>
-      <TextField
-        defaultValue={props.defaultValue}
-        validationBehavior={FIELD_VALIDATION_BEHAVIOR}
-      >
-        <FieldBox
-          label={LONG_LABEL}
-          trailing={props.trailing === true ? TRAILING_ICON : undefined}
-          variant={props.variant}
-        >
-          <FieldInput />
-        </FieldBox>
-      </TextField>
-    </div>,
-  )
-  return {
-    ...view,
-    label: view.getByText(LONG_LABEL, { selector: 'label' }),
-  }
-}
-
 // A field with an icon at the start and a button at the end, for pressing.
 const LEADING_ICON = (
-  <svg aria-hidden="true" data-testid="leading" height="24" width="24" />
+  <svg aria-hidden="true" data-testid="leading" height="20" width="20" />
 )
 
 const CLEAR_BUTTON = <button type="button">Clear</button>
@@ -262,12 +158,9 @@ function pressAt(x: number, y: number) {
   })
 }
 
-// The page's trailing icon: 24dp, the size the slot is laid out for.
-const TRAILING_ICON = <svg aria-hidden="true" height="24" width="24" />
-
-// The same, findable, for reading the slot it sits in.
+// Kanso's trailing icon: 20px, the size the slot is laid out for.
 const TRAILING_PROBE = (
-  <svg aria-hidden="true" data-testid="trailing" height="24" width="24" />
+  <svg aria-hidden="true" data-testid="trailing" height="20" width="20" />
 )
 
 /**
@@ -290,32 +183,6 @@ function regionIn(container: HTMLElement) {
   return region
 }
 
-// A field of one variant, optionally under the theme whose body lines are
-// longer, measured for the room its box leaves around the control.
-function renderField(variant: 'filled' | 'outlined', themed: boolean) {
-  const field = (
-    <TextField validationBehavior={FIELD_VALIDATION_BEHAVIOR}>
-      <FieldBox label="Label" variant={variant}>
-        <FieldInput />
-      </FieldBox>
-    </TextField>
-  )
-  const view = render(
-    themed ? (
-      <div {...stylex.props(longLineType, longLineSpacing)}>{field}</div>
-    ) : (
-      <div>{field}</div>
-    ),
-  )
-  const box = boxOf(view.container).getBoundingClientRect()
-  const control = controlIn(view.container).getBoundingClientRect()
-  return {
-    box: box.height,
-    roomAbove: control.top - box.top,
-    roomBelow: box.bottom - control.bottom,
-  }
-}
-
 // The parts only make sense inside a React Aria field, which is what
 // associates the label, wires the messages and carries validation. A bare
 // React Aria TextField stands in for whichever field a consumer builds.
@@ -324,8 +191,8 @@ function setup(
     defaultValue?: string
     description?: string
     error?: string
-    floatingLabel?: boolean
     isDisabled?: boolean
+    isReadOnly?: boolean
     numeric?: boolean
     placeholder?: string
     prefix?: string
@@ -337,9 +204,10 @@ function setup(
       defaultValue={props.defaultValue}
       isDisabled={props.isDisabled}
       isInvalid={props.error !== undefined}
+      isReadOnly={props.isReadOnly}
       validationBehavior={FIELD_VALIDATION_BEHAVIOR}
     >
-      <FieldBox floatingLabel={props.floatingLabel} label="Label">
+      <FieldBox isReadOnly={props.isReadOnly} label="Label">
         <FieldInput
           numeric={props.numeric}
           placeholder={props.placeholder}
@@ -352,19 +220,19 @@ function setup(
   )
   return {
     ...view,
+    box: boxOf(view.container),
     input: view.getByLabelText('Label'),
     label: view.getByText('Label'),
   }
 }
 
-// A box in either variant, with an icon at either end, for its states.
+// A box with an icon at either end, for its states.
 function stated(
   props: {
     error?: boolean
     isDisabled?: boolean
     isFocused?: boolean
     leading?: boolean
-    variant?: 'filled' | 'outlined'
   } = {},
 ) {
   const view = render(
@@ -378,7 +246,6 @@ function stated(
         label="Label"
         leading={props.leading === true ? LEADING_ICON : undefined}
         trailing={TRAILING_PROBE}
-        variant={props.variant}
       >
         <FieldInput />
       </FieldBox>
@@ -391,15 +258,9 @@ function stated(
   }
   return {
     box,
-    hover() {
-      act(() => {
-        fireEvent.pointerOver(box, { pointerType: 'mouse' })
-      })
-    },
     icon,
     input: controlIn(view.container),
     label: view.getByText('Label', { selector: 'label' }),
-    legend: view.container.querySelector('legend'),
   }
 }
 
@@ -445,9 +306,48 @@ describe('field chrome', () => {
       const { input } = setup()
       expect(input.tagName).toBe('INPUT')
     })
+
+    // Kanso's `k-field__control`: 48px, a 1px `outline` border, the 12px
+    // corner, the raised surface and 14px either side.
+    it("is Kanso's 48px box", () => {
+      const { box } = setup()
+      const style = getComputedStyle(box)
+      expect(box.getBoundingClientRect().height).toBe(48)
+      expect(style.borderTopWidth).toBe('1px')
+      expect(style.borderTopStyle).toBe('solid')
+      expect(style.borderTopColor).toBe(resolved(specStyles.outline))
+      expect(style.borderTopLeftRadius).toBe('12px')
+      expect(style.backgroundColor).toBe(resolved(specStyles.surface))
+      expect(style.paddingInlineStart).toBe('14px')
+      expect(style.paddingInlineEnd).toBe('14px')
+      expect(style.boxSizing).toBe('border-box')
+    })
+
+    // The height is the token's rather than a number of the box's, so a
+    // scheme that moves the control height moves the box.
+    it('takes its height from the control-height token', () => {
+      const view = render(
+        <div {...stylex.props(tallerControl)}>
+          <TextField validationBehavior={FIELD_VALIDATION_BEHAVIOR}>
+            <FieldBox label="Label">
+              <FieldInput />
+            </FieldBox>
+          </TextField>
+        </div>,
+      )
+      expect(boxOf(view.container).getBoundingClientRect().height).toBe(56)
+    })
+
+    // The value is centred in the box, its 20px line inside the 48.
+    it('centres the control in the box', () => {
+      const { box, input } = setup({ defaultValue: 'Value' })
+      const outer = box.getBoundingClientRect()
+      const inner = input.getBoundingClientRect()
+      expect(inner.top - outer.top).toBeCloseTo(outer.bottom - inner.bottom, 0)
+    })
   })
 
-  // The box is 56dp and the control's line 24dp of it. Every part of the box
+  // The box is 48px and the control's line 20px of it. Every part of the box
   // focuses the control, as a native text field's box does: the padding
   // above, below and at either end, and the icons, were all dead to a press.
   // Pressed at points the page hit-tests, rather than on elements chosen by
@@ -518,196 +418,106 @@ describe('field chrome', () => {
       view.unmount()
 
       const disabled = pressable({ isDisabled: true })
-      expect(getComputedStyle(boxOf(disabled.container)).cursor).toBe('default')
+      expect(getComputedStyle(boxOf(disabled.container)).cursor).toBe(
+        'not-allowed',
+      )
     })
   })
 
-  describe('label colour', () => {
-    it('is muted at rest and primary while focus is within the box', () => {
-      const { input, label } = setup()
-      expect(hasClasses(label, CLASSES.mutedLabel)).toBe(true)
-
-      act(() => {
-        input.focus()
-      })
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(true)
-
-      act(() => {
-        input.blur()
-      })
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(false)
+  describe('label', () => {
+    // Kanso's `k-field__label`: t-label in `ink-muted`, above the box with
+    // 6px between them, and always visible.
+    it('sits above the box in t-label and ink-muted', () => {
+      const { box, label } = setup()
+      const style = getComputedStyle(label)
+      expect(style.fontSize).toBe('13px')
+      expect(style.lineHeight).toBe('18px')
+      expect(style.fontWeight).toBe('500')
+      expect(style.color).toBe(resolved(specStyles.inkMuted))
+      expect(
+        box.getBoundingClientRect().top - label.getBoundingClientRect().bottom,
+      ).toBe(6)
     })
 
-    it('keeps the error colour over focus', () => {
-      const { input, label } = setup({ error: 'Enter a value.' })
+    // The label never moves or changes size: what the field holds and where
+    // focus is are the box's to show, not the label's.
+    it('stays where it is whether the field is empty, filled or focused', () => {
+      const empty = setup()
+      const at = empty.label.getBoundingClientRect()
+      const size = getComputedStyle(empty.label).fontSize
       act(() => {
-        input.focus()
+        empty.input.focus()
       })
-      expect(hasClasses(label, CLASSES.errorText)).toBe(true)
-      expect(hasClasses(label, CLASSES.focusedLabel)).toBe(false)
+      expect(empty.label.getBoundingClientRect()).toStrictEqual(at)
+      expect(getComputedStyle(empty.label).fontSize).toBe(size)
+      cleanup()
+
+      const filled = setup({ defaultValue: 'Value' })
+      expect(filled.label.getBoundingClientRect().top).toBe(at.top)
+      expect(getComputedStyle(filled.label).fontSize).toBe(size)
     })
 
-    it('takes the disabled colour from the field', () => {
+    // Kanso's page keeps the label in `ink-muted` while the field is
+    // invalid: the border, the icon and the message say so.
+    it('keeps ink-muted while invalid', () => {
+      const { label } = setup({ error: 'Enter a value.' })
+      expect(hasClasses(label, CLASSES.mutedText)).toBe(true)
+      expect(hasClasses(label, CLASSES.errorText)).toBe(false)
+    })
+
+    it("takes Kanso's disabled ink from the field", () => {
       const { label } = setup({ isDisabled: true })
       expect(hasClasses(label, CLASSES.disabledText)).toBe(true)
+      expect(getComputedStyle(label).color).toBe(
+        resolved(specStyles.disabledContent),
+      )
     })
 
     // Every state defaults off, so a label rendered outside a box — beside a
     // checkbox, say — is the muted one until told otherwise.
     it('is muted with no state at all', () => {
       const view = render(<FieldLabel>Label</FieldLabel>)
-      expect(hasClasses(view.getByText('Label'), CLASSES.mutedLabel)).toBe(true)
-    })
-  })
-
-  // The text fields page's label: body-large and centred in an empty,
-  // unfocused box, body-small at the top once the field is focused or holds a
-  // value. Read as the browser resolved it, since the label's type is what
-  // the box hands down rather than a class of its own.
-  describe('label position', () => {
-    it('rests in the box and floats to the top on focus', () => {
-      const { input, label } = setup()
-      expect(settled(label).fontSize).toBe('16px')
-      expect(settled(label).lineHeight).toBe('40px')
-
-      act(() => {
-        input.focus()
-      })
-      expect(settled(label).fontSize).toBe('12px')
-      expect(settled(label).lineHeight).toBe('16px')
-
-      act(() => {
-        input.blur()
-      })
-      expect(settled(label).fontSize).toBe('16px')
+      expect(hasClasses(view.getByText('Label'), CLASSES.mutedText)).toBe(true)
     })
 
-    it('stays at the top while the control holds a value', () => {
-      const { label } = setup({ defaultValue: 'Value' })
-      expect(settled(label).fontSize).toBe('12px')
-    })
-
-    it('stays at the top in every state when the label is fixed', () => {
-      const { input, label } = setup({ floatingLabel: false })
-      expect(settled(label).fontSize).toBe('12px')
-
-      act(() => {
-        input.focus()
-      })
-      expect(settled(label).fontSize).toBe('12px')
-    })
-
-    // The placeholder and the resting label would share the middle of the
-    // box, so under a floating label the placeholder waits for focus.
-    it('shows the placeholder only while focused under a floating label', () => {
-      const { input } = setup({ placeholder: 'Placeholder' })
-      expect(input.getAttribute('placeholder')).toBe('Placeholder')
-      expect(placeholderColorOf(input)).toBe(TRANSPARENT)
-
-      act(() => {
-        input.focus()
-      })
-      expect(placeholderColorOf(input)).not.toBe(TRANSPARENT)
-    })
-
-    it('shows the placeholder at rest under a fixed label', () => {
-      const { input } = setup({
-        floatingLabel: false,
-        placeholder: 'Placeholder',
-      })
-      expect(placeholderColorOf(input)).not.toBe(TRANSPARENT)
-    })
-
-    // A control with no placeholder of its own gets a blank one, which is what
-    // `:placeholder-shown` needs to hold while the control is empty.
-    it('carries a blank placeholder for the box to read', () => {
-      const { input } = setup()
-      expect(input.getAttribute('placeholder')).toBe(' ')
-    })
-
-    it('carries no placeholder of its own under a fixed label', () => {
-      const { input } = setup({ floatingLabel: false })
-      expect(input.hasAttribute('placeholder')).toBe(false)
-    })
-  })
-
-  // A label is one line of the box, as the value is: one with no room for
-  // it is cut short with an ellipsis where the column ends, as Material's own
-  // fields cut theirs, rather than wrapped onto lines that run down over the
-  // value and out through the bottom of the box.
-  describe('a long label', () => {
-    it('is cut short in a filled box, at rest and floated', () => {
-      const resting = renderLong()
-      expect(fitOf(resting.label)).toEqual(FITS)
-      resting.unmount()
-
-      const floated = renderLong({ defaultValue: 'Value' })
-      expect(fitOf(floated.label)).toEqual(FITS)
-    })
-
-    it('is cut short in an outlined box, at rest and floated', () => {
-      const resting = renderLong({ variant: 'outlined' })
-      expect(fitOf(resting.label)).toEqual(FITS)
-      resting.unmount()
-
-      const floated = renderLong({ defaultValue: 'Value', variant: 'outlined' })
-      expect(fitOf(floated.label)).toEqual(FITS)
-    })
-
-    it('stops before a trailing icon', () => {
-      const view = renderLong({ trailing: true })
-      expect(fitOf(view.label)).toEqual(FITS)
-    })
-
-    // The notch is cut by a copy of the label in the outline's legend, which
-    // has to stop where the label does, or the outline stays open past the
-    // ellipsis. Beside a trailing icon that is the icon's slot and its
-    // spacing, which the outline takes out of the notch's room as it does at
-    // a leading icon.
-    it('opens the outlined notch as wide as the cut-short label', () => {
-      const view = renderLong({
-        defaultValue: 'Value',
-        trailing: true,
-        variant: 'outlined',
-      })
-      const legend = view.container.querySelector('legend')
-      if (legend === null) {
-        throw new Error('expected the outline to hold its notch')
-      }
-      const label = view.label.getBoundingClientRect()
-      const notch = legend.getBoundingClientRect()
-
-      expect(notch.left).toBeCloseTo(label.left, 2)
-      expect(notch.right).toBeCloseTo(label.right, 2)
-    })
-
-    // Focused, the outline's border is two pixels rather than one, and the
-    // notch's room at the trailing icon gives up the second as it does at
-    // the start.
-    it('opens the focused notch as wide as the cut-short label', () => {
-      const view = renderLong({
-        defaultValue: 'Value',
-        trailing: true,
-        variant: 'outlined',
-      })
-      const legend = view.container.querySelector('legend')
-      const outline = legend?.parentElement
-      if (legend === null || !outline) {
-        throw new Error('expected the outline to hold its notch')
-      }
-      act(() => {
-        controlIn(view.container).focus()
-      })
-      settled(outline)
-      const label = view.label.getBoundingClientRect()
-      const notch = legend.getBoundingClientRect()
-
-      expect(notch.left).toBeCloseTo(label.left, 2)
-      expect(notch.right).toBeCloseTo(label.right, 2)
+    // A long or translated label wraps above the box rather than being cut
+    // short, so nothing of it is lost.
+    it('wraps a long label rather than cutting it short', () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.room)}>
+          <TextField validationBehavior={FIELD_VALIDATION_BEHAVIOR}>
+            <FieldBox label={LONG_LABEL} trailing={TRAILING_PROBE}>
+              <FieldInput />
+            </FieldBox>
+          </TextField>
+        </div>,
+      )
+      const label = view.getByText(LONG_LABEL, { selector: 'label' })
+      const style = getComputedStyle(label)
+      expect(label.getBoundingClientRect().height).toBeGreaterThan(
+        Number.parseFloat(style.lineHeight),
+      )
+      expect(label.scrollWidth).toBe(label.clientWidth)
+      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+        boxOf(view.container).getBoundingClientRect().right,
+      )
     })
   })
 
   describe('input', () => {
+    // t-body in `ink`, and the placeholder in `ink-muted` at full opacity,
+    // which some browsers fade by default.
+    it('draws the value in t-body and ink, the placeholder in ink-muted', () => {
+      const { input } = setup({ placeholder: 'Placeholder' })
+      const style = getComputedStyle(input)
+      expect(style.fontSize).toBe('15px')
+      expect(style.lineHeight).toBe('20px')
+      expect(style.color).toBe(resolved(specStyles.ink))
+      const placeholder = getComputedStyle(input, '::placeholder')
+      expect(placeholder.color).toBe(resolved(specStyles.inkMuted))
+      expect(placeholder.opacity).toBe('1')
+    })
+
     it('renders the value in the mono face when numeric', () => {
       const { input } = setup({ numeric: true })
       expect(hasClasses(input, CLASSES.mono)).toBe(true)
@@ -787,7 +597,163 @@ describe('field chrome', () => {
     })
   })
 
+  describe('states', () => {
+    // Kanso's page draws no hover on a field: the cursor says the box takes
+    // text, and nothing else moves.
+    it('changes nothing but the cursor on hover', () => {
+      const field = stated()
+      const before = getComputedStyle(field.box)
+      const border = before.borderTopColor
+      const fill = before.backgroundColor
+      act(() => {
+        fireEvent.pointerOver(field.box, { pointerType: 'mouse' })
+      })
+      const after = getComputedStyle(field.box)
+      expect(after.borderTopColor).toBe(border)
+      expect(after.backgroundColor).toBe(fill)
+      expect(after.outlineStyle).toBe('none')
+    })
+
+    // Focus turns the border `ink` and draws the 2px `focus-ring` outside
+    // it, on every focus rather than the keyboard's alone, since a field
+    // takes text whichever way it was reached.
+    it('draws the ring outside the box and turns the border ink on focus', () => {
+      const field = stated()
+      act(() => {
+        field.input.focus()
+      })
+      const style = getComputedStyle(field.box)
+      expect(style.borderTopColor).toBe(resolved(specStyles.ink))
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.outlineWidth).toBe('2px')
+      expect(style.outlineOffset).toBe('1px')
+      expect(style.outlineColor).toBe(resolved(specStyles.focusRing))
+    })
+
+    // A select's list takes focus out of the box while it is open, so the
+    // box is told it is focused.
+    it('draws the ring when told it is focused', () => {
+      const field = stated({ isFocused: true })
+      const style = getComputedStyle(field.box)
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.borderTopColor).toBe(resolved(specStyles.ink))
+    })
+
+    // Invalid is a 2px `critical` border, with the padding giving the extra
+    // pixel back so the value and the icons do not move, beside the icon and
+    // the message under the box.
+    it.each([
+      ['with no icons', false],
+      ['past a leading icon', true],
+    ])(
+      'draws a 2px critical border while invalid, %s, without moving the value',
+      (_case, leading) => {
+        const valid = stated({ leading })
+        const at = valid.input.getBoundingClientRect()
+        const iconAt = valid.icon.getBoundingClientRect()
+        cleanup()
+
+        const invalid = stated({ error: true, leading })
+        const style = getComputedStyle(invalid.box)
+        expect(style.borderTopWidth).toBe('2px')
+        expect(style.borderTopColor).toBe(resolved(specStyles.critical))
+        expect(invalid.input.getBoundingClientRect().left).toBe(at.left)
+        expect(invalid.input.getBoundingClientRect().top).toBe(at.top)
+        expect(invalid.icon.getBoundingClientRect().right).toBe(iconAt.right)
+      },
+    )
+
+    // Focus over an invalid field keeps the error's border and adds the ring.
+    it('keeps the critical border while an invalid field is focused', () => {
+      const field = stated({ error: true })
+      act(() => {
+        field.input.focus()
+      })
+      const style = getComputedStyle(field.box)
+      expect(style.borderTopColor).toBe(resolved(specStyles.critical))
+      expect(style.outlineStyle).toBe('solid')
+    })
+
+    // Read-only sinks the box into `surface-sunken` and leaves its border,
+    // so the value reads as one to copy rather than to change.
+    it('sinks a read-only box into surface-sunken', () => {
+      const { box, input } = setup({ defaultValue: 'Value', isReadOnly: true })
+      const style = getComputedStyle(box)
+      expect(style.backgroundColor).toBe(resolved(specStyles.sunken))
+      expect(style.borderTopColor).toBe(resolved(specStyles.outline))
+      expect(input).toHaveProperty('readOnly', true)
+    })
+
+    // Disabled draws the border in `ink` at 12% and the content at 38%,
+    // Kanso's disabled container and content, and never the error.
+    it("draws a disabled box in Kanso's disabled ink", () => {
+      const field = stated({ error: true, isDisabled: true })
+      const style = getComputedStyle(field.box)
+      expect(style.borderTopColor).toBe(resolved(specStyles.disabledBorder))
+      expect(style.borderTopWidth).toBe('1px')
+      expect(getComputedStyle(field.input).color).toBe(
+        resolved(specStyles.disabledContent),
+      )
+      expect(getComputedStyle(field.icon).color).toBe(
+        resolved(specStyles.disabledContent),
+      )
+    })
+
+    // The icons are Kanso's 20px: the leading one in `ink-muted`, the
+    // trailing one in `ink`.
+    it('draws the leading icon in ink-muted and the trailing one in ink', () => {
+      const view = render(
+        <TextField validationBehavior={FIELD_VALIDATION_BEHAVIOR}>
+          <FieldBox
+            label="Label"
+            leading={LEADING_ICON}
+            trailing={TRAILING_PROBE}
+          >
+            <FieldInput />
+          </FieldBox>
+        </TextField>,
+      )
+      const leading = view.getByTestId('leading').parentElement
+      const trailing = view.getByTestId('trailing').parentElement
+      if (leading === null || trailing === null) {
+        throw new Error('expected both icons to sit in their slots')
+      }
+      expect(getComputedStyle(leading).color).toBe(
+        resolved(specStyles.inkMuted),
+      )
+      expect(getComputedStyle(trailing).color).toBe(resolved(specStyles.ink))
+      expect(getComputedStyle(leading).fontSize).toBe('20px')
+    })
+  })
+
   describe('message', () => {
+    // Kanso's `k-field__help`: t-caption in `ink-muted`, 6px under the box.
+    it('draws the description in t-caption and ink-muted', () => {
+      const view = setup({ description: 'Supporting line' })
+      const description = view.getByText('Supporting line')
+      const style = getComputedStyle(description)
+      expect(style.fontSize).toBe('12px')
+      expect(style.lineHeight).toBe('16px')
+      expect(style.color).toBe(resolved(specStyles.inkMuted))
+    })
+
+    // Invalid is told by more than colour: the `error` icon before the
+    // words, in `critical` at weight 500, the icon hidden from the tree
+    // since the words are what a reader needs.
+    it('leads the error with its icon, in critical at weight 500', () => {
+      const view = setup({ error: 'Enter a value.' })
+      const error = errorIn(view.container)
+      const icon = error.querySelector('svg')
+      expect(icon).not.toBeNull()
+      expect(icon?.getAttribute('aria-hidden')).toBe('true')
+      expect(icon?.getBoundingClientRect().width).toBe(16)
+      expect(error.firstElementChild).toBe(icon)
+      const style = getComputedStyle(error)
+      expect(style.color).toBe(resolved(specStyles.critical))
+      expect(style.fontWeight).toBe('500')
+      expect(error.textContent).toBe('Enter a value.')
+    })
+
     it('describes the control with the description', () => {
       const view = setup({ description: 'Supporting line' })
       const description = view.getByText('Supporting line')
@@ -802,7 +768,7 @@ describe('field chrome', () => {
         error: 'Enter a value.',
       })
       expect(view.queryByText('Supporting line')).toBeNull()
-      const error = view.getByText('Enter a value.')
+      const error = errorIn(view.container)
       expect(hasClasses(error, CLASSES.errorText)).toBe(true)
       expect(view.input.getAttribute('aria-describedby')?.split(' ')).toContain(
         error.id,
@@ -810,14 +776,16 @@ describe('field chrome', () => {
     })
 
     // What a selection control passes for a disabled option or group: the
-    // description takes the disabled label's colour, and an error keeps its
-    // own.
+    // description takes Kanso's disabled ink, as the label does, and an error
+    // keeps its `critical`.
     it('fades the description while disabled and leaves an error alone', () => {
       const view = render(
         <>
-          <span {...stylex.props(probeStyles.disabledText)}>Disabled</span>
+          <span {...stylex.props(kansoDisabled.colorContentGray)}>
+            Disabled
+          </span>
           <span {...stylex.props(probeStyles.errorText)}>Error</span>
-          <span {...stylex.props(probeStyles.mutedLabel)}>Resting</span>
+          <span {...stylex.props(probeStyles.mutedText)}>Resting</span>
           <TextField validationBehavior={FIELD_VALIDATION_BEHAVIOR}>
             <FieldBox label="First">
               <FieldInput />
@@ -842,7 +810,9 @@ describe('field chrome', () => {
         getComputedStyle(view.getByText(text)).color
       expect(colourOf('Disabled')).not.toBe(colourOf('Resting'))
       expect(colourOf('Faded line')).toBe(colourOf('Disabled'))
-      expect(colourOf('Enter a value.')).toBe(colourOf('Error'))
+      expect(getComputedStyle(errorIn(view.container)).color).toBe(
+        colourOf('Error'),
+      )
       expect(colourOf('Plain line')).toBe(colourOf('Resting'))
     })
 
@@ -870,8 +840,9 @@ describe('field chrome', () => {
       const input = view.getByLabelText('Label')
       expect(input.getAttribute('aria-invalid')).toBe('true')
       expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(
-        view.getByText('Taken.').id,
+        errorIn(view.container).id,
       )
+      expect(errorIn(view.container).textContent).toBe('Taken.')
     })
   })
 
@@ -962,14 +933,14 @@ describe('field chrome', () => {
     // pixel off the counter beside it under some fonts and not others.
     it('draws the error as a box of its own line height', () => {
       const view = render(<Validated error="Enter a value." />)
-      const error = view.getByText('Enter a value.')
+      const error = errorIn(view.container)
 
       expect(error.getBoundingClientRect().height).toBe(
         Number.parseFloat(getComputedStyle(error).lineHeight),
       )
     })
 
-    // The line is a flex row with 16dp between its parts, so an empty region
+    // The line is a flex row with 16px between its parts, so an empty region
     // left in it would push the description 16dp in from the line's start.
     it('leaves the description at the start of the line', () => {
       const view = render(<Validated description="Supporting line" />)
@@ -983,195 +954,6 @@ describe('field chrome', () => {
         description.getBoundingClientRect().left -
           line.getBoundingClientRect().left,
       ).toBe(0)
-    })
-  })
-
-  // The hover, disabled and caret values of the text fields page, each read
-  // as the browser resolved it and compared with the page's own number. The
-  // box's colours move through a transition, so each is read settled.
-  describe('states', () => {
-    it('darkens the filled underline and lays the state layer on hover', () => {
-      const field = stated()
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.restingUnderline, 'boxShadow'),
-      )
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.restingFill, 'backgroundColor'),
-      )
-
-      field.hover()
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.hoveredUnderline, 'boxShadow'),
-      )
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.hoveredFill, 'backgroundColor'),
-      )
-      // The label keeps its colour on a filled box.
-      expect(hasClasses(field.label, CLASSES.mutedLabel)).toBe(true)
-    })
-
-    // The state layer gives way to focus too, which is the departure the
-    // module records: the focused label's primary is short of AA over it.
-    it('keeps the focused look whole over hover', () => {
-      const field = stated()
-      act(() => {
-        field.input.focus()
-      })
-      field.hover()
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.focusedUnderline, 'boxShadow'),
-      )
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.restingFill, 'backgroundColor'),
-      )
-    })
-
-    // A field whose focus is outside the box, in a popover it opened, says
-    // so through `isFocused`, which wins over hover the same way.
-    it('keeps the focused look whole over hover with focus outside the box', () => {
-      const field = stated({ isFocused: true })
-      field.hover()
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.focusedUnderline, 'boxShadow'),
-      )
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.restingFill, 'backgroundColor'),
-      )
-    })
-
-    it('turns an invalid box to on error container on hover', () => {
-      const field = stated({ error: true })
-      field.hover()
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.errorHoveredUnderline, 'boxShadow'),
-      )
-      expect(hasClasses(field.label, CLASSES.onErrorContainerText)).toBe(true)
-      expect(hasClasses(field.icon, CLASSES.onErrorContainerText)).toBe(true)
-
-      act(() => {
-        field.input.focus()
-      })
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.errorFocusedUnderline, 'boxShadow'),
-      )
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.restingFill, 'backgroundColor'),
-      )
-      expect(hasClasses(field.label, CLASSES.errorText)).toBe(true)
-      expect(hasClasses(field.icon, CLASSES.errorText)).toBe(true)
-    })
-
-    it('darkens the outlined label with its outline on hover', () => {
-      const field = stated({ variant: 'outlined' })
-      expect(hasClasses(field.label, CLASSES.mutedLabel)).toBe(true)
-
-      field.hover()
-      expect(hasClasses(field.label, CLASSES.onSurfaceText)).toBe(true)
-    })
-
-    it('turns an invalid outlined label to on error container on hover', () => {
-      const field = stated({ error: true, variant: 'outlined' })
-      field.hover()
-      expect(hasClasses(field.label, CLASSES.onErrorContainerText)).toBe(true)
-      expect(hasClasses(field.icon, CLASSES.onErrorContainerText)).toBe(true)
-    })
-
-    it('fills a disabled box at 4% and draws its underline at 38%', () => {
-      const field = stated({ isDisabled: true })
-      expect(settled(field.box).backgroundColor).toBe(
-        resolved(specStyles.disabledFill, 'backgroundColor'),
-      )
-      expect(settled(field.box).boxShadow).toBe(
-        resolved(specStyles.disabledUnderline, 'boxShadow'),
-      )
-    })
-
-    it('leaves the disabled outline at 12%', () => {
-      const field = stated({ isDisabled: true, variant: 'outlined' })
-      expect(settled(field.box).color).toBe(
-        resolved(specStyles.disabledOutline, 'color'),
-      )
-    })
-
-    it.each(['filled', 'outlined'] as const)(
-      'draws the %s caret in primary, and in the error when invalid',
-      (variant) => {
-        const valid = stated({ variant })
-        expect(getComputedStyle(valid.input).caretColor).toBe(
-          resolved(specStyles.primaryCaret, 'caretColor'),
-        )
-        cleanup()
-
-        const invalid = stated({ error: true, variant })
-        expect(getComputedStyle(invalid.input).caretColor).toBe(
-          resolved(specStyles.errorCaret, 'caretColor'),
-        )
-      },
-    )
-
-    // The notch's copy of the label is padded as the label is, so the two
-    // start together. The outline's border is inside the fieldset the notch
-    // is laid out in, a pixel at rest and two focused, which is what it
-    // is measured past.
-    it.each([
-      ['at rest', false, false],
-      ['at rest, past a leading icon', false, true],
-      ['focused', true, false],
-      ['focused, past a leading icon', true, true],
-    ] as const)(
-      'opens the notch where the label starts %s',
-      (_when, focused, leading) => {
-        const field = stated({ leading, variant: 'outlined' })
-        if (focused) {
-          act(() => {
-            field.input.focus()
-          })
-        }
-        if (field.legend === null) {
-          throw new Error('expected the outline to hold its notch')
-        }
-        const fieldset = field.legend.parentElement
-        if (fieldset === null) {
-          throw new Error('expected the notch to sit in the outline')
-        }
-        settled(fieldset)
-        settled(field.label)
-
-        expect(field.legend.getBoundingClientRect().left).toBeCloseTo(
-          field.label.getBoundingClientRect().left,
-          2,
-        )
-      },
-    )
-  })
-
-  // The box is as tall as what it holds rather than the 56dp the page draws
-  // it at. The page's number is the sum of the default tokens, so a stated
-  // one is right only under those: these render under a theme whose body
-  // lines are longer and check the control still fits.
-  describe('box height', () => {
-    // A filled box's control line ran 2px past the underline under this
-    // theme, with nothing left beneath it, while the box stayed at 56.
-    it('keeps the control inside a filled box under a longer body line', () => {
-      const { box, roomBelow } = renderField('filled', true)
-
-      expect(box).toBeGreaterThan(56)
-      expect(roomBelow).toBeGreaterThan(0)
-    })
-
-    // The outlined box pads equally above and below, so the control is
-    // centred — at a fixed 56 it sat 20 from the top and 8 from the bottom.
-    it('centres the control in an outlined box under a longer body line', () => {
-      const { roomAbove, roomBelow } = renderField('outlined', true)
-
-      expect(roomAbove).toBe(roomBelow)
-    })
-
-    // The derivations come to the page's number under the default tokens,
-    // which is what leaves the default stories' snapshots where they are.
-    it('is the page 56dp under the default tokens', () => {
-      expect(renderField('filled', false).box).toBe(56)
-      expect(renderField('outlined', false).box).toBe(56)
     })
   })
 })
