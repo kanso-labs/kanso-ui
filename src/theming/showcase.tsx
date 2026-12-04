@@ -2029,7 +2029,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for now, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
+            description='Kanso&apos;s status pill at each tone: the plain container under ink, the solid accent kept for "Now", then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else.'
             title="Tag"
           >
             <div {...stylex.props(styles.row)}>

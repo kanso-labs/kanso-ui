@@ -613,7 +613,7 @@ still compiles, but this changes what a call site draws:
 - **Tag is Kanso's status pill**: 26px tall, 10px either side of its words at
   12/16 and weight 700, with a full corner and no border, where it was a 4px
   corner inside a 1px rule at Material Design's label small. Its tones are
-  `neutral` on `container`; `accent`, the solid product colour, kept for now;
+  `neutral` on `container`; `accent`, the solid product colour, kept for "Now";
   and `accent-soft`, `positive`, `caution`, `negative` and `critical`, each on
   its own soft container under its on-colour. A new `icon` draws a 16px icon
   before the words.
