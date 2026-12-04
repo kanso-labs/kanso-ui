@@ -161,7 +161,7 @@ function forcedColorRules(element: Element, pseudoElement = '') {
  */
 function lineOf(element: ReactElement): Element[] {
   const view = render(element)
-  const indicator = view.queryByRole('meter') ?? view.queryByRole('progressbar')
+  const indicator = view.queryByRole('progressbar')
   const line = indicator?.lastElementChild
 
   if (line === null || line === undefined) {

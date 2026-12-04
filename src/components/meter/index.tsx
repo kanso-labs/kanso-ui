@@ -8,7 +8,7 @@ import type {
 
 import * as stylex from '@stylexjs/stylex'
 import { useId } from 'react'
-import { Meter as RACMeter } from 'react-aria-components'
+import { Meter as RACMeter, useLocale } from 'react-aria-components'
 
 import { warnDeprecated } from '../../deprecation'
 import { CheckCircleGlyph, ErrorGlyph } from '../../glyphs'
@@ -55,13 +55,21 @@ import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 // The fill does not animate, as the page says: a meter reports a value, and
 // one that slid to each new value would draw something no one asked for.
 //
-// The role is `meter progressbar`, a fallback list: the meter role where an
-// assistive technology knows it, and progressbar where it does not. Kanso's
-// page reaches for progressbar alone because screen readers announce the
-// meter role unevenly; the list keeps a meter a meter where it is announced
-// well. React Aria's `Meter` writes `meter` after everything it is handed,
-// so the role goes on through its `render`, which receives the element's
-// props last and returns the element they make.
+// The role is `progressbar`, as Kanso's page asks: ARIA's `meter` is closer
+// in meaning, but screen readers announce it unevenly, while every one of
+// them announces a progress bar with its value. It is also the only one of
+// the two React Native has, so the two libraries expose the same thing.
+// The value text is `valueLabel`, as `aria-valuetext`. React Aria's `Meter`
+// writes `meter` after everything it is handed, so the role goes on through
+// its `render`, which receives the element's props last and returns the
+// element they make.
+//
+// A meter with a `target` keeps that value role, where Kanso's page gives
+// two values `role="img"` and the whole sentence in `aria-label`: `img`
+// drops the value, its bounds and its changes, so a reader would hear a
+// fixed sentence where a value moves. The target has to reach a screen
+// reader in words instead, which is why `target` asks for it in
+// `valueLabel`.
 //
 // Under forced colours every part here is a background, which that mode
 // paints in a system colour. The fill and the done segments take
@@ -106,7 +114,8 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
   /**
    * Draws one segment per item rather than a continuous fill, for a count
    * of up to eight. The segments the value fills are done; pass `maxValue`
-   * as the count and `value` as how many are done.
+   * as the count and `value` as how many are done. The value then reads as
+   * the count, "2/4", unless `valueLabel` says otherwise.
    */
   segments?: number
   /**
@@ -124,7 +133,9 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
   style?: RACMeterProps['style']
   /**
    * A value on the meter's scale to mark across the bar with a 2px line,
-   * such as a target or an even share. Not drawn on a segmented meter.
+   * such as a target or an even share. Not drawn on a segmented meter. A
+   * screen reader hears no marker, so name the target in `valueLabel` as
+   * well: "64%, target 50%".
    */
   target?: number
   /**
@@ -287,7 +298,7 @@ const MARKERS_ON_FILL = {
  * value.
  *
  * ```tsx
- * <Meter label="Label" maxValue={4} segments={4} value={2} valueLabel="2/4" />
+ * <Meter label="Label" maxValue={4} segments={4} value={2} />
  * ```
  *
  * The call site's `className` and `style` land on the meter as a whole,
@@ -305,11 +316,21 @@ function Meter({
   size = 'md',
   target,
   tone = 'accent',
+  value = 0,
+  valueLabel,
   ...props
 }: MeterProps & RefAttributes<HTMLDivElement>) {
   if (tone === 'primary') {
     warnDeprecated('Meter', 'tone="primary"', 'Write tone="accent"')
   }
+  const { locale } = useLocale()
+  // A segmented meter counts items, so its value reads as Kanso writes it,
+  // done out of the count, rather than as React Aria's percentage.
+  const numbers = new Intl.NumberFormat(locale)
+  const counted =
+    valueLabel === undefined && segments !== undefined
+      ? `${numbers.format(value)}/${numbers.format(maxValue)}`
+      : valueLabel
   const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
   const captionId = useId()
   const hasCaption = caption !== undefined && caption !== null
@@ -323,6 +344,8 @@ function Meter({
     <RACMeter
       maxValue={maxValue}
       minValue={minValue}
+      value={value}
+      valueLabel={counted}
       {...props}
       // After the spread, so a wrapper forwarding an unset description
       // still has the caption describe the meter.
@@ -448,15 +471,15 @@ function meterContent({
   }
 }
 
-// The element React Aria renders, with the fallback role list written last,
-// over the `meter` it writes — see the comment at the top. A call site's own
+// The element React Aria renders, with `progressbar` written last, over the
+// `meter` it writes — see the comment at the top. A call site's own
 // `render` is handed the same props.
 function meterElement(render: RACMeterProps['render']) {
   return (
     domProps: Parameters<NonNullable<RACMeterProps['render']>>[0],
     values: Parameters<NonNullable<RACMeterProps['render']>>[1],
   ) => {
-    const withRole = { ...domProps, role: 'meter progressbar' }
+    const withRole = { ...domProps, role: 'progressbar' }
     return render ? render(withRole, values) : <div {...withRole} />
   }
 }

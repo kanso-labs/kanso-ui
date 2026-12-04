@@ -36,11 +36,12 @@ const styles = stylex.create({
     gap: spacing.xl,
   },
   // A surface with a colour of its own, which is what `inherit` is for: on
-  // accent, the page's own pair would disappear into the fill.
+  // ink, the page's own pair would disappear into the fill. Ink rather than
+  // the accent, which Kanso spends on the bar alone.
   surface: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.ink,
     borderRadius: radii.lg,
-    color: colors.onAccent,
+    color: colors.onInk,
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.xl,

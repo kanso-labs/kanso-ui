@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type { ProgressIndicatorProps } from '.'
 
@@ -296,6 +296,10 @@ function wavyLineOf(bar: HTMLElement) {
   return { active, line, path: svg.firstElementChild, row, svg }
 }
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('progress indicator', () => {
   describe('semantics', () => {
     // getByRole with a name resolves through the accessible name, so finding
@@ -339,6 +343,36 @@ describe('progress indicator', () => {
         showValue: true,
       })
       expect(view.getByText('40')).not.toBeNull()
+    })
+  })
+
+  // `primary` is Material Design's name for what is now `accent`, so it
+  // draws the accent and says so once in development, which the suites run
+  // as: `process.env.NODE_ENV` is `test` here, not `production`.
+  describe('the deprecated primary tone', () => {
+    it('draws tone primary as the accent and warns once', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = render(
+        <>
+          <ProgressIndicator label="First" tone="primary" value={40} />
+          <ProgressIndicator label="Second" tone="primary" value={40} />
+        </>,
+      )
+      const { fill } = kansoLineOf(
+        view.getByRole('progressbar', { name: 'First' }),
+      )
+
+      expect(hasClasses(fill, CLASSES.active)).toBe(true)
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn.mock.calls.flat().join(' ')).toContain(
+        'ProgressIndicator\'s tone="primary" is deprecated',
+      )
+    })
+
+    it('warns about nothing for the accent', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      setup({ tone: 'accent' })
+      expect(warn).not.toHaveBeenCalled()
     })
   })
 

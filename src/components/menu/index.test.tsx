@@ -1202,6 +1202,21 @@ describe('menu', () => {
       ).not.toBeNull()
     })
 
+    // The smallest ring in Kanso's range of 24 to 40, as the other
+    // collections draw it; the 48px row holds it with room to spare.
+    it('draws the ring at 24px', () => {
+      const view = setup(
+        {},
+        <>
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.LoadMore isLoading />
+        </>,
+      )
+      const ring = view.getByRole('progressbar', { name: 'Loading more' })
+      const { height, width } = ring.getBoundingClientRect()
+      expect([width, height]).toEqual([24, 24])
+    })
+
     it('draws nothing while it is not', () => {
       const view = setup(
         {},

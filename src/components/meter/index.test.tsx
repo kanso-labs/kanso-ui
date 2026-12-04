@@ -1,3 +1,4 @@
+import { composeStory } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import Meter from '.'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
+import meta, { Target } from './index.stories'
 
 // StyleX hashes an atomic class from the property and value, so the same
 // declaration written here produces the same class the component produces.
@@ -75,7 +77,7 @@ function segmentsOf(props: Partial<Parameters<typeof Meter>[0]>) {
 
 function setup(props: Partial<Parameters<typeof Meter>[0]> = {}) {
   const view = render(<Meter label="Label" value={40} {...props} />)
-  return { ...view, meter: view.getByRole('meter', { name: 'Label' }) }
+  return { ...view, meter: view.getByRole('progressbar', { name: 'Label' }) }
 }
 
 /** The path a glyph draws, which is its shape. */
@@ -116,20 +118,17 @@ describe('meter', () => {
       expect(meter.getAttribute('aria-valuetext')).toBe('40%')
     })
 
-    // A fallback list: the meter role where it is known, and progressbar
-    // where it is not, which is what Kanso's page reaches for.
-    it('carries progressbar as its fallback role', () => {
+    // Kanso's page asks for progressbar, which screen readers announce
+    // evenly where they do not the meter role; nothing is left a meter.
+    it('is a progress bar rather than a meter', () => {
       const view = setup()
-      expect(view.meter.getAttribute('role')).toBe('meter progressbar')
-      expect(view.queryByRole('progressbar')).toBeNull()
-      expect(
-        view.getByRole('progressbar', { name: 'Label', queryFallbacks: true }),
-      ).toBe(view.meter)
+      expect(view.meter.getAttribute('role')).toBe('progressbar')
+      expect(view.queryByRole('meter', { queryFallbacks: true })).toBeNull()
     })
 
     // The role goes on through React Aria's `render`, and a call site's own
     // `render` is handed it too.
-    it("hands the fallback role to a call site's render", () => {
+    it("hands the role to a call site's render", () => {
       const view = render(
         <Meter
           label="Label"
@@ -138,14 +137,48 @@ describe('meter', () => {
           value={40}
         />,
       )
-      const meter = view.getByRole('meter', { name: 'Label' })
-      expect(meter.getAttribute('role')).toBe('meter progressbar')
+      const meter = view.getByRole('progressbar', { name: 'Label' })
+      expect(meter.getAttribute('role')).toBe('progressbar')
       expect(meter.hasAttribute('data-rendered')).toBe(true)
+    })
+
+    // A screen reader hears no marker, so the Target story, which is the
+    // documented way to draw one, says the target in its value text.
+    it('names the target in words where it marks one', () => {
+      const Story = composeStory(Target, meta)
+      const view = render(<Story />)
+      const meter = view.getByRole('progressbar', { name: 'Label' })
+      const spoken = [
+        meter.getAttribute('aria-valuetext'),
+        ...(meter.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter(Boolean)
+          .map((id) => document.getElementById(id)?.textContent),
+      ].join(' ')
+      expect(spoken).toContain('target 50%')
+    })
+
+    // A segmented meter counts items, so its value reads as Kanso writes
+    // it unless the call site says otherwise.
+    it('reads a segmented value as done out of the count', () => {
+      const view = setup({ maxValue: 4, segments: 4, value: 2 })
+      expect(view.meter.getAttribute('aria-valuetext')).toBe('2/4')
+      expect(view.getByText('2/4')).not.toBeNull()
+    })
+
+    it('keeps a segmented meter its own value label', () => {
+      const view = setup({
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+        valueLabel: '2 of 4 done',
+      })
+      expect(view.meter.getAttribute('aria-valuetext')).toBe('2 of 4 done')
     })
 
     it('takes a name from aria-label instead', () => {
       const view = render(<Meter aria-label="Label" value={40} />)
-      expect(view.getByRole('meter', { name: 'Label' })).not.toBeNull()
+      expect(view.getByRole('progressbar', { name: 'Label' })).not.toBeNull()
     })
 
     it('reads the value on the range it is given', () => {
@@ -192,7 +225,7 @@ describe('meter', () => {
           </>,
         )
         expect(
-          view.getByRole('meter', { name: 'Label' }),
+          view.getByRole('progressbar', { name: 'Label' }),
         ).toHaveAccessibleDescription(description)
       },
     )
@@ -225,7 +258,7 @@ describe('meter', () => {
       const view = render(
         <Meter aria-label="Label" showValue={false} value={40} />,
       )
-      const meter = view.getByRole('meter', { name: 'Label' })
+      const meter = view.getByRole('progressbar', { name: 'Label' })
       expect(meter.children).toHaveLength(1)
     })
   })
@@ -281,7 +314,7 @@ describe('meter', () => {
         </div>,
       )
       const { parts, track } = trackOf(
-        view.getByRole('meter', { name: 'Label' }),
+        view.getByRole('progressbar', { name: 'Label' }),
       )
       expect(parts[0]?.getBoundingClientRect().right).toBeCloseTo(
         track.getBoundingClientRect().right,
@@ -496,7 +529,7 @@ describe('meter', () => {
           value={40}
         />,
       )
-      const meter = view.getByRole('meter', { name: 'Label' })
+      const meter = view.getByRole('progressbar', { name: 'Label' })
       expect(meter.children).toHaveLength(2)
       expect(statusOf(meter)).not.toBeNull()
     })

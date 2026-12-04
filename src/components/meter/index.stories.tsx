@@ -36,7 +36,8 @@ const WithoutValue: Story = {
   },
 }
 
-// Kanso's strong fill, for a meter that carries the page's one figure.
+// Kanso's ink fill, for a bar that compares people rather than counting
+// towards a goal.
 const Ink: Story = {
   args: {
     caption: 'Supporting line',
@@ -61,13 +62,13 @@ const Negative: Story = {
   },
 }
 
-// One segment per item, for a count up to eight.
+// One segment per item, for a count up to eight. The value reads as the
+// count, done out of the total, without a `valueLabel`.
 const Segmented: Story = {
   args: {
     maxValue: 4,
     segments: 4,
     value: 2,
-    valueLabel: '2 of 4 done',
   },
 }
 
@@ -86,7 +87,7 @@ const Late: Story = {
 }
 
 // Kanso's thick meter with a marker at the target, for a share against a
-// goal.
+// goal. A screen reader hears no marker, so the value text names the target.
 const Target: Story = {
   args: {
     caption: 'Target 50%',
@@ -94,6 +95,7 @@ const Target: Story = {
     target: 50,
     tone: 'ink',
     value: 64,
+    valueLabel: '64%, target 50%',
   },
 }
 

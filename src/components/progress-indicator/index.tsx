@@ -86,13 +86,14 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // sighted reader sees of the wait, and at 40% it is under 3:1 against the
 // page in Kanso's light scheme (2.8:1), under the sample product colour
 // (2.2:1) and under most demo schemes. 66% is the lowest whole percentage
-// that clears 3:1 in all of them, Nordic being the one that needs it. The ring keeps turning, once every 2.4s,
-// with its arc held at a quarter of the circle rather than growing and
-// travelling, so it still says the work is going on without the arc's
-// choreography: a ring that froze would stop saying it, and one caught at
-// its short end reads as broken. The buffer's dots stop: they are drawn on
-// a determinate line, whose value is what says the work is going on, so
-// their movement tells a reader nothing and is only movement.
+// that clears 3:1 in all of them, Nordic being the one that needs it. The
+// ring keeps turning, once every 2.4s, with its arc held at a quarter of the
+// circle rather than growing and travelling, so it still says the work is
+// going on without the arc's choreography: a ring that froze would stop
+// saying it, and one caught at its short end reads as broken. The buffer's
+// dots stop: they are drawn on a determinate line, whose value is what says
+// the work is going on, so their movement tells a reader nothing and is only
+// movement.
 //
 // The wavy shape draws the active indicator as a wave and leaves the track
 // and the stop flat, as the page does. Its numbers are Material's own, from
@@ -100,18 +101,19 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // wavelength and a 10dp row, with a 20dp wavelength while indeterminate; on
 // the ring Material's 1.6dp amplitude and 15dp wavelength scaled from its
 // 48dp ring to Kanso's 40px, rounded to a whole number of waves so the wave
-// closes on itself. A determinate wave lies flat
-// up to a tenth of the way and from 95% on, which is Material's rule too: a
-// wave too short to hold a crest reads as a wobble, and one about to finish
-// settles into the line it ends as.
+// closes on itself. A determinate wave lies flat up to a tenth of the way
+// and from 95% on, which is Material's rule too: a wave too short to hold a
+// crest reads as a wobble, and one about to finish settles into the line it
+// ends as.
 //
 // The wave is drawn over the flat drawing rather than in place of it, and
 // the two are crossfaded as the value crosses those bounds. The flat drawing
 // is also what a reader who has asked for reduced motion sees on a
 // determinate line or a ring, since a wave is motion even standing still,
-// and what a line wider than `WAVE_REACH` is drawn as. The line's wave is a path of that fixed length, cut to the value
-// by a dash written against the row's own width in container query units,
-// `100cqi`, so nothing has to measure the row before the wave can be drawn.
+// and what a line wider than `WAVE_REACH` is drawn as. The line's wave is a
+// path of that fixed length, cut to the value by a dash written against the
+// row's own width in container query units, `100cqi`, so nothing has to
+// measure the row before the wave can be drawn.
 //
 // React Aria's `ProgressBar` is the root: it carries the role, the value and
 // its text, and reports the percentage and whether it is indeterminate as
@@ -120,6 +122,12 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // The circle the arcs are cut from. The radius is the diameter less the
 // stroke, halved, so the stroke sits inside the 40dp box rather than
 // straddling its edge.
+//
+// The stroke scales with the ring, since it is drawn in the `viewBox`: a
+// tenth of the diameter, so a 24px ring draws 2.4px where Kanso's 24px
+// spinner draws 3. One ratio at every size keeps the ring the same shape
+// wherever a `diameter` puts it, and the arc's contrast does not depend on
+// its width.
 //
 // The thickness and the gap are the same 4dp the shared line is drawn at,
 // written again rather than imported from `src/indicator/styles`: StyleX

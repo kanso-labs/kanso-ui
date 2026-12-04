@@ -10,6 +10,7 @@ import {
   drawn,
   SCHEMES,
 } from '../styles/contrast.testing'
+import { declarationsHeld } from '../styles/stylesheet.testing'
 import { colors, tokenScope } from '../tokens/design.tokens.stylex'
 import LoadingIndicator from './loading-indicator'
 import Meter from './meter'
@@ -27,6 +28,7 @@ const probeStyles = stylex.create({
   caution: { backgroundColor: colors.caution },
 })
 
+const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
 
@@ -40,7 +42,7 @@ function fillOf(element: Element | null | undefined) {
 
 /** A meter's track, the last `<div>` it holds. */
 function trackOf(root: HTMLElement) {
-  const meter = root.querySelector('[role~="meter"]')
+  const meter = root.querySelector('[role="progressbar"]')
   const track = meter?.querySelector(':scope > div:last-of-type')
   if (!(track instanceof HTMLElement)) {
     throw new Error('expected the meter to draw a track')
@@ -243,12 +245,25 @@ describe.each(STILL_SCHEMES)("Kanso's still bar in %s", (_name, scheme) => {
     drawn(
       scheme,
       <ProgressIndicator isIndeterminate label="Label" />,
-      (root, { accent, paper }) => {
+      (root, { paper }) => {
         const track = root.querySelector(
           '[role="progressbar"]',
         )?.lastElementChild
+        const bar = track?.firstElementChild
+        if (!(bar instanceof HTMLElement)) {
+          throw new Error('expected the bar')
+        }
+        // The bar as drawn, at the opacity the reduced-motion rule holds it
+        // to, rather than at a number written here as well.
+        const opacity = Number(
+          declarationsHeld(bar, REDUCED_MOTION).get('opacity'),
+        )
+        const colour = /^rgb\((?<channels>[^)]*)\)$/u.exec(fillOf(bar))
+        if (colour?.groups === undefined || !(opacity > 0 && opacity < 1)) {
+          throw new Error('expected an opaque rgb() bar held below 1')
+        }
         const still = composite(
-          accent.replace(/^rgb\((.*)\)$/u, 'rgba($1, 0.66)'),
+          `rgba(${colour.groups.channels}, ${opacity})`,
           fillOf(track),
         )
         expect(contrastOf(still, paper)).toBeGreaterThanOrEqual(GRAPHIC)

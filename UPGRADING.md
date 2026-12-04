@@ -663,9 +663,12 @@ call site draws:
   Kanso's variants: `segments` for one segment per item, up to eight; `late` to
   hatch that many after the done ones in `caution`; `size="lg"` for the 8px
   thick meter; `target` for a marker across it; and `caption` for the line under
-  it, which also describes the meter. Its role is now `meter progressbar`, so a
-  screen reader that does not know `meter` hears a progress bar, and its value
-  text comes from `valueLabel` as before.
+  it, which also describes the meter. Meter's role is `progressbar`, as Kanso's
+  page asks, since screen readers announce the `meter` role unevenly: a test or
+  selector that finds it by `getByRole('meter')` must look for `progressbar`.
+  Its value text comes from `valueLabel` as before, and a segmented meter
+  without one reads as the count, "2/4", rather than as a percentage. A `target`
+  reaches a screen reader only in words, so name it in `valueLabel`.
 - **ProgressIndicator's linear line is Kanso's bar** by default: the same 4px
   track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
   of the track slides across it every 1.4s, where two bars swept it every 2s.
@@ -699,7 +702,8 @@ property on the right for the family:
 | `--kui-color-primary-container`, `--kui-color-on-primary-container`, for a contained LoadingIndicator | `--kui-color-container`, `--kui-color-accent`                                                                                                                                             |
 | `--kui-color-on-surface-variant`, for the label                                                       | `--kui-color-ink-muted`, and `--kui-color-ink` for the value                                                                                                                              |
 | `--kui-typography-label-large-*`, for the label and the value                                         | `--kui-typography-t-label-*` for the label, `--kui-typography-font-family-mono` and `--kui-typography-t-body-small-*` for the value, `--kui-typography-t-caption-*` for a meter's caption |
-| `--kui-spacing-sm`, `--kui-spacing-xs`, between the label and the value and before a meter's glyph    | `--kui-spacing-kanso-sm`                                                                                                                                                                  |
+| `--kui-spacing-sm`, between the label and the value and before a meter's glyph                        | `--kui-spacing-kanso-sm`                                                                                                                                                                  |
+| `--kui-spacing-xs`, between the label row and the line                                                | Nothing: the 6px above the line is Kanso's own                                                                                                                                            |
 | `--kui-radius-pill`, `--kui-radius-circle`, for Kanso's line and LoadingIndicator                     | Nothing for the line, whose 2px corners are Kanso's own; `--kui-radius-kanso-pill` for LoadingIndicator                                                                                   |
 
 The wavy and buffered lines keep Material Design's pill corners, so
