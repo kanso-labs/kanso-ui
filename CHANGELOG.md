@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.57.0](https://github.com/kanso-labs/kanso-ui/compare/v0.56.0...v0.57.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **meter:** Meter, ProgressIndicator and LoadingIndicator take Kanso's look, and an override of `--kui-color-primary`, `--kui-color-secondary-container`, `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-on-surface-variant`, `--kui-typography-label-large-*`, `--kui-spacing-sm`, `--kui-spacing-xs`, or `--kui-radius-pill` and `--kui-radius-circle` on Kanso's line and LoadingIndicator stops reaching them: override `--kui-color-accent`, `--kui-color-container`, `--kui-color-ink-muted`, `--kui-color-ink`, `--kui-typography-t-label-*`, `--kui-typography-t-body-small-*`, `--kui-typography-t-caption-*` for a meter's caption, `--kui-typography-font-family-mono`, `--kui-spacing-kanso-sm` and `--kui-radius-kanso-pill` instead, as UPGRADING's 0.57.0 table sets out; the 6px above the line and the line's 2px corners are Kanso's own and take no override. LoadingIndicator and the wavy ring are 40px where they were 48; pass `size="sm"` for Kanso's 24px spinner, or a `diameter` for a ring. Meter's role is `progressbar`, as Kanso's page asks; a test or selector that finds it by `getByRole('meter')` must look for `progressbar`. `tone="primary"` on Meter and ProgressIndicator is deprecated: write `tone="accent"`.
+* Tag draws Kanso's status pill, so a `--kui-*` override of a Material Design property no longer reaches it; override the Kanso property UPGRADING's 0.57.0 table names instead. Tag's `tone="primary"` and `variant="outlined"` are deprecated: use `tone="accent-soft"`, and leave `variant` out. `defineProductTheme` now throws `ProductThemeError` for a palette whose `spotlightTonal` leaves `onSpotlight` below 4.5:1 under the hover or pressed layer; leave `spotlightTonal` out to have it worked out.
+
+### Features
+
+* add Figure and SpotlightCard, and move Tag to Kanso ([#2433](https://github.com/kanso-labs/kanso-ui/issues/2433)) ([cbaee16](https://github.com/kanso-labs/kanso-ui/commit/cbaee162d47e406ba22657c2792f9cfac2c466c0))
+* **meter:** move the status family to Kanso ([#2437](https://github.com/kanso-labs/kanso-ui/issues/2437)) ([03ad90a](https://github.com/kanso-labs/kanso-ui/commit/03ad90ad6b980eada8fdf32df6045690fbc6a9b8))
+* **toolbar:** draw fields in a toolbar at Kanso's compact density ([#2441](https://github.com/kanso-labs/kanso-ui/issues/2441)) ([0644404](https://github.com/kanso-labs/kanso-ui/commit/0644404cd8dbbf0fc8ba6c2fc8bdbae3c2b107e1))
+
+
+### Bug Fixes
+
+* **toolbar:** reset a bar's contexts in a Tooltip, and close [#2441](https://github.com/kanso-labs/kanso-ui/issues/2441)'s follow-ups ([#2446](https://github.com/kanso-labs/kanso-ui/issues/2446)) ([f768471](https://github.com/kanso-labs/kanso-ui/commit/f76847163c9f1f9a1d56596d8224c8c9acec4d26))
+
 ## [0.56.0](https://github.com/kanso-labs/kanso-ui/compare/v0.55.0...v0.56.0) (2026-12-04)
 
 
