@@ -8,12 +8,13 @@ import SearchField from './search-field'
 import Sheet from './sheet'
 import TextField from './text-field'
 
-// A dialog's and a sheet's body scroll, so each clips whatever reaches past
-// its padding box. A field's focus ring is drawn outside the field — the
-// search pill's 4px out, 2px of offset and 2px of width, and the box's 3px —
-// so a focused field first in a body under a header had the top of its ring
-// cut off. Each body keeps that room inside its padding box, and these read
-// the ring's extent against it.
+// A dialog's or a sheet's body that scrolls clips whatever reaches past its
+// padding box. A field's focus ring is drawn outside the field — the search
+// pill's 4px out, 2px of offset and 2px of width, and the box's 3px — so a
+// focused field first in a body under a header had the top of its ring cut
+// off. A scrolling body keeps that room inside its padding box; one at rest
+// is no scroll container, and the panel around it is what clips. These read
+// the ring's extent against whichever element clips it.
 
 const DEFAULT_VIEWPORT = {
   height: window.innerHeight,
@@ -33,17 +34,39 @@ function boxOf(control: Element) {
   return box
 }
 
+/**
+ * The element that clips `body`'s content: the body while it scrolls, and
+ * otherwise the nearest element around it that clips.
+ */
+function clipOf(body: Element) {
+  for (
+    let element: Element | null = body;
+    element !== null;
+    element = element.parentElement
+  ) {
+    const style = getComputedStyle(element)
+    if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+      return element
+    }
+  }
+  return document.documentElement
+}
+
 function finishAnimations() {
   for (const animation of document.getAnimations()) {
     animation.finish()
   }
 }
 
-/** Whether the ring around `element` lies inside `body`'s padding box. */
+// A body taller than any window, so it scrolls. It keeps its height in the
+// body's column, where an empty element would otherwise shrink to fit.
+const TALL = { blockSize: '2000px', flexShrink: 0 } as const
+
+/** Whether the ring around `element` lies inside what clips `body`. */
 function ringInside(element: Element, body: Element) {
   const reach = ringReach(element)
   const ring = element.getBoundingClientRect()
-  const room = body.getBoundingClientRect()
+  const room = clipOf(body).getBoundingClientRect()
   return {
     bottom: room.bottom - (ring.bottom + reach),
     left: ring.left - reach - room.left,
@@ -122,6 +145,44 @@ describe('room for a focus ring', () => {
           last.focus()
         })
         expect(ringInside(boxOf(last), body).bottom).toBeGreaterThanOrEqual(0)
+      },
+    )
+
+    // A body that scrolls is what clips, and keeps the ring's room inside it.
+    it.each(FIELDS)(
+      'draws the ring of %s first in a scrolling body whole',
+      async (_field, field, ringed) => {
+        await page.viewport(width, 768)
+        render(
+          <Dialog defaultOpen>
+            <Button>Open</Button>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>Headline</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body data-testid="body">
+                {field}
+                <div style={TALL} />
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button slot="close" variant="text">
+                  Done
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog>,
+        )
+        finishAnimations()
+        const body = screen.getByTestId('body')
+
+        act(() => {
+          ringed().querySelector('input')!.focus()
+        })
+        expect(clipOf(body)).toBe(body)
+        const first = ringInside(ringed(), body)
+        expect(first.top).toBeGreaterThanOrEqual(0)
+        expect(first.left).toBeGreaterThanOrEqual(0)
+        expect(first.right).toBeGreaterThanOrEqual(0)
       },
     )
   })

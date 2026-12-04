@@ -71,15 +71,11 @@ const BODY_LINE = '22px'
 const HEADLINE_REACH = `max(0px, calc((${sizing.kansoControlMd} - ${TITLE_LINE}) / 2))`
 
 // The room a focus ring needs outside its control: Kanso's ring is 2px wide
-// at an offset of 2px. The body scrolls, so it clips whatever reaches past
-// its padding box, and a focused field first in a body under a header had the
-// top of its ring cut off. The body keeps this much padding at an end another
-// part carries. It used to take the same back as a negative margin, which
-// kept its first line where it was but moved the edge the body clips at 4px
-// closer to the headline and the actions: scrolled text ran to 12px under the
-// headline rather than the 16 the gap between them is. The edge now keeps the
-// gap, and the ring's room is inside it, 4px further on. A literal, since it
-// is the ring's own geometry and no theme's.
+// at an offset of 2px. A body that scrolls clips whatever reaches past its
+// padding box, and a focused field first in a body under a header had the top
+// of its ring cut off, so a scrolling body keeps this much padding at an end
+// another part carries. A literal, since it is the ring's own geometry and no
+// theme's. See `body` and `scrolling` for when it applies.
 const RING_ROOM = '4px'
 
 // The window size the full-screen dialog is drawn at, which the styles read
@@ -155,6 +151,17 @@ const styles = stylex.create({
   // The only part that scrolls, so the headline and the actions keep their
   // place while the middle runs out of room.
   //
+  // **It is a scroll container only while its content runs past it.** The
+  // header and the footer carry Kanso's 16px gaps, so the edge the body clips
+  // at is 16px from the headline's line and 16px from the actions, and
+  // scrolled text runs no nearer either. Inside that edge a scrolling body
+  // keeps `RING_ROOM` for a focused control's ring, which puts its first
+  // line 4px further on; that is `scrolling`, below. At rest, with nothing to
+  // scroll, it clips nothing, so a ring needs no room inside it, and both gaps
+  // are Kanso's 16. `minBlockSize: 0` is what lets it shrink to the room it
+  // has rather than to its content, which is how its content is seen to run
+  // past it before it scrolls; a scroll container has that minimum anyway.
+  //
   // The 24px of padding all round is spent by whichever part is at each end:
   // the header carries the top of it and the footer the bottom, which is what
   // leaves the 16px gaps those two draw. A dialog without one of them has no
@@ -183,12 +190,13 @@ const styles = stylex.create({
     letterSpacing: typography.tBodyTracking,
     lineHeight: BODY_LINE,
     margin: 0,
+    minBlockSize: 0,
     overflowWrap: 'anywhere',
-    overflowY: 'auto',
-    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
+    overflowY: 'visible',
+    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: 0 },
     paddingBlockStart: {
       ':first-child': spacing.kanso2xl,
-      default: RING_ROOM,
+      default: 0,
       [media.belowMedium]: spacing.kanso2xl,
     },
     paddingInline: spacing.kanso2xl,
@@ -370,6 +378,17 @@ const styles = stylex.create({
     },
     paddingInline: spacing.kanso2xl,
   },
+  // The body while its content runs past it: a scroll container, with a
+  // focus ring's room inside the edges another part carries. See `body`.
+  scrolling: {
+    overflowY: 'auto',
+    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
+    paddingBlockStart: {
+      ':first-child': spacing.kanso2xl,
+      default: RING_ROOM,
+      [media.belowMedium]: spacing.kanso2xl,
+    },
+  },
   // The question, in Kanso's voice face. Full screen the headline shares a
   // 56px row with the close button, so it takes `t-section`'s 22/28 there.
   // It is drawn after whatever else the header holds, the close button among
@@ -411,7 +430,7 @@ const styles = stylex.create({
 // comparing an alert dialog on a phone with any dialog on a desktop.
 const basic = stylex.create({
   body: {
-    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
+    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: 0 },
   },
   centre: {
     padding: spacing.kansoLg,
@@ -441,6 +460,9 @@ const basic = stylex.create({
     minBlockSize: null,
     paddingBlockEnd: `calc(${spacing.kansoLg} - ${HEADLINE_REACH})`,
     paddingBlockStart: `calc(${spacing.kanso2xl} - ${HEADLINE_REACH})`,
+  },
+  scrolling: {
+    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },
   title: {
     flexGrow: null,
@@ -570,7 +592,7 @@ function DialogBody({
   // keyboard can scroll it, when nothing inside it takes focus; a call
   // site's own name, role and tabIndex still win. See useScrollStop.
   const title = useSlottedContext(HeadingContext, 'title')
-  const scrollStop = useScrollStop(ref, {
+  const { scrolls, stop } = useScrollStop(ref, {
     label: props['aria-label'],
     title: title?.id,
   })
@@ -585,12 +607,18 @@ function DialogBody({
 
   return (
     <div
-      {...scrollStop}
+      {...stop}
       id={id}
       {...props}
       ref={merged}
       {...mergeStyles(
-        stylex.props(styles.body, isBasic && basic.body, overlay.modalBodyRing),
+        stylex.props(
+          styles.body,
+          isBasic && basic.body,
+          scrolls && styles.scrolling,
+          isBasic && scrolls && basic.scrolling,
+          overlay.modalBodyRing,
+        ),
         props,
       )}
     />
@@ -610,12 +638,13 @@ function DialogBody({
  * `Dialog.Body` is its description, so the message is read out with the
  * title; an `aria-describedby` of the call site's own names another.
  *
- * A press on the scrim closes the dialog unless `isDismissable` says
- * otherwise, which is the same default `Sheet` takes and the reverse of
- * React Aria's own. Escape is a separate prop, `isKeyboardDismissDisabled`,
- * and `isDismissable` says nothing about it — so a dialog that has to be
- * answered from one of its actions, as an alert dialog usually does, turns
- * off both.
+ * Escape and a press on the scrim cancel the dialog, as Cancel does, which
+ * is what Kanso's page asks of its question, a destructive one included: the
+ * person is never held in it. A press on the scrim closes it unless
+ * `isDismissable` says otherwise, which is the same default `Sheet` takes and
+ * the reverse of React Aria's own. Escape is a separate prop,
+ * `isKeyboardDismissDisabled`, and `isDismissable` says nothing about it, so
+ * a dialog that must be answered from one of its actions turns off both.
  *
  * Inside `Dialog`, the open state is the trigger's. On its own, with no
  * trigger, it is this part's: `isOpen` with `onOpenChange` controls it, and
@@ -861,8 +890,8 @@ type DialogContentProps = {
    * Whether a press on the scrim, outside the container, closes the
    * dialog. `true` here where React Aria's own default is `false`, the
    * same default `Sheet` takes. Escape is `isKeyboardDismissDisabled`'s,
-   * and this says nothing about it — an alert dialog, which has to be
-   * answered from one of its actions, turns off both.
+   * and this says nothing about it — Kanso's question, an alert dialog,
+   * keeps both, so Escape and the scrim cancel it.
    * @default true
    */
   isDismissable?: boolean

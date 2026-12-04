@@ -40,6 +40,18 @@ type Naming = {
   title: string | undefined
 }
 
+/** Whether the element scrolls, and the props that make it a tab stop. */
+type ScrollStop = {
+  /**
+   * Whether its content runs past its own size in either direction. A panel's
+   * body is a scroll container only then; see `body` in
+   * src/components/dialog/index.tsx.
+   */
+  scrolls: boolean
+  /** Spread on the element. */
+  stop: ScrollStopProps
+}
+
 type ScrollStopProps = Pick<
   HTMLAttributes<HTMLElement>,
   'aria-labelledby' | 'role' | 'tabIndex'
@@ -75,7 +87,7 @@ type ScrollStopProps = Pick<
 function useScrollStop(
   ref: RefObject<HTMLElement | null>,
   { label, title }: Naming,
-): ScrollStopProps {
+): ScrollStop {
   const [scrolls, setScrolls] = useState(false)
   const [holdsTabStop, setHoldsTabStop] = useState(false)
 
@@ -132,12 +144,15 @@ function useScrollStop(
   }, [ref])
 
   if (!scrolls || holdsTabStop) {
-    return {}
+    return { scrolls, stop: {} }
   }
   return {
-    'aria-labelledby': label === undefined ? title : undefined,
-    role: label === undefined && title === undefined ? undefined : 'region',
-    tabIndex: 0,
+    scrolls,
+    stop: {
+      'aria-labelledby': label === undefined ? title : undefined,
+      role: label === undefined && title === undefined ? undefined : 'region',
+      tabIndex: 0,
+    },
   }
 }
 

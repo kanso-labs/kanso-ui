@@ -113,7 +113,8 @@ function containerOf(dialog: HTMLElement) {
 
 /**
  * Where the first line inside `element` starts: the top of its content box,
- * below whatever padding it keeps — the body keeps a focus ring's room.
+ * below whatever padding it keeps — a scrolling body keeps a focus ring's
+ * room.
  */
 function contentTopOf(element: HTMLElement) {
   return (
@@ -444,6 +445,49 @@ function longDialog({
   }
 }
 
+// A paragraph that adds nothing to its own line box, so its box is where
+// its line is drawn. Hoisted so it is one stable object.
+const FLUSH = { margin: 0 } as const
+
+/**
+ * A dialog whose header holds the headline and whose body holds `lines`
+ * lines, each its own paragraph, over a footer holding Cancel, read once it
+ * has arrived.
+ */
+function gapped(lines: number) {
+  const view = render(
+    <Dialog defaultOpen>
+      <Button>Open</Button>
+      <Dialog.Content>
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body data-testid="body">
+          {Array.from({ length: lines }, (_, index) => (
+            <p data-testid="line" key={index} style={FLUSH}>
+              Supporting line
+            </p>
+          ))}
+        </Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>,
+  )
+  const paragraphs = view.getAllByTestId('line')
+  return {
+    body: view.getByTestId('body'),
+    cancel: view.getByRole('button', { name: 'Cancel' }),
+    container: containerOf(view.getByRole('dialog')),
+    first: paragraphs[0],
+    last: paragraphs.at(-1) ?? paragraphs[0],
+    title: view.getByText('Headline'),
+  }
+}
+
 // One word longer than any phone is wide, with nowhere to break it.
 const LONG_WORD = 'Headline'.repeat(8)
 
@@ -747,6 +791,39 @@ describe('dialog', () => {
       expect(document.activeElement).toBe(
         view.getByRole('textbox', { name: 'Field' }),
       )
+    })
+
+    // A body's first control far down a long text is out of view as the
+    // dialog opens, and focus there would be hidden, which WCAG 2.4.11 rules
+    // out; scrolling to it would skip the text. Focus goes on to the footer,
+    // and the body stays at its top.
+    it('passes over a body control the body does not show', async () => {
+      await page.viewport(1024, 768)
+      const view = render(
+        <Dialog defaultOpen>
+          <Button>Open</Button>
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>Headline</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body data-testid="body">
+              {LONG_BODY}
+              <a href="#first">First item</a>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button slot="close">Cancel</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>,
+      )
+      containerOf(view.getByRole('dialog'))
+
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+      expect(view.getByTestId('body').scrollTop).toBe(0)
+
+      await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
     })
 
     it("leaves a call site's own autoFocus where it is", () => {
@@ -1314,49 +1391,64 @@ describe('dialog', () => {
     })
 
     // Kanso's dialog pads 24 all round, with 16 between the headline and the
-    // body and 16 between the body and the actions. Above
-    // and below the headline the 24 and the 16 are the header's padding and
-    // the 4 the headline reaches past its line together; `sets the headline
-    // 24 below the top and 16 above the body` reads where the text lands.
-    it("insets the parts by Kanso's paddings", async () => {
+    // body and 16 between the body and the actions. Read where the lines land
+    // rather than the parts' paddings, which add up to the gaps between them:
+    // the paddings once added up to 20 while a test of them passed.
+    it("draws Kanso's 24 around the parts and 16 between them", async () => {
       await page.viewport(1024, 768)
-      const view = setup()
-      const container = containerOf(view.getByRole('dialog'))
-      const { body, footer, header } = partsOf(view)
-      const title = view.getByText('Headline')
+      const { body, cancel, container, first, last, title } = gapped(1)
+      const line = lineOf(title)
 
-      expect(paddingOf(header)).toEqual({
-        bottom: '12px',
-        left: '24px',
-        right: '24px',
-        top: '20px',
-      })
-      expect(paddingOf(title).top).toBe('4px')
-      expect(paddingOf(title).bottom).toBe('4px')
-      expect(paddingOf(body).left).toBe('24px')
-      expect(paddingOf(body).right).toBe('24px')
-      // Only a focus ring's room at either end: the header and the footer
-      // are what carry the container's 24, and the 16 they each leave beside
-      // the body are Kanso's gaps. The body's own
-      // edges keep those gaps, which is where scrolled text is clipped, and
-      // the ring's room is inside them.
-      expect(paddingOf(body).top).toBe('4px')
-      expect(paddingOf(body).bottom).toBe('4px')
-      expect(getComputedStyle(body).marginTop).toBe('0px')
-      expect(getComputedStyle(body).marginBottom).toBe('0px')
-      expect(paddingOf(footer)).toEqual({
-        bottom: '24px',
-        left: '24px',
-        right: '24px',
-        top: '16px',
-      })
+      expect(line.top - container.getBoundingClientRect().top).toBe(24)
+      expect(first.getBoundingClientRect().top - line.bottom).toBe(16)
+      expect(
+        cancel.getBoundingClientRect().top -
+          last.getBoundingClientRect().bottom,
+      ).toBe(16)
+      expect(
+        container.getBoundingClientRect().bottom -
+          cancel.getBoundingClientRect().bottom,
+      ).toBe(24)
+      expect(
+        body.getBoundingClientRect().left -
+          container.getBoundingClientRect().left,
+      ).toBe(0)
+      expect(
+        first.getBoundingClientRect().left -
+          container.getBoundingClientRect().left,
+      ).toBe(24)
+      // Nothing to scroll, so nothing is clipped and no room is kept.
+      expect(getComputedStyle(body).overflowY).toBe('visible')
       // The buttons sit at the trailing edge, 8 apart.
-      expect(getComputedStyle(footer).columnGap).toBe('8px')
+      expect(getComputedStyle(parentOf(cancel)).columnGap).toBe('8px')
       expect(
         container.getBoundingClientRect().right -
-          view.getByRole('button', { name: 'Cancel' }).getBoundingClientRect()
-            .right,
+          cancel.getBoundingClientRect().right,
       ).toBe(24)
+
+      await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+    })
+
+    // A body that scrolls clips at its own edges, which keep the 16 from the
+    // headline's line and from the actions, so scrolled text runs no nearer
+    // either; its lines start a focus ring's 4 further in.
+    it('clips a scrolling body 16 from the headline and the actions', async () => {
+      await page.viewport(1024, 768)
+      const { body, cancel, first, last, title } = gapped(60)
+      const line = lineOf(title)
+
+      expect(getComputedStyle(body).overflowY).toBe('auto')
+      expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+      expect(
+        cancel.getBoundingClientRect().top -
+          body.getBoundingClientRect().bottom,
+      ).toBe(16)
+      expect(first.getBoundingClientRect().top - line.bottom).toBe(20)
+      body.scrollTop = body.scrollHeight
+      expect(
+        cancel.getBoundingClientRect().top -
+          last.getBoundingClientRect().bottom,
+      ).toBe(20)
 
       await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
     })
@@ -1433,7 +1525,7 @@ describe('dialog', () => {
         expect(line.bottom - line.top).toBe(32)
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
         expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
-        expect(contentTopOf(body) - line.bottom).toBe(20)
+        expect(contentTopOf(body) - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },

@@ -457,6 +457,50 @@ async function longSheet({
   }
 }
 
+// A paragraph that adds nothing to its own line box, so its box is where
+// its line is drawn. Hoisted so it is one stable object.
+const FLUSH = { margin: 0 } as const
+
+/**
+ * A sheet whose body holds `lines` lines, each its own paragraph, between a
+ * title row and a footer holding Cancel, read once it has arrived.
+ */
+async function gappedSheet(lines: number) {
+  const view = render(
+    <Sheet defaultOpen>
+      <Button>Open</Button>
+      <Sheet.Content>
+        <Sheet.Header data-testid="header">
+          <Sheet.Title>Headline</Sheet.Title>
+          <IconButton aria-label="Close" slot="close">
+            ×
+          </IconButton>
+        </Sheet.Header>
+        <Sheet.Body data-testid="body">
+          {Array.from({ length: lines }, (_, index) => (
+            <p data-testid="line" key={index} style={FLUSH}>
+              Supporting line
+            </p>
+          ))}
+        </Sheet.Body>
+        <Sheet.Footer>
+          <Button slot="close">Cancel</Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet>,
+  )
+  const panel = await arrived(view.getByRole('dialog'))
+  const paragraphs = view.getAllByTestId('line')
+  return {
+    body: view.getByTestId('body'),
+    cancel: view.getByRole('button', { name: 'Cancel' }),
+    first: paragraphs[0],
+    header: view.getByTestId('header'),
+    last: paragraphs.at(-1) ?? paragraphs[0],
+    panel,
+  }
+}
+
 describe('sheet', () => {
   beforeEach(() => {
     reduceMotion()
@@ -910,25 +954,73 @@ describe('sheet', () => {
       },
     )
 
-    // Kanso's 16 between the parts, kept inside the body so its scrolled
-    // text is clipped there, with no hairline between them; 24 under the
-    // actions; and the title row's 8 between the title and Close.
+    // Kanso's 16 between the title row, the body and the actions, with no
+    // hairline between them; 24 under the actions; and the title row's 8
+    // between the title and Close. Read where the lines land rather than the
+    // parts' paddings, which add up to the gaps.
     it('separates the parts by 16 with no hairlines', async () => {
       await resize(1024, 768)
-      const view = setup()
-      const header = view.getByText('Headline').parentElement!
-      const body = view.getByText('Supporting line')
-      const footer = view.getByRole('button', { name: 'Cancel' }).parentElement!
+      const { body, cancel, first, header, panel } = await gappedSheet(1)
 
+      expect(
+        first.getBoundingClientRect().top -
+          header.getBoundingClientRect().bottom,
+      ).toBe(16)
+      // The body takes the room the panel has, so its last line is not at
+      // its end: the gap is from the body's content edge to the actions.
+      expect(
+        cancel.getBoundingClientRect().top -
+          (body.getBoundingClientRect().bottom -
+            Number.parseFloat(getComputedStyle(body).paddingBottom)),
+      ).toBe(16)
+      expect(
+        panel.getBoundingClientRect().bottom -
+          cancel.getBoundingClientRect().bottom,
+      ).toBe(24)
       expect(getComputedStyle(header).paddingTop).toBe('24px')
       expect(getComputedStyle(header).columnGap).toBe('8px')
       expect(getComputedStyle(header).borderBottomStyle).toBe('none')
-      expect(getComputedStyle(body).paddingTop).toBe('16px')
-      expect(getComputedStyle(body).paddingBottom).toBe('16px')
-      expect(getComputedStyle(footer).borderTopStyle).toBe('none')
-      expect(getComputedStyle(footer).paddingTop).toBe('0px')
-      expect(getComputedStyle(footer).paddingBottom).toBe('24px')
+      expect(getComputedStyle(cancel.parentElement!).borderTopStyle).toBe(
+        'none',
+      )
+      // Nothing to scroll, so nothing is clipped and no room is kept.
+      expect(getComputedStyle(body).overflowY).toBe('visible')
     })
+
+    // A scroll container clips at its padding box, so a gap kept in the
+    // body's padding let scrolled text run to the bottom of the title row,
+    // about 6px under the title's line. A body that scrolls clips 16 from the
+    // title row and from the actions, as Dialog's does, and its lines start a
+    // focus ring's 4 further in.
+    it.each([
+      { height: 812, name: 'the bottom sheet', width: 375 },
+      { height: 768, name: 'the side sheet', width: 1024 },
+    ])(
+      'clips the scrolling body of $name 16 from the title row and the actions',
+      async ({ height, width }) => {
+        await resize(width, height)
+        const { body, cancel, first, header, last } = await gappedSheet(60)
+
+        expect(getComputedStyle(body).overflowY).toBe('auto')
+        expect(
+          body.getBoundingClientRect().top -
+            header.getBoundingClientRect().bottom,
+        ).toBe(16)
+        expect(
+          cancel.getBoundingClientRect().top -
+            body.getBoundingClientRect().bottom,
+        ).toBe(16)
+        expect(
+          first.getBoundingClientRect().top -
+            header.getBoundingClientRect().bottom,
+        ).toBe(20)
+        body.scrollTop = body.scrollHeight
+        expect(
+          cancel.getBoundingClientRect().top -
+            last.getBoundingClientRect().bottom,
+        ).toBe(20)
+      },
+    )
 
     // Kanso's sheet has one main action, and it spans the row.
     it('spans the row with a single action', async () => {
