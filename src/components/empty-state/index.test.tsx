@@ -148,7 +148,10 @@ describe('empty state', () => {
     it('draws the four status marks in their next state, hidden', () => {
       const view = firstUse()
       const marks = marksOf(view)
-      const shapes = [...marks.children]
+      // Each StatusMark is a span holding the mark itself.
+      const shapes = [...marks.children].map(
+        (wrapper) => wrapper.firstElementChild!,
+      )
 
       expect(shapes).toHaveLength(4)
       expect(marks).toHaveAttribute('aria-hidden', 'true')

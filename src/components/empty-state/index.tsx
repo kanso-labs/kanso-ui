@@ -5,8 +5,10 @@ import type { ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { createElement } from 'react'
 
+import type { ButtonStyles } from '../../button/context'
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { ButtonStylesContext } from '../../button/context'
 import { warnDeprecated } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
 import { hasContent } from '../../render/content'
@@ -257,6 +259,24 @@ type EmptyStateScreenParts = {
 
 type EmptyStateSize = 'default' | 'inline'
 
+// Kanso's empty state sets its button at `size-control-lg`, 48px, a step
+// Button's scale does not have: Button's `md` type and padding at 48px, with
+// the round corner at rest that a press takes Button's pressed corner from,
+// as SpotlightCard's actions are drawn.
+const actionStyles = stylex.create({
+  round: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlLg} / 2))`,
+  },
+  size: {
+    minBlockSize: sizing.kansoControlLg,
+  },
+})
+
+const ACTION_STYLES: ButtonStyles = (state) => [
+  actionStyles.size,
+  !state.isPressed && actionStyles.round,
+]
+
 // The one button, at Kanso's 48px, as a link where it has somewhere to go.
 function ActionButton({
   action,
@@ -265,19 +285,18 @@ function ActionButton({
   action: EmptyStateAction
   variant: 'accent' | 'tonal'
 }) {
-  return action.href === undefined ? (
-    <Button onPress={action.onPress} size="lg" variant={variant}>
-      {action.label}
-    </Button>
-  ) : (
-    <Button
-      href={action.href}
-      onPress={action.onPress}
-      size="lg"
-      variant={variant}
-    >
-      {action.label}
-    </Button>
+  return (
+    <ButtonStylesContext value={ACTION_STYLES}>
+      {action.href === undefined ? (
+        <Button onPress={action.onPress} variant={variant}>
+          {action.label}
+        </Button>
+      ) : (
+        <Button href={action.href} onPress={action.onPress} variant={variant}>
+          {action.label}
+        </Button>
+      )}
+    </ButtonStylesContext>
   )
 }
 
