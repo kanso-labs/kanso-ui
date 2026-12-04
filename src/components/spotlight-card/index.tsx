@@ -381,6 +381,10 @@ function SpotlightCard({
 }: SpotlightCardProps) {
   const titleId = useId()
   const Heading = `h${headingLevel}` as const
+  // The two rows that fade are siblings, so each takes its own key from the
+  // item's.
+  const keyOf = (row: string) =>
+    itemKey === undefined ? undefined : `${row}:${String(itemKey)}`
 
   return useRender({
     defaultTagName: 'section',
@@ -391,7 +395,7 @@ function SpotlightCard({
       children: (
         <>
           {eyebrow === undefined && status === undefined ? null : (
-            <div key={itemKey} {...stylex.props(styles.top, styles.enter)}>
+            <div key={keyOf('top')} {...stylex.props(styles.top, styles.enter)}>
               <span {...stylex.props(styles.eyebrow)}>{eyebrow}</span>
               {status === undefined ? null : (
                 <Tag icon={statusIcon} tone="caution">
@@ -400,7 +404,7 @@ function SpotlightCard({
               )}
             </div>
           )}
-          <div key={itemKey} {...stylex.props(styles.main, styles.enter)}>
+          <div key={keyOf('main')} {...stylex.props(styles.main, styles.enter)}>
             {icon === undefined ? null : (
               <span aria-hidden {...stylex.props(styles.lead)}>
                 {icon}

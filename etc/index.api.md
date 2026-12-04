@@ -1890,8 +1890,10 @@ export { Pressable }
 
 export { PressEvent }
 
+// Warning: (ae-forgotten-export) The symbol "OptionalRole" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type ProductColors = { readonly [Role in ProductRole]: string; };
+export type ProductColors = { readonly [Role in Exclude<ProductRole, OptionalRole>]: string; } & { readonly [Role in OptionalRole]?: string; };
 
 // @public
 export function ProductIcon(input: ProductIconProps): JSX;
