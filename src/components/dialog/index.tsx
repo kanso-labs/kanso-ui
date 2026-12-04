@@ -638,8 +638,6 @@ function DialogContent({
   const [body, setBody] = useState<string>()
   // Where the full-screen header holds the footer's actions.
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
-  // The element with the dialog role, where focus is placed as it opens.
-  const dialog = useRef<HTMLElement>(null)
 
   return (
     <BasicContext value={isBasic}>
@@ -677,11 +675,10 @@ function DialogContent({
                         props['aria-describedby'] ??
                         (isBasic ? body : undefined)
                       }
-                      ref={dialog}
                       {...stylex.props(overlay.modalDialog)}
                     >
                       {(renderProps) => (
-                        <PanelFocus alert={isBasic} dialog={dialog}>
+                        <PanelFocus alert={isBasic}>
                           {typeof children === 'function'
                             ? children(renderProps)
                             : children}

@@ -877,22 +877,18 @@ function SheetDialog({
   ...props
 }: DialogProps & { escape: 'close' | 'hold' | undefined }) {
   const state = useContext(OverlayTriggerStateContext)
-  // The element with the dialog role, where focus is placed as it opens: on
-  // the first control, as Kanso's Sheet page asks — see
-  // src/overlay/initial-focus.ts.
-  const dialog = useRef<HTMLDivElement>(null)
-
   return (
     <RACSheetContent
       {...props}
-      ref={dialog}
       render={
         escape === undefined ? render : escapeKeyOn(escape, state, render)
       }
       {...stylex.props(overlay.modalDialog)}
     >
+      {/* Focus goes to the first control as the sheet opens, as Kanso's Sheet
+          page asks — see src/overlay/initial-focus.ts. */}
       {(renderProps) => (
-        <PanelFocus alert={props.role === 'alertdialog'} dialog={dialog}>
+        <PanelFocus alert={props.role === 'alertdialog'}>
           {typeof children === 'function' ? children(renderProps) : children}
         </PanelFocus>
       )}
