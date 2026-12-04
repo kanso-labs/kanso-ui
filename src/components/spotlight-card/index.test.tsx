@@ -1,3 +1,4 @@
+import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useCallback, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -15,6 +16,7 @@ import {
   declarationsHeld,
   reducedMotionOf,
 } from '../../styles/stylesheet.testing'
+import { ThemeScope } from '../../theme-scope'
 
 const ICON = <svg data-testid="icon" />
 
@@ -509,3 +511,47 @@ describe.each(SCHEMES)('SpotlightCard in %s', (_name, scheme) => {
     })
   })
 })
+
+// The tonal action's label over its layered fill, read from what the browser
+// draws, under every demo scheme as well as the library's own four. This is
+// the check the Storybook a11y run cannot make: axe's colour-contrast rule
+// does not resolve the ground under Button's label, which sits in a
+// `display: contents` span, so a tonal label below 4.5:1 in a demo scheme
+// passed it.
+describe.each(Object.entries(demoThemes))(
+  'SpotlightCard tonal action in the %s demo scheme',
+  (_name, demo) => {
+    it('draws its label at 4.5:1 at rest, hovered, focused and pressed', () => {
+      const view = render(<ThemeScope theme={demo.theme}>{card()}</ThemeScope>)
+      try {
+        const fill = fillOf(view.container)
+        const button = screen.getByRole('button', { name: 'Second action' })
+        const own = getComputedStyle(button).backgroundColor
+        const ground = alphaOf(own) === 1 ? own : composite(own, fill)
+        const label = getComputedStyle(button).color
+        const ratios = { rest: textContrast(label, ground) } as Record<
+          string,
+          number
+        >
+
+        fireEvent.pointerOver(button, { pointerType: 'mouse' })
+        ratios.hovered = textContrast(label, composite(layerOf(button), ground))
+        fireEvent.pointerOut(button, { pointerType: 'mouse' })
+
+        focusByKeyboard(button)
+        ratios.focused = textContrast(label, composite(layerOf(button), ground))
+
+        fireEvent.keyDown(button, { key: ' ' })
+        ratios.pressed = textContrast(label, composite(layerOf(button), ground))
+        fireEvent.keyUp(button, { key: ' ' })
+
+        // Every state at once, so a failure names each one below 4.5:1.
+        expect(
+          Object.entries(ratios).filter(([, ratio]) => ratio < 4.5),
+        ).toEqual([])
+      } finally {
+        view.unmount()
+      }
+    })
+  },
+)
