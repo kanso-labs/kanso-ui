@@ -1459,11 +1459,12 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The morphing shape in primary on its own, and in on-primary-container on a primary-container circle when contained."
+            description="The morphing shape in accent on its own, at Kanso's 40 and 24, and on a container circle when contained."
             title="LoadingIndicator"
           >
             <div {...stylex.props(styles.row)}>
               <LoadingIndicator aria-label="Label" />
+              <LoadingIndicator aria-label="Label" size="sm" />
               <LoadingIndicator aria-label="Label" contained />
             </div>
           </Section>
@@ -1486,12 +1487,45 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Each of the three tones recolours the active indicator, the stop indicator and the glyph before the value, and leaves the track, so a column of meters still shares one track. The last measures on a scale of its own and writes its value in units."
+            description="The fill takes accent, ink, positive or negative on a container track, and each ranked tone says so in a word and a glyph as well. A segmented meter hatches a late item in caution and names it in the caption, and the thick one marks its target. The last measures on a scale of its own and writes its value in units."
             title="Meter"
           >
             <Meter label="Label" value={60} />
-            <Meter label="Label" tone="positive" value={40} />
-            <Meter label="Label" tone="negative" value={94} />
+            <Meter
+              caption="Supporting line"
+              label="Label"
+              tone="ink"
+              value={60}
+            />
+            <Meter
+              caption="Within range"
+              label="Label"
+              tone="positive"
+              value={40}
+            />
+            <Meter
+              caption="Over the limit"
+              label="Label"
+              tone="negative"
+              value={94}
+            />
+            <Meter
+              caption="1 late"
+              label="Label"
+              late={1}
+              maxValue={4}
+              segments={4}
+              value={2}
+              valueLabel="2 of 4 done, 1 late"
+            />
+            <Meter
+              caption="Target 50%"
+              label="Label"
+              size="lg"
+              target={50}
+              tone="ink"
+              value={64}
+            />
             <Meter
               formatOptions={METER_BYTES}
               label="Label"
@@ -1643,10 +1677,11 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The active indicator takes primary and the track secondary container, linear and circular, flat and wavy alike."
+            description="The bar and the arc take accent and the track container, linear and circular, flat and wavy alike; the indeterminate line slides a bar across its track."
             title="ProgressIndicator"
           >
             <ProgressIndicator label="Label" showValue value={60} />
+            <ProgressIndicator aria-label="Label" isIndeterminate />
             <ProgressIndicator aria-label="Label" shape="wavy" value={60} />
             <div {...stylex.props(styles.row)}>
               <ProgressIndicator

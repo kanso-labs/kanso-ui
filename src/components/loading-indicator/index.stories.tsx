@@ -20,6 +20,13 @@ const Contained: Story = {
   },
 }
 
-export { Contained, Default }
+// Kanso's small spinner, for a row or a button.
+const Small: Story = {
+  args: {
+    size: 'sm',
+  },
+}
+
+export { Contained, Default, Small }
 
 export default meta

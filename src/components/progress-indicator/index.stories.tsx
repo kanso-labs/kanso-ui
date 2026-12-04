@@ -36,11 +36,11 @@ const styles = stylex.create({
     gap: spacing.xl,
   },
   // A surface with a colour of its own, which is what `inherit` is for: on
-  // primary, the page's own pair would disappear into the fill.
+  // accent, the page's own pair would disappear into the fill.
   surface: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
     borderRadius: radii.lg,
-    color: colors.onPrimary,
+    color: colors.onAccent,
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.xl,

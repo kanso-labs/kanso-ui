@@ -90,6 +90,7 @@ import type {
   MenuSide,
   MenuSubmenuProps,
   MeterProps,
+  MeterSize,
   MeterTone,
   NavigationTreeProps,
   NumberFieldProps,
@@ -177,7 +178,10 @@ import type {
   InlineAlertProps,
   InlineAlertTone,
 } from './inline-alert'
-import type { LoadingIndicatorProps } from './loading-indicator'
+import type {
+  LoadingIndicatorProps,
+  LoadingIndicatorSize,
+} from './loading-indicator'
 import type { NavigationBarProps } from './navigation-bar'
 import type {
   NavigationRailFabProps,
@@ -1278,9 +1282,14 @@ describe('components barrel', () => {
     expect(value).toBe('bottom')
   })
 
+  it('re-exports the MeterSize type', () => {
+    const value: MeterSize = 'lg'
+    expect(value).toBe('lg')
+  })
+
   it('re-exports the MeterTone type', () => {
-    const value: MeterTone = 'primary'
-    expect(value).toBe('primary')
+    const value: MeterTone = 'ink'
+    expect(value).toBe('ink')
   })
 
   it('re-exports the PopoverAlign type', () => {
@@ -1309,8 +1318,8 @@ describe('components barrel', () => {
   })
 
   it('re-exports the ProgressIndicatorTone type', () => {
-    const value: ProgressIndicatorTone = 'primary'
-    expect(value).toBe('primary')
+    const value: ProgressIndicatorTone = 'accent'
+    expect(value).toBe('accent')
   })
 
   it('re-exports the ProgressIndicatorVariant type', () => {
@@ -1640,6 +1649,11 @@ describe('components barrel', () => {
   it('re-exports the LoadingIndicatorProps type', () => {
     const props: LoadingIndicatorProps = { contained: true }
     expect(props.contained).toBe(true)
+  })
+
+  it('re-exports the LoadingIndicatorSize type', () => {
+    const value: LoadingIndicatorSize = 'sm'
+    expect(value).toBe('sm')
   })
 
   it('re-exports the EmptyStateProps type', () => {

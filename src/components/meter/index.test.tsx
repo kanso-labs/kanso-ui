@@ -1,8 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Meter from '.'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 // StyleX hashes an atomic class from the property and value, so the same
@@ -11,12 +12,16 @@ import { colors } from '../../tokens/design.tokens.stylex'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  active: { backgroundColor: colors.primary },
+  accent: { backgroundColor: colors.accent },
+  caution: { color: colors.caution },
+  ink: { backgroundColor: colors.ink },
+  inkMuted: { color: colors.inkMuted },
   negative: { backgroundColor: colors.negative },
   negativeText: { color: colors.negative },
+  onInk: { backgroundColor: colors.onInk },
   positive: { backgroundColor: colors.positive },
   positiveText: { color: colors.positive },
-  track: { backgroundColor: colors.secondaryContainer },
+  track: { backgroundColor: colors.container },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -30,41 +35,42 @@ function classesOf(props: { className?: string | undefined }) {
 }
 
 const CLASSES = {
-  active: classesOf(stylex.props(probeStyles.active)),
+  accent: classesOf(stylex.props(probeStyles.accent)),
+  caution: classesOf(stylex.props(probeStyles.caution)),
+  ink: classesOf(stylex.props(probeStyles.ink)),
+  inkMuted: classesOf(stylex.props(probeStyles.inkMuted)),
   negative: classesOf(stylex.props(probeStyles.negative)),
   negativeText: classesOf(stylex.props(probeStyles.negativeText)),
+  onInk: classesOf(stylex.props(probeStyles.onInk)),
   positive: classesOf(stylex.props(probeStyles.positive)),
   positiveText: classesOf(stylex.props(probeStyles.positiveText)),
   track: classesOf(stylex.props(probeStyles.track)),
 }
+
+const FORCED = 'forced-colors: active'
 
 function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
 
 /** The height of the label row a meter in `tone` draws. */
-function labelRowHeightUnder(tone: 'negative' | 'primary') {
+function labelRowHeightUnder(tone: 'accent' | 'negative') {
   const { meter } = setup({ tone })
   const height = meter.firstElementChild?.getBoundingClientRect().height
   document.body.replaceChildren()
   return height
 }
 
-/** The three parts of the line, in the order the page draws them. */
-function partsOf(meter: HTMLElement) {
-  const row = meter.lastElementChild
-  if (!(row instanceof HTMLElement)) {
-    throw new Error('expected the meter to draw a row')
-  }
-  const [active, track, stop] = [...row.children]
-  if (
-    !(active instanceof HTMLElement) ||
-    !(track instanceof HTMLElement) ||
-    !(stop instanceof HTMLElement)
-  ) {
-    throw new Error('expected the active indicator, the track and the stop')
-  }
-  return { active, row, stop, track }
+function markerOf(props: Partial<Parameters<typeof Meter>[0]>) {
+  const { meter } = setup({ size: 'lg', tone: 'ink', ...props })
+  const { parts, track } = trackOf(meter)
+  const marker = parts[1]
+  return { marker, track }
+}
+
+function segmentsOf(props: Partial<Parameters<typeof Meter>[0]>) {
+  const { meter } = setup({ maxValue: 4, segments: 4, value: 2, ...props })
+  return trackOf(meter)
 }
 
 function setup(props: Partial<Parameters<typeof Meter>[0]> = {}) {
@@ -82,6 +88,22 @@ function statusOf(meter: HTMLElement) {
   return meter.querySelector('svg')
 }
 
+/** The track, the last `<div>` the meter holds, and what it holds. */
+function trackOf(meter: HTMLElement) {
+  const track = meter.querySelector(':scope > div:last-of-type')
+  if (!(track instanceof HTMLElement)) {
+    throw new Error('expected the meter to draw a track')
+  }
+  const parts = [...track.children].filter(
+    (part) => part instanceof HTMLElement,
+  )
+  return { parts, track }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('meter', () => {
   describe('semantics', () => {
     // getByRole with a name resolves through the accessible name, so finding
@@ -91,18 +113,39 @@ describe('meter', () => {
       expect(meter.getAttribute('aria-valuenow')).toBe('40')
       expect(meter.getAttribute('aria-valuemin')).toBe('0')
       expect(meter.getAttribute('aria-valuemax')).toBe('100')
+      expect(meter.getAttribute('aria-valuetext')).toBe('40%')
     })
 
-    // The role is the whole difference between this and ProgressIndicator:
-    // one says how full something is, the other how far along it is.
-    it('is a meter rather than a progress bar', () => {
+    // A fallback list: the meter role where it is known, and progressbar
+    // where it is not, which is what Kanso's page reaches for.
+    it('carries progressbar as its fallback role', () => {
       const view = setup()
+      expect(view.meter.getAttribute('role')).toBe('meter progressbar')
       expect(view.queryByRole('progressbar')).toBeNull()
+      expect(
+        view.getByRole('progressbar', { name: 'Label', queryFallbacks: true }),
+      ).toBe(view.meter)
+    })
+
+    // The role goes on through React Aria's `render`, and a call site's own
+    // `render` is handed it too.
+    it("hands the fallback role to a call site's render", () => {
+      const view = render(
+        <Meter
+          label="Label"
+          // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- a call site's own render is what is under test
+          render={(props) => <div {...props} data-rendered="" />}
+          value={40}
+        />,
+      )
+      const meter = view.getByRole('meter', { name: 'Label' })
+      expect(meter.getAttribute('role')).toBe('meter progressbar')
+      expect(meter.hasAttribute('data-rendered')).toBe(true)
     })
 
     it('takes a name from aria-label instead', () => {
-      const view = render(<Meter aria-label="Storage" value={40} />)
-      expect(view.getByRole('meter', { name: 'Storage' })).not.toBeNull()
+      const view = render(<Meter aria-label="Label" value={40} />)
+      expect(view.getByRole('meter', { name: 'Label' })).not.toBeNull()
     })
 
     it('reads the value on the range it is given', () => {
@@ -111,6 +154,48 @@ describe('meter', () => {
       expect(meter.getAttribute('aria-valuemin')).toBe('1')
       expect(meter.getAttribute('aria-valuemax')).toBe('5')
     })
+
+    it('reads its value text from valueLabel', () => {
+      const { meter } = setup({
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+        valueLabel: '2 of 4 done, 1 late',
+      })
+      expect(meter.getAttribute('aria-valuetext')).toBe('2 of 4 done, 1 late')
+    })
+
+    // The caption is the meter's description, so a screen reader hears it
+    // after the name and the value.
+    it('is described by its caption', () => {
+      const view = setup({ caption: 'Supporting line' })
+      expect(view.meter).toHaveAccessibleDescription('Supporting line')
+    })
+
+    // After the spread, so a wrapper forwarding an unset description still
+    // has the caption describe the meter, and one passing its own keeps it.
+    it.each([
+      [undefined, 'Supporting line'],
+      ['other', 'Other line Supporting line'],
+    ])(
+      'joins the caption to aria-describedby %s',
+      (describedBy, description) => {
+        const view = render(
+          <>
+            <span id="other">Other line</span>
+            <Meter
+              aria-describedby={describedBy}
+              caption="Supporting line"
+              label="Label"
+              value={40}
+            />
+          </>,
+        )
+        expect(
+          view.getByRole('meter', { name: 'Label' }),
+        ).toHaveAccessibleDescription(description)
+      },
+    )
   })
 
   describe('value', () => {
@@ -138,44 +223,205 @@ describe('meter', () => {
 
     it('draws no label row when there is neither a label nor a value', () => {
       const view = render(
-        <Meter aria-label="Storage" showValue={false} value={40} />,
+        <Meter aria-label="Label" showValue={false} value={40} />,
       )
-      const meter = view.getByRole('meter', { name: 'Storage' })
+      const meter = view.getByRole('meter', { name: 'Label' })
       expect(meter.children).toHaveLength(1)
     })
   })
 
-  describe('appearance', () => {
-    it('draws the parts in the page colour roles', () => {
+  // Kanso's `k-meter__head`: the label in `t-label` and `ink-muted`, and the
+  // value in the mono face in `ink`.
+  describe('the head row', () => {
+    it("sets the label and the value in Kanso's type", () => {
+      const view = setup()
+      const label = getComputedStyle(view.getByText('Label'))
+      const value = getComputedStyle(view.getByText('40%'))
+
+      expect(label.fontSize).toBe('13px')
+      expect(label.lineHeight).toBe('18px')
+      expect(label.fontWeight).toBe('500')
+      expect(hasClasses(view.getByText('Label'), CLASSES.inkMuted)).toBe(true)
+      expect(value.fontSize).toBe('14px')
+      expect(value.lineHeight).toBe('20px')
+      expect(value.fontWeight).toBe('500')
+      expect(value.fontFamily).toContain('Roboto Mono')
+      expect(value.fontVariantNumeric).toBe('tabular-nums')
+    })
+
+    it('stacks the head row 6 above the track', () => {
       const { meter } = setup()
-      const { active, stop, track } = partsOf(meter)
-      expect(hasClasses(active, CLASSES.active)).toBe(true)
-      expect(hasClasses(stop, CLASSES.active)).toBe(true)
-      expect(hasClasses(track, CLASSES.track)).toBe(true)
-    })
-
-    // A tone recolours the two indicator parts and leaves the track, so a
-    // column of meters still reads as one scale.
-    it('recolours the active and stop indicators alone for a tone', () => {
-      const { meter } = setup({ tone: 'negative' })
-      const { active, stop, track } = partsOf(meter)
-      expect(hasClasses(active, CLASSES.negative)).toBe(true)
-      expect(hasClasses(stop, CLASSES.negative)).toBe(true)
-      expect(hasClasses(track, CLASSES.track)).toBe(true)
-      expect(hasClasses(active, CLASSES.active)).toBe(false)
-    })
-
-    it('draws a positive tone in the positive role', () => {
-      const { meter } = setup({ tone: 'positive' })
-      expect(hasClasses(partsOf(meter).active, CLASSES.positive)).toBe(true)
+      expect(getComputedStyle(meter).rowGap).toBe('6px')
     })
   })
 
-  // The two roles are equally light, so a reader who cannot tell their hues
-  // apart, or a forced palette that paints both bars in Highlight, sees one
-  // bar either way. The glyph is what says which.
+  describe('appearance', () => {
+    // Kanso's page: a 4px track in `container` with 2px corners, the fill in
+    // `accent` from its start, no stop and no gap.
+    it("draws Kanso's track and fill", () => {
+      const { meter } = setup({ value: 25 })
+      const { parts, track } = trackOf(meter)
+      const [fill] = parts
+      const box = track.getBoundingClientRect()
+
+      expect(parts).toHaveLength(1)
+      expect(box.height).toBe(4)
+      expect(getComputedStyle(track).borderTopLeftRadius).toBe('2px')
+      expect(hasClasses(track, CLASSES.track)).toBe(true)
+      expect(hasClasses(fill, CLASSES.accent)).toBe(true)
+      expect(getComputedStyle(fill).borderTopLeftRadius).toBe('2px')
+      expect(fill.getBoundingClientRect().left).toBeCloseTo(box.left, 1)
+      expect(fill.getBoundingClientRect().width).toBeCloseTo(box.width / 4, 0)
+    })
+
+    it('starts the fill at the inline start, right to left', () => {
+      const view = render(
+        <div dir="rtl">
+          <Meter label="Label" value={25} />
+        </div>,
+      )
+      const { parts, track } = trackOf(
+        view.getByRole('meter', { name: 'Label' }),
+      )
+      expect(parts[0]?.getBoundingClientRect().right).toBeCloseTo(
+        track.getBoundingClientRect().right,
+        1,
+      )
+    })
+
+    // The page: the fill does not animate.
+    it('does not animate the fill', () => {
+      const { meter } = setup()
+      const [fill] = trackOf(meter).parts
+      expect(getComputedStyle(fill).transitionDuration).toBe('0s')
+      expect(getComputedStyle(fill).animationName).toBe('none')
+    })
+
+    it.each([
+      ['ink', CLASSES.ink],
+      ['negative', CLASSES.negative],
+      ['positive', CLASSES.positive],
+    ] as const)('fills a %s meter in its role', (tone, classes) => {
+      const { meter } = setup({ tone })
+      const { parts, track } = trackOf(meter)
+      expect(hasClasses(parts[0], classes)).toBe(true)
+      expect(hasClasses(parts[0], CLASSES.accent)).toBe(false)
+      expect(hasClasses(track, CLASSES.track)).toBe(true)
+    })
+
+    // Kanso's thick meter, 8px with 4px corners.
+    it('draws the thick meter at size lg', () => {
+      const { meter } = setup({ size: 'lg' })
+      const { track } = trackOf(meter)
+      expect(track.getBoundingClientRect().height).toBe(8)
+      expect(getComputedStyle(track).borderTopLeftRadius).toBe('4px')
+    })
+  })
+
+  describe('segments', () => {
+    // One segment per item, 2px apart, the done ones in the tone and the
+    // rest in `container`, on a track that draws nothing of its own.
+    it('draws one segment per item', () => {
+      const { parts, track } = segmentsOf({})
+      expect(parts).toHaveLength(4)
+      expect(hasClasses(track, CLASSES.track)).toBe(false)
+      expect(parts.map((part) => hasClasses(part, CLASSES.accent))).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
+      expect(hasClasses(parts[3], CLASSES.track)).toBe(true)
+      const [first, second] = parts.map((part) => part.getBoundingClientRect())
+      expect(second.left - first.right).toBeCloseTo(2, 1)
+      expect(first.width).toBeCloseTo(second.width, 1)
+    })
+
+    // Late segments come after the done ones, hatched in `caution` and
+    // `caution-stripe`, and the caption says so in `caution` at 700.
+    it('hatches the late ones and says so in the caption', () => {
+      const view = setup({
+        caption: '1 late',
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+      })
+      const { parts } = trackOf(view.meter)
+      const late = parts[2]
+      const image = getComputedStyle(late).backgroundImage
+
+      expect(image).toContain('repeating-linear-gradient')
+      expect(image).toContain('135deg')
+      expect(getComputedStyle(parts[3]).backgroundImage).toBe('none')
+      expect(getComputedStyle(parts[1]).backgroundImage).toBe('none')
+      const caption = view.getByText('1 late')
+      expect(hasClasses(caption, CLASSES.caution)).toBe(true)
+      expect(getComputedStyle(caption).fontWeight).toBe('700')
+    })
+
+    it('draws a caption without late ones in ink-muted', () => {
+      const view = setup({ caption: 'Supporting line' })
+      const caption = view.getByText('Supporting line')
+      expect(hasClasses(caption, CLASSES.inkMuted)).toBe(true)
+      expect(getComputedStyle(caption).fontSize).toBe('12px')
+      expect(getComputedStyle(caption).lineHeight).toBe('16px')
+    })
+
+    it.each([
+      [0, 1],
+      [12, 8],
+      [3.4, 3],
+    ])('draws %f segments as %i', (segments, drawn) => {
+      const { meter } = setup({ segments })
+      expect(trackOf(meter).parts).toHaveLength(drawn)
+    })
+
+    // A hatch is a background image, which a forced palette would drop; it
+    // is drawn in the mode's own colours with the adjustment turned off.
+    it('keeps the hatch under forced colours', () => {
+      const { parts } = segmentsOf({ late: 1 })
+      const held = declarationsHeld(parts[2], FORCED)
+      expect(held.get('forced-color-adjust')).toBe('none')
+      expect(held.get('background-image')?.toLowerCase()).toContain(
+        'canvastext',
+      )
+    })
+  })
+
+  describe('target', () => {
+    it('marks the target across the track', () => {
+      const { marker, track } = markerOf({ target: 50, value: 81 })
+      const box = track.getBoundingClientRect()
+      const mark = marker.getBoundingClientRect()
+
+      expect(mark.width).toBe(2)
+      expect(mark.height).toBe(box.height)
+      expect(mark.left + 1 - box.left).toBeCloseTo(box.width / 2, 0)
+    })
+
+    // On the fill it takes the fill's content colour, and on the empty
+    // track `ink`, so it always shows.
+    it('draws the marker in the colour of what it crosses', () => {
+      const onFill = markerOf({ target: 50, value: 81 }).marker
+      expect(hasClasses(onFill, CLASSES.onInk)).toBe(true)
+      document.body.replaceChildren()
+
+      const onTrack = markerOf({ target: 50, value: 20 }).marker
+      expect(hasClasses(onTrack, CLASSES.ink)).toBe(true)
+    })
+
+    it('draws no marker on a segmented meter', () => {
+      const { meter } = setup({ maxValue: 4, segments: 4, target: 2, value: 1 })
+      expect(trackOf(meter).parts).toHaveLength(4)
+    })
+  })
+
+  // The two ranked roles can be equally light, so a reader who cannot tell
+  // their hues apart, or a forced palette that paints both bars in
+  // Highlight, sees one bar either way. The glyph is what says which.
   describe('the tone without its colour', () => {
-    it('draws no glyph for the primary tone', () => {
+    it('draws no glyph for the accent tone', () => {
       const { meter } = setup()
       expect(statusOf(meter)).toBeNull()
     })
@@ -234,7 +480,7 @@ describe('meter', () => {
     // the label row keeps the height it has without one.
     it('keeps the label row the height it is without a glyph', () => {
       expect(labelRowHeightUnder('negative')).toBe(
-        labelRowHeightUnder('primary'),
+        labelRowHeightUnder('accent'),
       )
     })
 
@@ -244,65 +490,43 @@ describe('meter', () => {
     it('draws the glyph without a label or a value', () => {
       const view = render(
         <Meter
-          aria-label="Storage"
+          aria-label="Label"
           showValue={false}
           tone="positive"
           value={40}
         />,
       )
-      const meter = view.getByRole('meter', { name: 'Storage' })
+      const meter = view.getByRole('meter', { name: 'Label' })
       expect(meter.children).toHaveLength(2)
       expect(statusOf(meter)).not.toBeNull()
     })
   })
 
-  describe('geometry', () => {
-    // The page draws the line at 4dp with 4dp between the parts, and the
-    // stop indicator as a 4dp dot at the end.
-    it('draws the page line thickness, gap and stop', () => {
+  describe('forced colours', () => {
+    it('draws the fill in Highlight and keeps the edge of the track', () => {
       const { meter } = setup()
-      const { active, row, stop, track } = partsOf(meter)
-      const [activeBox, trackBox, stopBox] = [active, track, stop].map((part) =>
-        part.getBoundingClientRect(),
-      )
-
-      expect(getComputedStyle(row).blockSize).toBe('4px')
-      expect(trackBox.left - activeBox.right).toBeCloseTo(4, 1)
-      expect(stopBox.left - trackBox.right).toBeCloseTo(4, 1)
-      expect(stopBox.width).toBe(4)
+      const { parts, track } = trackOf(meter)
+      expect(
+        declarationsHeld(parts[0], FORCED)
+          .get('background-color')
+          ?.toLowerCase(),
+      ).toBe('highlight')
+      const edge = declarationsHeld(track, FORCED)
+      expect(edge.get('outline-color')?.toLowerCase()).toBe('canvastext')
+      expect(edge.get('outline-style')).toBe('solid')
     })
+  })
 
-    // The active indicator and the track share the line: whatever the value
-    // does not take, the track does. The active indicator's share is of the
-    // row less the 4dp stop and the 4dp before it, which are there at every
-    // value, and the track starts 4dp after it.
-    it('gives the track what the active indicator leaves', () => {
-      const { meter } = setup({ value: 25 })
-      const { active, row, track } = partsOf(meter)
-      const width = row.getBoundingClientRect().width
-      const activeWidth = active.getBoundingClientRect().width
-
-      expect(activeWidth).toBeCloseTo((width - 8) * 0.25, 0)
-      expect(track.getBoundingClientRect().width).toBeCloseTo(
-        width - 8 - 4 - activeWidth,
-        0,
+  describe('deprecations', () => {
+    // `primary` is Material Design's name for the accent: it keeps drawing
+    // it and says so once in development.
+    it('draws tone primary as the accent and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { meter } = setup({ tone: 'primary' })
+      expect(hasClasses(trackOf(meter).parts[0], CLASSES.accent)).toBe(true)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('tone="primary" is deprecated'),
       )
     })
-
-    // At the top of the range the active indicator has all the room there
-    // is, and the stop still ends the row rather than running past it into
-    // whatever sits beside the meter.
-    it.each([99, 100])(
-      'keeps the stop at the end of the row at %i',
-      (value) => {
-        const { meter } = setup({ value })
-        const { row, stop } = partsOf(meter)
-
-        expect(stop.getBoundingClientRect().right).toBeCloseTo(
-          row.getBoundingClientRect().right,
-          0,
-        )
-      },
-    )
   })
 })

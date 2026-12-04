@@ -7,97 +7,234 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useId } from 'react'
 import { Meter as RACMeter } from 'react-aria-components'
 
-import type { IndicatorTone } from '../../indicator/styles'
-
+import { warnDeprecated } from '../../deprecation'
 import { CheckCircleGlyph, ErrorGlyph } from '../../glyphs'
-import { IndicatorLabels, IndicatorLine } from '../../indicator'
+import { IndicatorLabels } from '../../indicator'
 import { indicatorStyles } from '../../indicator/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
-import { colors } from '../../tokens/design.tokens.stylex'
+import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 
-// A meter is the progress indicators page's line, drawn for a measurement
-// rather than for a task: the same three parts at the same 4dp, the same
-// label row above them, and the same motion when the number changes. All of
-// that is `src/indicator`, shared with ProgressIndicator, so what is here is
-// the two things that make it a meter rather than a progress bar.
+// Kanso's Meter page (`k-meter`): how much of a known total is done or used.
+// A head row holds the label at its start and the value at its end — the row
+// ProgressIndicator draws too, from `src/indicator` — and under it a 4px
+// track in `container` with 2px corners, filled from the start in `accent`
+// for the value's share. Kanso's page draws no stop at the end and no gap
+// after the fill, and neither does this: the written value says how far, so
+// the bar's length is never the only cue.
 //
-// The first is the role. React Aria's `Meter` reports `meter` rather than
-// `progressbar`, and a screen reader says the two differently: one is how
-// full something is, the other how far along something is. That difference
-// is the whole reason both exist, and it is why a meter has no
-// indeterminate state to offer — a measurement whose value is unknown is
-// not a measurement.
+// The page's variants are props here.
 //
-// The second is `tone`. The page draws one colour pair, which is right for
-// a task: progress does not become good or bad on its way to done. A
-// measurement does — a disk at 96% and a signal at 96% mean opposite
-// things — so `negative` and `positive` recolour the active indicator and
-// the stop indicator while leaving the track alone. A column of meters then
-// reads as one scale with bars of different colours, rather than as several
-// gauges that happen to sit together. Which tone a value deserves is the
-// call site's to decide: nothing here reads the number and picks one, since
-// where the line falls between good and bad is the measurement's own
-// business.
+// - `segments` draws one segment per item, up to eight, 2px apart, each a
+//   2px-cornered piece of the track. Done ones take the tone, the rest
+//   `container`. It is for a small count, where a continuous fill would make
+//   the reader estimate a share of something that is whole numbers.
+// - `late` hatches that many segments after the done ones in `caution` and
+//   `caution-stripe`, at 135°. The hatch is a pattern, so it reads without
+//   colour, and the caption turns `caution` at weight 700 to say "late" in
+//   words, which the page asks for beside every hatched segment.
+// - `tone="ink"` fills in `ink`, for a bar that compares people rather than
+//   counting towards a goal, which is the one place the page lets go of the
+//   accent.
+// - `size="lg"` is the page's thick meter, 8px with 4px corners, for a share
+//   of a whole.
+// - `target` draws the page's marker, 2px across the track at that value: in
+//   the fill's own content colour where it crosses the fill, and in `ink`
+//   where it falls on the empty track, so it always shows.
 //
-// Colour alone does not carry it. The two roles are drawn from the same
-// tone of their palettes, as error is, so their bars are equally light —
-// 1.00:1 in the light theme — and a reader who cannot tell red from green
-// sees two bars of one colour, while forced colours paint both in
-// `Highlight`. So each draws a glyph before the value as well: an
-// exclamation mark in a filled circle for `negative` and a check in one for
-// `positive`, at the chips page's 18dp beside label-large text, in the
-// tone's own colour. The circles are one outline with a different mark
-// inside, which is what tells them apart in grey and under a forced palette.
-// No Material Design page draws a meter, so the glyph is this library's;
-// it is hidden from a screen reader, which hears the label and the value
-// instead, and the tone's JSDoc says to state the status there.
+// `negative` and `positive` are this library's, kept from before the move:
+// a measurement can be good or bad where progress is not, and the caller
+// decides which. They fill in Kanso's `negative` and `positive`, and each
+// draws a glyph before the value, an exclamation mark in a filled circle and
+// a check in one, so the tone reads without its colour; the two circles are
+// one outline with a different mark inside, which is what tells them apart
+// in grey and under a forced palette.
 //
-// The value is shown by default, where a progress indicator hides it. A
-// meter is the number — a bar with no figure beside it says only "some" —
-// and `formatOptions` is what makes that figure read as a percentage, bytes
-// or a plain count, in the page's locale.
+// The fill does not animate, as the page says: a meter reports a value, and
+// one that slid to each new value would draw something no one asked for.
+//
+// The role is `meter progressbar`, a fallback list: the meter role where an
+// assistive technology knows it, and progressbar where it does not. Kanso's
+// page reaches for progressbar alone because screen readers announce the
+// meter role unevenly; the list keeps a meter a meter where it is announced
+// well. React Aria's `Meter` writes `meter` after everything it is handed,
+// so the role goes on through its `render`, which receives the element's
+// props last and returns the element they make.
+//
+// Under forced colours every part here is a background, which that mode
+// paints in a system colour. The fill and the done segments take
+// `Highlight`, the track and the empty segments keep a `CanvasText` edge
+// drawn as an outline inside them, the hatch is drawn in `CanvasText` on
+// `Canvas` with the mode's adjustment turned off so the pattern survives,
+// and the marker is `CanvasText`.
+
+const FORCED_COLORS = '@media (forced-colors: active)'
+
+// The hatch a late segment is drawn in, the page's 2px stripes at 135°.
+const HATCH = `repeating-linear-gradient(135deg, ${colors.caution} 0 2px, ${colors.cautionStripe} 2px 4px)`
+const HATCH_FORCED =
+  'repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 4px)'
+
+// The most segments the page draws; past that a count reads better as a
+// continuous fill.
+const MAX_SEGMENTS = 8
 
 type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
+  /**
+   * A short line under the bar, in `t-caption` and `ink-muted`, which a
+   * screen reader hears as the meter's description. With `late` set it is
+   * drawn in `caution` at weight 700, and it should say how many are late in
+   * words: "1 late".
+   */
+  caption?: ReactNode
   /** A function may compute the class from the meter's render state. */
   className?: RACMeterProps['className']
   /**
-   * What is being measured, shown above the line. A screen reader reads it
+   * What is being measured, shown above the bar. A screen reader reads it
    * as the meter's name; a meter whose surroundings name it takes
    * `aria-label` instead and leaves this out.
    */
   label?: ReactNode
   /**
+   * How many segments after the done ones are late, drawn hatched in
+   * `caution`. Read only with `segments`. Say it in `caption` as well, and
+   * in `valueLabel` for a screen reader: "2 of 4 done, 1 late".
+   */
+  late?: number
+  /**
+   * Draws one segment per item rather than a continuous fill, for a count
+   * of up to eight. The segments the value fills are done; pass `maxValue`
+   * as the count and `value` as how many are done.
+   */
+  segments?: number
+  /**
    * Whether the value is shown beside the label.
    * @default true
    */
   showValue?: boolean
+  /**
+   * How thick the bar is: `md` is Kanso's 4px meter, `lg` its thick 8px one,
+   * for a share of a whole.
+   * @default 'md'
+   */
+  size?: MeterSize
   /** A function may compute the style from the meter's render state. */
   style?: RACMeterProps['style']
   /**
-   * Which colours the measurement is drawn in. `primary` states without
-   * ranking; `negative` and `positive` say the value is bad or good, and
-   * recolour the active indicator and the stop indicator, leaving the track
-   * in its secondary container so a column of meters still shares one
-   * track. Each also draws a glyph before the value, an exclamation mark
-   * for `negative` and a check for `positive`, so the tone reads without
-   * its colour. A screen reader hears neither, so say the status in `label`
-   * or `valueLabel` as well.
-   * @default 'primary'
+   * A value on the meter's scale to mark across the bar with a 2px line,
+   * such as a target or an even share. Not drawn on a segmented meter.
+   */
+  target?: number
+  /**
+   * Which colour fills the bar. `accent` is Kanso's, for progress towards a
+   * goal; `ink` is for a bar that compares people rather than counting
+   * towards something. `negative` and `positive` say the value is bad or
+   * good, and each draws a glyph before the value, an exclamation mark for
+   * `negative` and a check for `positive`, so the tone reads without its
+   * colour. A screen reader hears neither glyph, so say the status in
+   * `label` or `valueLabel` as well.
+   *
+   * `primary` is deprecated: it is Material Design's name for what is now
+   * `accent`, and draws the accent.
+   * @default 'accent'
    */
   tone?: MeterTone
 }
 
+type MeterSize = 'lg' | 'md'
+
+type MeterTone = 'accent' | 'ink' | 'negative' | 'positive' | 'primary'
+
 const styles = stylex.create({
+  caption: {
+    boxSizing: 'border-box',
+    color: colors.inkMuted,
+    fontFamily: typography.tCaptionFont,
+    fontSize: typography.tCaptionSize,
+    fontWeight: typography.tCaptionWeight,
+    letterSpacing: typography.tCaptionTracking,
+    lineHeight: typography.tCaptionLineHeight,
+  },
+  // Kanso's `k-meter__caption--caution`, the words beside a hatched segment.
+  captionLate: {
+    color: colors.caution,
+    fontWeight: typography.weightBold,
+  },
+  empty: {
+    backgroundColor: colors.container,
+    outlineColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+    outlineOffset: { default: null, [FORCED_COLORS]: '-1px' },
+    outlineStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    outlineWidth: { default: null, [FORCED_COLORS]: '1px' },
+  },
+  fill: {
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+    blockSize: '100%',
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    flexShrink: 0,
+  },
+  // How far the continuous fill reaches. A dynamic style, since StyleX
+  // compiles its classes ahead of time and the number is the value.
+  fillAt: (percentage: number) => ({
+    inlineSize: `${percentage}%`,
+  }),
+  fillInk: {
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'Highlight' },
+  },
+  fillNegative: {
+    backgroundColor: { default: colors.negative, [FORCED_COLORS]: 'Highlight' },
+  },
+  fillPositive: {
+    backgroundColor: { default: colors.positive, [FORCED_COLORS]: 'Highlight' },
+  },
+  late: {
+    backgroundImage: { default: HATCH, [FORCED_COLORS]: HATCH_FORCED },
+    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
+  },
+  // The marker: 2px across the track, centred on its value.
+  marker: {
+    backgroundColor: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
+    boxSizing: 'border-box',
+    inlineSize: '2px',
+    insetBlock: 0,
+    marginInlineStart: '-1px',
+    position: 'absolute',
+  },
+  markerAt: (percentage: number) => ({
+    insetInlineStart: `${percentage}%`,
+  }),
+  // Where the marker crosses the fill, it takes the fill's content colour.
+  markerOnAccent: {
+    backgroundColor: { default: colors.onAccent, [FORCED_COLORS]: 'Canvas' },
+  },
+  markerOnInk: {
+    backgroundColor: { default: colors.onInk, [FORCED_COLORS]: 'Canvas' },
+  },
+  markerOnNegative: {
+    backgroundColor: { default: colors.onNegative, [FORCED_COLORS]: 'Canvas' },
+  },
+  markerOnPositive: {
+    backgroundColor: { default: colors.onPositive, [FORCED_COLORS]: 'Canvas' },
+  },
+  segment: {
+    blockSize: '100%',
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    flexBasis: 0,
+    flexGrow: 1,
+    minInlineSize: 0,
+  },
   // The glyph before the value, centred on the line rather than set on the
   // baseline the figure sits on, which an svg has none of.
   status: {
     alignSelf: 'center',
-    blockSize: '18px',
+    blockSize: sizing.kansoIconSm,
     boxSizing: 'border-box',
     flexShrink: 0,
-    inlineSize: '18px',
+    inlineSize: sizing.kansoIconSm,
   },
   statusNegative: {
     color: colors.negative,
@@ -105,43 +242,109 @@ const styles = stylex.create({
   statusPositive: {
     color: colors.positive,
   },
+  // The track: 4px with 2px corners, in `container` unless it is segmented,
+  // where the segments draw their own. It clips the fill and the marker.
+  track: {
+    blockSize: '4px',
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    gap: '2px',
+    inlineSize: '100%',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  trackLg: {
+    blockSize: '8px',
+    borderRadius: '4px',
+  },
 })
 
-// The three of the shared line's four tones a meter draws. The fourth,
-// `inherit`, is for an indicator inside something that carries its own
-// colour, which is a pending button rather than a measurement.
-type MeterTone = Extract<IndicatorTone, 'negative' | 'positive' | 'primary'>
+type DrawnTone = Exclude<MeterTone, 'primary'>
+
+const FILLS = {
+  accent: null,
+  ink: styles.fillInk,
+  negative: styles.fillNegative,
+  positive: styles.fillPositive,
+} as const
+
+const MARKERS_ON_FILL = {
+  accent: styles.markerOnAccent,
+  ink: styles.markerOnInk,
+  negative: styles.markerOnNegative,
+  positive: styles.markerOnPositive,
+} as const
 
 /**
- * How full something is, on a scale it names: disk used, storage left,
- * a rating out of five. Pass `value` between `minValue` and `maxValue`, and
- * `formatOptions` to say how the number reads. For how far along a task is,
- * reach for ProgressIndicator instead — a meter has no indeterminate state,
- * because a measurement always has a value.
+ * How much of a known total is done or used: minutes against a goal, items
+ * done out of a few, a share of a whole. Pass `value` between `minValue` and
+ * `maxValue`, and `formatOptions` or `valueLabel` to say how the number
+ * reads. `segments` draws a small count one segment per item, with `late`
+ * hatching the ones that are late, and `target` marks a value across the
+ * bar. For work the app is doing, reach for ProgressIndicator instead — a
+ * meter has no indeterminate state, because a measurement always has a
+ * value.
  *
  * ```tsx
- * <Meter label="Label" maxValue={5} value={3} />
+ * <Meter label="Label" maxValue={4} segments={4} value={2} valueLabel="2/4" />
  * ```
  *
  * The call site's `className` and `style` land on the meter as a whole,
  * which is the element a layout positions.
  */
 function Meter({
+  caption,
   label,
+  late,
   maxValue = 100,
   minValue = 0,
+  render,
+  segments,
   showValue = true,
-  tone = 'primary',
+  size = 'md',
+  target,
+  tone = 'accent',
   ...props
 }: MeterProps & RefAttributes<HTMLDivElement>) {
+  if (tone === 'primary') {
+    warnDeprecated('Meter', 'tone="primary"', 'Write tone="accent"')
+  }
+  const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
+  const captionId = useId()
+  const hasCaption = caption !== undefined && caption !== null
+  const range = maxValue - minValue
+  const targetShare =
+    target === undefined || range === 0
+      ? undefined
+      : Math.min(100, Math.max(0, ((target - minValue) / range) * 100))
+
   return (
     <RACMeter
       maxValue={maxValue}
       minValue={minValue}
       {...props}
+      // After the spread, so a wrapper forwarding an unset description
+      // still has the caption describe the meter.
+      aria-describedby={
+        hasCaption
+          ? [props['aria-describedby'], captionId].filter(Boolean).join(' ')
+          : props['aria-describedby']
+      }
       {...mergeStatefulStyles(stylex.props(indicatorStyles.root), props)}
+      render={meterElement(render)}
     >
-      {meterContent(label, showValue, tone)}
+      {meterContent({
+        caption: hasCaption ? caption : undefined,
+        captionId,
+        label,
+        late,
+        segments,
+        showValue,
+        size,
+        targetShare,
+        tone: drawn,
+      })}
     </RACMeter>
   )
 }
@@ -150,21 +353,116 @@ function Meter({
 // rather than written inline at the prop, which is what react-perf's
 // no-new-function-as-prop is after; the React Compiler memoises the result
 // on its inputs.
-function meterContent(label: ReactNode, showValue: boolean, tone: MeterTone) {
-  return (state: MeterRenderProps) => (
-    <>
-      <IndicatorLabels
-        label={label}
-        status={statusOf(tone)}
-        value={showValue ? state.valueText : undefined}
-      />
-      <IndicatorLine percentage={state.percentage} tone={tone} />
-    </>
-  )
+function meterContent({
+  caption,
+  captionId,
+  label,
+  late,
+  segments,
+  showValue,
+  size,
+  targetShare,
+  tone,
+}: {
+  caption: ReactNode
+  captionId: string
+  label: ReactNode
+  late: number | undefined
+  segments: number | undefined
+  showValue: boolean
+  size: MeterSize
+  targetShare: number | undefined
+  tone: DrawnTone
+}) {
+  const count =
+    segments === undefined
+      ? undefined
+      : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
+  const lateCount = count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
+
+  return (state: MeterRenderProps) => {
+    const done =
+      count === undefined ? 0 : Math.round((state.percentage / 100) * count)
+    return (
+      <>
+        <IndicatorLabels
+          label={label}
+          status={statusOf(tone)}
+          value={showValue ? state.valueText : undefined}
+        />
+        <div
+          {...stylex.props(
+            styles.track,
+            size === 'lg' && styles.trackLg,
+            count === undefined && styles.empty,
+          )}
+        >
+          {count === undefined ? (
+            <>
+              <span
+                {...stylex.props(
+                  styles.fill,
+                  styles.fillAt(state.percentage),
+                  FILLS[tone],
+                )}
+              />
+              {targetShare === undefined ? null : (
+                <span
+                  {...stylex.props(
+                    styles.marker,
+                    styles.markerAt(targetShare),
+                    targetShare <= state.percentage && MARKERS_ON_FILL[tone],
+                  )}
+                />
+              )}
+            </>
+          ) : (
+            Array.from({ length: count }, (_, index) => (
+              <span
+                key={index}
+                {...stylex.props(
+                  styles.segment,
+                  index < done
+                    ? [styles.fill, FILLS[tone]]
+                    : index < done + lateCount
+                      ? styles.late
+                      : styles.empty,
+                )}
+              />
+            ))
+          )}
+        </div>
+        {caption === undefined ? null : (
+          <span
+            id={captionId}
+            {...stylex.props(
+              styles.caption,
+              lateCount > 0 && styles.captionLate,
+            )}
+          >
+            {caption}
+          </span>
+        )}
+      </>
+    )
+  }
+}
+
+// The element React Aria renders, with the fallback role list written last,
+// over the `meter` it writes — see the comment at the top. A call site's own
+// `render` is handed the same props.
+function meterElement(render: RACMeterProps['render']) {
+  return (
+    domProps: Parameters<NonNullable<RACMeterProps['render']>>[0],
+    values: Parameters<NonNullable<RACMeterProps['render']>>[1],
+  ) => {
+    const withRole = { ...domProps, role: 'meter progressbar' }
+    return render ? render(withRole, values) : <div {...withRole} />
+  }
 }
 
 // The glyph a tone draws before the value — see the comment at the top.
-function statusOf(tone: MeterTone) {
+function statusOf(tone: DrawnTone) {
   if (tone === 'negative') {
     return (
       <ErrorGlyph {...stylex.props(styles.status, styles.statusNegative)} />
@@ -180,6 +478,6 @@ function statusOf(tone: MeterTone) {
   return undefined
 }
 
-export type { MeterProps, MeterTone }
+export type { MeterProps, MeterSize, MeterTone }
 
 export default Meter

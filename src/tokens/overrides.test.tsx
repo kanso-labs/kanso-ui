@@ -133,8 +133,8 @@ describe('a transition timed from a token a consumer moved', () => {
       </div>,
     )
     const bar = view.getByRole('progressbar', { name: 'Label' })
-    // The row's first span is the active part — the one whose width is the
-    // value, and so the one the transition is on.
+    // Kanso's bar, the one span the track holds: its width is the value,
+    // and so it is the one the transition is on.
     const active = bar.querySelector('div:last-of-type > span')
 
     if (active === null) {
