@@ -313,7 +313,10 @@ const styles = stylex.create({
     display: 'flex',
     // See `controls`.
     flexWrap: 'wrap',
-    inlineSize: { default: '100%', [WIDE]: 'auto' },
+    // The window's width less the region's margins, and Kanso's 560 at most
+    // in a wide one. A width taken from the content instead let the message's
+    // half-width basis push a short action under a short message.
+    inlineSize: '100%',
     maxInlineSize: { default: 'none', [WIDE]: '560px' },
     minBlockSize: '48px',
     outlineColor: { default: colors.accentOnInk, [FORCED_COLORS]: 'Highlight' },
