@@ -1085,32 +1085,23 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A dialog is centred over the page and fills the window below the medium breakpoint. What the page pins is the trigger; the surface, the corner and the scrim behind it are the scheme's."
+            description="One question over the page, answered before going on. The surface, the 28px corner, the shadow, the scrim and the ink action are the scheme's."
             title="Dialog"
           >
             <div {...stylex.props(styles.row)}>
               <Dialog>
                 <Button variant="outlined">Open dialog</Button>
-                <Dialog.Content>
-                  <Dialog.Header>
-                    <Dialog.Title>Headline</Dialog.Title>
-                    <IconButton aria-label="Close" slot="close">
-                      <CloseIcon />
-                    </IconButton>
-                  </Dialog.Header>
+                <Dialog.Content role="alertdialog">
+                  <Dialog.Title>Skip this item?</Dialog.Title>
                   <Dialog.Body>
-                    <Text tone="muted" variant="bodyMedium">
-                      A dialog is centred over the page and fills the window
-                      below the medium breakpoint, where the page draws its
-                      full-screen dialog instead.
-                    </Text>
+                    It shows as skipped. You can add it later.
                   </Dialog.Body>
                   <Dialog.Footer>
                     <Button slot="close" variant="text">
                       Cancel
                     </Button>
-                    <Button slot="close" variant="text">
-                      Confirm
+                    <Button slot="close" variant="filled">
+                      Skip item
                     </Button>
                   </Dialog.Footer>
                 </Dialog.Content>
@@ -1822,7 +1813,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The panel is portalled to the end of the body, and the theme is set there as well as on the canvas — which is what keeps it in the same scheme as the page behind it."
+            description="A short task over the page, from the bottom on a phone and the side on a wide window. Portalled to the end of the body, it takes the scheme's surface, corner, handle and ink action there as well as on the canvas."
             title="Sheet"
           >
             <div {...stylex.props(styles.row)}>
@@ -1831,22 +1822,17 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 <Sheet.Content>
                   <Sheet.Handle />
                   <Sheet.Header>
-                    <Sheet.Title>Headline</Sheet.Title>
+                    <Sheet.Title>Add an item</Sheet.Title>
                     <IconButton aria-label="Close" slot="close">
                       <CloseIcon />
                     </IconButton>
                   </Sheet.Header>
                   <Sheet.Body>
-                    <Text tone="muted" variant="bodyMedium">
-                      The panel is portalled to the end of the body, and the
-                      theme is set there as well as on the canvas — which is
-                      what keeps it in the same scheme as the page behind it.
-                    </Text>
+                    <TextField label="Label" />
                   </Sheet.Body>
                   <Sheet.Footer>
-                    <Button slot="close">Confirm</Button>
-                    <Button slot="close" variant="outlined">
-                      Cancel
+                    <Button slot="close" variant="filled">
+                      Add item
                     </Button>
                   </Sheet.Footer>
                 </Sheet.Content>

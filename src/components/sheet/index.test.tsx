@@ -5,13 +5,12 @@ import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import type { SheetContentProps } from '.'
 
 import Sheet from '.'
-import { computedKeyword } from '../../styles/keyword.testing'
-import { colors } from '../../tokens/design.tokens.stylex'
+import { colors, shadows } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'
 
@@ -21,12 +20,13 @@ import IconButton from '../icon-button'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  handleBar: { backgroundColor: colors.onSurfaceVariant },
-  headline: { color: colors.onSurfaceVariant },
+  handleBar: { backgroundColor: colors.outline },
+  headline: { color: colors.ink },
   scrim: {
     backgroundColor: colors.scrim,
   },
-  surface: { backgroundColor: colors.surfaceContainerLow },
+  shadow3: { boxShadow: shadows.kanso3 },
+  surface: { backgroundColor: colors.kansoSurface },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -43,6 +43,7 @@ const CLASSES = {
   handleBar: classesOf(stylex.props(probeStyles.handleBar)),
   headline: classesOf(stylex.props(probeStyles.headline)),
   scrim: classesOf(stylex.props(probeStyles.scrim)),
+  shadow3: classesOf(stylex.props(probeStyles.shadow3)),
   surface: classesOf(stylex.props(probeStyles.surface)),
 }
 
@@ -784,15 +785,53 @@ describe('sheet', () => {
     })
   })
 
+  // Kanso's Sheet page: focus moves to the first control as the sheet opens,
+  // past the title row's Close, and goes back to the opener as it closes.
+  describe('focus', () => {
+    it('moves to the first control in the body as it opens', () => {
+      const view = setup({}, {}, 'en-US', <input aria-label="Field" />)
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Field' }),
+      )
+    })
+
+    it('goes back to the opener as it closes', async () => {
+      const view = render(
+        <Sheet>
+          <Button>Open</Button>
+          <Sheet.Content>
+            <Sheet.Header>
+              <Sheet.Title>Headline</Sheet.Title>
+            </Sheet.Header>
+            <Sheet.Body>
+              <input aria-label="Field" />
+            </Sheet.Body>
+          </Sheet.Content>
+        </Sheet>,
+      )
+      const opener = view.getByRole('button', { name: 'Open' })
+      opener.focus()
+      await userEvent.keyboard('{Enter}')
+      const field = await view.findByRole('textbox', { name: 'Field' })
+      expect(document.activeElement).toBe(field)
+
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(view.queryByRole('dialog')).toBeNull()
+        expect(document.activeElement).toBe(opener)
+      })
+    })
+  })
+
   describe('appearance', () => {
     // React Aria nests the panel inside the scroller it moves on, inside the
     // layer that also holds the scrim — so each is reached by walking out
     // from the element that carries the role.
-    it('draws the panel on the surface container role', () => {
+    it("draws the panel on Kanso's surface, on shadow 3", () => {
       const view = setup()
-      expect(
-        hasClasses(panelOf(view.getByRole('dialog')), CLASSES.surface),
-      ).toBe(true)
+      const panel = panelOf(view.getByRole('dialog'))
+      expect(hasClasses(panel, CLASSES.surface)).toBe(true)
+      expect(hasClasses(panel, CLASSES.shadow3)).toBe(true)
     })
 
     // Behind it, which is what a press shows: one at the panel's centre
@@ -817,15 +856,19 @@ describe('sheet', () => {
       expect(hit !== null && panel.contains(hit)).toBe(true)
     })
 
-    it('sets the headline in the on surface variant role', () => {
+    // The task, in ink, in the voice face at 22/28 and weight 300.
+    it('sets the title in the voice face at 22/28', () => {
       const view = setup()
-      expect(hasClasses(view.getByText('Headline'), CLASSES.headline)).toBe(
-        true,
-      )
+      const title = view.getByText('Headline')
+      const style = getComputedStyle(title)
+      expect(hasClasses(title, CLASSES.headline)).toBe(true)
+      expect(style.fontSize).toBe('22px')
+      expect(style.lineHeight).toBe('28px')
+      expect(style.fontWeight).toBe('300')
     })
   })
 
-  // The side sheets page's measurements, read as the browser resolved them
+  // Kanso's measurements, read as the browser resolved them
   // rather than as classes, since a padding is a number and not a role.
   describe('layout', () => {
     // The scrim and the layer holding it are elements the library renders,
@@ -844,38 +887,62 @@ describe('sheet', () => {
       expect(box.height).toBeGreaterThanOrEqual(window.innerHeight)
     })
 
-    it('insets the header, body and footer by 24', () => {
-      const view = setup()
-      const parts = [
-        view.getByText('Headline').parentElement!,
-        view.getByText('Supporting line'),
-        view.getByRole('button', { name: 'Cancel' }).parentElement!,
-      ]
+    // 24 at the side sheet's sides, and 20 at the bottom sheet's.
+    it.each([
+      { inset: '24px', width: 1024 },
+      { inset: '20px', width: 375 },
+    ])(
+      'insets the header, body and footer by $inset at $width',
+      async ({ inset, width }) => {
+        await resize(width, 768)
+        const view = setup()
+        const parts = [
+          view.getByText('Headline').parentElement!,
+          view.getByText('Supporting line'),
+          view.getByRole('button', { name: 'Cancel' }).parentElement!,
+        ]
 
-      for (const part of parts) {
-        const style = getComputedStyle(part)
-        expect(style.paddingInlineStart).toBe('24px')
-        expect(style.paddingInlineEnd).toBe('24px')
-      }
+        for (const part of parts) {
+          const style = getComputedStyle(part)
+          expect(style.paddingInlineStart).toBe(inset)
+          expect(style.paddingInlineEnd).toBe(inset)
+        }
+      },
+    )
+
+    // Kanso's 16 between the parts, kept inside the body so its scrolled
+    // text is clipped there, with no hairline between them; 24 under the
+    // actions; and the title row's 8 between the title and Close.
+    it('separates the parts by 16 with no hairlines', async () => {
+      await resize(1024, 768)
+      const view = setup()
+      const header = view.getByText('Headline').parentElement!
+      const body = view.getByText('Supporting line')
+      const footer = view.getByRole('button', { name: 'Cancel' }).parentElement!
+
+      expect(getComputedStyle(header).paddingTop).toBe('24px')
+      expect(getComputedStyle(header).columnGap).toBe('8px')
+      expect(getComputedStyle(header).borderBottomStyle).toBe('none')
+      expect(getComputedStyle(body).paddingTop).toBe('16px')
+      expect(getComputedStyle(body).paddingBottom).toBe('16px')
+      expect(getComputedStyle(footer).borderTopStyle).toBe('none')
+      expect(getComputedStyle(footer).paddingTop).toBe('0px')
+      expect(getComputedStyle(footer).paddingBottom).toBe('24px')
     })
 
-    // The page's bottom actions area: 72 tall, 16 above the buttons and 24
-    // below, starting at the leading edge. The 72 is a floor, since those
-    // paddings around a 40px button already come to 80 — 81 with the divider
-    // the footer draws along its top.
-    it('starts the actions at the leading edge of a 72 area', () => {
+    // Kanso's sheet has one main action, and it spans the row.
+    it('spans the row with a single action', async () => {
+      await resize(1024, 768)
       const view = setup()
-      const footer = getComputedStyle(
-        view.getByRole('button', { name: 'Cancel' }).parentElement!,
-      )
+      const button = view.getByRole('button', { name: 'Cancel' })
+      const footer = button.parentElement!
+      const style = getComputedStyle(footer)
 
-      expect(footer.justifyContent).toBe(
-        computedKeyword('justify-content', 'flex-start'),
+      expect(button.getBoundingClientRect().width).toBe(
+        footer.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
       )
-      expect(footer.minHeight).toBe('72px')
-      expect(footer.paddingTop).toBe('16px')
-      expect(footer.paddingBottom).toBe('24px')
-      expect(footer.height).toBe('81px')
     })
   })
 
@@ -887,14 +954,15 @@ describe('sheet', () => {
       const view = setup()
       const panel = panelOf(view.getByRole('dialog'))
 
-      expect(getComputedStyle(panel).inlineSize).toBe('400px')
+      expect(getComputedStyle(panel).inlineSize).toBe('360px')
+      expect(getComputedStyle(panel).maxWidth).toBe('calc(100% - 32px)')
       expect(getComputedStyle(panel).maxHeight).toBe('none')
       // Rounded down the content-facing edge, square where it meets the edge
       // of the screen.
       expect(cornersOf(panel)).toEqual({
-        bottomLeft: '16px',
+        bottomLeft: '28px',
         bottomRight: '0px',
-        topLeft: '16px',
+        topLeft: '28px',
         topRight: '0px',
       })
     })
@@ -906,9 +974,9 @@ describe('sheet', () => {
     it.each([
       {
         corners: {
-          bottomLeft: '16px',
+          bottomLeft: '28px',
           bottomRight: '0px',
-          topLeft: '16px',
+          topLeft: '28px',
           topRight: '0px',
         },
         edge: (box: DOMRect) => box.right,
@@ -918,9 +986,9 @@ describe('sheet', () => {
       {
         corners: {
           bottomLeft: '0px',
-          bottomRight: '16px',
+          bottomRight: '28px',
           topLeft: '0px',
-          topRight: '16px',
+          topRight: '28px',
         },
         edge: (box: DOMRect) => box.left,
         locale: 'ar-EG',
@@ -964,8 +1032,7 @@ describe('sheet', () => {
       const panel = panelOf(view.getByRole('dialog'))
 
       expect(getComputedStyle(panel).inlineSize).toBe('375px')
-      // Only as tall as its content, up to the bottom sheets page's 72 of top
-      // margin.
+      // Only as tall as its content, up to 72 short of the window.
       expect(getComputedStyle(panel).maxHeight).toBe('740px')
       expect(cornersOf(panel)).toEqual({
         bottomLeft: '0px',
@@ -1157,8 +1224,7 @@ describe('sheet', () => {
     })
   })
 
-  // The bottom sheets page's element, so it is drawn on that presentation
-  // alone.
+  // The bottom sheet's element, so it is drawn on that presentation alone.
   describe('the drag handle', () => {
     it('draws nothing on the side sheet', async () => {
       await resize(1024, 768)
@@ -1167,9 +1233,9 @@ describe('sheet', () => {
       expect(getComputedStyle(view.getByTestId('handle')).display).toBe('none')
     })
 
-    // The page's bar: 32 by 4 in on surface variant, centred, with 22 above
-    // and below it.
-    it('draws the page bar on the bottom sheet', async () => {
+    // Kanso's bar: 36 by 4 in outline, with 2px corners, centred, 10 below
+    // the panel's top edge.
+    it("draws Kanso's bar on the bottom sheet", async () => {
       await resize(375, 812)
       const view = setup()
       const handle = view.getByTestId('handle')
@@ -1180,9 +1246,10 @@ describe('sheet', () => {
       }
 
       expect(getComputedStyle(handle).display).toBe('flex')
-      expect(getComputedStyle(handle).paddingTop).toBe('22px')
-      expect(getComputedStyle(handle).paddingBottom).toBe('22px')
-      expect(bar.getBoundingClientRect().width).toBe(32)
+      expect(getComputedStyle(handle).paddingTop).toBe('10px')
+      expect(getComputedStyle(handle).paddingBottom).toBe('0px')
+      expect(getComputedStyle(bar).borderTopLeftRadius).toBe('2px')
+      expect(bar.getBoundingClientRect().width).toBe(36)
       expect(bar.getBoundingClientRect().height).toBe(4)
       expect(hasClasses(bar, CLASSES.handleBar)).toBe(true)
 
@@ -1272,9 +1339,9 @@ describe('sheet', () => {
       expect(view.getByTestId('handle').contains(handle)).toBe(true)
     })
 
-    // The page's 48 target, centred over the bar, which stays where the
-    // decoration draws it: 22 below the top of a row still 48 tall.
-    it("give the handle the page's 48 target around the bar", async () => {
+    // A phone's 48 target, Kanso's least, with the bar at its centre: 22
+    // below the top of a row 48 tall.
+    it('give the handle a 48 target around the bar', async () => {
       const view = setup({}, { snapPoints: SNAP_POINTS }, 'en-US', SOME_BODY)
       await collapsed(view.getByRole('dialog'))
       const row = view.getByTestId('handle').getBoundingClientRect()
@@ -1285,7 +1352,7 @@ describe('sheet', () => {
       expect([target.width, target.height]).toEqual([48, 48])
       expect(row.height).toBe(48)
       expect(bar?.top).toBe(row.top + 22)
-      expect([bar?.width, bar?.height]).toEqual([32, 4])
+      expect([bar?.width, bar?.height]).toEqual([36, 4])
       expect(Math.round(target.left + target.width / 2)).toBe(
         Math.round(row.left + row.width / 2),
       )
@@ -1428,8 +1495,8 @@ describe('sheet', () => {
     })
 
     // Two actions too long to share a row used to be squeezed onto it, each
-    // label broken over two or three lines; each now keeps its one-line
-    // height on a row of its own.
+    // label broken over two or three lines; each now spans a row of its own
+    // at its one-line height.
     it('wraps actions onto another row, each at its one-line height', async () => {
       await resize(360, 640)
       const { panel, view } = await sheetHolding('Headline', [

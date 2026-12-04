@@ -89,11 +89,15 @@ const overlay = stylex.create({
   // useScrollStop. Drawn inside the body
   // rather than around it, since the body runs to the panel's edges and the
   // panel clips whatever passes them.
+  //
+  // Kanso's ring, `focus-ring` at 2px, as every Kanso surface draws it, and
+  // `Highlight` under forced colours for the reason src/styles/focus.ts
+  // gives.
   modalBodyRing: {
-    outlineColor: colors.secondary,
-    outlineOffset: '-3px',
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
+    outlineWidth: '2px',
   },
   // The element with the dialog role inside a modal panel. It fills the panel
   // and lays the panel's parts out as a column, and shows no ring of its own

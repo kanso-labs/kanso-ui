@@ -10,17 +10,14 @@ import { CloseGlyph } from '../../glyphs'
 import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'
-import Text from '../text'
-
-const PARAGRAPH = <p />
 
 const styles = stylex.create({
   // The body under an icon, centred with the headline.
   centredBody: {
     textAlign: 'center',
   },
-  // A header with an icon: the icon over the headline, both centred, 16dp
-  // apart, as the dialogs page draws it.
+  // A header with an icon: the icon over the headline, both centred, 16px
+  // apart.
   centredHeader: {
     alignItems: 'center',
     flexDirection: 'column',
@@ -33,10 +30,10 @@ const styles = stylex.create({
     blockSize: '1em',
     inlineSize: '1em',
   },
-  // The icon above the headline, at the page's 24dp in the secondary role.
+  // The icon above the headline, at 24px in ink.
   icon: {
     blockSize: '24px',
-    color: colors.secondary,
+    color: colors.ink,
     display: 'block',
     inlineSize: '24px',
   },
@@ -63,16 +60,14 @@ function ControlledDialog() {
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what the dialog is asking, in as many lines
-            as it needs.
-          </Text>
+          Supporting text explains what the dialog is asking, in as many lines
+          as it needs.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -110,16 +105,14 @@ const Default: Story = {
           </IconButton>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what the dialog is asking, in as many lines
-            as it needs.
-          </Text>
+          Supporting text explains what the dialog is asking, in as many lines
+          as it needs.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -131,9 +124,7 @@ const Default: Story = {
 // Forty lines of body: more than the dialog has room for at any width, so
 // the story shows what the body does when it runs out.
 const LONG_BODY = Array.from({ length: 40 }, (_, index) => (
-  <Text key={index} render={PARAGRAPH} tone="muted" variant="bodyMedium">
-    Supporting line
-  </Text>
+  <span key={index}>Supporting line</span>
 ))
 
 // A body longer than the room is the one part that scrolls: the header and
@@ -156,7 +147,7 @@ const LongBody: Story = {
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -211,19 +202,50 @@ const AlertDialog: Story = {
         role="alertdialog"
       >
         <Dialog.Header>
-          <Dialog.Title>Headline</Dialog.Title>
+          <Dialog.Title>Skip this item?</Dialog.Title>
         </Dialog.Header>
+        <Dialog.Body>It shows as skipped. You can add it later.</Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="filled">
+            Skip item
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
+// Kanso's destructive question: the action is the critical button and says
+// what it does in words, the body says it can't be undone, and focus opens
+// on Cancel rather than on the action.
+const Destructive: Story = {
+  parameters: { docs: { story: { height: '600px', inline: false } } },
+  play: async () => {
+    await waitFor(async () => {
+      await expect(document.activeElement?.textContent).toBe('Cancel')
+    })
+  },
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Delete</Button>
+      <Dialog.Content
+        isDismissable={false}
+        isKeyboardDismissDisabled
+        role="alertdialog"
+      >
+        <Dialog.Title>Delete this file?</Dialog.Title>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what happens either way.
-          </Text>
+          It is removed for everyone. You can't undo this.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
-            Confirm
+          <Button slot="close" variant="critical">
+            Delete
           </Button>
         </Dialog.Footer>
       </Dialog.Content>
@@ -232,7 +254,7 @@ const AlertDialog: Story = {
 }
 
 // The same alert dialog below the medium breakpoint, where a dialog of the
-// default role fills the window. An alert dialog stays the basic one there:
+// default role fills the window. An alert dialog stays the centred one there:
 // rounded, centred over the scrim, and only as tall as its question.
 const AlertDialogCompact: Story = {
   // The Overview page's frame, narrowed to the same width.
@@ -274,9 +296,7 @@ const ThreeActions: Story = {
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what each answer does.
-          </Text>
+          Supporting text explains what each answer does.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
@@ -295,11 +315,11 @@ const ThreeActions: Story = {
 }
 
 // The default dialog below the medium breakpoint, where it fills the window
-// as the page's full-screen dialog: square corners and a 56dp header over a
+// as the full-screen dialog: square corners and a 56px header over a
 // divider, leading with the close button and ending in the confirming action,
 // with no action bar below the body. The close button is written after the
-// headline, where it trails in the basic dialog, and the action in the
-// footer, where the basic dialog draws it; the footer holds that one action,
+// headline, where it trails in the centred dialog, and the action in the
+// footer, where the centred dialog draws it; the footer holds that one action,
 // since the close button is the dismissive one.
 const FullScreen: Story = {
   decorators: AlertDialogCompact.decorators,
@@ -316,13 +336,11 @@ const FullScreen: Story = {
           </IconButton>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what the dialog is asking, in as many lines
-            as it needs.
-          </Text>
+          Supporting text explains what the dialog is asking, in as many lines
+          as it needs.
         </Dialog.Body>
         <Dialog.Footer>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -345,15 +363,13 @@ const CONTROLLED_SOURCE = `const [isOpen, setOpen] = useState(false)
     <Dialog.Title>Headline</Dialog.Title>
   </Dialog.Header>
   <Dialog.Body>
-    <Text tone="muted" variant="bodyMedium">
-      Supporting text explains what the dialog is asking.
-    </Text>
+    Supporting text explains what the dialog is asking.
   </Dialog.Body>
   <Dialog.Footer>
     <Button slot="close" variant="text">
       Cancel
     </Button>
-    <Button slot="close" variant="text">
+    <Button slot="close" variant="filled">
       Confirm
     </Button>
   </Dialog.Footer>
@@ -371,7 +387,7 @@ const Controlled: Story = {
 
 // An icon above the headline, which the page centres the headline and the
 // body with. The icon and the centring are the call site's, given to
-// `Dialog.Header` and `Dialog.Body`. An alert dialog, so it stays the basic
+// `Dialog.Header` and `Dialog.Body`. An alert dialog, so it stays the centred
 // dialog at every width, the one the page draws an icon in.
 const WithIcon: Story = {
   parameters: { docs: { story: { height: '600px', inline: false } } },
@@ -399,15 +415,13 @@ const WithIcon: Story = {
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body {...stylex.props(styles.centredBody)}>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what happens either way.
-          </Text>
+          Supporting text explains what happens either way.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -443,26 +457,20 @@ const Nested: Story = {
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text explains what the dialog is asking, in as many lines
-            as it needs.
-          </Text>
+          Supporting text explains what the dialog is asking, in as many lines
+          as it needs.
           <Dialog>
             <Button variant="outlined">Open second dialog</Button>
             <Dialog.Content role="alertdialog">
               <Dialog.Header>
                 <Dialog.Title>Second headline</Dialog.Title>
               </Dialog.Header>
-              <Dialog.Body>
-                <Text tone="muted" variant="bodyMedium">
-                  Supporting line
-                </Text>
-              </Dialog.Body>
+              <Dialog.Body>Supporting line</Dialog.Body>
               <Dialog.Footer>
                 <Button slot="close" variant="text">
                   Cancel
                 </Button>
-                <Button slot="close" variant="text">
+                <Button slot="close" variant="filled">
                   Confirm
                 </Button>
               </Dialog.Footer>
@@ -501,16 +509,14 @@ const LongAddress: Story = {
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting text names an address.
-          </Text>
+          Supporting text names an address.
           {ADDRESS}
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
+          <Button slot="close" variant="filled">
             Confirm
           </Button>
         </Dialog.Footer>
@@ -524,6 +530,7 @@ export {
   AlertDialogCompact,
   Controlled,
   Default,
+  Destructive,
   FullScreen,
   LongAddress,
   LongBody,

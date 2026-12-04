@@ -9,9 +9,7 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'
 import Menu from '../menu'
-import Text from '../text'
-
-const PARAGRAPH = <p />
+import TextField from '../text-field'
 
 // A story draws the one icon it needs, the same thing
 // icon-button/index.stories.tsx does. Sized in `em` so it follows the font
@@ -63,24 +61,18 @@ function PanelContents() {
     <>
       <Sheet.Handle />
       <Sheet.Header>
-        <Sheet.Title>Headline</Sheet.Title>
+        <Sheet.Title>Add an item</Sheet.Title>
         <IconButton aria-label="Close" slot="close">
           <CloseIcon />
         </IconButton>
       </Sheet.Header>
       <Sheet.Body>
-        <Text tone="muted" variant="bodyMedium">
-          Supporting line describing what the sheet is for.
-        </Text>
-        <Text tone="muted" variant="bodyMedium">
-          The body is the only part that scrolls, so the header and footer keep
-          their place however much content sits between them.
-        </Text>
+        <TextField label="Label" />
+        <TextField label="Supporting line" />
       </Sheet.Body>
       <Sheet.Footer>
-        <Button>Confirm</Button>
-        <Button slot="close" variant="outlined">
-          Cancel
+        <Button slot="close" variant="filled">
+          Add item
         </Button>
       </Sheet.Footer>
     </>
@@ -90,7 +82,7 @@ function PanelContents() {
 // A sheet a menu item raises, which is the shape with no trigger: the button
 // opens the menu rather than the sheet, so the sheet is `Sheet.Content` on its
 // own, with its open state held here. Each way out of it — the close button,
-// Cancel, the scrim, a swipe and Escape — reports through `onOpenChange`, and
+// the action, the scrim, a swipe and Escape — reports through `onOpenChange`, and
 // the menu's item raises it again.
 function RaisedFromMenu() {
   const [isOpen, setOpen] = useState(true)
@@ -173,9 +165,7 @@ const BottomSheet: Story = {
 // Forty lines of body: more than the bottom sheet has room for, so the story
 // shows what the body does when it runs out.
 const LONG_BODY = Array.from({ length: 40 }, (_, index) => (
-  <Text key={index} render={PARAGRAPH} tone="muted" variant="bodyMedium">
-    Supporting line
-  </Text>
+  <span key={index}>Supporting line</span>
 ))
 
 // A body longer than the room is the one part that scrolls: the handle, the
@@ -199,9 +189,8 @@ const LongBody: Story = {
         </Sheet.Header>
         <Sheet.Body>{LONG_BODY}</Sheet.Body>
         <Sheet.Footer>
-          <Button>Confirm</Button>
-          <Button slot="close" variant="outlined">
-            Cancel
+          <Button slot="close" variant="filled">
+            Add item
           </Button>
         </Sheet.Footer>
       </Sheet.Content>
@@ -213,8 +202,8 @@ const LongBody: Story = {
 const SNAP_POINTS = [200, '100%']
 
 // A bottom sheet given snap points, resting at the first: 200 of the panel
-// showing and the page above it in view, behind the scrim, as the bottom
-// sheets page's collapsed state. The handle is a button here, and a press on
+// showing and the page above it in view, behind the scrim, in its
+// collapsed state. The handle is a button here, and a press on
 // it or a swipe up shows the rest of the panel; the body scrolls only once
 // all of it shows, so a swipe on the body moves the sheet until then.
 const CollapsedBottomSheet: Story = {
@@ -233,9 +222,8 @@ const CollapsedBottomSheet: Story = {
         </Sheet.Header>
         <Sheet.Body>{LONG_BODY}</Sheet.Body>
         <Sheet.Footer>
-          <Button>Confirm</Button>
-          <Button slot="close" variant="outlined">
-            Cancel
+          <Button slot="close" variant="filled">
+            Add item
           </Button>
         </Sheet.Footer>
       </Sheet.Content>
@@ -278,15 +266,12 @@ const LongAddress: Story = {
           </IconButton>
         </Sheet.Header>
         <Sheet.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting line names an address.
-          </Text>
+          <span>Supporting line names an address.</span>
           <p {...stylex.props(styles.address)}>{ADDRESS}</p>
         </Sheet.Body>
         <Sheet.Footer>
-          <Button>Confirm</Button>
-          <Button slot="close" variant="outlined">
-            Cancel
+          <Button slot="close" variant="filled">
+            Add item
           </Button>
         </Sheet.Footer>
       </Sheet.Content>
@@ -314,9 +299,7 @@ const LongHeadlineAndActions: Story = {
           </IconButton>
         </Sheet.Header>
         <Sheet.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting line describing what the sheet is for.
-          </Text>
+          <span>Supporting line describing what the sheet is for.</span>
         </Sheet.Body>
         <Sheet.Footer>
           <Button>First long action label</Button>

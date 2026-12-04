@@ -180,12 +180,21 @@ describe('an overlay that moves as it arrives', () => {
     expect(resting).not.toBe('0s')
   })
 
-  it.each(OVERLAYS)(
+  it.each(OVERLAYS.filter(({ open }) => open !== openDialog))(
     'stops moving $name for a reader who asked for less motion',
     ({ open }) => {
       expect(animationDurations(open()).reduced).toBe('0s')
     },
   )
+
+  // Kanso's dialog fades in under reduced motion rather than appearing at
+  // once, as its page asks, so its animation keeps its duration there and
+  // the rise it moves by is what goes to zero.
+  it("stops moving a dialog's container, which only fades", () => {
+    const container = openDialog()
+    expect(animationDurations(container).reduced).toBeUndefined()
+    expect(reducedMotionOf(container, '--dialog-rise').reduced).toBe('0px')
+  })
 })
 
 // A sheet's panel arrives by scrolling rather than by an animation, since a

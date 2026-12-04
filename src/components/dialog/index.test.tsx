@@ -8,6 +8,7 @@ import { page, userEvent } from 'vitest/browser'
 import type { DialogContentProps } from '.'
 
 import Dialog from '.'
+import { reducedMotionOf } from '../../styles/stylesheet.testing'
 import { colors, shadows } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'
@@ -18,12 +19,13 @@ import IconButton from '../icon-button'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  body: { color: colors.onSurfaceVariant },
-  elevation3: { boxShadow: shadows.elevation3 },
+  body: { color: colors.inkMuted },
   scrim: {
     backgroundColor: colors.scrim,
   },
-  surface: { backgroundColor: colors.surfaceContainerHigh },
+  shadow3: { boxShadow: shadows.kanso3 },
+  surface: { backgroundColor: colors.kansoSurface },
+  title: { color: colors.ink },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -38,9 +40,10 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   body: classesOf(stylex.props(probeStyles.body)),
-  elevation3: classesOf(stylex.props(probeStyles.elevation3)),
   scrim: classesOf(stylex.props(probeStyles.scrim)),
+  shadow3: classesOf(stylex.props(probeStyles.shadow3)),
   surface: classesOf(stylex.props(probeStyles.surface)),
+  title: classesOf(stylex.props(probeStyles.title)),
 }
 
 // The runner's own viewport, restored after any test that changes it. It sits
@@ -859,19 +862,51 @@ describe('dialog', () => {
   })
 
   describe('appearance', () => {
-    it('draws the container on the surface container high role', () => {
+    it("draws the container on Kanso's surface", () => {
       const view = setup()
       expect(
         hasClasses(containerOf(view.getByRole('dialog')), CLASSES.surface),
       ).toBe(true)
     })
 
-    // The dialogs page lifts the container to elevation level 3.
-    it('lifts the container to elevation 3', () => {
+    // Kanso's highest shadow, for what sits over the scrim.
+    it('lifts the container on shadow 3', () => {
       const view = setup()
       expect(
-        hasClasses(containerOf(view.getByRole('dialog')), CLASSES.elevation3),
+        hasClasses(containerOf(view.getByRole('dialog')), CLASSES.shadow3),
       ).toBe(true)
+    })
+
+    // The question in ink, in the voice face at 26/32 and weight 300.
+    it('sets the title in the voice face at 26/32', async () => {
+      await page.viewport(1024, 768)
+      const view = setup()
+      const title = view.getByText('Headline')
+      const style = getComputedStyle(title)
+
+      expect(hasClasses(title, CLASSES.title)).toBe(true)
+      expect(style.fontSize).toBe('26px')
+      expect(style.lineHeight).toBe('32px')
+      expect(style.fontWeight).toBe('300')
+      await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+    })
+
+    // Kanso's dialog rises 16px as it fades in, over 300ms on the entering
+    // curve, and under reduced motion only fades: the rise the keyframes
+    // read is zero there, while the fade keeps its duration.
+    it('rises as it fades in, and only fades under reduced motion', () => {
+      const view = setup()
+      const container = containerOf(view.getByRole('dialog'))
+      const style = getComputedStyle(container)
+
+      expect(style.animationDuration).toBe('0.3s')
+      expect(style.animationTimingFunction).toBe(
+        'cubic-bezier(0.05, 0.7, 0.1, 1)',
+      )
+      const rise = reducedMotionOf(container, '--dialog-rise')
+      expect(rise.reduced).toBe('0px')
+      // The token, which StyleX writes as a variable of its own.
+      expect(rise.resting).toMatch(/^var\(--/u)
     })
 
     it('lays a scrim behind the container', () => {
@@ -913,11 +948,12 @@ describe('dialog', () => {
       }
     })
 
-    it('sets the supporting text in the on surface variant role', () => {
+    it('sets the body in ink-muted at 15/22', () => {
       const view = setup()
-      expect(hasClasses(view.getByText('Supporting line'), CLASSES.body)).toBe(
-        true,
-      )
+      const body = view.getByText('Supporting line')
+      expect(hasClasses(body, CLASSES.body)).toBe(true)
+      expect(getComputedStyle(body).fontSize).toBe('15px')
+      expect(getComputedStyle(body).lineHeight).toBe('22px')
     })
   })
 
@@ -926,21 +962,21 @@ describe('dialog', () => {
       await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
     })
 
-    // The page's basic dialog: a 28dp corner, between 280 and 560 wide,
-    // centred over the scrim with 24 of room around it.
-    it('is a basic dialog above the medium breakpoint', async () => {
+    // Kanso's dialog: a 28px corner, between 280 and 400 wide, centred over
+    // the scrim with 16 of room around it.
+    it('is the centred dialog above the medium breakpoint', async () => {
       await page.viewport(1024, 768)
       const view = setup()
       const container = containerOf(view.getByRole('dialog'))
       const style = getComputedStyle(container)
 
       expect(style.borderTopLeftRadius).toBe('28px')
-      expect(style.maxWidth).toBe('560px')
+      expect(style.maxWidth).toBe('400px')
       expect(style.minWidth).toBe('280px')
-      // Centred rather than pinned to an edge, and at the page's widest.
+      // Centred rather than pinned to an edge, and at its widest.
       const room = scrimOf(container).getBoundingClientRect()
       const box = container.getBoundingClientRect()
-      expect(box.width).toBe(560)
+      expect(box.width).toBe(400)
       expect(Math.round(box.left - room.left)).toBe(
         Math.round(room.right - box.right),
       )
@@ -971,12 +1007,12 @@ describe('dialog', () => {
       const box = container.getBoundingClientRect()
 
       expect(getComputedStyle(container).borderTopLeftRadius).toBe('28px')
-      // The scrim's 24 of room either side, and centred top to bottom.
-      expect(box.width).toBe(room.width - 48)
+      // The scrim's 16 of room either side, and centred top to bottom.
+      expect(box.width).toBe(room.width - 32)
       expect(Math.round(box.top - room.top)).toBe(
         Math.round(room.bottom - box.bottom),
       )
-      expect(box.height).toBeLessThan(room.height - 48)
+      expect(box.height).toBeLessThan(room.height - 32)
     })
 
     // The basic presentation an alert dialog keeps is restated rather than
@@ -1277,12 +1313,12 @@ describe('dialog', () => {
       expect(style.boxSizing).toBe('border-box')
     })
 
-    // The page's basic dialog pads 24 all round, with 16 between the
-    // headline and the body and 24 between the body and the actions. Above
+    // Kanso's dialog pads 24 all round, with 16 between the headline and the
+    // body and 16 between the body and the actions. Above
     // and below the headline the 24 and the 16 are the header's padding and
     // the 4 the headline reaches past its line together; `sets the headline
     // 24 below the top and 16 above the body` reads where the text lands.
-    it("insets the parts by the page's paddings", async () => {
+    it("insets the parts by Kanso's paddings", async () => {
       await page.viewport(1024, 768)
       const view = setup()
       const container = containerOf(view.getByRole('dialog'))
@@ -1300,8 +1336,8 @@ describe('dialog', () => {
       expect(paddingOf(body).left).toBe('24px')
       expect(paddingOf(body).right).toBe('24px')
       // Only a focus ring's room at either end: the header and the footer
-      // are what carry the container's 24, and the 16 and 24 they leave in
-      // front of and after the body are the page's two gaps. The body's own
+      // are what carry the container's 24, and the 16 they each leave beside
+      // the body are Kanso's gaps. The body's own
       // edges keep those gaps, which is where scrolled text is clipped, and
       // the ring's room is inside them.
       expect(paddingOf(body).top).toBe('4px')
@@ -1312,7 +1348,7 @@ describe('dialog', () => {
         bottom: '24px',
         left: '24px',
         right: '24px',
-        top: '24px',
+        top: '16px',
       })
       // The buttons sit at the trailing edge, 8 apart.
       expect(getComputedStyle(footer).columnGap).toBe('8px')

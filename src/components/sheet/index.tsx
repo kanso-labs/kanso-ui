@@ -66,40 +66,48 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// One component, two presentations. Above the medium breakpoint it is a side
-// sheet pinned to the inline end of the viewport; below it, the same panel
-// becomes a bottom sheet. That is the pairing the Material Design pages draw
-// rather than two components: a sheet that stayed on the right at 375px would
-// be a drawer covering the whole screen.
+// Kanso's Sheet: a short task over the page, finished in one go, which rises
+// from the bottom on a phone and opens from the side on a wide window. One
+// component, two presentations: below 600px it is the bottom sheet, the
+// window's whole width and only as tall as its content, with Kanso's 28px
+// corner (`radius-3xl`) on its top two corners and the handle above its
+// title; from 600px it is the side sheet, on the inline end, the window's
+// whole height and 360px wide, never wider than the window less 32px, with
+// the same corner on the two that face the content and no handle.
 //
-// The two differ in five things and no more: which edge they rest on, which
-// two corners are rounded, which axis they arrive and leave along, how much
-// of the viewport they may take, and the drag handle, which is the bottom
-// sheets page's element alone. Everything inside the panel — the 24 of start
-// and end padding, the 12 between the header's elements, the actions area —
-// comes from the side sheets page and is drawn the same in both.
+// Both are Kanso's `surface` under `ink`, with its highest shadow
+// (`shadow-3`). Inside, the title row holds the title, in the voice face at
+// `t-section`'s 22/28 and weight 300, and the Close button, 8px apart; then
+// the content; then the actions, where Kanso's one main action spans the
+// row. 16px separate the parts (`space-lg`). The bottom sheet keeps 20px at
+// its sides (`space-xl`) and 24px below its actions (`space-2xl`), and the
+// handle, a 36 by 4 bar in `outline`, sits 10px below its top edge; the
+// side sheet keeps 24px all round. There are no hairlines between the parts.
 //
 // **It is React Aria's `Sheet`.** The panel sits on a scroller a viewport
 // longer than the window along the axis it arrives on, and the browser's own
 // scrolling moves it: a swipe toward the edge it rests on scrolls it out of
-// view, which closes it, as the bottom sheets page's swipe down and the side
-// sheets page's slide off the edge do. Which edge is a prop rather than a
-// style, so the breakpoint is read here in JavaScript, as Dialog's full screen
-// is, and the styles below are keyed on the edge React Aria reports rather
-// than on the media query. `end` is the right, or the left in a right-to-left
-// locale: React Aria reads the locale's direction, not the document's, so a
-// right-to-left page sets it through `I18nProvider`, as it does for anything
-// drawn in a popover.
+// view, which closes it — the bottom sheet's drag down, which Kanso's page
+// draws, and the side sheet's slide off the edge. Which edge is a prop
+// rather than a style, so the breakpoint is read here in JavaScript, as
+// Dialog's full screen is, and the panel's styles are keyed on the edge React
+// Aria reports rather than on the media query; the parts inside it, which
+// React Aria does not tell, read the same query in their stylesheet. `end`
+// is the right, or the left in a right-to-left locale: React Aria reads the
+// locale's direction, not the document's, so a right-to-left page sets it
+// through `I18nProvider`, as it does for anything drawn in a popover.
 //
-// **It moves at the browser's pace.** Entry and exit are a smooth scroll, so
-// they take the browser's own duration and easing rather than the
-// side sheets page's medium 1 and emphasized decelerate: a scroll position is
-// what a swipe moves, and timing it in CSS would leave the panel somewhere
-// the scroller is not. Under reduced motion React Aria scrolls without
-// smoothing, so the panel arrives and leaves in place. The scrim follows the
-// scroll through the backdrop's swipe animation, darkening as the panel comes
-// in and lifting as a swipe takes it out, and keeps the shared fade under
-// reduced motion — see `backdrop` in src/styles/overlay.ts.
+// **It moves at the browser's pace.** Kanso's page slides the sheet in over
+// its medium duration on its entering curve. Here entry and exit are a
+// smooth scroll, so they take the browser's own duration and easing: a
+// scroll position is what a swipe moves, and timing it in CSS would leave the
+// panel somewhere the scroller is not. That is a deliberate departure, kept
+// for the drag Kanso's page asks for. Under reduced motion React Aria
+// scrolls without smoothing, so the panel arrives and leaves in place, and
+// the scrim fades, as Kanso's page asks. The scrim follows the scroll
+// through the backdrop's swipe animation the rest of the time, darkening as
+// the panel comes in and lifting as a swipe takes it out — see `backdrop` in
+// src/styles/overlay.ts.
 const scrimIn = stylex.keyframes({
   from: { opacity: 0 },
   to: { opacity: 1 },
@@ -121,15 +129,22 @@ const TO_THE_FIRST_SNAP_POINT = { end: 0 }
 // styles on the panel, and the overlay module's modal dialog style on the
 // element that carries the role.
 const styles = stylex.create({
+  // The only part that scrolls. Header and footer keep their place while the
+  // middle runs out of room, which is the whole reason the sheet is a column
+  // rather than one scrolling box.
+  //
+  // Its 16px above and below are Kanso's gap between the parts, kept inside
+  // the body rather than between it and its neighbours: the body scrolls, so
+  // it clips whatever reaches past its padding box, and this is also the room
+  // a focus ring has around a control at either end of it, against the 4px
+  // Kanso's ring reaches out. Last in the panel, it takes the 24 the actions
+  // would have had below them.
   body: {
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    // The only part that scrolls. Header and footer keep their place while
-    // the middle runs out of room, which is the whole reason the sheet is a
-    // column rather than one scrolling box.
     flexGrow: 1,
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
     // Spelled out rather than left to the scroll container's own zero, so
     // the body keeps the same size while `bodyHeld` takes the scrolling away.
     minBlockSize: 0,
@@ -138,12 +153,18 @@ const styles = stylex.create({
     // sideways.
     overflowWrap: 'anywhere',
     overflowY: 'auto',
-    // Scrolling, the body clips whatever reaches past its padding box, so
-    // this is also the room a focus ring has around a control at either end
-    // of it: 16dp, against the 4px the widest ring here — the search pill's
-    // — reaches out.
-    paddingBlock: spacing.lg,
-    paddingInline: spacing.xl,
+    paddingBlockEnd: {
+      ':last-child': spacing.kanso2xl,
+      default: spacing.kansoLg,
+    },
+    paddingBlockStart: {
+      ':first-child': spacing.kanso2xl,
+      default: spacing.kansoLg,
+    },
+    paddingInline: {
+      default: spacing.kanso2xl,
+      [media.belowMedium]: spacing.kansoXl,
+    },
   },
   // A bottom sheet resting short of its last snap point. Its body is no
   // scroll container until the sheet is expanded, so a swipe on the content
@@ -154,19 +175,15 @@ const styles = stylex.create({
   bodyHeld: {
     overflowY: 'clip',
   },
-  // The bottom sheet: full width, only as tall as its content up to the
-  // bottom sheets page's 72 of top margin, and rounded along its top.
-  //
-  // The page caps a bottom sheet at 640 with 56 of margin beyond, but this
-  // presentation only exists below the medium breakpoint, which is already
-  // under that cap.
+  // The bottom sheet: full width, only as tall as its content up to 72px
+  // short of the window, and rounded along its top.
   bottom: {
     // Its top edge under forced colours; see `panel`.
     borderBlockStartColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderBlockStartStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderBlockStartWidth: { default: null, [FORCED_COLORS]: '1px' },
-    borderStartEndRadius: radii.xl,
-    borderStartStartRadius: radii.xl,
+    borderStartEndRadius: radii.kanso3xl,
+    borderStartStartRadius: radii.kanso3xl,
     inlineSize: '100%',
     maxBlockSize: 'calc(100dvh - 72px)',
     // The safe area on the three edges it meets the screen by.
@@ -174,73 +191,63 @@ const styles = stylex.create({
     paddingLeft: 'env(safe-area-inset-left, 0px)',
     paddingRight: 'env(safe-area-inset-right, 0px)',
   },
-  // The side sheets page's bottom actions area: 72 tall, 16 above the buttons
-  // and 24 below them, and the buttons starting at the leading edge. The 72
-  // is a floor rather than a height, since those paddings around a 40px
-  // button come to 80, and a footer holding a second line of actions grows
-  // further still.
-  //
-  // Actions that do not fit on one row wrap onto another, 8dp below and
-  // still from the leading edge, each at its own one-line width. Held to one
-  // row, two actions with long translated labels were squeezed into pills of
-  // two and three lines instead, against the page's single-line label.
+  // The actions, under the body's 16px and 24px above the panel's bottom
+  // edge. Kanso's sheet has one main action, which spans the row. More than
+  // one stack 8px apart, each spanning it too, rather than sharing a row:
+  // two long translated labels sharing a phone's row were squeezed into two
+  // and three lines each.
   footer: {
-    borderBlockStartColor: colors.outlineVariant,
-    borderBlockStartStyle: 'solid',
-    borderBlockStartWidth: '1px',
+    alignItems: 'stretch',
     boxSizing: 'border-box',
     display: 'flex',
+    flexDirection: 'column',
     flexShrink: 0,
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    justifyContent: 'flex-start',
-    minBlockSize: '72px',
-    paddingBlockEnd: spacing.xl,
-    paddingBlockStart: spacing.lg,
-    paddingInline: spacing.xl,
+    gap: spacing.kansoSm,
+    paddingBlockEnd: spacing.kanso2xl,
+    paddingBlockStart: 0,
+    paddingInline: {
+      default: spacing.kanso2xl,
+      [media.belowMedium]: spacing.kansoXl,
+    },
   },
-  // The bottom sheets page's drag handle: a 32 by 4 bar in on surface
-  // variant, centred, with 22 above and below it. Drawn on the bottom sheet
-  // alone, since it is that page's element — above the breakpoint the panel
-  // is a side sheet, and the same markup draws nothing. The query is the one
-  // `BOTTOM_SHEET` reads, so the two agree on which sheet this is.
+  // Kanso's handle: a 36 by 4 bar, 10px below the bottom sheet's top edge,
+  // centred. Drawn on the bottom sheet alone — above the breakpoint the
+  // panel is a side sheet, and the same markup draws nothing. The query is
+  // the one `BOTTOM_SHEET` reads, so the two agree on which sheet this is.
   handle: {
     alignItems: 'center',
     boxSizing: 'border-box',
     display: { default: 'none', [media.belowMedium]: 'flex' },
     flexShrink: 0,
     justifyContent: 'center',
-    paddingBlock: '22px',
+    paddingBlockStart: '10px',
   },
+  // In `outline`, which holds 3:1 against the surface as a boundary does.
   // `CanvasText` under forced colours, which otherwise paints the bar in the
   // same `Canvas` as the panel it sits on. Kept by opting the bar out of the
   // mode, since a system colour named as a background is repainted too.
   handleBar: {
     backgroundColor: {
-      default: colors.onSurfaceVariant,
+      default: colors.outline,
       [FORCED_COLORS]: 'CanvasText',
     },
     blockSize: '4px',
-    // 9999 on a 4dp bar resolves to the page's own 2dp corner.
-    borderRadius: radii.pill,
+    borderRadius: '2px',
     boxSizing: 'border-box',
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
-    inlineSize: '32px',
+    inlineSize: '36px',
   },
-  // The handle of a sheet with snap points: a button around the bar, at the
-  // page's 48 target. The 22 above and below the 4 bar are that target's
-  // height already, so the button takes the row's height in place of them,
-  // and the bar is where it was.
+  // The handle of a sheet with snap points: a button around the bar, at a
+  // phone's 48px target, Kanso's least. It takes the row's height, so the
+  // bar sits at the button's centre rather than 10px below the edge.
   //
-  // Its focus ring is drawn just inside its edge, since the panel clips what
-  // lies past its own top edge and the button starts there. The circle that
-  // leaves still clears the bar's ends, 16 from its centre against the
-  // ring's 21.
+  // Its focus ring is Kanso's, drawn just inside its edge, since the panel
+  // clips what lies past its own top edge and the button starts there.
   handleButton: {
     alignItems: 'center',
     backgroundColor: 'transparent',
     blockSize: '48px',
-    borderRadius: radii.pill,
+    borderRadius: radii.kansoPill,
     borderStyle: 'none',
     boxSizing: 'border-box',
     cursor: 'pointer',
@@ -248,28 +255,34 @@ const styles = stylex.create({
     inlineSize: '48px',
     justifyContent: 'center',
     margin: 0,
-    outlineColor: colors.secondary,
-    outlineOffset: '-3px',
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
+    outlineWidth: '2px',
     padding: 0,
   },
   handleHolding: {
-    paddingBlock: 0,
+    paddingBlockStart: 0,
   },
-  // The page's 12 between the header's elements.
+  // Kanso's title row: the title and the Close button, 8px apart. 16px
+  // under the handle on a bottom sheet, and 24px under the top edge of a
+  // side sheet, which has no handle.
   header: {
     alignItems: 'center',
-    borderBlockEndColor: colors.outlineVariant,
-    borderBlockEndStyle: 'solid',
-    borderBlockEndWidth: '1px',
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
-    gap: spacing.md,
+    gap: spacing.kansoSm,
     justifyContent: 'space-between',
-    paddingBlock: spacing.sm,
-    paddingInline: spacing.xl,
+    paddingBlockEnd: 0,
+    paddingBlockStart: {
+      default: spacing.kanso2xl,
+      [media.belowMedium]: spacing.kansoLg,
+    },
+    paddingInline: {
+      default: spacing.kanso2xl,
+      [media.belowMedium]: spacing.kansoXl,
+    },
   },
   // The layer the scrim and the panel are drawn in. React Aria positions it
   // over the whole page; what is the library's own is the layer it takes —
@@ -281,7 +294,7 @@ const styles = stylex.create({
   // What both presentations share. React Aria places the panel on its
   // scroller, against the edge it rests on, so none of this pins it.
   panel: {
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: colors.kansoSurface,
     // What the panel's edge becomes under forced colours is a border on the
     // content-facing edge alone, the one whose corners are rounded: that
     // mode drops box shadows outright and paints backgrounds in `Canvas`,
@@ -293,9 +306,9 @@ const styles = stylex.create({
     // than the panel. Inside the size rather than around it, since the panel
     // is `border-box`, and none of it is drawn while forced colours are off.
     // `bottom` and `side` each draw their own edge.
-    boxShadow: shadows.elevation1,
+    boxShadow: shadows.kanso3,
     boxSizing: 'border-box',
-    color: colors.onSurface,
+    color: colors.ink,
     display: 'flex',
     flexDirection: 'column',
     // Clips the body's scroll to the rounded corners. `clip` rather than
@@ -306,21 +319,22 @@ const styles = stylex.create({
     // stand still, or hold the scrim clear behind a tall bottom sheet.
     overflow: 'clip',
   },
-  // The side sheet: the side sheets page's 400 max-width, which the modal
-  // side sheet is always at, the whole height of the window, and rounded
-  // down the edge that faces the content.
+  // The side sheet: 360px wide, never wider than the window less 32px, the
+  // whole height of the window, and rounded down the edge that faces the
+  // content.
   //
   // Logical corners and border, since React Aria gives the panel the
   // locale's direction: the content-facing edge is the inline start in
   // both, the left of a sheet on the right and the right of one on the left.
   side: {
     blockSize: '100%',
-    borderEndStartRadius: radii.lg,
+    borderEndStartRadius: radii.kanso3xl,
     borderInlineStartColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderInlineStartStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderInlineStartWidth: { default: null, [FORCED_COLORS]: '1px' },
-    borderStartStartRadius: radii.lg,
-    inlineSize: '400px',
+    borderStartStartRadius: radii.kanso3xl,
+    inlineSize: '360px',
+    maxInlineSize: `calc(100% - ${spacing.kanso3xl})`,
     // The safe area on the top and the bottom, which it runs between; the
     // edge it rests against is `sideLeft`'s or `sideRight`'s.
     paddingBlockEnd: 'env(safe-area-inset-bottom, 0px)',
@@ -336,8 +350,7 @@ const styles = stylex.create({
   sideRight: {
     paddingRight: 'env(safe-area-inset-right, 0px)',
   },
-  // The headline in the role the side sheets page gives it, on surface
-  // variant, rather than the on surface the body's text takes.
+  // The task, in Kanso's voice face at `t-section`.
   //
   // It is the part of the header's row that gives way. As a flex item it
   // would otherwise keep its longest word's width as its least one, so a
@@ -347,12 +360,12 @@ const styles = stylex.create({
   // and its place, as Dialog's does.
   title: {
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
-    fontFamily: typography.titleLargeFont,
-    fontSize: typography.titleLargeSize,
-    fontWeight: typography.titleLargeWeight,
-    letterSpacing: typography.titleLargeTracking,
-    lineHeight: typography.titleLargeLineHeight,
+    color: colors.ink,
+    fontFamily: typography.tSectionFont,
+    fontSize: typography.tSectionSize,
+    fontWeight: typography.tSectionWeight,
+    letterSpacing: typography.tSectionTracking,
+    lineHeight: typography.tSectionLineHeight,
     margin: 0,
     minInlineSize: 0,
     overflowWrap: 'anywhere',
@@ -662,8 +675,13 @@ function restWhereItOpens(layer: HTMLElement, scroller: HTMLElement) {
 }
 
 /**
- * A modal panel that arrives from the edge of the screen — a side sheet on a
- * wide viewport, a bottom sheet on a narrow one. Open state is React Aria's:
+ * Kanso's sheet: a short task over the page, finished in one go without
+ * leaving it — a bottom sheet below 600px, and the same sheet from the side
+ * from 600px. Focus moves to the first control as it opens, stays inside
+ * while it is open, and goes back to what opened it. Close, Escape, a press
+ * on the scrim and a drag all close it, so a drag is never the only way.
+ * Use a `Dialog` for one question, and a page of its own for a long form.
+ * Open state is React Aria's:
  * pass `isOpen` with `onOpenChange` to control it, or `defaultOpen` to let it
  * keep its own.
  *
@@ -680,11 +698,16 @@ function restWhereItOpens(layer: HTMLElement, scroller: HTMLElement) {
  *   <Sheet.Content>
  *     <Sheet.Handle />
  *     <Sheet.Header>
- *       <Sheet.Title>Headline</Sheet.Title>
+ *       <Sheet.Title>Add an item</Sheet.Title>
+ *       <IconButton aria-label="Close" slot="close">
+ *         <CloseIcon />
+ *       </IconButton>
  *     </Sheet.Header>
- *     <Sheet.Body>Supporting line</Sheet.Body>
+ *     <Sheet.Body>
+ *       <TextField label="Label" />
+ *     </Sheet.Body>
  *     <Sheet.Footer>
- *       <Button slot="close">Close</Button>
+ *       <Button onPress={add}>Add item</Button>
  *     </Sheet.Footer>
  *   </Sheet.Content>
  * </Sheet>
@@ -901,7 +924,7 @@ function SheetDialog({
  * presentations, so they sit on that edge, and a toast rises clear of them
  * while the sheet is open rather than lying over its buttons. A side sheet's
  * are included: the toast is centred in the window, and on any window
- * narrower than about 1376px its 576 reach into the sheet's 400.
+ * narrower than about 1296px its 576 reach into the sheet's 360.
  */
 function SheetFooter({
   ref: callerRef,
@@ -927,18 +950,18 @@ function SheetFooter({
 }
 
 /**
- * The bottom sheets page's drag handle: a short bar above the sheet's
+ * Kanso's handle: a short bar above the sheet's
  * content, saying the panel is a bottom sheet that a swipe moves. Place it
  * first inside `Sheet.Content`; above the medium breakpoint the panel is a
  * side sheet and this draws nothing.
  *
- * On a sheet given `snapPoints` it is a button, as the bottom sheets page
- * asks of a handle that moves the sheet between heights: a press, from a
+ * On a sheet given `snapPoints` it is a button, the expressive form for a
+ * handle that moves the sheet between heights: a press, from a
  * pointer, a keyboard or assistive technology, moves the sheet to its next
  * snap point, from the last back to the first, and `aria-expanded` says
  * whether it rests at the last. It is called "Drag handle" in the locale's
  * own words, and a call site's `aria-label` names it instead. Its 48 square
- * is the page's target, centred over the bar.
+ * is a phone's least target, centred over the bar.
  *
  * On a sheet without them it is decoration, hidden from assistive
  * technology: the panel has one height, and the swipe the bar points at
