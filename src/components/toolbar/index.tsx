@@ -10,8 +10,14 @@ import * as stylex from '@stylexjs/stylex'
 import { createElement, useMemo } from 'react'
 import { Toolbar as RACToolbar, SeparatorContext } from 'react-aria-components'
 
+import { FieldDensityContext } from '../../field/density'
 import { mergeStatefulStyles } from '../../styles/merge'
-import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
+import {
+  colors,
+  radii,
+  sizing,
+  spacing,
+} from '../../tokens/design.tokens.stylex'
 
 // The toolbars page's container: a row of frequently used controls, on a
 // surface of its own, with the arrow keys moving between them rather than
@@ -60,6 +66,26 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 // caret, and a control that handles the key first, as React Aria's slider
 // does, takes it from the bar.
 //
+// **A field inside it is compact.** A Select, a ComboBox, a TextField or any
+// other field on the shared chrome draws its label above its box and its
+// line under it, which made a bar holding one about 88px tall with the label
+// sitting inside the pill. So the bar provides Kanso's compact density to
+// the fields in it, through a context rather than a prop on each — see
+// `src/field/density.ts`. The box is 40px, inside the bar's 64px, in
+// `t-body-small`, with its label inside it before the value, "Sort: Newest",
+// in `ink-muted` beside the value's `ink`. The label is the words a reader
+// sees and the control's name alike, so a field there still needs a `label`,
+// kept to a word or two since the value is what gives way when the box is
+// narrow; its placeholder never stands in for it. SearchField alone keeps its
+// label out of sight, since its magnifier says what it is for. The
+// description is drawn for assistive technology alone and is still the
+// control's description. An error is drawn under the box while there is one,
+// which makes the bar taller for as long as it lasts: told to a screen reader
+// alone it would fail WCAG 3.3.1. The boundary, the focus ring and the 40px
+// target are the field's own. `fieldDensity="comfortable"` draws a field as
+// anywhere else. Like the separator's, the context stops at an overlay
+// opened from the bar.
+//
 // One departure, and it is about the shape. The page gives the container's
 // corner as a token its widget draws rather than writes, so there is no
 // value to read: what it states in words is the height, the alignment and
@@ -67,6 +93,9 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 // inline box that goes with it, are the library's own choice for a bar that
 // floats over a page rather than docking to its edge — a docked one spans
 // its container and squares its corner, both from the call site.
+
+// The page's 64dp across the bar.
+const BAR_HEIGHT = '64px'
 
 const styles = stylex.create({
   // A grid rather than a flex row, because a flex item shrinks to its
@@ -114,13 +143,27 @@ const styles = stylex.create({
   // start edge as past the end, and a scroll container cannot reach what
   // lies before its start: the first control would be cut off with no way
   // to scroll to it.
+  //
+  // A compact field showing an error is taller than its box by the error's
+  // line, so the controls align to the row's start while one is, which keeps
+  // them level with the field's box rather than centred against the field
+  // and its line together. The padding above them grows at the same moment
+  // to where centring had put the 40px box, so the box the reader is typing
+  // in stays where it was and the bar grows only below it.
   horizontal: {
-    alignItems: 'center',
+    alignItems: {
+      ':has([data-compact-error])': 'start',
+      default: 'center',
+    },
     gridAutoColumns: 'max-content',
     gridAutoFlow: 'column',
     justifyContent: 'safe center',
-    minBlockSize: '64px',
-    paddingBlock: spacing.sm,
+    minBlockSize: BAR_HEIGHT,
+    paddingBlockEnd: spacing.sm,
+    paddingBlockStart: {
+      ':has([data-compact-error])': `calc((${BAR_HEIGHT} - ${sizing.kansoControlMd}) / 2)`,
+      default: spacing.sm,
+    },
     paddingInline: spacing.lg,
   },
   neutral: {
@@ -143,12 +186,25 @@ const styles = stylex.create({
   // different colour from everything else the bar carries, and the one
   // Compose's vibrant toolbar does not draw its icons in. A disabled one
   // keeps its own faded on surface, as it does on every surface.
+  //
+  // A field's box takes the same role for its border. Its own `outline`
+  // cleared only 2.8:1 against primary container in light, under the 3:1 a
+  // field's boundary needs; the content role clears it against the bar and
+  // against the box's own surface, and the box's ring still tells focus
+  // apart.
   vibrant: {
+    '--field-outline-color': colors.onPrimaryContainer,
     '--icon-button-standard-color': colors.onPrimaryContainer,
     backgroundColor: colors.primaryContainer,
     color: colors.onPrimaryContainer,
   },
 })
+
+/**
+ * How the fields in a `Toolbar` are drawn — see `fieldDensity`. Kanso's two
+ * densities, the ones the field chrome takes.
+ */
+type ToolbarFieldDensity = 'comfortable' | 'compact'
 
 type ToolbarProps = Omit<
   RACToolbarProps,
@@ -158,6 +214,17 @@ type ToolbarProps = Omit<
   children?: ReactNode
   /** A function may compute the class from the toolbar's render state. */
   className?: RACToolbarProps['className']
+  /**
+   * How the fields in the bar are drawn. `compact`, Kanso's compact density,
+   * draws a field's box 40px tall with its label inside it before the value,
+   * "Sort: Newest", its description for assistive technology alone, and an
+   * error under the box while there is one. The label is the field's
+   * accessible name as well, so every field still takes one, of a word or
+   * two. `comfortable` draws each as it is drawn anywhere else, its label
+   * above the box and its line under it.
+   * @default 'compact'
+   */
+  fieldDensity?: ToolbarFieldDensity
   /** A function may compute the style from the toolbar's render state. */
   style?: RACToolbarProps['style']
   /**
@@ -294,8 +361,17 @@ function ownsHomeAndEnd(target: HTMLElement) {
  * Every control keeps its own width. A bar given less room than its controls
  * need — a phone's width, say — stays inside it and scrolls along its length
  * rather than squeezing a control or overflowing the page.
+ *
+ * A field in the bar is compact: a 40px box with its label inside it,
+ * before the value — "Sort: Newest" — so give it a `label` of a word or two,
+ * since the value is what is cut short when the box is narrow. Its
+ * description is drawn for assistive technology alone, and an error is drawn
+ * under the box while there is one. A SearchField keeps its label out of
+ * sight, since its magnifier says what it is for. `fieldDensity="comfortable"`
+ * draws a field's label above its box and its line under it.
  */
 function Toolbar({
+  fieldDensity = 'compact',
   orientation = 'horizontal',
   tone = 'neutral',
   ...props
@@ -311,17 +387,19 @@ function Toolbar({
   )
 
   return (
-    <SeparatorContext value={separator}>
-      <RACToolbar
-        orientation={orientation}
-        {...props}
-        render={toolbarRenderer(props.render)}
-        {...mergeStatefulStyles(
-          stylex.props(styles.base, styles[orientation], styles[tone]),
-          props,
-        )}
-      />
-    </SeparatorContext>
+    <FieldDensityContext value={fieldDensity}>
+      <SeparatorContext value={separator}>
+        <RACToolbar
+          orientation={orientation}
+          {...props}
+          render={toolbarRenderer(props.render)}
+          {...mergeStatefulStyles(
+            stylex.props(styles.base, styles[orientation], styles[tone]),
+            props,
+          )}
+        />
+      </SeparatorContext>
+    </FieldDensityContext>
   )
 }
 
@@ -340,6 +418,6 @@ function toolbarRenderer(render: ToolbarRender): NonNullable<ToolbarRender> {
   }
 }
 
-export type { ToolbarProps, ToolbarTone }
+export type { ToolbarFieldDensity, ToolbarProps, ToolbarTone }
 
 export default Toolbar

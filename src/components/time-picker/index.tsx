@@ -51,6 +51,7 @@ import {
 } from '../../field/root'
 import { ClockGlyph, KeyboardGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
+import { OverlayScope } from '../../overlay'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -923,28 +924,30 @@ function TimePicker<T extends TimeValue>({
         error={error}
         isDisabled={isDisabled}
       />
-      <ModalOverlay
-        isDismissable
-        isOpen={open}
-        onOpenChange={changeOpen}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-        {...stylex.props(overlay.scrim, styles.centre)}
-      >
-        <Modal {...stylex.props(styles.container)}>
-          <TimePickerDialog
-            cancelLabel={cancelLabel ?? messages.cancel}
-            confirmLabel={confirmLabel ?? messages.confirm}
-            defaultMode={defaultMode}
-            enterTimeLabel={enterTimeLabel ?? messages.enterTime}
-            fieldLabel={label}
-            granularity={props.granularity === 'hour' ? 'hour' : 'minute'}
-            hourCycle={props.hourCycle}
-            placeholderValue={props.placeholderValue}
-            selectTimeLabel={selectTimeLabel ?? messages.selectTime}
-          />
-        </Modal>
-      </ModalOverlay>
+      <OverlayScope>
+        <ModalOverlay
+          isDismissable
+          isOpen={open}
+          onOpenChange={changeOpen}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+          {...stylex.props(overlay.scrim, styles.centre)}
+        >
+          <Modal {...stylex.props(styles.container)}>
+            <TimePickerDialog
+              cancelLabel={cancelLabel ?? messages.cancel}
+              confirmLabel={confirmLabel ?? messages.confirm}
+              defaultMode={defaultMode}
+              enterTimeLabel={enterTimeLabel ?? messages.enterTime}
+              fieldLabel={label}
+              granularity={props.granularity === 'hour' ? 'hour' : 'minute'}
+              hourCycle={props.hourCycle}
+              placeholderValue={props.placeholderValue}
+              selectTimeLabel={selectTimeLabel ?? messages.selectTime}
+            />
+          </Modal>
+        </ModalOverlay>
+      </OverlayScope>
     </RACTimeField>
   )
 }

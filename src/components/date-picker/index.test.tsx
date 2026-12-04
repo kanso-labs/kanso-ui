@@ -32,6 +32,9 @@ const DATE = new CalendarDate(2026, 9, 15)
 const TWO_MONTHS = { months: 2 }
 
 // The button whose press a point in the window lands on, if any.
+// Room either side of a field, for a reading just past its edge.
+const ROOM = { paddingInline: '16px' }
+
 function buttonAt(x: number, y: number) {
   return document.elementFromPoint(x, y)?.closest('button')
 }
@@ -441,9 +444,15 @@ describe('date picker', () => {
     })
 
     // The trigger is a 40px button whose press reaches 48px, 4px past it on
-    // every side — the whole height of Kanso's 48px box.
+    // every side — the whole height of Kanso's 48px box. Along the line it
+    // reaches 2px past the box's end edge, so the field sits in some room
+    // here for that edge to be on the page.
     it('takes a press 4px past the trigger on every side', () => {
-      const view = render(<DatePicker label="Label" />)
+      const view = render(
+        <div style={ROOM}>
+          <DatePicker label="Label" />
+        </div>,
+      )
       const button = triggerOf(view)
       const { box, trigger } = parts(view.container)
       const middleX = trigger.left + trigger.width / 2
@@ -456,6 +465,16 @@ describe('date picker', () => {
       expect(buttonAt(trigger.right + 3.5, middleY)).toBe(button)
       expect(trigger.top - 4).toBeGreaterThanOrEqual(box.top)
       expect(trigger.bottom + 4).toBeLessThanOrEqual(box.bottom)
+    })
+
+    // Along the line the trigger takes the room of Kanso's 20px trailing
+    // icon, so its glyph sits where Kanso pins one, centred 22px from the
+    // box's end edge, and the segments keep the 20px its overhang took.
+    it('centres the trigger where Kanso pins a trailing icon', () => {
+      const view = render(<DatePicker label="Label" />)
+      const { box, trigger } = parts(view.container)
+
+      expect(box.right - (trigger.left + trigger.right) / 2).toBe(22)
     })
   })
 })

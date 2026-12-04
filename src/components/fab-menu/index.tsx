@@ -30,6 +30,7 @@ import { textOf } from '../../collection/text'
 import { fabStyles, fabTones } from '../../fab/styles'
 import { CloseGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
+import { OverlayScope } from '../../overlay'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -369,17 +370,19 @@ function FabMenu({
             {open ? <CloseGlyph {...stylex.props(styles.glyph)} /> : icon}
           </span>
         </ButtonBase>
-        <RACPopover
-          offset={8}
-          placement="top end"
-          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-          UNSTABLE_portalContainer={container}
-          {...stylex.props(styles.popover)}
-        >
-          <RACMenu onAction={onAction} {...stylex.props(styles.menu)}>
-            {children}
-          </RACMenu>
-        </RACPopover>
+        <OverlayScope>
+          <RACPopover
+            offset={8}
+            placement="top end"
+            // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+            UNSTABLE_portalContainer={container}
+            {...stylex.props(styles.popover)}
+          >
+            <RACMenu onAction={onAction} {...stylex.props(styles.menu)}>
+              {children}
+            </RACMenu>
+          </RACPopover>
+        </OverlayScope>
       </RACMenuTrigger>
     </ToneContext>
   )

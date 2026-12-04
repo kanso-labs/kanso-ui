@@ -1,13 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
+import { TokenFieldValue } from 'react-aria-components'
 
 import Toolbar from '.'
 import Button from '../button'
+import ColorField from '../color-field'
+import ComboBox from '../combo-box'
+import DateField from '../date-field'
+import DatePicker from '../date-picker'
+import DateRangePicker from '../date-range-picker'
 import IconButton from '../icon-button'
 import ListBox from '../list-box'
+import NumberField from '../number-field'
+import SearchField from '../search-field'
 import Select from '../select'
 import Separator from '../separator'
+import Stack from '../stack'
+import TextArea from '../text-area'
+import TextField from '../text-field'
+import TimeField from '../time-field'
+import TimePicker from '../time-picker'
+import TokenField from '../token-field'
 
 const styles = stylex.create({
   // Sized in `em` so it follows the button's own type size.
@@ -68,9 +82,9 @@ const OPTIONS = (
 // left and right arrows before anything inside it sees them, which costs a
 // select only its shortcut for stepping through the options while closed —
 // the up and down arrows still open it — and would leave a text field's
-// caret unable to move along the line. Its 56dp box and the bar's 8dp
-// either side of it make the bar 72dp, past the 64dp it keeps for icon
-// buttons alone.
+// caret unable to move along the line. In the bar it is compact: Kanso's
+// 40px box, its label inside it before the value, so the bar keeps the 64dp
+// it keeps for icon buttons.
 const MIXED = (
   <>
     <IconButton aria-label="First item">
@@ -84,6 +98,60 @@ const MIXED = (
     <Button variant="tonal">Label</Button>
   </>
 )
+
+// Every kind of field on the shared chrome, each in a bar of its own beside
+// an icon button, so the compact box of each is seen at the bar's height.
+// Each draws its label inside its box, before the value, and is named by it;
+// SearchField alone keeps its label out of sight, its magnifier saying what
+// it is for.
+const TOKENS = new TokenFieldValue([
+  { text: '#first', type: 'token' },
+  { text: ' ', type: 'text' },
+  { text: '#second', type: 'token' },
+])
+
+const FIELD_KINDS = [
+  ['ColorField', <ColorField key="color" label="Colour" />],
+  ['ComboBox', <ComboBox key="combo" label="Label" options={OPTIONS} />],
+  ['DateField', <DateField key="date" label="Date" />],
+  ['DatePicker', <DatePicker key="picker" label="Date" />],
+  ['DateRangePicker', <DateRangePicker key="range" label="Dates" />],
+  ['NumberField', <NumberField defaultValue={1} key="number" label="Count" />],
+  [
+    'SearchField',
+    <SearchField key="search" label="Search" placeholder="Search" />,
+  ],
+  [
+    'Select',
+    <Select
+      defaultValue="first"
+      key="select"
+      label="Label"
+      options={OPTIONS}
+    />,
+  ],
+  ['TextArea', <TextArea key="area" label="Label" />],
+  ['TextField', <TextField key="text" label="Label" />],
+  ['TimeField', <TimeField key="time" label="Time" />],
+  ['TimePicker', <TimePicker key="time-picker" label="Time" />],
+  ['TokenField', <TokenField defaultValue={TOKENS} key="token" label="Tags" />],
+] as const
+
+function FieldsStory() {
+  return (
+    <Stack gap="md">
+      {FIELD_KINDS.map(([name, field]) => (
+        <Toolbar aria-label={name} key={name}>
+          <IconButton aria-label="First item">
+            <Glyph path={FIRST} />
+          </IconButton>
+          <Separator />
+          {field}
+        </Toolbar>
+      ))}
+    </Stack>
+  )
+}
 
 const meta = {
   args: {
@@ -106,10 +174,46 @@ const Vertical: Story = {
   args: { orientation: 'vertical' },
 }
 
-// Its own story because a field is what makes the bar grow past its 64dp,
-// which a snapshot shows and the icon buttons never do.
+// Its own story because a field is what a bar would grow for, and does not:
+// the compact field keeps it at 64dp.
 const WithButtonAndField: Story = {
   args: { children: MIXED },
+}
+
+// Each field kind at the compact density a bar gives it.
+const Fields: Story = {
+  render: () => <FieldsStory />,
+}
+
+// A field showing an error draws it under its box, so the bar grows by that
+// line while the field is invalid, its other controls level with the box.
+const InvalidField: Story = {
+  args: {
+    children: (
+      <>
+        <IconButton aria-label="First item">
+          <Glyph path={FIRST} />
+        </IconButton>
+        <Separator />
+        <TextField error="Supporting line" label="Label" />
+        <Button variant="tonal">Label</Button>
+      </>
+    ),
+  },
+}
+
+// The vibrant scheme with a field in it: the box's border takes the bar's
+// content role there, since the field's own outline cleared only 2.8:1
+// against primary container.
+const VibrantWithField: Story = {
+  args: { children: MIXED, tone: 'vibrant' },
+}
+
+// `fieldDensity="comfortable"`: the field drawn as anywhere else, its label
+// above the box, for a bar whose fields need their labels in view. The bar
+// grows to hold it.
+const ComfortableFields: Story = {
+  args: { children: MIXED, fieldDensity: 'comfortable' },
 }
 
 const Disabled: Story = {
@@ -131,6 +235,16 @@ const Disabled: Story = {
   },
 }
 
-export { Default, Disabled, Vertical, Vibrant, WithButtonAndField }
+export {
+  ComfortableFields,
+  Default,
+  Disabled,
+  Fields,
+  InvalidField,
+  Vertical,
+  Vibrant,
+  VibrantWithField,
+  WithButtonAndField,
+}
 
 export default meta

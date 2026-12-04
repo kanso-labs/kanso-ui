@@ -605,7 +605,11 @@ beside what it is about, in a caution, positive, info or critical tone, and
 StatusMark is the small shape before a row's label that shows its type and its
 state. Neither replaces a component, so no call site changes for them.
 
-### 0.57.0: Tag moves to Kanso, and Figure and SpotlightCard are new
+### 0.57.0
+
+Each family 0.57.0 moves or adds has its own part below.
+
+#### Tag moves to Kanso, and Figure and SpotlightCard are new
 
 Tag takes Kanso's look, as the content family did in 0.56.0. Every name and prop
 still compiles, but this changes what a call site draws:
@@ -716,6 +720,41 @@ The wavy and buffered lines keep Material Design's pill corners, so
 | ------------------------------------ | -------------------------------------------------- | --------------- |
 | Meter's `tone="primary"`             | The `accent` meter, with a development warning     | `tone="accent"` |
 | ProgressIndicator's `tone="primary"` | The `accent` indicator, with a development warning | `tone="accent"` |
+
+#### A field in a Toolbar is compact
+
+A Select, ComboBox, TextField, NumberField, date or time field, or any other
+field with a box, placed in a `Toolbar` draws Kanso's compact 40px box in
+`t-body-small`, with its label inside the box before the value, "Sort: Newest",
+rather than above it. The bar stays 64px rather than growing to about 88px.
+Nothing fails to compile, and the label is still the field's accessible name,
+without the colon, so a test finding the field by its label still finds it. Keep
+a toolbar field's label to a word or two: the value is what is cut short when
+the box is narrow, never the label.
+
+**A toolbar field's description is no longer seen.** It is drawn for assistive
+technology alone, so an instruction written there, "Use mm/dd/yyyy" or "Up to 3
+items", now reaches a screen reader's user and nobody else, and a development
+build warns once when a field in a bar is given one. Move the instruction into
+the label or out of the bar, or pass `fieldDensity="comfortable"` to the
+`Toolbar`, which draws its fields' labels above their boxes and their
+descriptions under them.
+
+An error is drawn under the box while the field is invalid, so the bar grows by
+that line, below the box, for as long as it lasts. A SearchField keeps its label
+out of sight, its magnifier saying what it is for. A field in a popover, menu,
+dialog or sheet opened from the bar, ColorPicker's and SearchView's included, is
+drawn as anywhere else.
+
+A SearchField in a bar is a 40px pill rather than Kanso's one size, 48px, so it
+lines up with the other compact fields and leaves the bar at 64px; Kanso's
+SearchField page has no compact size, so this is the library's departure from
+it. Pass `fieldDensity="comfortable"` to keep the 48px pill.
+
+A required field's label now ends in a space and an asterisk, `Label *`, where
+it ended in `Label*`. The space is a no-break space inside the `aria-hidden`
+mark, so the accessible name is still the label alone, but a test reading the
+label's whole `textContent` sees `Label\u00A0*`.
 
 ### Changes that shipped without a breaking mark
 

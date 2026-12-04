@@ -33,6 +33,7 @@ import {
   useFieldValidationBehavior,
 } from '../../field/root'
 import { ChevronEndGlyph } from '../../glyphs'
+import { OverlayScope } from '../../overlay'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, popupOrigin } from '../../styles/overlay'
@@ -385,16 +386,18 @@ function ComboBox<
         error={error}
         isDisabled={isDisabled}
       />
-      <RACPopover
-        className={listClassName}
-        triggerRef={boxRef}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-      >
-        <OptionRowContext value="menu">
-          <ListBox<T>>{options}</ListBox>
-        </OptionRowContext>
-      </RACPopover>
+      <OverlayScope>
+        <RACPopover
+          className={listClassName}
+          triggerRef={boxRef}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+        >
+          <OptionRowContext value="menu">
+            <ListBox<T>>{options}</ListBox>
+          </OptionRowContext>
+        </RACPopover>
+      </OverlayScope>
     </RACComboBox>
   )
 }

@@ -29,6 +29,7 @@ import {
 } from '../../field/root'
 import { CalendarGlyph } from '../../glyphs'
 import { useDockedMonths } from '../../hooks/useDockedMonths'
+import { OverlayScope } from '../../overlay'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { focus } from '../../styles/focus'
@@ -39,7 +40,7 @@ import {
   picker,
   triggerClassName,
 } from '../../styles/picker'
-import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
+import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import RangeCalendar from '../range-calendar'
 
 // `DatePicker` picking two dates rather than one. Every part it draws is
@@ -67,11 +68,19 @@ import RangeCalendar from '../range-calendar'
 // box draws once around all three, so a reader tabs start, end, trigger
 // rather than meeting three controls in a row.
 //
+// **Two empty dates fit on one line in a 320px field.** They take 259px in
+// English, and a 320px field once left them 240px: the calendar trigger took
+// a 40px slot, and 8px stood either side of the dash. The trigger now takes
+// the 20px of Kanso's trailing icon and reaches over the padding and the gap
+// beside it, and the dash stands Kanso's 4px from the dates, so the line has
+// 260px. Every segment is a place to type, so none is hidden, and the
+// placeholders keep their full `mm/dd/yyyy`, which says how many digits each
+// part takes.
+//
 // **The end date takes a line of its own where the two do not fit on one.**
-// Two dates and the dash are wider than a phone's field: at 328px the empty
-// field had 212px of the 281px its placeholders take. Every segment is a
-// place to type, so none can be hidden, and shortening the placeholders would
-// not hold for a locale whose dates are longer. So the two groups wrap, the
+// That still happens in a narrower field, and in a locale whose dates are
+// longer: shortening the placeholders would not hold for every locale. So
+// the two groups wrap, the
 // dash stays after the start date, and the box grows by a line, as a text
 // area's does, from Kanso's 48px. Where both fit, nothing moves: the box is
 // 48px and the dates share their line.
@@ -94,7 +103,12 @@ const styles = stylex.create({
   // than the narrowest its segments can be drawn, and a line that cannot
   // wrap is narrowest at its whole length, so the end date would never be
   // short of room on it.
+  //
+  // Kanso's 4px between the dates and the dash, where the picker line's own
+  // is 8px: the room that, with the trigger's, keeps two empty dates on one
+  // line in a 320px field — see the header.
   group: {
+    columnGap: spacing.kansoXs,
     flexWrap: 'wrap',
     rowGap: 0,
   },
@@ -106,15 +120,13 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     flexBasis: '100%',
   },
-  // The dash between the two segment groups. In the field's t-body so it
-  // sits on the segments' own line, and in `ink-muted`, as the field's
-  // affixes are, so the dates either side stay the thing being read.
+  // The dash between the two segment groups. In the segments' own type,
+  // which it takes from the line around it — t-body, or t-body-small in a
+  // compact field — so it sits on their line, and in `ink-muted`, as the
+  // field's affixes are, so the dates either side stay the thing being read.
   separator: {
     color: colors.inkMuted,
     flexShrink: 0,
-    fontFamily: typography.tBodyFont,
-    fontSize: typography.tBodySize,
-    lineHeight: typography.tBodyLineHeight,
   },
   // The start date and the dash after it, which never part: the dash says
   // the first line is the start of a range, and wrapped on its own it left
@@ -124,7 +136,7 @@ const styles = stylex.create({
     alignItems: 'center',
     display: 'flex',
     flexShrink: 0,
-    gap: spacing.sm,
+    gap: spacing.kansoXs,
   },
 })
 
@@ -320,19 +332,21 @@ function DateRangePicker<T extends DateValue>({
         error={error}
         isDisabled={isDisabled}
       />
-      <RACPopover
-        className={datePopoverClassName}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-      >
-        <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
-          <RangeCalendar
-            aria-label={label}
-            showMonthYearMenus={showMonthYearMenus}
-            visibleDuration={months}
-          />
-        </RACDialog>
-      </RACPopover>
+      <OverlayScope>
+        <RACPopover
+          className={datePopoverClassName}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+        >
+          <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
+            <RangeCalendar
+              aria-label={label}
+              showMonthYearMenus={showMonthYearMenus}
+              visibleDuration={months}
+            />
+          </RACDialog>
+        </RACPopover>
+      </OverlayScope>
     </RACDateRangePicker>
   )
 }

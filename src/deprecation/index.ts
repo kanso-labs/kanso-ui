@@ -3,7 +3,10 @@
 // development build says so once, so a call site learns of it before a later
 // breaking release removes it. The actions family's sizes warn through
 // src/button/size.ts, which reads `isDevelopment` from here; the selection
-// family's props warn through `warnDeprecated`.
+// family's props warn through `warnDeprecated`. `warnOnce` is the same
+// once-only warning for a call site that is not deprecated but is drawn in a
+// way its author is unlikely to want: a description given to a field in a
+// Toolbar, which only a screen reader is told.
 
 // Declared here rather than taken from @types/node, which the library's own
 // sources do not load. Bundlers replace the text `process.env.NODE_ENV` with
@@ -34,13 +37,21 @@ function isDevelopment() {
  * deprecated, with `advice` on what to write instead.
  */
 function warnDeprecated(component: string, prop: string, advice: string) {
-  const key = `${component}:${prop}`
+  warnOnce(
+    `${component}:${prop}`,
+    `${component}'s ${prop} is deprecated. ${advice}; it will be removed in a later breaking release.`,
+  )
+}
+
+/**
+ * Warns `message` once per `key` in development, for a call site that
+ * compiles and draws but is drawn in a way its author is unlikely to want.
+ */
+function warnOnce(key: string, message: string) {
   if (isDevelopment() && !warned.has(key)) {
     warned.add(key)
-    console.warn(
-      `kanso-ui: ${component}'s ${prop} is deprecated. ${advice}; it will be removed in a later breaking release.`,
-    )
+    console.warn(`kanso-ui: ${message}`)
   }
 }
 
-export { isDevelopment, warnDeprecated }
+export { isDevelopment, warnDeprecated, warnOnce }
