@@ -415,7 +415,9 @@ describe('a panel opened from inside a dialog', () => {
     await view.findByRole('dialog', { name: 'Headline' })
     settle()
 
-    await pressAt(view.getByRole('button', { name: 'Open alert' }))
+    const openAlert = view.getByRole('button', { name: 'Open alert' })
+    await revealed(openAlert)
+    await pressAt(openAlert)
     await view.findByRole('alertdialog', { name: 'Second headline' })
     settle()
 
@@ -476,9 +478,9 @@ describe('a panel opened from inside a dialog', () => {
       await act(async () => {})
       await nextFrame()
 
-      await pressAt(view.getByRole('button', { name: 'Open alert' }), {
-        detail: 0,
-      })
+      const openAlert = view.getByRole('button', { name: 'Open alert' })
+      await revealed(openAlert)
+      await pressAt(openAlert, { detail: 0 })
       await view.findByRole('alertdialog', { name: 'Second headline' })
       settle()
       await act(async () => {})
@@ -503,7 +505,9 @@ describe('a panel opened from inside a dialog', () => {
     await view.findByRole('dialog', { name: 'Headline' })
     settle()
 
-    await pressAt(view.getByRole('button', { name: 'Open sheet' }))
+    const openSheet = view.getByRole('button', { name: 'Open sheet' })
+    await revealed(openSheet)
+    await pressAt(openSheet)
     await view.findByRole('dialog', { name: 'Second headline' })
 
     await waitFor(() => {
