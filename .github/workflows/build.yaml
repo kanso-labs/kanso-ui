@@ -53,7 +53,7 @@ jobs:
             steps.playwright.outputs.version }}
 
       - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.8.2
+        uses: kanso-labs/actions/setup-node@v4.8.3
         with:
           ignore-scripts: true
 
