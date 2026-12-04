@@ -30,10 +30,10 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 //
 // Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
 // `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
-// its colour is a custom property, `--kui-ring`, falling back to `paper`:
-// set it to the ground the badge sits on — a card, a selected row, a
-// navigation bar — and the ring reads as a gap in that ground rather than a
-// pale halo. A mark in the flow, standing in a line or placed there by a
+// its colour is a custom property, the colour role `--kui-color-ring`,
+// falling back to `paper`: set it to the ground the badge sits on — a card,
+// a selected row, a navigation bar — and the ring reads as a gap in that
+// ground rather than a pale halo. A mark in the flow, standing in a line or placed there by a
 // navigation destination, wears none, since nothing is under it. The ring
 // is a shadow and decoration: under forced colours the mark draws a border.
 //
@@ -117,7 +117,7 @@ const styles = stylex.create({
     borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: `0 0 0 2px var(--kui-ring, ${colors.paper})`,
+    boxShadow: `0 0 0 2px var(--kui-color-ring, ${colors.paper})`,
     boxSizing: 'border-box',
     pointerEvents: 'none',
     position: 'absolute',
@@ -183,7 +183,8 @@ type BadgeProps = RenderComponentProps<'span'> & {
  * ```
  *
  * The mark's ring is `paper`. On another ground — a card, a selected row —
- * set `--kui-ring` to that ground's colour on an element around the badge.
+ * set `--kui-color-ring` to that ground's colour on an element around the
+ * badge.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.

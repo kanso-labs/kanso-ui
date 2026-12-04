@@ -528,10 +528,10 @@ draws:
   the product itself. A new `group` draws a team as a square with 8px corners.
 - **Badge's count is an ink pill**, 20px tall in `ink` under `on-ink` with a 2px
   ring, where it was a 16px `error` pill; the dot is `ink` too. The ring is
-  `paper` unless `--kui-ring` names the ground the badge sits on, and a mark in
-  the flow wears none. It sits 2px higher on the icon than before. A new `label`
-  gives a badge standing in a line of text the words a screen reader hears in
-  its place.
+  `paper` unless `--kui-color-ring` names the ground the badge sits on, and a
+  mark in the flow wears none. It sits 2px higher on the icon than before. A new
+  `label` gives a badge standing in a line of text the words a screen reader
+  hears in its place.
 - **Card is `kanso-surface` with 20px corners.** The default card casts
   `shadow-1`, the flat card draws a `divider` hairline, or `outline` when it is
   pressable, and both pad 16px. A pressable card no longer lifts on hover; it

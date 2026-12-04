@@ -13,6 +13,9 @@ const probeStyles = stylex.create({
   icon: { blockSize: '24px', display: 'block', inlineSize: '24px' },
   ink: { backgroundColor: colors.ink },
   onInk: { color: colors.onInk },
+  paper: { backgroundColor: colors.paper },
+  // A ground the badge sits on, naming its colour for the ring.
+  ringed: { '--kui-color-ring': 'rgb(1, 2, 3)' },
 })
 
 // Hoisted so it is one stable element per render rather than a fresh one,
@@ -195,6 +198,31 @@ describe('badge', () => {
       )
 
       expect(countOf(parts(view).mark)).toBe('٣')
+    })
+  })
+
+  describe('the ring', () => {
+    it('is a 2px ring in paper by default', () => {
+      const { mark } = setup()
+
+      expect(getComputedStyle(mark).boxShadow).toBe(
+        `${probe(probeStyles.paper).background} 0px 0px 0px 2px`,
+      )
+    })
+
+    it('takes --kui-color-ring from the ground around the badge', () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.ringed)}>
+          <Badge data-testid="badge">
+            <Icon />
+          </Badge>
+        </div>,
+      )
+      const { mark } = parts(view)
+
+      expect(getComputedStyle(mark).boxShadow).toBe(
+        'rgb(1, 2, 3) 0px 0px 0px 2px',
+      )
     })
   })
 
