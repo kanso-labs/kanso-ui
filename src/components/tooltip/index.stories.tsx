@@ -5,7 +5,6 @@ import * as stylex from '@stylexjs/stylex'
 import Tooltip from '.'
 import { SearchGlyph } from '../../glyphs'
 import { spacing } from '../../tokens/design.tokens.stylex'
-import Button from '../button'
 import IconButton from '../icon-button'
 
 const styles = stylex.create({
@@ -24,9 +23,24 @@ const styles = stylex.create({
   },
 })
 
+// Kanso's tooltip names an icon-only control, so every story here sits on
+// one: a button whose name is already written on it takes none.
+function Searchable(props: {
+  label: string
+  side?: 'bottom' | 'left' | 'right' | 'top'
+}) {
+  return (
+    <Tooltip label={props.label} side={props.side}>
+      <IconButton aria-label={props.label}>
+        <SearchGlyph {...stylex.props(styles.glyph)} />
+      </IconButton>
+    </Tooltip>
+  )
+}
+
 const meta = {
   args: {
-    label: 'Supporting text',
+    label: 'Search',
   },
   component: Tooltip,
   title: 'Components/Tooltip',
@@ -34,23 +48,11 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
+// Below the icon button it names, 4px away, as it opens by default.
 const Default: Story = {
   render: (args) => (
     <div {...stylex.props(styles.row)}>
-      <Tooltip {...args} defaultOpen side="bottom">
-        <Button variant="outlined">Hover or focus</Button>
-      </Tooltip>
-    </div>
-  ),
-}
-
-const OnAnIconButton: Story = {
-  args: {
-    label: 'Search',
-  },
-  render: (args) => (
-    <div {...stylex.props(styles.row)}>
-      <Tooltip {...args} defaultOpen side="bottom">
+      <Tooltip {...args} defaultOpen>
         <IconButton aria-label="Search">
           <SearchGlyph {...stylex.props(styles.glyph)} />
         </IconButton>
@@ -60,8 +62,9 @@ const OnAnIconButton: Story = {
 }
 
 // Its own story because the cap is what a long label runs into, and a
-// snapshot is what shows the shape it wraps to: 320px wide at most, with
-// the label running on over as many lines as it needs.
+// snapshot is what shows the shape it wraps to: 240px wide at most, with
+// the label running on over as many lines as it needs. Kanso keeps a label
+// to one to three words; this is what happens past that.
 const LongLabel: Story = {
   args: {
     label:
@@ -69,35 +72,29 @@ const LongLabel: Story = {
   },
   render: (args) => (
     <div {...stylex.props(styles.row)}>
-      <Tooltip {...args} defaultOpen side="bottom">
-        <Button variant="outlined">Hover or focus</Button>
+      <Tooltip {...args} defaultOpen>
+        <IconButton aria-label="Search">
+          <SearchGlyph {...stylex.props(styles.glyph)} />
+        </IconButton>
       </Tooltip>
     </div>
   ),
 }
 
-// Opens above by default and flips to the opposite side when there is no room;
-// `side` and `align` place it and `sideOffset` sets the gap. The other stories
-// fix one side, so hover or focus a button here to see each tooltip open.
+// Opens below by default and flips to the opposite side when there is no
+// room; `side` and `align` place it and `sideOffset` sets the gap. Hover or
+// focus a button here to see each tooltip open.
 const Sides: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
-      <Tooltip label="Above" side="top">
-        <Button variant="outlined">Top</Button>
-      </Tooltip>
-      <Tooltip label="Below" side="bottom">
-        <Button variant="outlined">Bottom</Button>
-      </Tooltip>
-      <Tooltip label="Before" side="left">
-        <Button variant="outlined">Left</Button>
-      </Tooltip>
-      <Tooltip label="After" side="right">
-        <Button variant="outlined">Right</Button>
-      </Tooltip>
+      <Searchable label="Above" side="top" />
+      <Searchable label="Below" side="bottom" />
+      <Searchable label="Before" side="left" />
+      <Searchable label="After" side="right" />
     </div>
   ),
 }
 
-export { Default, LongLabel, OnAnIconButton, Sides }
+export { Default, LongLabel, Sides }
 
 export default meta

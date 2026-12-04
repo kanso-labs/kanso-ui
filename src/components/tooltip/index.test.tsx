@@ -3,7 +3,10 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import Tooltip from '.'
-import { declarationsHeld } from '../../styles/stylesheet.testing'
+import {
+  declarationsHeld,
+  reducedMotionOf,
+} from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 
@@ -13,8 +16,8 @@ import Button from '../button'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  container: { backgroundColor: colors.inverseSurface },
-  text: { color: colors.inverseOnSurface },
+  container: { backgroundColor: colors.ink },
+  text: { color: colors.onInk },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -51,10 +54,7 @@ function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
 
-/**
- * The tooltip, with its entry finished. It grows from 95%, so a box read
- * while that is running is short of the real one.
- */
+/** The tooltip, with its fade finished. */
 function settled(tooltip: HTMLElement) {
   for (const animation of tooltip.getAnimations()) {
     animation.finish()
@@ -65,6 +65,9 @@ function settled(tooltip: HTMLElement) {
 // Room above the trigger, so a tooltip asked to open there is not flipped
 // for want of space. Hoisted for react-perf's no-new-object-as-prop.
 const ROOM_ABOVE = { paddingBlockStart: '200px' }
+
+// The trigger at the bottom of the window, with no room below it.
+const AT_THE_BOTTOM = { paddingBlockStart: 'calc(100vh - 40px)' }
 
 // Room on every side, so a tooltip lined up with an edge of the element is
 // not pushed back in from the edge of the window. As wide as its content
@@ -165,9 +168,8 @@ describe('tooltip', () => {
   })
 
   describe('appearance', () => {
-    // The page's plain tooltip inverts the page: an inverse surface
-    // container with its text in inverse on surface.
-    it('draws the container on the inverse surface roles', () => {
+    // Kanso's tooltip: an ink label with its text in on-ink.
+    it('draws the label in ink, its text in on-ink', () => {
       const view = setup({ defaultOpen: true })
       const tooltip = view.getByRole('tooltip')
 
@@ -175,35 +177,47 @@ describe('tooltip', () => {
       expect(hasClasses(tooltip, CLASSES.text)).toBe(true)
     })
 
-    // The page's 24dp container with 8dp of padding, holding the body-small
-    // line the token viewer gives as 12 over 16.
-    it("is a 24 container with the page's padding and type", () => {
+    // 6px above and below and 10px at the ends, 12/16 at weight 500, an 8px
+    // corner, and at most 240px wide.
+    it("takes Kanso's padding, type, corner and width", () => {
       const view = setup({ defaultOpen: true })
       const tooltip = settled(view.getByRole('tooltip'))
       const style = getComputedStyle(tooltip)
 
-      expect(style.minHeight).toBe('24px')
-      expect(style.paddingLeft).toBe('8px')
-      expect(style.paddingRight).toBe('8px')
+      expect(style.paddingTop).toBe('6px')
+      expect(style.paddingLeft).toBe('10px')
+      expect(style.paddingRight).toBe('10px')
       expect(style.fontSize).toBe('12px')
       expect(style.lineHeight).toBe('16px')
-      expect(tooltip.getBoundingClientRect().height).toBe(24)
+      expect(style.fontWeight).toBe('500')
+      expect(style.borderTopLeftRadius).toBe('8px')
+      expect(tooltip.getBoundingClientRect().height).toBe(28)
+    })
+
+    it('wraps a long label at 240px', () => {
+      const view = setup({
+        defaultOpen: true,
+        label: 'Supporting text long enough to pass the width it allows',
+      })
+      const tooltip = settled(view.getByRole('tooltip'))
+
+      expect(tooltip.getBoundingClientRect().width).toBeLessThanOrEqual(240)
+      expect(tooltip.getBoundingClientRect().height).toBeGreaterThan(28)
     })
   })
 
   describe('elevation', () => {
-    // The plain tooltip's tokens carry no elevation, so it casts no shadow,
-    // where the anchored surfaces it shares the popup style with cast
-    // level 2.
-    it('casts no shadow', () => {
+    // Kanso's `shadow-2`.
+    it('casts a shadow', () => {
       const view = setup({ defaultOpen: true })
       const tooltip = settled(view.getByRole('tooltip'))
 
-      expect(getComputedStyle(tooltip).boxShadow).toBe('none')
+      expect(getComputedStyle(tooltip).boxShadow).not.toBe('none')
     })
 
-    // With no shadow its edge under forced colours is the border alone,
-    // drawn in the text colour round a fill the mode paints in the page's.
+    // The shadow is gone under forced colours, so its edge there is the
+    // border, drawn in the text colour round a fill the mode paints in the
+    // page's.
     it('keeps its border under forced colours', () => {
       const view = setup({ defaultOpen: true })
       const rules = declarationsHeld(
@@ -217,39 +231,56 @@ describe('tooltip', () => {
     })
   })
 
+  describe('motion', () => {
+    // It fades in, and appears at once for a reader who asked for less
+    // motion.
+    it('fades in, and not at all under reduced motion', () => {
+      const view = setup({ defaultOpen: true })
+      const { reduced, resting } = reducedMotionOf(
+        view.getByRole('tooltip'),
+        'animation-duration',
+      )
+
+      expect(resting).toBe('0.15s')
+      expect(reduced).toBe('0s')
+    })
+  })
+
   describe('placement', () => {
     // React Aria reports where it actually put the tooltip, which is what
     // the entry's origin follows.
-    it('opens above the element by default', () => {
+    it('opens below the element by default', () => {
       const view = setup({ defaultOpen: true })
-      const tooltip = settled(view.getByRole('tooltip'))
-
-      expect(tooltip.getAttribute('data-placement')).toBe('top')
-      expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        view.trigger.getBoundingClientRect().top,
-      )
-    })
-
-    // No room above at the top of the window, so it opens below instead —
-    // which is React Aria's, and what the entry's origin follows.
-    it('flips to the other side when there is no room', () => {
-      const view = render(
-        <Tooltip defaultOpen label="Supporting text">
-          <Button>Trigger</Button>
-        </Tooltip>,
-      )
-      expect(
-        settled(view.getByRole('tooltip')).getAttribute('data-placement'),
-      ).toBe('bottom')
-    })
-
-    it('opens on the side it is asked for', () => {
-      const view = setup({ defaultOpen: true, side: 'bottom' })
       const tooltip = settled(view.getByRole('tooltip'))
 
       expect(tooltip.getAttribute('data-placement')).toBe('bottom')
       expect(tooltip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         view.trigger.getBoundingClientRect().bottom,
+      )
+    })
+
+    // No room below at the bottom of the window, so it opens above instead —
+    // which is React Aria's, and what the entry's origin follows.
+    it('flips to the other side when there is no room', () => {
+      const view = render(
+        <div style={AT_THE_BOTTOM}>
+          <Tooltip defaultOpen label="Supporting text">
+            <Button>Trigger</Button>
+          </Tooltip>
+        </div>,
+      )
+      expect(
+        settled(view.getByRole('tooltip')).getAttribute('data-placement'),
+      ).toBe('top')
+    })
+
+    it('opens on the side it is asked for', () => {
+      const view = setup({ defaultOpen: true, side: 'top' })
+      const tooltip = settled(view.getByRole('tooltip'))
+
+      expect(tooltip.getAttribute('data-placement')).toBe('top')
+      expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        view.trigger.getBoundingClientRect().top,
       )
     })
 
@@ -269,13 +300,13 @@ describe('tooltip', () => {
       expect(Math.abs(centre.start - centre.end)).toBeLessThanOrEqual(1)
     })
 
-    it("leaves the page's 8 between the element and the tooltip", () => {
-      const view = setup({ defaultOpen: true, side: 'bottom' })
+    it("leaves Kanso's 4 between the element and the tooltip", () => {
+      const view = setup({ defaultOpen: true })
       const gap =
         settled(view.getByRole('tooltip')).getBoundingClientRect().top -
         view.trigger.getBoundingClientRect().bottom
 
-      expect(Math.round(gap)).toBe(8)
+      expect(Math.round(gap)).toBe(4)
     })
   })
 })

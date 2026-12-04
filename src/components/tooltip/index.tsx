@@ -18,58 +18,69 @@ import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
 import {
   colors,
+  motion,
   radii,
-  spacing,
+  shadows,
   typography,
 } from '../../tokens/design.tokens.stylex'
 
-// The tooltips page's plain tooltip: a 24dp container on inverse surface
-// with 8dp of padding, holding one line of supporting text in inverse on
-// surface at 12 over 16, which is the body-small role. The page names a
-// shape token for the container without giving its value, so the container
-// takes the smallest corner the library has — a 24dp box has room for no
-// more.
+// Kanso's tooltip: a small `ink` label, Kanso's 8px corner and `shadow-2`, at
+// most 240px wide, holding 12/16 text at weight 500 in `on-ink`, padded 6px
+// above and below and 10px at the ends. It opens 4px below the element it
+// names, centred, and flips above it where there is no room below. It shows
+// after 500ms of hover, or at once on keyboard focus, and fades in over
+// `duration-short2`; under reduced motion it appears at once.
 //
-// The rich tooltip on the same page is a hover-triggered `Popover`, which is
-// where its subhead, supporting text and buttons already live; this one is
-// text and nothing else, which is why it takes its label as a string rather
-// than as parts.
+// It names an icon-only control, so it is text and nothing else, which is
+// why it takes its label as a string rather than as parts. Anything with a
+// button in it, or worth reading twice, is a `Popover`.
 //
-// The entry is the overlay module's, shared with every anchored surface, and
-// so is the origin it grows from — the tooltip comes out of the thing it
-// describes. The surface itself is not: a tooltip inverts the page's colours
-// where a popover sits on a container role, so it draws its own, and it lies
-// flat. The plain tooltip's tokens give a container colour, a shape and the
-// text roles and no elevation, so the popup's shadow is taken off; it is the
-// rich tooltip that sits at level 2. The popup's forced-colours border
-// stays, since that mode paints the fill in the page's own colour.
+// The overlay module's popup is the frame: its placement, its origin and its
+// forced-colours border, since that mode paints the fill in the page's own
+// colour. The surface and the motion are Kanso's own. The ink fill on the
+// page reaches 16.7:1 in light and 15.9:1 in dark, so its edge is clear
+// without the shadow.
+const fadeIn = stylex.keyframes({
+  from: { opacity: 0 },
+  to: { opacity: 1 },
+})
+
 const styles = stylex.create({
   container: {
-    backgroundColor: colors.inverseSurface,
-    borderRadius: radii.xs,
-    boxShadow: 'none',
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    animationName: fadeIn,
+    animationTimingFunction: motion.easingStandard,
+    backgroundColor: colors.ink,
+    borderRadius: radii.kansoSm,
+    boxShadow: shadows.kanso2,
     boxSizing: 'border-box',
-    color: colors.inverseOnSurface,
-    fontFamily: typography.bodySmallFont,
-    fontSize: typography.bodySmallSize,
-    fontWeight: typography.bodySmallWeight,
-    letterSpacing: typography.bodySmallTracking,
-    lineHeight: typography.bodySmallLineHeight,
+    color: colors.onInk,
+    fontFamily: typography.tCaptionFont,
+    fontSize: typography.tCaptionSize,
+    fontWeight: 500,
+    letterSpacing: typography.tCaptionTracking,
+    lineHeight: typography.tCaptionLineHeight,
     // A label rather than a paragraph, so a long one is capped and wraps
     // instead of running the width of the window.
-    maxInlineSize: 'min(320px, 100vw)',
-    // The page's 24dp container: its 16dp line, with the 8dp of padding
-    // split either side of it, and the same 8dp at the ends.
-    minBlockSize: '24px',
-    paddingBlock: spacing.xs,
-    paddingInline: spacing.sm,
+    maxInlineSize: 'min(240px, 100vw)',
+    overflowY: 'visible',
+    paddingBlock: '6px',
+    paddingInline: '10px',
   },
 })
 
-// The gap between the anchor and the tooltip. A number rather than a token,
-// because React Aria computes the position in JavaScript and so cannot read
-// a custom property — the same one place `Popover` spells a step out.
-const DEFAULT_SIDE_OFFSET = 8
+// The gap between the anchor and the tooltip, Kanso's 4px. A number rather
+// than a token, because React Aria computes the position in JavaScript and so
+// cannot read a custom property — the same one place `Popover` spells a step
+// out.
+const DEFAULT_SIDE_OFFSET = 4
+
+// How long a pointer rests on the element before the tooltip shows, Kanso's
+// 500ms. Focus shows it at once, as React Aria does whatever the delay.
+const DEFAULT_DELAY = 500
 
 // The overlay module's, since which side a surface opens on is the same
 // question for every anchored overlay, and `Popover` and `Menu` ask it
@@ -102,17 +113,20 @@ type TooltipProps = {
    * renders outside and keeps the page's tokens.
    */
   container?: Element
-  /** What the tooltip says. Text, since the page's plain tooltip is text. */
+  /** What the tooltip says: one to three words, in sentence case. */
   label: ReactNode
   /**
    * Which side of the element the tooltip opens on. It flips to the opposite
    * side on its own when there is no room. `start` and `end` follow the
    * writing direction, so `end` is the right in English and the left in
    * Arabic; `left` and `right` stay put in either.
-   * @default 'top'
+   * @default 'bottom'
    */
   side?: TooltipSide
-  /** The gap between the element and the tooltip, in pixels. */
+  /**
+   * The gap between the element and the tooltip, in pixels.
+   * @default 4
+   */
   sideOffset?: number
   /** A function may compute the style from the tooltip's render state. */
   style?: StyleOrFunction<TooltipRenderProps>
@@ -121,11 +135,11 @@ type TooltipProps = {
 type TooltipSide = OverlaySide
 
 /**
- * A label for the element it wraps, shown while that element is hovered or
- * focused — the tooltips page's plain tooltip. Its open state is React
- * Aria's: pass `isOpen` with `onOpenChange` to control it, `defaultOpen` to
- * let it keep its own, and `delay` and `closeDelay` for how long a pointer
- * has to rest before it appears and after it leaves.
+ * A small label naming the element it wraps, shown 500ms after a pointer
+ * rests on it or at once on keyboard focus — Kanso's tooltip. Its open state
+ * is React Aria's: pass `isOpen` with `onOpenChange` to control it,
+ * `defaultOpen` to let it keep its own, and `delay` and `closeDelay` for how
+ * long a pointer has to rest before it appears and after it leaves.
  *
  * A tooltip is not a place to put anything a person has to read or reach:
  * it is skipped by touch entirely and dismissed by Escape, so what it says
@@ -140,15 +154,16 @@ function Tooltip({
   children,
   className,
   container,
+  delay = DEFAULT_DELAY,
   label,
   ref,
-  side = 'top',
+  side = 'bottom',
   sideOffset = DEFAULT_SIDE_OFFSET,
   style,
   ...props
 }: RefAttributes<HTMLDivElement> & TooltipProps) {
   return (
-    <TooltipTrigger {...props}>
+    <TooltipTrigger delay={delay} {...props}>
       {children}
       {/* A surface of its own, as every overlay is: what a Toolbar sets
           around its trigger stops here. */}
