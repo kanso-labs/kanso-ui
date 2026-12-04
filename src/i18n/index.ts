@@ -49,6 +49,11 @@ type LibraryMessages = {
   dragHandle: string
   /** The time picker's headline while it takes a time typed. */
   enterTime: string
+  /**
+   * The mark after a compact field's label, inside its box, before its value:
+   * the colon in "Sort: Newest", in the locale's own spacing and width.
+   */
+  labelSeparator: string
   loading: string
   loadingMore: string
   /** What a carousel's next button is called. */
@@ -99,6 +104,7 @@ function messagesFor(locale: string): LibraryMessages {
     copySelected: formatter.format('copySelected'),
     dragHandle: formatter.format('dragHandle'),
     enterTime: formatter.format('enterTime'),
+    labelSeparator: formatter.format('labelSeparator'),
     loading: formatter.format('loading'),
     loadingMore: formatter.format('loadingMore'),
     nextSlide: formatter.format('nextSlide'),

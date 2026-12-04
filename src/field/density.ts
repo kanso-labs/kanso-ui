@@ -4,9 +4,15 @@ import { createContext, useContext } from 'react'
 // density page. `comfortable` is the field as every page draws it, with its
 // label above a 48px box and its line under it. `compact` is the field set
 // into a bar of controls, `Toolbar` the one that provides it: the box takes
-// Kanso's 40px control height and `t-body-small`, and the label and the line
-// under the box are drawn for assistive technology alone, since a bar has no
-// room above or below a control for either.
+// Kanso's 40px control height and `t-body-small`, and a bar has no room above
+// or below a control. So the label moves inside the box, before the value,
+// "Sort: Newest", in `ink-muted` against the value's `ink`, and stays the
+// control's name. The description under the box is drawn for assistive
+// technology alone. An error is drawn under the box while there is one,
+// which grows the bar for as long as the field is invalid.
+//
+// A field whose leading icon already names its purpose keeps its label out
+// of sight and as its name: SearchField, whose magnifier says what it is.
 //
 // A context rather than a prop on every field, so a field placed in a bar
 // is compact without being told, and the bar is the one place a call site

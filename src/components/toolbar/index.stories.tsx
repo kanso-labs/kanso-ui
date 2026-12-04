@@ -80,8 +80,8 @@ const OPTIONS = (
 // select only its shortcut for stepping through the options while closed —
 // the up and down arrows still open it — and would leave a text field's
 // caret unable to move along the line. In the bar it is compact: Kanso's
-// 40px box, its label drawn for assistive technology alone, so the bar keeps
-// the 64dp it keeps for icon buttons.
+// 40px box, its label inside it before the value, so the bar keeps the 64dp
+// it keeps for icon buttons.
 const MIXED = (
   <>
     <IconButton aria-label="First item">
@@ -98,8 +98,9 @@ const MIXED = (
 
 // Every kind of field on the shared chrome, each in a bar of its own beside
 // an icon button, so the compact box of each is seen at the bar's height.
-// Each is still named by its label, which a screen reader announces and the
-// bar does not draw.
+// Each draws its label inside its box, before the value, and is named by it;
+// SearchField alone keeps its label out of sight, its magnifier saying what
+// it is for.
 const FIELD_KINDS = [
   ['ColorField', <ColorField key="color" label="Colour" />],
   ['ComboBox', <ComboBox key="combo" label="Label" options={OPTIONS} />],
@@ -170,6 +171,23 @@ const Fields: Story = {
   render: () => <FieldsStory />,
 }
 
+// A field showing an error draws it under its box, so the bar grows by that
+// line while the field is invalid, its other controls level with the box.
+const InvalidField: Story = {
+  args: {
+    children: (
+      <>
+        <IconButton aria-label="First item">
+          <Glyph path={FIRST} />
+        </IconButton>
+        <Separator />
+        <TextField error="Supporting line" label="Label" />
+        <Button variant="tonal">Label</Button>
+      </>
+    ),
+  },
+}
+
 // `fieldDensity="comfortable"`: the field drawn as anywhere else, its label
 // above the box, for a bar whose fields need their labels in view. The bar
 // grows to hold it.
@@ -201,6 +219,7 @@ export {
   Default,
   Disabled,
   Fields,
+  InvalidField,
   Vertical,
   Vibrant,
   WithButtonAndField,

@@ -723,14 +723,22 @@ The wavy and buffered lines keep Material Design's pill corners, so
 
 #### A field in a Toolbar is compact
 
-A Select, ComboBox, TextField, SearchField, NumberField, date or time field, or
-any other field with a box, placed in a `Toolbar` draws Kanso's compact 40px box
-in `t-body-small`, and draws its label, description and error for assistive
-technology alone. The label is still the field's accessible name, so keep
-passing one; the bar stays 64px rather than growing to about 88px. Nothing fails
-to compile. Pass `fieldDensity="comfortable"` to the `Toolbar` to keep its
-fields' labels and supporting lines in view. A field in a popover or dialog
-opened from the bar is drawn as anywhere else.
+A Select, ComboBox, TextField, NumberField, date or time field, or any other
+field with a box, placed in a `Toolbar` draws Kanso's compact 40px box in
+`t-body-small`, with its label inside the box before the value, "Sort: Newest",
+rather than above it. The bar stays 64px rather than growing to about 88px.
+Nothing fails to compile, and the label is still the field's accessible name,
+without the colon, so a test finding the field by its label still finds it. Keep
+a toolbar field's label to a word or two: the value is what is cut short when
+the box is narrow, never the label.
+
+The description under the box is drawn for assistive technology alone. An error
+is drawn under the box while the field is invalid, so the bar grows by that line
+for as long as it lasts. A SearchField keeps its label out of sight, its
+magnifier saying what it is for. Pass `fieldDensity="comfortable"` to the
+`Toolbar` to draw its fields' labels above their boxes and their lines under
+them. A field in a popover or dialog opened from the bar is drawn as anywhere
+else.
 
 A required field's label now ends in a space and an asterisk, `Label *`, where
 it ended in `Label*`. The space is a no-break space inside the `aria-hidden`

@@ -67,15 +67,19 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 // sitting inside the pill. So the bar provides Kanso's compact density to
 // the fields in it, through a context rather than a prop on each — see
 // `src/field/density.ts`. The box is 40px, inside the bar's 64px, in
-// `t-body-small`; the label is drawn for assistive technology alone and is
-// still the control's name, so a field there still needs a `label`, and its
-// placeholder never stands in for it; and the description and the error
-// are the control's description, the error read out as it arrives, while
-// the box's `critical` border is what is drawn. The boundary, the focus ring
-// and the 40px target are the field's own. `fieldDensity="comfortable"`
-// draws them as anywhere else, for a bar whose fields need their labels in
-// view. Like the separator's, the context stops at an overlay opened from
-// the bar.
+// `t-body-small`, with its label inside it before the value, "Sort: Newest",
+// in `ink-muted` beside the value's `ink`. The label is the words a reader
+// sees and the control's name alike, so a field there still needs a `label`,
+// kept to a word or two since the value is what gives way when the box is
+// narrow; its placeholder never stands in for it. SearchField alone keeps its
+// label out of sight, since its magnifier says what it is for. The
+// description is drawn for assistive technology alone and is still the
+// control's description. An error is drawn under the box while there is one,
+// which makes the bar taller for as long as it lasts: told to a screen reader
+// alone it would fail WCAG 3.3.1. The boundary, the focus ring and the 40px
+// target are the field's own. `fieldDensity="comfortable"` draws a field as
+// anywhere else. Like the separator's, the context stops at an overlay
+// opened from the bar.
 //
 // One departure, and it is about the shape. The page gives the container's
 // corner as a token its widget draws rather than writes, so there is no
@@ -131,8 +135,16 @@ const styles = stylex.create({
   // start edge as past the end, and a scroll container cannot reach what
   // lies before its start: the first control would be cut off with no way
   // to scroll to it.
+  //
+  // A compact field showing an error is taller than its box by the error's
+  // line, so the controls align to the row's start while one is, which keeps
+  // them level with the field's box rather than centred against the field
+  // and its line together.
   horizontal: {
-    alignItems: 'center',
+    alignItems: {
+      ':has([data-compact-error])': 'start',
+      default: 'center',
+    },
     gridAutoColumns: 'max-content',
     gridAutoFlow: 'column',
     justifyContent: 'safe center',
@@ -190,11 +202,12 @@ type ToolbarProps = Omit<
   className?: RACToolbarProps['className']
   /**
    * How the fields in the bar are drawn. `compact`, Kanso's compact density,
-   * draws a field's box 40px tall and its label, description and error for
-   * assistive technology alone: the label is still the field's accessible
-   * name, so every field still takes one. `comfortable` draws each as it is
-   * drawn anywhere else, its label above the box and its line under it, for
-   * a bar whose fields need their labels in view.
+   * draws a field's box 40px tall with its label inside it before the value,
+   * "Sort: Newest", its description for assistive technology alone, and an
+   * error under the box while there is one. The label is the field's
+   * accessible name as well, so every field still takes one, of a word or
+   * two. `comfortable` draws each as it is drawn anywhere else, its label
+   * above the box and its line under it.
    * @default 'compact'
    */
   fieldDensity?: ToolbarFieldDensity
@@ -335,9 +348,13 @@ function ownsHomeAndEnd(target: HTMLElement) {
  * need — a phone's width, say — stays inside it and scrolls along its length
  * rather than squeezing a control or overflowing the page.
  *
- * A field in the bar is compact: a 40px box with its label, description and
- * error drawn for assistive technology alone, so give it a `label` as
- * anywhere else. `fieldDensity="comfortable"` keeps them in view.
+ * A field in the bar is compact: a 40px box with its label inside it,
+ * before the value — "Sort: Newest" — so give it a `label` of a word or two,
+ * since the value is what is cut short when the box is narrow. Its
+ * description is drawn for assistive technology alone, and an error is drawn
+ * under the box while there is one. A SearchField keeps its label out of
+ * sight, since its magnifier says what it is for. `fieldDensity="comfortable"`
+ * draws a field's label above its box and its line under it.
  */
 function Toolbar({
   fieldDensity = 'compact',

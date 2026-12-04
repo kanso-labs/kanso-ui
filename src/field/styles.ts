@@ -292,6 +292,25 @@ const fieldChromeStyles = stylex.create({
     color: colors.ink,
     marginInlineStart: BORDER,
   },
+  // What holds a compact field's label and its colon, inside its box before
+  // the value: `t-body-small` in `ink-muted`, beside the value's `ink`, on one
+  // line, and
+  // never the part that gives way — the value's column shrinks and cuts its
+  // text short instead.
+  inlineLabel: {
+    boxSizing: 'border-box',
+    color: colors.inkMuted,
+    flexShrink: 0,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.tBodySmallWeight,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
+    // The box's gap is 12px, which set the value a word's width apart from
+    // its own label; 4px after the colon reads as one phrase.
+    marginInlineEnd: `calc(${spacing.kansoXs} - ${spacing.kansoMd})`,
+    whiteSpace: 'nowrap',
+  },
   // The control itself, `k-field__input`'s type and colours on a bare
   // element inside the box.
   input: {
@@ -447,12 +466,10 @@ const fieldChromeStyles = stylex.create({
     minBlockSize: 0,
     position: 'absolute',
   },
-  // The line under a compact field's box, which a bar has no room for: out
-  // of the flow and clipped to nothing, the way React Aria's `VisuallyHidden`
-  // draws, so the description and the error are still in the field's
-  // `aria-describedby` and the error is still read out as it arrives — the
-  // words a reader is told, since the box's `critical` border is all that is
-  // drawn. See ./density.ts.
+  // The line under a valid compact field's box, which a bar has no room for:
+  // out of the flow and clipped to nothing, the way React Aria's
+  // `VisuallyHidden` draws, so the description is still in the field's
+  // `aria-describedby`. An invalid field's line is drawn. See ./density.ts.
   messageLineHidden: {
     blockSize: '1px',
     borderWidth: 0,

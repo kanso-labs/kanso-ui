@@ -106,8 +106,9 @@ const styles = stylex.create({
   },
   // Kanso's compact density, a pill in a `Toolbar`: its 40px control height
   // rather than 48px, with the input in `t-body-small` from the chrome. The
-  // label was hidden already; the line under the pill is hidden there too —
-  // see src/field/density.ts.
+  // label was hidden already, the magnifier saying what the field is for, and
+  // stays the field's name; the line under the pill is hidden there too while
+  // there is no error to show — see src/field/density.ts.
   barCompact: {
     blockSize: sizing.kansoControlMd,
   },
