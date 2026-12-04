@@ -77,9 +77,9 @@ const WithAction: Story = {
   parameters: { docs: { story: { height: '240px', inline: false } } },
 }
 
-// A failure, led by the warning glyph in on-ink, a shape of its own, so it does not
-// read as the confirmation WithAction draws with its Undo. The page holds one
-// snackbar at a time, so the two are a story each.
+// A failure, led by the warning glyph in on-ink, a shape of its own, so it
+// does not read as the confirmation WithAction draws with its Undo. The page
+// holds one snackbar at a time, so the two are a story each.
 const Failure: Story = {
   args: {
     queue: seeded(

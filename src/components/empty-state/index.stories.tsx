@@ -120,8 +120,9 @@ const Rows: Story = {
 }
 
 // Inside a module's own theme scope, where the first-use button takes the
-// module's accent rather than the app's, and `status` keeps its tonal one. The scope pins its own scheme, so the story is the same
-// in both modes and is snapshotted once.
+// module's accent rather than the app's, and `status` keeps its tonal one.
+// The scope pins its own scheme, so the story is the same in both modes and
+// is snapshotted once.
 const InAScope: Story = {
   parameters: { chromatic: { modes: { dark: { disable: true } } } },
   render: (args) => (

@@ -38,8 +38,9 @@ import StatusMark from '../status-mark'
 //   most 320px wide, and the one action the `accent` Button at 48px.
 // - **`status`**, a screen that cannot show what it was opened for: the same
 //   column, Kanso's "the reason and a retry button", with the action a
-//   `tonal` Button, since what it offers is a way round rather than the
-//   screen's main action, which holds the accent.
+//   `tonal` Button. Kanso spends the accent on the one thing that needs the
+//   person now, and a retry is not that: it is a way round what went wrong,
+//   offered without asking for attention.
 // - **`first` at `size="inline"`**, a section with nothing in it yet: the
 //   icon in a 40px `container` circle and the line alone, in the lists
 //   page's 72px row, drawn on src/row's styles as ListItem's row is.
@@ -249,8 +250,9 @@ type EmptyStateScreenParts = {
    * Deprecated on these two layouts, and drawn nowhere: Kanso's empty state
    * shows the four status marks in place of an icon, and a development build
    * warns once. Remove it. The section's row, `size="inline"`, still draws
-   * its icon. Not marked `@deprecated` in the types, since the tag would
-   * reach that row's `icon` too through the union.
+   * its icon. Not marked `@deprecated` in the types: tried, oxlint's
+   * `typescript/no-deprecated` flagged that row's `icon` too, since the
+   * union's members share the property.
    */
   icon?: ReactNode
   /** The title, a heading in the page's outline. The row forms draw none. */
@@ -307,7 +309,6 @@ function ActionButton({
  * <EmptyState
  *   action={{ label: 'Label', onPress: add }}
  *   description="Supporting line"
- *   icon={<Icon />}
  *   title="Headline"
  * />
  * ```
