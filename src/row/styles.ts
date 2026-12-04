@@ -349,6 +349,29 @@ const rowStyles = stylex.create({
     cursor: 'not-allowed',
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'auto' },
   },
+  // The page's selected row. Under forced colours it is drawn as the
+  // platform draws a selected option, for the reasons `selectedList` gives.
+  // Kanso's dragged row, for the rows that have moved to Kanso, List's and
+  // Table's: the row lifted onto `kanso-surface` with `shadow-2`, Kanso's
+  // shadow for what floats over the page, under `ink` at Kanso's 12% pressed
+  // layer, since a drag is a press held. Listed before the selected styles,
+  // as `dragging` is, so a selected row keeps its fill while it moves.
+  kansoDragging: {
+    backgroundColor: colors.kansoSurface,
+    backgroundImage: `linear-gradient(color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    boxShadow: shadows.kanso2,
+    zIndex: 1,
+  },
+  // Kanso's drop target for the same rows: the 2px `focus-ring` outline
+  // inside the row, as a focused row draws, over `ink` at Kanso's 8% hover
+  // layer, so a row a drop would land on reads in the product's colour.
+  kansoDropTarget: {
+    backgroundImage: `linear-gradient(color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+  },
   // The hairline between a List's rows, 1px of `divider` above every row
   // after the first. Decoration, so it needs no 3:1, and dropped under
   // forced colours with the rest of the row's colours.
@@ -391,8 +414,6 @@ const rowStyles = stylex.create({
     lineHeight: typography.tLabelLineHeight,
     overflowWrap: 'anywhere',
   },
-  // The page's selected row. Under forced colours it is drawn as the
-  // platform draws a selected option, for the reasons `selectedList` gives.
   kansoSelected: {
     backgroundColor: {
       default: colors.accentSoft,

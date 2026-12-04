@@ -82,13 +82,21 @@ const Sizes: Story = {
 }
 
 // Kanso's three tones: `neutral` for anyone, `ink` for the person signed
-// in, and `accent` for the product itself.
+// in, and `accent` for the product itself, which is never a person, so its
+// sample is a placeholder label rather than a name.
+//
+// Kanso's page draws one initial. The library keeps the two a name gives —
+// "AL" for Ada Lovelace — since two tell apart people whose first names
+// share a letter, and both fit the 36 and 56px discs at the page's size.
 const Tones: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
       {TONES.map((tone) => (
         <div key={tone} {...stylex.props(styles.sample)}>
-          <Avatar name="Ada Lovelace" tone={tone} />
+          <Avatar
+            name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
+            tone={tone}
+          />
           <Text tone="muted" variant="labelSmall">
             {tone}
           </Text>

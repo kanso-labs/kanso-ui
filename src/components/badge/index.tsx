@@ -28,9 +28,14 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 // past the icon at one digit, about 24px at "999+". Both are logical insets, so the
 // mark stays on the trailing corner under right-to-left.
 //
-// Each mark wears a 2px ring of `paper` round it, as Kanso's avatar stack
-// does, so an `ink` mark stays apart from the icon it overlaps. The ring is
-// a shadow and decoration: under forced colours the mark draws a border.
+// Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
+// `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
+// its colour is a custom property, `--kui-ring`, falling back to `paper`:
+// set it to the ground the badge sits on — a card, a selected row, a
+// navigation bar — and the ring reads as a gap in that ground rather than a
+// pale halo. A mark in the flow, standing in a line or placed there by a
+// navigation destination, wears none, since nothing is under it. The ring
+// is a shadow and decoration: under forced colours the mark draws a border.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
@@ -112,7 +117,7 @@ const styles = stylex.create({
     borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: `0 0 0 2px ${colors.paper}`,
+    boxShadow: `0 0 0 2px var(--kui-ring, ${colors.paper})`,
     boxSizing: 'border-box',
     pointerEvents: 'none',
     position: 'absolute',
@@ -176,6 +181,9 @@ type BadgeProps = RenderComponentProps<'span'> & {
  *   Tasks <Badge count={3} label="3 left" />
  * </Text>
  * ```
+ *
+ * The mark's ring is `paper`. On another ground — a card, a selected row —
+ * set `--kui-ring` to that ground's colour on an element around the badge.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.

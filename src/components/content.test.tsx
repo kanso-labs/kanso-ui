@@ -10,7 +10,7 @@ import {
   SCHEMES,
   settle,
 } from '../styles/contrast.testing'
-import { declarationsHeld } from '../styles/stylesheet.testing'
+import { declarationsHeld, rulesReaching } from '../styles/stylesheet.testing'
 import Avatar from './avatar'
 import Badge from './badge'
 import Card from './card'
@@ -239,8 +239,9 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme) => {
     it("draws the now line's label at 4.5:1 and its rule at 3:1", () => {
       drawn(scheme, <Separator label="Now · 14:32" />, (root, probes) => {
         const label = screen.getByText('Now · 14:32')
+        const pill = label.parentElement!
         expect(
-          textOn(label, getComputedStyle(label).backgroundColor),
+          textOn(label, getComputedStyle(pill).backgroundColor),
         ).toBeGreaterThanOrEqual(4.5)
         const rule = root.querySelector('[aria-hidden="true"]')!
         expect(
@@ -277,10 +278,12 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme) => {
         (_root, probes) => {
           const row = screen.getByRole('button')
           focusByKeyboard(row)
-          expect(
-            contrastOf(getComputedStyle(row).outlineColor, probes.paper),
-          ).toBeGreaterThanOrEqual(3)
+          // The ring is drawn inside the row, on its fill under the focus
+          // layer, so that is what it is read against.
           const ground = underLayer(row, probes.paper)
+          expect(
+            contrastOf(getComputedStyle(row).outlineColor, ground),
+          ).toBeGreaterThanOrEqual(3)
           expect(
             textOn(screen.getByText('Supporting line'), ground),
           ).toBeGreaterThanOrEqual(4.5)
@@ -348,6 +351,36 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme) => {
         },
       ],
     ])('keeps a selected row at 4.5:1 under its %s layer', (_case, enter) => {
+      // Single selection that cannot be emptied, so the key's press leaves
+      // the row selected rather than toggling it off before the read.
+      drawn(
+        scheme,
+        <List
+          aria-label="Label"
+          defaultSelectedKeys={SELECTED}
+          disallowEmptySelection
+          selectionMode="single"
+        >
+          {ROWS}
+        </List>,
+        (_root, probes) => {
+          const [row] = screen.getAllByRole('row')
+          act(() => {
+            row.focus()
+            enter(row)
+          })
+          expect(row.getAttribute('aria-selected')).toBe('true')
+          const ground = underLayer(row, probes.paper)
+          expect(
+            textOn(screen.getAllByText('Supporting line')[0], ground),
+          ).toBeGreaterThanOrEqual(4.5)
+        },
+      )
+    })
+  })
+
+  describe('rings on a selected row', () => {
+    it('rings a selected, focused List row at 3:1 on its own fill', () => {
       drawn(
         scheme,
         <List
@@ -359,16 +392,32 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme) => {
         </List>,
         (_root, probes) => {
           const [row] = screen.getAllByRole('row')
-          act(() => {
-            row.focus()
-            enter(row)
-          })
-          const ground = underLayer(row, probes.paper)
+          focusByKeyboard(row)
+          expect(row.getAttribute('aria-selected')).toBe('true')
+          expect(getComputedStyle(row).outlineStyle).toBe('solid')
           expect(
-            textOn(screen.getAllByText('Supporting line')[0], ground),
-          ).toBeGreaterThanOrEqual(4.5)
+            contrastOf(
+              getComputedStyle(row).outlineColor,
+              underLayer(row, probes.paper),
+            ),
+          ).toBeGreaterThanOrEqual(3)
         },
       )
+    })
+
+    it('rings a selected, focused Table row at 3:1 on its own fill', () => {
+      drawn(scheme, table({ selection: true }), (_root, probes) => {
+        const row = screen.getAllByRole('row')[1]
+        focusByKeyboard(row)
+        expect(row.getAttribute('aria-selected')).toBe('true')
+        expect(getComputedStyle(row).outlineStyle).toBe('solid')
+        expect(
+          contrastOf(
+            getComputedStyle(row).outlineColor,
+            underLayer(row, probes.paper),
+          ),
+        ).toBeGreaterThanOrEqual(3)
+      })
     })
   })
 
@@ -469,6 +518,37 @@ describe('the content family', () => {
       ).toEqual(['Label', 'Value'])
     })
 
+    it('keeps the caption naming a table a wrapper hands unset labels', () => {
+      render(
+        <Table
+          aria-label={undefined}
+          aria-labelledby={undefined}
+          caption="Headline"
+        >
+          <Table.Header>
+            <Table.Column id="colName" isRowHeader>
+              Label
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row id="first">
+              <Table.Cell>First item</Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>,
+      )
+      expect(screen.getByRole('grid', { name: 'Headline' })).toBeTruthy()
+    })
+
+    it('holds the caption and the table in one element', () => {
+      const view = render(table({ caption: 'Headline' }))
+      const grid = screen.getByRole('grid')
+      const wrapper = view.container.firstElementChild!
+      expect(wrapper.contains(screen.getByText('Headline'))).toBe(true)
+      expect(wrapper.contains(grid)).toBe(true)
+      expect(wrapper).not.toBe(grid)
+    })
+
     it('names a pressable row by its title, then its meta line', () => {
       render(
         <ListItem interactive supporting="Supporting line">
@@ -484,6 +564,21 @@ describe('the content family', () => {
       render(<Separator label="Now · 14:32" />)
       expect(screen.queryByRole('separator')).toBeNull()
       expect(screen.getByText('Now · 14:32')).toBeTruthy()
+    })
+
+    it('keeps the space before a nested time in the now line', () => {
+      const view = render(
+        <Separator
+          label={
+            <>
+              Now · <time dateTime="14:32">14:32</time>
+            </>
+          }
+        />,
+      )
+      const pill =
+        view.container.querySelector('time')!.parentElement!.parentElement!
+      expect(pill.innerText).toBe('Now · 14:32')
     })
   })
 
@@ -566,14 +661,18 @@ describe('the content family', () => {
       expect(getComputedStyle(row).backgroundImage).toBe(hovered)
     })
 
+    // Read off the stylesheet, since no synthetic event sets `:active`: no
+    // rule reaching a pressable card draws a layer on it while pressed, so
+    // the ripple is the press's only layer.
     it('draws no flat pressed layer on a pressed card', () => {
       render(<Card interactive>Headline</Card>)
       const card = screen.getByRole('button')
-      const rest = getComputedStyle(card).backgroundImage
-      act(() => {
-        fireEvent.pointerDown(card, { button: 0, pointerType: 'mouse' })
-      })
-      expect(getComputedStyle(card).backgroundImage).toBe(rest)
+      const pressedLayers = rulesReaching(card).filter(
+        (rule) =>
+          rule.selectors.some((selector) => selector.includes(':active')) &&
+          rule.style.getPropertyValue('background-image') !== '',
+      )
+      expect(pressedLayers).toEqual([])
     })
   })
 

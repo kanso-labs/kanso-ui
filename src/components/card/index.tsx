@@ -113,11 +113,13 @@ const styles = stylex.create({
     display: 'block',
     minBlockSize: '100%',
   },
-  // Kanso's disabled card: no shadow and the plain pointer. The fill and the
-  // fade come from src/styles/kanso-disabled.ts, after this.
+  // Kanso's disabled card: no shadow, and the `not-allowed` cursor every
+  // disabled control on Kanso's pages takes, as a disabled ListItem, List
+  // row and Table row do. The fill and the fade come from
+  // src/styles/kanso-disabled.ts, after this.
   disabled: {
     boxShadow: 'none',
-    cursor: 'default',
+    cursor: 'not-allowed',
   },
   // A disabled card's forced-colours boundary, `GrayText` where an enabled
   // one draws `ButtonText`.
@@ -255,7 +257,7 @@ type CardVariant = 'elevated' | 'filled' | 'outlined'
  * ```
  *
  * `interactive` and `render` are separate axes. `interactive` says the card
- * is pressable and gives it the ripple, the hover lift, and a focus ring;
+ * is pressable and gives it the ripple, the hover layer and a focus ring;
  * `render` says what it is. A pressable card with no `render` is a
  * `<button>`, which is the right default for one that acts rather than
  * navigates.

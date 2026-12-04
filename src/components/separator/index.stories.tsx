@@ -235,7 +235,8 @@ const InMenu: Story = {
 
 // Kanso's now line: the current time between the last entry before it and
 // the first after it, in a list ordered by time. A screen reader reads the
-// label in its place and hears of no separator.
+// label in its place and hears of no separator. Inset at both ends, so its
+// pill lines up with the rows above and below it.
 const NowLine: Story = {
   argTypes: ORIENTATION_FIXED,
   render: (args) => (
@@ -245,6 +246,7 @@ const NowLine: Story = {
       </ListItem>
       <Separator
         {...args}
+        inset="both"
         label={
           <>
             Now · <time dateTime="14:32">14:32</time>

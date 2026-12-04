@@ -43,6 +43,10 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // It does not move on its own, and steps without animation when the call
 // site moves it, so reduced motion needs nothing of it.
 //
+// It is as wide as its container, as the hairline is. Kanso's preview puts
+// it in an inset list, so in a card or a list whose rows sit 16px in, give
+// it `inset="both"` and its pill lines up with the rows' content.
+//
 // Drawn as a background on a 1px box rather than as a border, so the rule is
 // the element itself. A border would leave the element's own box at zero
 // size, which makes it invisible to flex `gap` and to anything measuring it.
@@ -338,7 +342,11 @@ function Separator({
           props,
         )}
       >
-        <span {...stylex.props(styles.nowLabel)}>{label}</span>
+        <span {...stylex.props(styles.nowLabel)}>
+          {/* One inline run, so the pill's flex box holds a single item and
+              the space before a nested element, a `<time>`, survives. */}
+          <span>{label}</span>
+        </span>
         <span aria-hidden="true" {...stylex.props(styles.nowLine)} />
       </div>
     )

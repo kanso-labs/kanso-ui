@@ -27,7 +27,7 @@ import {
 import { CollectionLoadMore } from '../../collection'
 import {
   collectionStyles,
-  containerClasses,
+  kansoContainerClasses,
   kansoRowItemStyles,
 } from '../../collection/styles'
 import { textOf } from '../../collection/text'
@@ -377,7 +377,7 @@ function List<T extends object>({
         <DensityContext value={density}>
           <RACGridList
             {...props}
-            {...mergeStatefulStyles(containerClasses, props)}
+            {...mergeStatefulStyles(kansoContainerClasses, props)}
             // React Aria's own default is `toggle` in every mode. Read with `??`
             // rather than placed before the spread, so a wrapper forwarding an
             // unset prop still gets the default.
@@ -511,7 +511,7 @@ function ListSection<T extends object = object>({
       {...mergeStyles(stylex.props(collectionStyles.section), props)}
     >
       {header === undefined ? null : (
-        <RACGridListHeader {...stylex.props(collectionStyles.header)}>
+        <RACGridListHeader {...stylex.props(collectionStyles.kansoHeader)}>
           {header}
         </RACGridListHeader>
       )}

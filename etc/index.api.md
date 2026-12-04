@@ -2330,7 +2330,7 @@ export type SwitchProps = {
 } & AccessibleName & Omit<SwitchFieldProps, 'children' | 'isInvalid' | 'validationBehavior'>;
 
 // @public
-export function Table(input: RefAttributes<HTMLTableElement> & TableProps): JSX;
+export function Table(input: RefAttributes<HTMLDivElement | HTMLTableElement> & TableProps): JSX;
 
 // @public (undocumented)
 export namespace Table {

@@ -31,7 +31,7 @@ import { colors } from '../../tokens/design.tokens.stylex'
 const FIRST = ['first']
 
 const probeStyles = stylex.create({
-  header: { color: colors.onSurfaceVariant },
+  header: { color: colors.inkMuted },
   selected: { color: colors.onAccentSoft },
 })
 
@@ -468,7 +468,7 @@ describe('list', () => {
     // React Aria draws the header as a row holding a `rowheader` cell, and
     // the styled element is the row — the cell inside it is `display:
     // contents`, so it carries neither the padding nor the colour.
-    it('draws a section heading in the muted role', () => {
+    it('draws a section heading in ink-muted', () => {
       const view = setup(
         {},
         <List.Section header="First group">

@@ -47,7 +47,7 @@ import { CollectionLoadMore } from '../../collection'
 import { collectionStyles } from '../../collection/styles'
 import { ArrowDownwardGlyph, ArrowUpwardGlyph } from '../../glyphs'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
-import { mergeRefs } from '../../render/ref'
+import { mergeRefs, refCallback } from '../../render/ref'
 import { rowStyles as rowLayers } from '../../row/styles'
 import { focus as rings } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
@@ -191,6 +191,14 @@ const styles = stylex.create({
     margin: 0,
     paddingBlockEnd: spacing.kansoSm,
     paddingInline: spacing.kansoLg,
+  },
+  // The caption and the table, held together so a layout places them as
+  // one.
+  captioned: {
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    minInlineSize: 0,
   },
   // The cell every column and row draws: Kanso's 16px on each side.
   cell: {
@@ -850,7 +858,7 @@ function rowClasses(state: RowRenderProps, acts: boolean) {
     // `src/row` as every other collection's row takes them — the dragged one
     // before the selected container, so a selected row keeps it while it
     // moves.
-    state.isDragging && rowLayers.dragging,
+    state.isDragging && rowLayers.kansoDragging,
     state.isSelected && rowLayers.kansoSelected,
     // The state layers come from the render state, which is what makes a
     // row that only runs an action — `onRowAction`, a row's `onAction` or
@@ -860,7 +868,7 @@ function rowClasses(state: RowRenderProps, acts: boolean) {
     state.isHovered && [stateLayers.hovered, styles.rowPointer],
     state.isFocusVisible && stateLayers.focused,
     state.isPressed && stateLayers.pressed,
-    state.isDropTarget && rowLayers.dropTarget,
+    state.isDropTarget && rowLayers.kansoDropTarget,
     state.isDisabled && styles.rowDisabled,
   )
 }
@@ -913,11 +921,11 @@ function sortArrowFor(direction: 'ascending' | 'descending' | undefined) {
  * by. A column of figures takes `align="end"` on its column and cells, which
  * sets them in mono with tabular digits.
  *
- * A `caption` is drawn just before the table, as its sibling, so a layout
- * placing the table places the two.
- *
- * The call site's `className` and `style` land on the table, which is the
- * element a layout positions.
+ * The call site's `className`, `style` and `ref` land on the element a layout
+ * positions: the table, or, with a `caption`, the element holding the
+ * caption and the table, so the two are placed as one. A `className` or
+ * `style` written as a function of the table's render state is the table's
+ * own either way, since only the table has that state.
  */
 function Table({
   caption,
@@ -929,43 +937,72 @@ function Table({
   selectLabel,
   stickyHeader = false,
   ...props
-}: RefAttributes<HTMLTableElement> & TableProps) {
+}: RefAttributes<HTMLDivElement | HTMLTableElement> & TableProps) {
   // Held as state rather than in a ref object, since the columns are
   // measured from an effect that has to run again when it changes, and only
   // for a table that resizes, so no other table renders twice for it. The
   // call site's ref lands on the same element, read off `props` for the
   // reason NavigationBar gives.
   const [element, setElement] = useState<HTMLTableElement | null>(null)
-  const ref = useMemo(
-    () =>
-      resizable
-        ? mergeRefs<HTMLTableElement>(setElement, props.ref ?? undefined)
-        : props.ref,
-    [props.ref, resizable],
-  )
+  const captioned = caption !== undefined && caption !== null
+  // The call site's ref lands on one of two elements, so it is handed on as
+  // a callback — see `refCallback` in src/render/ref.ts: with a caption, to
+  // the wrapper beside its class; without, to the table.
   const minWidths = useColumnMinWidths(resizable ? element : null)
   // The box a resizable table scrolls in, measured for the edges with
   // columns past them. A table that does not resize has no such box.
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const edges = useScrollEdges(resizable ? container : null)
   const captionId = useId()
-  const captioned = caption !== undefined && caption !== null
   const rowsAct =
     (props.selectionMode ?? 'none') !== 'none' ||
     props.onRowAction !== undefined
+  // A className or style the call site wrote as a value goes on the wrapper
+  // when there is one; written as a function of render state it stays the
+  // table's, which is the one element holding that state.
+  const { className, style } = props
+  const wrapped = {
+    className:
+      captioned && typeof className !== 'function' ? className : undefined,
+    style: captioned && typeof style !== 'function' ? style : undefined,
+  }
   const table = (
     <RACTable
-      aria-labelledby={
-        captioned &&
-        props['aria-label'] === undefined &&
-        props['aria-labelledby'] === undefined
-          ? captionId
-          : undefined
-      }
       {...props}
-      {...mergeStatefulStyles(tableClasses, props)}
-      ref={ref}
+      // Written after the spread, and read with `??`, so a wrapper that
+      // forwards an unset `aria-label` or `aria-labelledby` still has the
+      // caption name the table.
+      aria-labelledby={
+        props['aria-labelledby'] ??
+        (captioned && props['aria-label'] === undefined ? captionId : undefined)
+      }
+      {...mergeStatefulStyles(tableClasses, {
+        className: wrapped.className === undefined ? className : undefined,
+        style: wrapped.style === undefined ? style : undefined,
+      })}
+      ref={
+        resizable
+          ? mergeRefs<HTMLTableElement>(
+              setElement,
+              captioned ? undefined : refCallback(props.ref),
+            )
+          : captioned
+            ? undefined
+            : refCallback(props.ref)
+      }
     />
+  )
+  const body = resizable ? (
+    <RACResizableTableContainer
+      className={resizableContainerClassName(edges)}
+      onResize={onResize}
+      onResizeEnd={onResizeEnd}
+      ref={setContainer}
+    >
+      {table}
+    </RACResizableTableContainer>
+  ) : (
+    table
   )
 
   return (
@@ -977,21 +1014,17 @@ function Table({
               <ColumnMinWidthsContext value={minWidths}>
                 <RowsActContext value={rowsAct}>
                   {captioned ? (
-                    <div id={captionId} {...stylex.props(styles.caption)}>
-                      {caption}
-                    </div>
-                  ) : null}
-                  {resizable ? (
-                    <RACResizableTableContainer
-                      className={resizableContainerClassName(edges)}
-                      onResize={onResize}
-                      onResizeEnd={onResizeEnd}
-                      ref={setContainer}
+                    <div
+                      ref={refCallback(props.ref)}
+                      {...mergeStyles(stylex.props(styles.captioned), wrapped)}
                     >
-                      {table}
-                    </RACResizableTableContainer>
+                      <div id={captionId} {...stylex.props(styles.caption)}>
+                        {caption}
+                      </div>
+                      {body}
+                    </div>
                   ) : (
-                    table
+                    body
                   )}
                 </RowsActContext>
               </ColumnMinWidthsContext>
@@ -1058,8 +1091,8 @@ function TableCell({
 function tableClasses(state: TableRenderProps) {
   return stylex.props(
     styles.table,
-    state.isFocusVisible && collectionStyles.focusVisible,
-    state.isDropTarget && collectionStyles.dropTarget,
+    state.isFocusVisible && rings.kansoRingInsetVisible,
+    state.isDropTarget && collectionStyles.kansoDropTarget,
   )
 }
 

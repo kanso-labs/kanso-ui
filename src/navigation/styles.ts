@@ -190,8 +190,10 @@ const barItemStyles = stylex.create({
   // instead, 12dp back over the icon and 2dp above it, which is where the
   // badge's own placement puts it, so the label starts after it. Below the
   // breakpoint the label is under the icon and the badge places itself.
+  // In the flow it wears no ring, as a badge in a line of text does.
   badgeMark: {
     alignSelf: { default: null, [media.medium]: 'flex-start' },
+    boxShadow: { default: null, [media.medium]: 'none' },
     insetInlineStart: { default: 'calc(100% - 12px)', [media.medium]: 0 },
     marginInlineStart: { default: null, [media.medium]: '-12px' },
     position: { default: 'absolute', [media.medium]: 'relative' },
@@ -522,6 +524,8 @@ const expandedItemStyles = stylex.create({
   // up to about 24px, against the 8dp between the two here.
   badgeMark: {
     alignSelf: 'flex-start',
+    // In the flow it wears no ring, as a badge in a line of text does.
+    boxShadow: 'none',
     insetInlineStart: 0,
     marginInlineStart: '-12px',
     position: 'relative',

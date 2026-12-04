@@ -265,7 +265,7 @@ describe('card', () => {
         const content = view.getByText('content')
 
         expect(card).toHaveProperty('disabled', true)
-        expect(getComputedStyle(card).cursor).not.toBe('pointer')
+        expect(getComputedStyle(card).cursor).toBe('not-allowed')
         expect(getComputedStyle(content).opacity).toBe('0.38')
 
         fireEvent.click(card)

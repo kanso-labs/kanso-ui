@@ -442,7 +442,7 @@ const METER_BYTES = {
 const ROWS = [
   { amount: 1240.5, name: 'Ada Lovelace', tone: 'ink' },
   { amount: -86.2, name: 'Grace Hopper', tone: 'neutral' },
-  { amount: 0, name: 'Alan Turing', tone: 'accent' },
+  { amount: 0, name: 'Alan Turing', tone: 'neutral' },
 ] as const
 
 // The table keys its rows by name rather than by position, so its selected
@@ -690,7 +690,11 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           >
             <div {...stylex.props(styles.inline)}>
               {AVATAR_TONES.map((tone) => (
-                <Avatar key={tone} name="Ada Lovelace" tone={tone} />
+                <Avatar
+                  key={tone}
+                  name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
+                  tone={tone}
+                />
               ))}
               <Avatar name="Grace Hopper" size="sm" />
               <Avatar name="Grace Hopper" size="lg" />

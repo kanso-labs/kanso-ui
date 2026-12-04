@@ -815,6 +815,25 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'Table',
   },
+  // With a caption, the class, the style and the ref land on the element
+  // holding the caption and the table, which a layout places as one.
+  {
+    element: (
+      <Table {...PROBE} caption="Headline">
+        <Table.Header>
+          <Table.Column id="col" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>
+    ),
+    name: 'Table (captioned)',
+  },
   {
     element: (
       <Table aria-label="Label">
