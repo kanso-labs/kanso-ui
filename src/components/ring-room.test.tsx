@@ -12,10 +12,11 @@ import TextField from './text-field'
 // padding box. A field's focus ring is drawn outside the field — the search
 // pill's 4px out, 2px of offset and 2px of width, and the box's 3px — so a
 // focused field first in a body under a header had the top of its ring cut
-// off. The body is a scroll container whether or not its content runs past
-// it, so it is always what clips, at its padding box, and it keeps that room
-// inside it, at rest and while it scrolls. These read the ring's extent
-// against the element that clips it.
+// off. The body is always what clips, at its padding box: a scroll container
+// whether or not its content runs past it, and in a sheet resting short of
+// its last snap point, where it does not scroll, held by `overflow-y: clip`.
+// It keeps that room inside it, at rest and while it scrolls. These read the
+// ring's extent against the element that clips it, in bodies that scroll.
 
 const DEFAULT_VIEWPORT = {
   height: window.innerHeight,
