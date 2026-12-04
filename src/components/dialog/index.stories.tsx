@@ -236,7 +236,9 @@ const Destructive: Story = {
         isKeyboardDismissDisabled
         role="alertdialog"
       >
-        <Dialog.Title>Delete this file?</Dialog.Title>
+        <Dialog.Header>
+          <Dialog.Title>Delete this file?</Dialog.Title>
+        </Dialog.Header>
         <Dialog.Body>
           It is removed for everyone. You can't undo this.
         </Dialog.Body>

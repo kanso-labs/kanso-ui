@@ -1092,7 +1092,9 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <Dialog>
                 <Button variant="outlined">Open dialog</Button>
                 <Dialog.Content role="alertdialog">
-                  <Dialog.Title>Skip this item?</Dialog.Title>
+                  <Dialog.Header>
+                    <Dialog.Title>Skip this item?</Dialog.Title>
+                  </Dialog.Header>
                   <Dialog.Body>
                     It shows as skipped. You can add it later.
                   </Dialog.Body>

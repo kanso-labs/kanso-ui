@@ -508,7 +508,9 @@ type DialogProps = Omit<DialogTriggerProps, 'children'> & {
  * <Dialog>
  *   <Button variant="outlined">Delete</Button>
  *   <Dialog.Content role="alertdialog">
- *     <Dialog.Title>Delete this file?</Dialog.Title>
+ *     <Dialog.Header>
+ *       <Dialog.Title>Delete this file?</Dialog.Title>
+ *     </Dialog.Header>
  *     <Dialog.Body>It is removed for everyone. You can't undo this.</Dialog.Body>
  *     <Dialog.Footer>
  *       <Button slot="close" variant="text">
