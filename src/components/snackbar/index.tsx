@@ -1,13 +1,13 @@
 'use client'
 
-import type { ReactNode, RefAttributes } from 'react'
+import type { ReactNode, RefAttributes, RefObject } from 'react'
 import type {
   ToastRegionProps as RACToastRegionProps,
   ToastRegionRenderProps,
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   UNSTABLE_Toast as RACToast,
   UNSTABLE_ToastContent as RACToastContent,
@@ -74,6 +74,18 @@ import IconButton from '../icon-button'
 // interrupts whatever a screen reader is reading for a routine confirmation
 // and can be missed altogether as it is inserted; its content is turned to
 // `role="none"`, so the words are read once, politely.
+//
+// The region carries `data-live-announcer`, the attribute React Aria's own
+// announcer carries. A modal `Dialog` or `Sheet` hides everything outside it
+// with `aria-hidden` or `inert`, and leaves visible only what carries that
+// attribute or `data-react-aria-top-layer`, which the toast region has; a
+// live region without either is hidden with the page, and a message added
+// from inside the dialog would never be heard.
+//
+// It holds the strip's words as text, read off the strip's title once it is
+// on the page, and never a second copy of the message's node: a message
+// holding a link or an id would otherwise put a hidden tab stop and a
+// duplicate id on the page, and a virtual cursor would read the words twice.
 //
 // **The strip keeps React Aria's `alertdialog` role.** The region finds its
 // strips by that role to move focus when a focused one leaves — to the next
@@ -458,6 +470,9 @@ type SnackbarToastItem =
 /** What a message reports: `failure`, where something did not happen. */
 type SnackbarTone = 'failure'
 
+/** Each strip's title on the page, by its toast's key. */
+type Titles = RefObject<Map<string, HTMLElement>>
+
 /**
  * React Aria's queue, made to keep a closing snackbar on screen while it
  * fades. React Aria drops a toast from its list the moment it closes, and the
@@ -686,12 +701,18 @@ function Snackbar({
   ...props
 }: RefAttributes<HTMLDivElement> & SnackbarProps) {
   const clearance = useBottomEdgeClearance()
-  const announced = useAnnouncement(queue)
+  const titles = useRef(new Map<string, HTMLElement>())
+  const announced = useAnnouncement(queue, titles)
 
   return (
     <>
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an `<output>` is a form's result, and not every screen reader treats it as a live region, where `role="status"` with `aria-live` is announced everywhere */}
-      <VisuallyHidden aria-atomic="true" aria-live="polite" role="status">
+      <VisuallyHidden
+        aria-atomic="true"
+        aria-live="polite"
+        data-live-announcer="true"
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an `<output>` is a form's result, and not every screen reader treats it as a live region, where `role="status"` with `aria-live` is announced everywhere
+        role="status"
+      >
         {announced}
       </VisuallyHidden>
       <RACToastRegion<SnackbarMessage>
@@ -705,18 +726,23 @@ function Snackbar({
           props,
         )}
       >
-        {snackbarContent(queue, closeLabel)}
+        {snackbarContent(queue, closeLabel, titles)}
       </RACToastRegion>
     </>
   )
 }
 
-function snackbarContent(queue: SnackbarQueue, closeLabel: string | undefined) {
+function snackbarContent(
+  queue: SnackbarQueue,
+  closeLabel: string | undefined,
+  titles: Titles,
+) {
   return ({ toast }: { toast: SnackbarToastItem }) => (
     <SnackbarToast
       close={closeToast(queue, toast.key)}
       closeLabel={closeLabel}
       queue={queue}
+      titles={titles}
       toast={toast}
     />
   )
@@ -773,11 +799,13 @@ function SnackbarToast({
   close,
   closeLabel,
   queue,
+  titles,
   toast,
 }: {
   close: () => void
   closeLabel: string | undefined
   queue: SnackbarQueue
+  titles: Titles
   toast: SnackbarToastItem
 }) {
   const { action, message, showCloseButton, tone } = toast.content
@@ -795,7 +823,9 @@ function SnackbarToast({
       {/* `role="none"` in place of React Aria's assertive `alert`: the
           status region beside the toast region announces the words. */}
       <RACToastContent role="none" {...stylex.props(styles.message)}>
-        <Text slot="title">{message}</Text>
+        <Text ref={titleRef(titles, toast.key)} slot="title">
+          {message}
+        </Text>
       </RACToastContent>
       <SnackbarControls
         action={action}
@@ -808,16 +838,31 @@ function SnackbarToast({
   )
 }
 
+/** A ref that keeps a strip's title in `titles` while it is on the page. */
+function titleRef(titles: Titles, key: string) {
+  return (element: HTMLElement | null) => {
+    if (element !== null) {
+      titles.current.set(key, element)
+    }
+    return () => {
+      if (element !== null && titles.current.get(key) === element) {
+        titles.current.delete(key)
+      }
+    }
+  }
+}
+
 /**
- * The words the status region holds: the message on screen, from a frame
- * after its strip appeared until the strip has gone. A strip fading out is
+ * The words the status region holds: the text of the message on screen, read
+ * off its strip's title, from a frame after its strip appeared until the
+ * strip has gone. A strip fading out is
  * still among React Aria's visible toasts, so its words stay through the
  * fade; a newer message takes the place of an older one in that list at
  * once, so the older words go as the newer strip appears, and the newer are
  * written a frame later, which a reader hears as a change even when the two
  * say the same thing.
  */
-function useAnnouncement(queue: SnackbarQueue): ReactNode {
+function useAnnouncement(queue: SnackbarQueue, titles: Titles): string {
   const visible = useSyncExternalStore(
     (listener) => queue.rac.subscribe(listener),
     () => queue.rac.visibleToasts,
@@ -826,7 +871,7 @@ function useAnnouncement(queue: SnackbarQueue): ReactNode {
   const current = visible.at(0)
   const [announced, setAnnounced] = useState<{
     key: string
-    message: ReactNode
+    words: string
   }>()
 
   useEffect(() => {
@@ -834,18 +879,21 @@ function useAnnouncement(queue: SnackbarQueue): ReactNode {
       current === undefined
         ? undefined
         : requestAnimationFrame(() => {
-            setAnnounced({ key: current.key, message: current.content.message })
+            setAnnounced({
+              key: current.key,
+              words: titles.current.get(current.key)?.textContent ?? '',
+            })
           })
     return () => {
       if (frame !== undefined) {
         cancelAnimationFrame(frame)
       }
     }
-  }, [current])
+  }, [current, titles])
 
   return announced !== undefined && announced.key === current?.key
-    ? announced.message
-    : null
+    ? announced.words
+    : ''
 }
 
 /**

@@ -1125,6 +1125,58 @@ describe('snackbar', () => {
       expect(snackbarIn(view)).toHaveAccessibleName('First item')
     })
 
+    // A modal hides everything outside it but what React Aria marks to stay
+    // visible, and a hidden live region announces nothing.
+    it('keeps the status region visible and speaking while a modal is open', async () => {
+      const queue = new Snackbar.Queue()
+      render(
+        <>
+          <Dialog.Content aria-label="Label" isOpen>
+            <Dialog.Body>Supporting line</Dialog.Body>
+          </Dialog.Content>
+          <Snackbar queue={queue} />
+        </>,
+      )
+      const status = document.querySelector('[role="status"]')
+      if (status === null) {
+        throw new Error('expected a status region on the page')
+      }
+      // The modal hides the page as it opens, so that it is hiding something
+      // is what makes the check below mean anything.
+      await waitFor(() => {
+        expect(
+          document.querySelector('[aria-hidden="true"], [inert]'),
+        ).not.toBeNull()
+      })
+
+      act(() => {
+        queue.add('First item')
+      })
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+      expect(status.closest('[aria-hidden="true"], [inert]')).toBeNull()
+    })
+
+    // The region repeats the words, not the node, so a message's link is on
+    // the page once and the region holds nothing a keyboard can reach.
+    it('writes a message holding a link into the region as text alone', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add(
+          <>
+            First item, <a href="#details">Details</a>
+          </>,
+        )
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item, Details')
+      })
+      expect(status.children).toHaveLength(0)
+      expect(document.querySelectorAll('a')).toHaveLength(1)
+    })
+
     it('names the region when asked', async () => {
       const queue = new Snackbar.Queue()
       const view = render(<Snackbar aria-label="Messages" queue={queue} />)
