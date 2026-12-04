@@ -401,10 +401,19 @@ function ListLoadMore({
   label,
   ...props
 }: ListLoadMoreProps & RefAttributes<HTMLDivElement>) {
+  const density = useContext(DensityContext)
   return (
     <RACGridListLoadMoreItem
       {...props}
-      {...mergeStyles(stylex.props(collectionStyles.loading), props)}
+      {...mergeStyles(
+        stylex.props(
+          collectionStyles.loading,
+          density === 'compact'
+            ? collectionStyles.kansoLoadingCompact
+            : collectionStyles.kansoLoading,
+        ),
+        props,
+      )}
     >
       <CollectionLoadMore diameter="24px" label={label} />
     </RACGridListLoadMoreItem>

@@ -581,6 +581,11 @@ type TableProps = Omit<RACTableProps, 'className' | 'style'> & {
    * The table's title, drawn over it as Kanso's caption, in the voice face
    * at 22/28, and the name a screen reader gives the table, unless an
    * `aria-label` or `aria-labelledby` names it instead.
+   *
+   * With a caption, the caption and the table sit in one wrapper, and the
+   * call site's `ref` and a value `className` and `style` land on that
+   * wrapper. A function `className` or `style`, which reads the table's
+   * render state, stays on the table itself.
    */
   caption?: ReactNode
   /** A function may compute the class from the table's render state. */
@@ -941,8 +946,9 @@ function Table({
   // Held as state rather than in a ref object, since the columns are
   // measured from an effect that has to run again when it changes, and only
   // for a table that resizes, so no other table renders twice for it. The
-  // call site's ref lands on the same element, read off `props` for the
-  // reason NavigationBar gives.
+  // call site's ref, read off `props` for the reason NavigationBar gives,
+  // lands on the same element without a caption, and on the wrapper with
+  // one.
   const [element, setElement] = useState<HTMLTableElement | null>(null)
   const captioned = caption !== undefined && caption !== null
   // The call site's ref lands on one of two elements, so it is handed on as

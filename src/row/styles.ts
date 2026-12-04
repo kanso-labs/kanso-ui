@@ -349,8 +349,6 @@ const rowStyles = stylex.create({
     cursor: 'not-allowed',
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'auto' },
   },
-  // The page's selected row. Under forced colours it is drawn as the
-  // platform draws a selected option, for the reasons `selectedList` gives.
   // Kanso's dragged row, for the rows that have moved to Kanso, List's and
   // Table's: the row lifted onto `kanso-surface` with `shadow-2`, Kanso's
   // shadow for what floats over the page, under `ink` at Kanso's 12% pressed
@@ -414,6 +412,8 @@ const rowStyles = stylex.create({
     lineHeight: typography.tLabelLineHeight,
     overflowWrap: 'anywhere',
   },
+  // The page's selected row. Under forced colours it is drawn as the
+  // platform draws a selected option, for the reasons `selectedList` gives.
   kansoSelected: {
     backgroundColor: {
       default: colors.accentSoft,

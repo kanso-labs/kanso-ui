@@ -486,6 +486,30 @@ describe('list', () => {
     })
 
     // Kanso's row: a 60px floor with 16 either side and 8 above and below.
+    // `.k-list` has no inset of its own, and its loading row is a row tall
+    // in either density.
+    it.each([
+      ['default', '60px'],
+      ['compact', '44px'],
+    ] as const)(
+      'draws a %s list with no inset and a loading row %s tall',
+      (density, height) => {
+        const view = setup(
+          { density },
+          <>
+            <List.Item id="first">First item</List.Item>
+            <List.LoadMore isLoading />
+          </>,
+        )
+        const grid = view.getByRole('grid')
+        const style = getComputedStyle(grid)
+        expect(style.paddingTop).toBe('0px')
+        expect(style.paddingBottom).toBe('0px')
+        const loading = view.getAllByRole('row').at(-1)!
+        expect(getComputedStyle(loading).minBlockSize).toBe(height)
+      },
+    )
+
     it("draws Kanso's row height and inset", () => {
       const view = setup()
       const [first] = view.getAllByRole('row')

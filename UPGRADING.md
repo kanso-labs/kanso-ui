@@ -559,7 +559,11 @@ draws:
   digits, under a header in the plain face. A row no press acts on takes
   `surface-sunken` under a hovering pointer; a selected row is `accent-soft`.
   `collectionSizes.tableHeaderRow` and `tableRow` follow, at 40 and 44. A new
-  `caption` draws the table's title over it, in the voice face, and names it.
+  `caption` draws the table's title over it, in the voice face, and names it. A
+  captioned table's `ref` and a value `className` and `style` land on a wrapper
+  holding the caption and the table, so `Table`'s `ref` type is
+  `HTMLDivElement | HTMLTableElement`; a function `className` or `style` stays
+  on the table.
 - **Focus rings inside a row, a cell and a header are 2px of `focus-ring`**, 2px
   in from the edge, where they were 3px of `secondary`.
 

@@ -99,6 +99,11 @@ const collectionStyles = stylex.create({
     paddingBlockStart: spacing.md,
     paddingInline: spacing.md,
   },
+  // A List's box on Kanso: `.k-list` has no inset above or below its rows,
+  // which bring their own, so the container's Material Design padding goes.
+  kansoContainer: {
+    paddingBlock: 0,
+  },
   // Kanso's drop target over a List or a Table as a whole: the row's, over
   // the whole box. See `kansoDropTarget` in src/row/styles.ts.
   kansoDropTarget: {
@@ -122,6 +127,14 @@ const collectionStyles = stylex.create({
     paddingBlockEnd: spacing.kansoXs,
     paddingBlockStart: spacing.kansoLg,
     paddingInline: spacing.kansoLg,
+  },
+  // A List's loading row on Kanso, at a row's own height in either density,
+  // so the list does not jump as the fetched rows replace it.
+  kansoLoading: {
+    minBlockSize: sizing.kansoRow,
+  },
+  kansoLoadingCompact: {
+    minBlockSize: sizing.kansoRowCompact,
   },
   // A row's worth of height while more items are on the way, so the list does
   // not jump when they land. Menu's is shorter, matching its own row.
@@ -200,6 +213,7 @@ function kansoContainerClasses(state: {
 }) {
   return stylex.props(
     collectionStyles.container,
+    collectionStyles.kansoContainer,
     state.isFocusVisible && focus.kansoRingInsetVisible,
     state.isDropTarget && collectionStyles.kansoDropTarget,
   )

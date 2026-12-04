@@ -21,8 +21,9 @@ import { collectionStyles } from './styles'
 // Menu and NavigationTree are not here. Their subhead and loading row follow
 // the menus page and the navigation drawer page rather than the lists page,
 // so they keep their own and this list is the three that share. List, on
-// Kanso, draws Kanso's subhead instead, `kansoHeader`, so the subhead case
-// holds ListBox and Tree alone.
+// Kanso, draws Kanso's box, subhead and loading row instead — no inset, the
+// `kansoHeader` label, and a Kanso row's height — so those cases hold
+// ListBox and Tree alone.
 const classesOf = (style: stylex.StyleXStyles) =>
   (stylex.props(style).className ?? '').split(' ').filter(Boolean)
 
@@ -30,6 +31,14 @@ const CONTAINER = classesOf(collectionStyles.container)
 const HEADER = classesOf(collectionStyles.header)
 const LOADING = classesOf(collectionStyles.loading)
 const KANSO_HEADER = classesOf(collectionStyles.kansoHeader)
+const KANSO_CONTAINER = classesOf([
+  collectionStyles.container,
+  collectionStyles.kansoContainer,
+])
+const KANSO_LOADING = classesOf([
+  collectionStyles.loading,
+  collectionStyles.kansoLoading,
+])
 
 const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   {
@@ -95,10 +104,21 @@ describe('the shared collection chrome', () => {
     expect(LOADING.length).toBeGreaterThan(0)
   })
 
-  it.each(CASES)('draws $name in the shared container', ({ element }) => {
-    const view = render(element)
+  it.each(CASES.filter(({ name }) => name !== 'List'))(
+    'draws $name in the shared container',
+    ({ element }) => {
+      const view = render(element)
 
-    expect(missing(CONTAINER, find(view.container, CONTAINER))).toEqual([])
+      expect(missing(CONTAINER, find(view.container, CONTAINER))).toEqual([])
+    },
+  )
+
+  it("draws List in Kanso's container", () => {
+    const view = render(CASES[0].element)
+
+    expect(
+      missing(KANSO_CONTAINER, find(view.container, KANSO_CONTAINER)),
+    ).toEqual([])
   })
 
   it.each(CASES.filter(({ name }) => name !== 'List'))(
@@ -118,9 +138,20 @@ describe('the shared collection chrome', () => {
     )
   })
 
-  it.each(CASES)('gives $name the shared loading row', ({ element }) => {
-    const view = render(element)
+  it.each(CASES.filter(({ name }) => name !== 'List'))(
+    'gives $name the shared loading row',
+    ({ element }) => {
+      const view = render(element)
 
-    expect(missing(LOADING, find(view.container, LOADING))).toEqual([])
+      expect(missing(LOADING, find(view.container, LOADING))).toEqual([])
+    },
+  )
+
+  it("gives List Kanso's loading row", () => {
+    const view = render(CASES[0].element)
+
+    expect(missing(KANSO_LOADING, find(view.container, KANSO_LOADING))).toEqual(
+      [],
+    )
   })
 })
