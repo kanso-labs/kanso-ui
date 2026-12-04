@@ -220,7 +220,8 @@ const AlertDialog: Story = {
 
 // Kanso's destructive question: the action is the critical button and says
 // what it does in words, the body says it can't be undone, and focus opens
-// on Cancel rather than on the action.
+// on Cancel rather than on the action. Escape and a press on the scrim
+// cancel it, as Cancel does, which is what Kanso's page asks of it.
 const Destructive: Story = {
   parameters: { docs: { story: { height: '600px', inline: false } } },
   play: async () => {
@@ -231,11 +232,7 @@ const Destructive: Story = {
   render: () => (
     <Dialog defaultOpen>
       <Button variant="outlined">Delete</Button>
-      <Dialog.Content
-        isDismissable={false}
-        isKeyboardDismissDisabled
-        role="alertdialog"
-      >
+      <Dialog.Content role="alertdialog">
         <Dialog.Header>
           <Dialog.Title>Delete this file?</Dialog.Title>
         </Dialog.Header>
