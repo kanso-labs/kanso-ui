@@ -3,11 +3,12 @@ import type { ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import type { DialogContentProps } from '.'
 
 import Dialog from '.'
+import { reducedMotionOf } from '../../styles/stylesheet.testing'
 import { colors, shadows } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'
@@ -18,12 +19,13 @@ import IconButton from '../icon-button'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  body: { color: colors.onSurfaceVariant },
-  elevation3: { boxShadow: shadows.elevation3 },
+  body: { color: colors.inkMuted },
   scrim: {
     backgroundColor: colors.scrim,
   },
-  surface: { backgroundColor: colors.surfaceContainerHigh },
+  shadow3: { boxShadow: shadows.kanso3 },
+  surface: { backgroundColor: colors.kansoSurface },
+  title: { color: colors.ink },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -38,9 +40,10 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   body: classesOf(stylex.props(probeStyles.body)),
-  elevation3: classesOf(stylex.props(probeStyles.elevation3)),
   scrim: classesOf(stylex.props(probeStyles.scrim)),
+  shadow3: classesOf(stylex.props(probeStyles.shadow3)),
   surface: classesOf(stylex.props(probeStyles.surface)),
+  title: classesOf(stylex.props(probeStyles.title)),
 }
 
 // The runner's own viewport, restored after any test that changes it. It sits
@@ -287,6 +290,22 @@ async function pressScrim(dialog: HTMLElement) {
     fireEvent.pointerUp(scrim, init)
     fireEvent.click(scrim, init)
   })
+}
+
+/** An alert dialog asking a question, answered by `actions`. */
+function question(actions: ReactNode) {
+  return render(
+    <Dialog defaultOpen>
+      <Button>Open</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Title>Delete this file?</Dialog.Title>
+        <Dialog.Body>
+          It is removed for everyone. You can't undo this.
+        </Dialog.Body>
+        <Dialog.Footer>{actions}</Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>,
+  )
 }
 
 /**
@@ -657,6 +676,142 @@ describe('dialog', () => {
 
   // A dialog nothing on the page opens, such as one a route shows, is the
   // content part on its own, holding the open state the trigger would have.
+  // Kanso's Dialog page: focus moves into the dialog as it opens, to Cancel,
+  // and never to a destructive action; it stays inside while the dialog is
+  // open, and goes back to what opened it. See src/overlay/initial-focus.ts.
+  describe('focus', () => {
+    it('moves to Cancel as an alert dialog opens', () => {
+      const view = question(
+        <>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button variant="critical">Delete</Button>
+        </>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+
+    // Written the other way round, the destructive action is first in the
+    // footer and is still passed over.
+    it('passes over a destructive action written first', () => {
+      const view = question(
+        <>
+          <Button variant="critical">Delete</Button>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+        </>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+
+    // With nothing else to take it, the dialog itself is focused, as React
+    // Aria does, rather than the action.
+    it('never moves to a destructive action', async () => {
+      const view = question(<Button variant="critical">Delete</Button>)
+      const dialog = view.getByRole('alertdialog')
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(dialog)
+      })
+    })
+
+    it('moves to the first control in the body of a dialog', () => {
+      const view = render(
+        <Dialog defaultOpen>
+          <Button>Open</Button>
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>Headline</Dialog.Title>
+              <IconButton aria-label="Close" slot="close">
+                ×
+              </IconButton>
+            </Dialog.Header>
+            <Dialog.Body>
+              <input aria-label="Field" />
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button slot="close">Cancel</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Field' }),
+      )
+    })
+
+    it("leaves a call site's own autoFocus where it is", () => {
+      const view = render(
+        <Dialog defaultOpen>
+          <Button>Open</Button>
+          <Dialog.Content>
+            <Dialog.Title>Headline</Dialog.Title>
+            <Dialog.Body>
+              <input aria-label="First field" />
+              {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the case under test */}
+              <input aria-label="Second field" autoFocus />
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Second field' }),
+      )
+    })
+
+    it('keeps Tab inside, and goes back to the opener as it closes', async () => {
+      const view = render(
+        <Dialog>
+          <Button>Open</Button>
+          <Dialog.Content role="alertdialog">
+            <Dialog.Title>Skip this item?</Dialog.Title>
+            <Dialog.Body>
+              It shows as skipped. You can add it later.
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button slot="close" variant="text">
+                Cancel
+              </Button>
+              <Button slot="close">Skip item</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>,
+      )
+      const opener = view.getByRole('button', { name: 'Open' })
+      opener.focus()
+      await userEvent.keyboard('{Enter}')
+      const cancel = await view.findByRole('button', { name: 'Cancel' })
+      expect(document.activeElement).toBe(cancel)
+
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Skip item' }),
+      )
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(cancel)
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Skip item' }),
+      )
+
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+        expect(document.activeElement).toBe(opener)
+      })
+    })
+  })
+
   describe('without a trigger', () => {
     it('opens from isOpen, named by its title', () => {
       const view = standalone({ isOpen: true })
@@ -707,19 +862,51 @@ describe('dialog', () => {
   })
 
   describe('appearance', () => {
-    it('draws the container on the surface container high role', () => {
+    it("draws the container on Kanso's surface", () => {
       const view = setup()
       expect(
         hasClasses(containerOf(view.getByRole('dialog')), CLASSES.surface),
       ).toBe(true)
     })
 
-    // The dialogs page lifts the container to elevation level 3.
-    it('lifts the container to elevation 3', () => {
+    // Kanso's highest shadow, for what sits over the scrim.
+    it('lifts the container on shadow 3', () => {
       const view = setup()
       expect(
-        hasClasses(containerOf(view.getByRole('dialog')), CLASSES.elevation3),
+        hasClasses(containerOf(view.getByRole('dialog')), CLASSES.shadow3),
       ).toBe(true)
+    })
+
+    // The question in ink, in the voice face at 26/32 and weight 300.
+    it('sets the title in the voice face at 26/32', async () => {
+      await page.viewport(1024, 768)
+      const view = setup()
+      const title = view.getByText('Headline')
+      const style = getComputedStyle(title)
+
+      expect(hasClasses(title, CLASSES.title)).toBe(true)
+      expect(style.fontSize).toBe('26px')
+      expect(style.lineHeight).toBe('32px')
+      expect(style.fontWeight).toBe('300')
+      await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+    })
+
+    // Kanso's dialog rises 16px as it fades in, over 300ms on the entering
+    // curve, and under reduced motion only fades: the rise the keyframes
+    // read is zero there, while the fade keeps its duration.
+    it('rises as it fades in, and only fades under reduced motion', () => {
+      const view = setup()
+      const container = containerOf(view.getByRole('dialog'))
+      const style = getComputedStyle(container)
+
+      expect(style.animationDuration).toBe('0.3s')
+      expect(style.animationTimingFunction).toBe(
+        'cubic-bezier(0.05, 0.7, 0.1, 1)',
+      )
+      const rise = reducedMotionOf(container, '--dialog-rise')
+      expect(rise.reduced).toBe('0px')
+      // The token, which StyleX writes as a variable of its own.
+      expect(rise.resting).toMatch(/^var\(--/u)
     })
 
     it('lays a scrim behind the container', () => {
@@ -761,11 +948,12 @@ describe('dialog', () => {
       }
     })
 
-    it('sets the supporting text in the on surface variant role', () => {
+    it('sets the body in ink-muted at 15/22', () => {
       const view = setup()
-      expect(hasClasses(view.getByText('Supporting line'), CLASSES.body)).toBe(
-        true,
-      )
+      const body = view.getByText('Supporting line')
+      expect(hasClasses(body, CLASSES.body)).toBe(true)
+      expect(getComputedStyle(body).fontSize).toBe('15px')
+      expect(getComputedStyle(body).lineHeight).toBe('22px')
     })
   })
 
@@ -774,21 +962,21 @@ describe('dialog', () => {
       await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
     })
 
-    // The page's basic dialog: a 28dp corner, between 280 and 560 wide,
-    // centred over the scrim with 24 of room around it.
-    it('is a basic dialog above the medium breakpoint', async () => {
+    // Kanso's dialog: a 28px corner, between 280 and 400 wide, centred over
+    // the scrim with 16 of room around it.
+    it('is the centred dialog above the medium breakpoint', async () => {
       await page.viewport(1024, 768)
       const view = setup()
       const container = containerOf(view.getByRole('dialog'))
       const style = getComputedStyle(container)
 
       expect(style.borderTopLeftRadius).toBe('28px')
-      expect(style.maxWidth).toBe('560px')
+      expect(style.maxWidth).toBe('400px')
       expect(style.minWidth).toBe('280px')
-      // Centred rather than pinned to an edge, and at the page's widest.
+      // Centred rather than pinned to an edge, and at its widest.
       const room = scrimOf(container).getBoundingClientRect()
       const box = container.getBoundingClientRect()
-      expect(box.width).toBe(560)
+      expect(box.width).toBe(400)
       expect(Math.round(box.left - room.left)).toBe(
         Math.round(room.right - box.right),
       )
@@ -819,12 +1007,12 @@ describe('dialog', () => {
       const box = container.getBoundingClientRect()
 
       expect(getComputedStyle(container).borderTopLeftRadius).toBe('28px')
-      // The scrim's 24 of room either side, and centred top to bottom.
-      expect(box.width).toBe(room.width - 48)
+      // The scrim's 16 of room either side, and centred top to bottom.
+      expect(box.width).toBe(room.width - 32)
       expect(Math.round(box.top - room.top)).toBe(
         Math.round(room.bottom - box.bottom),
       )
-      expect(box.height).toBeLessThan(room.height - 48)
+      expect(box.height).toBeLessThan(room.height - 32)
     })
 
     // The basic presentation an alert dialog keeps is restated rather than
@@ -1125,12 +1313,12 @@ describe('dialog', () => {
       expect(style.boxSizing).toBe('border-box')
     })
 
-    // The page's basic dialog pads 24 all round, with 16 between the
-    // headline and the body and 24 between the body and the actions. Above
+    // Kanso's dialog pads 24 all round, with 16 between the headline and the
+    // body and 16 between the body and the actions. Above
     // and below the headline the 24 and the 16 are the header's padding and
     // the 4 the headline reaches past its line together; `sets the headline
     // 24 below the top and 16 above the body` reads where the text lands.
-    it("insets the parts by the page's paddings", async () => {
+    it("insets the parts by Kanso's paddings", async () => {
       await page.viewport(1024, 768)
       const view = setup()
       const container = containerOf(view.getByRole('dialog'))
@@ -1148,19 +1336,19 @@ describe('dialog', () => {
       expect(paddingOf(body).left).toBe('24px')
       expect(paddingOf(body).right).toBe('24px')
       // Only a focus ring's room at either end: the header and the footer
-      // are what carry the container's 24, and the 16 and 24 they leave in
-      // front of and after the body are the page's two gaps. The body takes
-      // the 4 back from them as a negative margin, so its text lands where
-      // it would with none — see `contentTopOf`.
+      // are what carry the container's 24, and the 16 they each leave beside
+      // the body are Kanso's gaps. The body's own
+      // edges keep those gaps, which is where scrolled text is clipped, and
+      // the ring's room is inside them.
       expect(paddingOf(body).top).toBe('4px')
       expect(paddingOf(body).bottom).toBe('4px')
-      expect(getComputedStyle(body).marginTop).toBe('-4px')
-      expect(getComputedStyle(body).marginBottom).toBe('-4px')
+      expect(getComputedStyle(body).marginTop).toBe('0px')
+      expect(getComputedStyle(body).marginBottom).toBe('0px')
       expect(paddingOf(footer)).toEqual({
         bottom: '24px',
         left: '24px',
         right: '24px',
-        top: '24px',
+        top: '16px',
       })
       // The buttons sit at the trailing edge, 8 apart.
       expect(getComputedStyle(footer).columnGap).toBe('8px')
@@ -1244,7 +1432,8 @@ describe('dialog', () => {
 
         expect(line.bottom - line.top).toBe(32)
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(contentTopOf(body) - line.bottom).toBe(16)
+        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+        expect(contentTopOf(body) - line.bottom).toBe(20)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },
@@ -1266,7 +1455,7 @@ describe('dialog', () => {
         const line = lineOf(title)
 
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(contentTopOf(body) - line.bottom).toBe(16)
+        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },

@@ -724,6 +724,27 @@ describe('icon button', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
+    // Kanso's 24px spinner, in the 32px button as in the others, inside it.
+    it.each(['xs', 'md', 'lg'] as const)(
+      'draws the pending ring at 24px at size %s',
+      (size) => {
+        const view = render(
+          <IconButton aria-label="Add" isPending size={size}>
+            {ICON}
+          </IconButton>,
+        )
+        const ring = view.getByRole('progressbar').getBoundingClientRect()
+        const box = view.getByRole('button').getBoundingClientRect()
+
+        expect(ring.width).toBe(24)
+        expect(ring.height).toBe(24)
+        expect(ring.left).toBeGreaterThanOrEqual(box.left)
+        expect(ring.right).toBeLessThanOrEqual(box.right)
+        expect(ring.top).toBeGreaterThanOrEqual(box.top)
+        expect(ring.bottom).toBeLessThanOrEqual(box.bottom)
+      },
+    )
+
     // Each form ignores the others' props, so writing them together is a
     // compile error rather than a prop that silently does nothing.
     it('rejects the props of another form', () => {

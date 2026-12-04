@@ -108,13 +108,25 @@ function host() {
   }
 }
 
+/** The next frame, by which React Aria has looked for transitions. */
+async function nextFrame() {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
+}
+
 /**
  * A press where `element` is drawn, sent as a mouse's events to whatever the
  * browser hit-tests at its centre. Dispatched by the page rather than driven
  * through the runner's pointer, which is a command to the whole page and
  * waits long enough under a full run's load to time a test out.
+ *
+ * `detail` is the click's count of presses: 1 for a mouse, and 0 for the
+ * click a screen reader sends from its virtual cursor.
  */
-async function pressAt(element: Element) {
+async function pressAt(element: Element, { detail = 1 } = {}) {
   const point = centreOf(element)
   const hit = document.elementFromPoint(point.clientX, point.clientY)
   if (hit === null) {
@@ -137,11 +149,9 @@ async function pressAt(element: Element) {
   fireEvent.pointerUp(hit, init)
   fireEvent.mouseUp(hit, init)
   // A mouse's click counts one press in `detail`. Dispatched without it, the
-  // click reads as a screen reader's virtual one, and React Aria then defers
-  // the dialog's own focus until every transition on the page has ended —
-  // which can be after the next layer has closed, taking focus from what
-  // opened that layer.
-  fireEvent.click(hit, { ...init, detail: 1 })
+  // click reads as a screen reader's virtual one; see the virtual-click case
+  // below for what React Aria does with that.
+  fireEvent.click(hit, { ...init, detail })
   await act(async () => {})
 }
 
@@ -216,6 +226,55 @@ describe('a dialog hosting other overlays', () => {
       expect(view.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(opener)
     })
+  })
+
+  // After a screen reader's click React Aria defers the dialog's own focus
+  // until every transition on the page has ended, then takes focus if it has
+  // fallen to the body. A menu opened from the dialog and closed by Escape
+  // leaves focus on the body for a frame before React Aria returns it to the
+  // menu's trigger, and a transition ending in that frame used to hand focus
+  // to the dialog instead, where it stayed. The dialog now places focus
+  // inside itself as it opens, so nothing is deferred. A transition is held
+  // running here and ended in exactly that frame, which is the timing a
+  // corner morph or a sheet's slide could give it.
+  it('keeps focus where a menu returned it after a virtual click', async () => {
+    const busy = document.createElement('div')
+    document.body.append(busy)
+    const transition = (type: string) => {
+      busy.dispatchEvent(
+        new TransitionEvent(type, { bubbles: true, propertyName: 'opacity' }),
+      )
+    }
+    transition('transitionrun')
+    try {
+      const { opener, view } = host()
+      await pressAt(opener, { detail: 0 })
+      await view.findByRole('dialog', { name: 'Headline' })
+      settle()
+      await act(async () => {})
+      await nextFrame()
+
+      const menuTrigger = view.getByRole('button', { name: 'Open menu' })
+      await pressAt(menuTrigger)
+      await view.findByRole('menu')
+      settle()
+      pressEscape()
+      await act(async () => {})
+      expect(view.queryByRole('menu')).toBeNull()
+      expect(document.activeElement).toBe(document.body)
+
+      transition('transitionend')
+      await waitFor(() => {
+        expect(document.activeElement).toBe(menuTrigger)
+      })
+      // Past React Aria's half-second refocus of the dialog, which looks for
+      // focus on the dialog or on the body.
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(document.activeElement).toBe(menuTrigger)
+    } finally {
+      transition('transitionend')
+      busy.remove()
+    }
   })
 
   // Wide enough for the basic dialog, centred with the scrim around it, so

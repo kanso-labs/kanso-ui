@@ -756,6 +756,71 @@ it ended in `Label*`. The space is a no-break space inside the `aria-hidden`
 mark, so the accessible name is still the label alone, but a test reading the
 label's whole `textContent` sees `Label\u00A0*`.
 
+### 0.58.0
+
+#### Dialog and Sheet move to Kanso
+
+Dialog and Sheet take Kanso's look, as the families before them did. Every name
+and prop still compiles, but this changes what a call site draws:
+
+- **Dialog is Kanso's question**: the `surface` fill with Kanso's 28px corner
+  and `shadow-3`, between 280 and 400px wide, where it was 560 at most, with
+  16px of room around it over the scrim, where it had 24. It pads 24 all round
+  and leaves 16 between the title, the body and the actions, where the actions
+  had 24 above them. The title is set in the voice face at 26/32 and weight 300,
+  and the body in `ink-muted` at 15/22. It rises 16px as it fades in over 300ms,
+  and under reduced motion only fades; it used to scale in. A dialog of the
+  default role still fills the window below 600px, in Kanso's colours, with its
+  title at 22/28 and `divider` hairlines.
+- **Use the library's buttons for the answers.** Kanso's dialog puts Cancel
+  first as a `text` button and the action last as the ink `filled` button, or
+  `critical` for a destructive one, whose label says what it does. A story or a
+  call site that drew both answers as text buttons still renders, in the colours
+  it asked for.
+- **Sheet is Kanso's task sheet**: the `surface` fill with `shadow-3`. The
+  bottom sheet has Kanso's 28px corner on its top corners, 20px at its sides and
+  a 36 by 4 handle in `outline` 10px below its top edge, where it had a 32 by 4
+  bar between 22px above and below. The side sheet is 360px wide, where it was
+  400, never wider than the window less 32px, with the 28px corner on its inner
+  corners, where it had 16, and 24px all round. The title row holds the title,
+  in the voice face at 22/28 and weight 300, and Close, 8px apart; the parts sit
+  16px apart with no hairlines between them; and each action spans the row, so
+  Kanso's one main action does, with a second stacked 8px below it rather than
+  beside it and 24px under the last. Actions used to start at the leading edge
+  of a 72px bar over a hairline.
+- **Focus moves into a dialog or a sheet as it opens.** An alert dialog focuses
+  Cancel, never a `critical` button; a dialog or a sheet focuses the first
+  control in its body, then in its footer. A call site's own `autoFocus` still
+  wins. It used to focus the dialog's own element, or wait for every transition
+  on the page to end first after a screen reader's click, and then could take
+  focus from a menu that had just returned it.
+- **A scrolled dialog body is clipped 16px under the title**, as the gap is
+  drawn, where it was 12. Its first line sits 4px lower than it did.
+- **A pending Button or IconButton draws Kanso's 24px spinner in every size**,
+  where the ring was as tall as the label. It fits the 32px `xs` button with 4px
+  to spare above and below.
+
+**`--kui-*` overrides aimed at a dialog or a sheet need Kanso's names.** An
+override of a Material Design property still reaches every component that has
+not moved and silently stops reaching these two. Override the property on the
+right:
+
+| No longer reaches a dialog or a sheet                                                                                 | Override instead                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-high` (Dialog), `--kui-color-surface-container-low` (Sheet)                            | `--kui-color-kanso-surface`                                                                                                                       |
+| `--kui-color-on-surface`, and `--kui-color-on-surface-variant` for a sheet's title                                    | `--kui-color-ink`                                                                                                                                 |
+| `--kui-color-on-surface-variant`, for a dialog's body and a sheet's handle                                            | `--kui-color-ink-muted` for the body, `--kui-color-outline` for the handle                                                                        |
+| `--kui-color-outline-variant`, for the full-screen dialog's hairlines and the sheet's                                 | `--kui-color-divider` for the full-screen dialog; a sheet has none                                                                                |
+| `--kui-color-secondary`, for the ring on a body that scrolls and on a sheet's handle button                           | `--kui-color-focus-ring`                                                                                                                          |
+| `--kui-shadow-elevation3` (Dialog), `--kui-shadow-elevation1` (Sheet)                                                 | `--kui-shadow-kanso-3`                                                                                                                            |
+| `--kui-radius-xl` (Dialog and the bottom sheet), `--kui-radius-lg` (the side sheet), `--kui-radius-pill` (the handle) | `--kui-radius-kanso-3xl`; nothing for the handle, whose 2px corners are Kanso's own                                                               |
+| `--kui-typography-headline-small-*`, `--kui-typography-title-large-*`, for the titles                                 | `--kui-typography-t-section-font`, `-weight` and `-tracking`; the centred dialog's 26/32 is Kanso's own, the rest take `-size` and `-line-height` |
+| `--kui-typography-body-medium-*`, for a dialog's body                                                                 | `--kui-typography-t-body-*`; the 22px line is Kanso's own                                                                                         |
+| `--kui-spacing-*`                                                                                                     | `--kui-spacing-kanso-*`                                                                                                                           |
+| `--kui-motion-duration-medium1`, for a dialog's entry                                                                 | `--kui-motion-duration-medium2`, Kanso's medium; the curve is still `--kui-motion-easing-emphasized-decelerate`                                   |
+
+Nothing is deprecated: no prop or value of either component changes.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

@@ -1208,6 +1208,27 @@ describe('pending', () => {
     expect(label).not.toBe(getComputedStyle(button).backgroundColor)
   })
 
+  // Kanso's spinner is 24px in buttons, so every size draws the same ring,
+  // the smallest included, where it still sits inside the button.
+  it.each(['xs', 'md', 'lg'] as const)(
+    'draws the ring at 24px at size %s',
+    (size) => {
+      const view = render(
+        <Button isPending size={size}>
+          Label
+        </Button>,
+      )
+      const button = view.getByRole('button')
+      const ring = view.getByRole('progressbar').getBoundingClientRect()
+      const box = button.getBoundingClientRect()
+
+      expect(ring.width).toBe(24)
+      expect(ring.height).toBe(24)
+      expect(ring.top).toBeGreaterThanOrEqual(box.top)
+      expect(ring.bottom).toBeLessThanOrEqual(box.bottom)
+    },
+  )
+
   it('stops responding to a press while staying focusable', () => {
     const onPress = vi.fn<() => void>()
     const view = render(
