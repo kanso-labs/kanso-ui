@@ -1,5 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
-import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -57,6 +63,23 @@ function isFading(content: Element) {
   return getComputedStyle(strip).pointerEvents === 'none'
 }
 
+// The status region repeats a message's words a frame after its strip
+// appears, so a query for the words would find both. Every query here that
+// names a message means the strip's copy; the region is read by its role.
+// Each test file runs in a frame of its own, so this reaches no other file.
+configure({ defaultIgnore: 'script, style, [role="status"]' })
+
+/** Puts React Aria's modality on the keyboard, as a Tab press would. */
+function keyboardModality() {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  fireEvent.keyUp(document.body, { key: 'Tab' })
+}
+
+/** The polite region that announces each message. */
+function statusIn(view: ReturnType<typeof render>) {
+  return view.getByRole('status')
+}
+
 const UNDO = { label: 'Undo', onPress: () => {} }
 
 // How long a closed strip stays to fade out, as `EXIT_MS` in the component.
@@ -91,6 +114,22 @@ function shownWith(options: SnackbarOptions = {}) {
 /** The element carrying the alertdialog role: the snackbar's container. */
 function snackbarIn(view: ReturnType<typeof render>) {
   return view.getByRole('alertdialog')
+}
+
+/** A button holding focus, and a region beside it. */
+function withBefore() {
+  const queue = new Snackbar.Queue()
+  const view = render(
+    <>
+      <Button>Before</Button>
+      <Snackbar queue={queue} />
+    </>,
+  )
+  const before = view.getByRole('button', { name: 'Before' })
+  act(() => {
+    before.focus()
+  })
+  return { before, queue, view }
 }
 
 // The runner's own viewport, restored after any test that changes it.
@@ -844,10 +883,156 @@ describe('snackbar', () => {
     })
   })
 
+  describe('while it is being read', () => {
+    // React Aria pauses the timer while the region is hovered or focused, so
+    // a message never leaves while someone is reading or acting on it.
+    it('pauses its timer while hovered', () => {
+      vi.useFakeTimers()
+      try {
+        const { queue, view } = setup()
+        act(() => {
+          queue.add('First item')
+        })
+        act(() => {
+          vi.advanceTimersByTime(5000)
+        })
+        const region = view.getByRole('region')
+        fireEvent.pointerOver(snackbarIn(view), { pointerType: 'mouse' })
+
+        act(() => {
+          vi.advanceTimersByTime(10_000)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(false)
+
+        fireEvent.pointerOut(snackbarIn(view), {
+          pointerType: 'mouse',
+          relatedTarget: document.body,
+        })
+        expect(region.isConnected).toBe(true)
+        act(() => {
+          vi.advanceTimersByTime(1100)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('pauses its timer while focus is inside it', () => {
+      vi.useFakeTimers()
+      try {
+        const queue = new Snackbar.Queue()
+        const view = render(
+          <>
+            <Button>Before</Button>
+            <Snackbar queue={queue} />
+          </>,
+        )
+        act(() => {
+          queue.add('First item')
+        })
+        act(() => {
+          vi.advanceTimersByTime(5000)
+        })
+        act(() => {
+          snackbarIn(view).focus()
+        })
+
+        act(() => {
+          vi.advanceTimersByTime(10_000)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(false)
+
+        act(() => {
+          view.getByRole('button', { name: 'Before' }).focus()
+        })
+        act(() => {
+          vi.advanceTimersByTime(1100)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe('focus', () => {
+    it('never moves focus when a message is added', async () => {
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO, showCloseButton: true })
+      })
+      await waitFor(() => {
+        expect(statusIn(view).textContent).toBe('First item')
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('goes back to where it was once Escape closes the strip', async () => {
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+      fireEvent.keyDown(undo, { key: 'Escape' })
+
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('goes back to where it was once Undo is taken', async () => {
+      const onPress = vi.fn<() => void>()
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: { label: 'Undo', onPress } })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+      fireEvent.keyDown(undo, { key: 'Enter' })
+      fireEvent.keyUp(undo, { key: 'Enter' })
+
+      expect(onPress).toHaveBeenCalledOnce()
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('lands on the newer strip, not the page, when one replaces a focused strip', async () => {
+      const { queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+
+      act(() => {
+        queue.add('Second item', { action: UNDO })
+      })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(snackbarIn(view))
+      })
+      expect(snackbarIn(view)).toHaveAccessibleName('Second item')
+      expect(document.activeElement).not.toBe(document.body)
+    })
+  })
+
   describe('semantics', () => {
-    // React Aria makes the region a landmark and the message itself an
-    // alert dialog, which is what a screen reader announces and can be
-    // moved into with a keyboard.
+    // React Aria makes the region a landmark and the strip an alert dialog,
+    // which a keyboard can move into. The words are announced by the polite
+    // status region beside it — see the header of the component.
     it('puts the message in a landmark region', async () => {
       const { queue, view } = setup()
       act(() => {
@@ -857,6 +1042,87 @@ describe('snackbar', () => {
         expect(view.getByRole('region')).not.toBeNull()
       })
       expect(snackbarIn(view)).not.toBeNull()
+    })
+
+    it('puts a polite status region on the page before any message', () => {
+      const { view } = setup()
+      const status = statusIn(view)
+      expect(status.getAttribute('aria-live')).toBe('polite')
+      expect(status.getAttribute('aria-atomic')).toBe('true')
+      expect(status.textContent).toBe('')
+      expect(view.queryByRole('region')).toBeNull()
+    })
+
+    it('writes the message into it a frame after the strip appears', async () => {
+      const { queue, view } = setup()
+      const status = statusIn(view)
+      act(() => {
+        queue.add('First item')
+      })
+      expect(snackbarIn(view)).not.toBeNull()
+      expect(status.textContent).toBe('')
+
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+      expect(statusIn(view)).toBe(status)
+    })
+
+    it('keeps the message there while the strip fades, and empties once it has gone', async () => {
+      const { queue, view } = setup()
+      let key = ''
+      act(() => {
+        key = queue.add('First item')
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+
+      act(() => {
+        queue.close(key)
+      })
+      expect(isFading(view.getByText('First item'))).toBe(true)
+      expect(status.textContent).toBe('First item')
+
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(status.textContent).toBe('')
+    })
+
+    it('replaces the words with the next message, a frame after its strip', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add('First item')
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+
+      act(() => {
+        queue.add('First item')
+      })
+      expect(status.textContent).toBe('')
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+    })
+
+    // React Aria's own content is an assertive alert, which interrupts a
+    // screen reader for a routine confirmation.
+    it('leaves nothing on the page with the alert role', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add('First item', { action: UNDO, showCloseButton: true })
+      })
+      await waitFor(() => {
+        expect(statusIn(view).textContent).toBe('First item')
+      })
+      expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+      expect(view.queryByRole('alert')).toBeNull()
+      expect(snackbarIn(view)).toHaveAccessibleName('First item')
     })
 
     it('names the region when asked', async () => {

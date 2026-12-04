@@ -7,13 +7,14 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   UNSTABLE_Toast as RACToast,
   UNSTABLE_ToastContent as RACToastContent,
   UNSTABLE_ToastQueue as RACToastQueue,
   UNSTABLE_ToastRegion as RACToastRegion,
   Text,
+  VisuallyHidden,
 } from 'react-aria-components'
 
 import type { ButtonStyles } from '../../button/context'
@@ -59,9 +60,27 @@ import IconButton from '../icon-button'
 // holds up the next one.
 //
 // React Aria's toast is the behaviour: the region is a landmark that holds
-// the message, and pauses every timer while it is hovered or focused, so a
+// the strip, and pauses every timer while it is hovered or focused, so a
 // message never expires while it is being read or acted on. Escape closes the
 // strip while focus is inside it.
+//
+// **The words are announced by a polite region of our own**, as Kanso asks:
+// a visually hidden `role="status"`, rendered where `Snackbar` is mounted and
+// so on the page before any message arrives. A message's words are written
+// into it a frame after its strip appears, so the region is seen to change,
+// and stay there until the next message replaces them or the strip has gone,
+// fade included. React Aria announces a toast itself, as an assertive
+// `role="alert"` inside a region it mounts along with the message, which
+// interrupts whatever a screen reader is reading for a routine confirmation
+// and can be missed altogether as it is inserted; its content is turned to
+// `role="none"`, so the words are read once, politely.
+//
+// **The strip keeps React Aria's `alertdialog` role.** The region finds its
+// strips by that role to move focus when a focused one leaves — to the next
+// strip, or back to where focus was before the region — so another role
+// would drop focus to the page. It announces nothing as it appears, since it
+// is not focused and holds no live region now; a reader reaches it with F6,
+// which lands on the region's landmark, and then Tab.
 //
 // **The queue is ours, not React Aria's.** React Aria's toast is still
 // `UNSTABLE_`, and `SnackbarQueue` is what keeps that name out of a
@@ -638,7 +657,14 @@ function readableTimeout(timeout: number, withAction: boolean) {
  *
  * The region is portalled to the end of `<body>` and renders nothing while
  * the queue is empty. It is one region rather than one per message, so mount
- * it once, near the root.
+ * it once, near the root. A visually hidden `role="status"` renders where it
+ * is mounted, whatever the queue holds, and is what announces each message,
+ * politely and without moving focus.
+ *
+ * An action is a shortcut, never the only way: whatever Undo undoes must also
+ * be reachable without the snackbar — from the item's menu, say, or with
+ * Ctrl+Z — since the strip leaves on its own and a reader may not reach it in
+ * time. Only the call site can provide that.
  *
  * The call site's `className` and `style` land on that region, which is the
  * element a layout positions.
@@ -660,21 +686,28 @@ function Snackbar({
   ...props
 }: RefAttributes<HTMLDivElement> & SnackbarProps) {
   const clearance = useBottomEdgeClearance()
+  const announced = useAnnouncement(queue)
 
   return (
-    <RACToastRegion<SnackbarMessage>
-      queue={queue.rac}
-      {...props}
-      {...mergeStatefulStyles(
-        stylex.props(
-          styles.region,
-          clearance > 0 && styles.risen(`${clearance}px`),
-        ),
-        props,
-      )}
-    >
-      {snackbarContent(queue, closeLabel)}
-    </RACToastRegion>
+    <>
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an `<output>` is a form's result, and not every screen reader treats it as a live region, where `role="status"` with `aria-live` is announced everywhere */}
+      <VisuallyHidden aria-atomic="true" aria-live="polite" role="status">
+        {announced}
+      </VisuallyHidden>
+      <RACToastRegion<SnackbarMessage>
+        queue={queue.rac}
+        {...props}
+        {...mergeStatefulStyles(
+          stylex.props(
+            styles.region,
+            clearance > 0 && styles.risen(`${clearance}px`),
+          ),
+          props,
+        )}
+      >
+        {snackbarContent(queue, closeLabel)}
+      </RACToastRegion>
+    </>
   )
 }
 
@@ -759,7 +792,9 @@ function SnackbarToast({
       {tone === 'failure' ? (
         <ErrorGlyph {...stylex.props(styles.glyph)} />
       ) : null}
-      <RACToastContent {...stylex.props(styles.message)}>
+      {/* `role="none"` in place of React Aria's assertive `alert`: the
+          status region beside the toast region announces the words. */}
+      <RACToastContent role="none" {...stylex.props(styles.message)}>
         <Text slot="title">{message}</Text>
       </RACToastContent>
       <SnackbarControls
@@ -771,6 +806,46 @@ function SnackbarToast({
       />
     </RACToast>
   )
+}
+
+/**
+ * The words the status region holds: the message on screen, from a frame
+ * after its strip appeared until the strip has gone. A strip fading out is
+ * still among React Aria's visible toasts, so its words stay through the
+ * fade; a newer message takes the place of an older one in that list at
+ * once, so the older words go as the newer strip appears, and the newer are
+ * written a frame later, which a reader hears as a change even when the two
+ * say the same thing.
+ */
+function useAnnouncement(queue: SnackbarQueue): ReactNode {
+  const visible = useSyncExternalStore(
+    (listener) => queue.rac.subscribe(listener),
+    () => queue.rac.visibleToasts,
+    () => queue.rac.visibleToasts,
+  )
+  const current = visible.at(0)
+  const [announced, setAnnounced] = useState<{
+    key: string
+    message: ReactNode
+  }>()
+
+  useEffect(() => {
+    const frame =
+      current === undefined
+        ? undefined
+        : requestAnimationFrame(() => {
+            setAnnounced({ key: current.key, message: current.content.message })
+          })
+    return () => {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame)
+      }
+    }
+  }, [current])
+
+  return announced !== undefined && announced.key === current?.key
+    ? announced.message
+    : null
 }
 
 /**
