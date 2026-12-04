@@ -1213,8 +1213,10 @@ describe('menu', () => {
         </>,
       )
       const ring = view.getByRole('progressbar', { name: 'Loading more' })
-      const { height, width } = ring.getBoundingClientRect()
-      expect([width, height]).toEqual([24, 24])
+      // The computed size rather than the box, which the menu's opening
+      // scale shrinks while it runs.
+      const { blockSize, inlineSize } = getComputedStyle(ring)
+      expect([inlineSize, blockSize]).toEqual(['24px', '24px'])
     })
 
     it('draws nothing while it is not', () => {
