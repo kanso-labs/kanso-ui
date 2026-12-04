@@ -35,6 +35,7 @@ import {
 import { CalendarGlyph } from '../../glyphs'
 import { useDockedMonths } from '../../hooks/useDockedMonths'
 import { useMessages } from '../../i18n'
+import { OverlayScope } from '../../overlay'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { focus } from '../../styles/focus'
@@ -332,20 +333,22 @@ function DatePicker<T extends DateValue>({
         error={error}
         isDisabled={isDisabled}
       />
-      <RACPopover
-        className={datePopoverClassName}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-      >
-        <DatePickerDialog
-          cancelLabel={cancelLabel ?? messages.cancel}
-          confirmLabel={confirmLabel ?? messages.confirm}
-          label={label}
-          selectDateLabel={selectDateLabel ?? messages.selectDate}
-          showMonthYearMenus={showMonthYearMenus}
-          visibleDuration={months}
-        />
-      </RACPopover>
+      <OverlayScope>
+        <RACPopover
+          className={datePopoverClassName}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+        >
+          <DatePickerDialog
+            cancelLabel={cancelLabel ?? messages.cancel}
+            confirmLabel={confirmLabel ?? messages.confirm}
+            label={label}
+            selectDateLabel={selectDateLabel ?? messages.selectDate}
+            showMonthYearMenus={showMonthYearMenus}
+            visibleDuration={months}
+          />
+        </RACPopover>
+      </OverlayScope>
     </RACDatePicker>
   )
 }

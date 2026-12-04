@@ -35,6 +35,7 @@ import {
   VisuallyHidden,
 } from 'react-aria-components'
 
+import { warnOnce } from '../deprecation'
 import { ErrorGlyph } from '../glyphs'
 import { useMessages } from '../i18n'
 import { focus } from '../styles/focus'
@@ -635,6 +636,7 @@ function FieldSegments({ children }: { children: ReactNode }) {
         fieldChromeStyles.input,
         compact && fieldChromeStyles.inputCompact,
         fieldChromeStyles.segments,
+        compact && fieldChromeStyles.segmentsCompact,
       )}
     >
       {children}
@@ -940,6 +942,15 @@ function FieldMessage({
   // line, beside rather than under a box, is drawn as ever.
   const underCompactBox = compact && inset && indent === false
   const hiddenLine = underCompactBox && !invalid
+  // A sighted reader never sees that description, so a call site that wrote
+  // an instruction there ("Use mm/dd/yyyy") has lost it for everyone but a
+  // screen reader's user, which risks WCAG 3.3.2. Said once in development.
+  if (underCompactBox && description !== undefined) {
+    warnOnce(
+      'compact-field-description',
+      'a field in a Toolbar draws its description for assistive technology alone, so a sighted reader never sees it. Leave the description off a field in a bar, moving an instruction into its label or out of the bar, or pass fieldDensity="comfortable" to the Toolbar to draw it under the box.',
+    )
+  }
 
   const collapsed =
     !hiddenLine &&

@@ -45,6 +45,7 @@ import { textOf } from '../../collection/text'
 import { CheckGlyph, ChevronEndGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { KeycapToneContext } from '../../keycap/context'
+import { OverlayScope } from '../../overlay'
 import { RowContent } from '../../row'
 import { rowStyles, supportingTone } from '../../row/styles'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
@@ -485,30 +486,32 @@ function MenuContent<T extends object = object>({
   ...props
 }: MenuContentProps<T> & RefAttributes<HTMLElement>) {
   return (
-    <RACPopover
-      crossOffset={alignOffset}
-      offset={sideOffset}
-      placement={
-        side === undefined && align === undefined
-          ? undefined
-          : placementOf(side ?? 'bottom', align ?? 'start')
-      }
-      // The surface, where the call site's class and style land, rather than
-      // the menu inside it, which takes the rest of the props.
-      ref={ref}
-      // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-      UNSTABLE_portalContainer={container}
-      {...mergeStatefulStyles(surfaceStyles, { className, style })}
-    >
-      <CollectionStatus>
-        {search === undefined ? null : <SearchSlot>{search}</SearchSlot>}
-        <RACMenu<T>
-          renderEmptyState={emptyState}
-          {...props}
-          {...stylex.props(styles.menu)}
-        />
-      </CollectionStatus>
-    </RACPopover>
+    <OverlayScope>
+      <RACPopover
+        crossOffset={alignOffset}
+        offset={sideOffset}
+        placement={
+          side === undefined && align === undefined
+            ? undefined
+            : placementOf(side ?? 'bottom', align ?? 'start')
+        }
+        // The surface, where the call site's class and style land, rather than
+        // the menu inside it, which takes the rest of the props.
+        ref={ref}
+        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+        UNSTABLE_portalContainer={container}
+        {...mergeStatefulStyles(surfaceStyles, { className, style })}
+      >
+        <CollectionStatus>
+          {search === undefined ? null : <SearchSlot>{search}</SearchSlot>}
+          <RACMenu<T>
+            renderEmptyState={emptyState}
+            {...props}
+            {...stylex.props(styles.menu)}
+          />
+        </CollectionStatus>
+      </RACPopover>
+    </OverlayScope>
   )
 }
 

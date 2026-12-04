@@ -15,6 +15,7 @@ import {
 import type { FieldVariant } from '../../field'
 
 import { FieldBox, FieldInput, FieldMessage } from '../../field'
+import { useCompactField } from '../../field/density'
 import { warnFieldDeprecations } from '../../field/deprecated'
 import {
   fieldStyles,
@@ -165,6 +166,14 @@ const styles = stylex.create({
     blockSize: sizing.kansoIconMd,
     display: 'block',
     inlineSize: sizing.kansoIconMd,
+  },
+  // At the compact density a stepper is half of a 40px box, 19px inside its
+  // border, and Kanso's 20px glyph would touch the box's top and bottom
+  // edges. Its 16px icon size keeps the glyph clear of both, centred in its
+  // half, while the press area still reaches 24px through `::before`.
+  stepperGlyphCompact: {
+    blockSize: sizing.kansoIconSm,
+    inlineSize: sizing.kansoIconSm,
   },
   // Side by side, the button sizes its icon through its font size, and an
   // icon drawn in `em` follows it — which is what gives the extra-small
@@ -337,6 +346,11 @@ function NumberField({
   ...props
 }: NumberFieldProps & RefAttributes<HTMLDivElement>) {
   const inline = steppers === 'horizontal'
+  const compact = useCompactField()
+  const glyph = stylex.props(
+    styles.stepperGlyph,
+    compact && styles.stepperGlyphCompact,
+  )
 
   const validationBehavior = useFieldValidationBehavior()
   warnFieldDeprecations('NumberField', floatingLabel, variant)
@@ -387,10 +401,10 @@ function NumberField({
             </div>
             <div {...stylex.props(styles.steppers)}>
               <StackedStepper label={incrementLabel} slot="increment">
-                <PlusGlyph {...stylex.props(styles.stepperGlyph)} />
+                <PlusGlyph {...glyph} />
               </StackedStepper>
               <StackedStepper label={decrementLabel} slot="decrement">
-                <MinusGlyph {...stylex.props(styles.stepperGlyph)} />
+                <MinusGlyph {...glyph} />
               </StackedStepper>
             </div>
           </>

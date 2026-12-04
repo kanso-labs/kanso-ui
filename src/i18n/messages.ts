@@ -7,9 +7,9 @@ import type {
 // pending ring's name, a collection's loading-more row and its empty row,
 // CopyField's button and its announcement, a bottom sheet's drag handle, a
 // field's character limit and the announcement that it has been reached, the
-// mark after a compact field's label, a search view's back button, what a carousel calls itself, its slides and its
-// two buttons, the time picker's two headlines and two actions, and the date
-// picker's modal headline.
+// mark after a compact field's label, a search view's back button, what a
+// carousel calls itself, its slides and its two buttons, the time picker's
+// two headlines and two actions, and the date picker's modal headline.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings this table has to carry.
 //

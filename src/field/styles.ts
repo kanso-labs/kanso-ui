@@ -536,6 +536,13 @@ const fieldChromeStyles = stylex.create({
     overflow: 'hidden',
     whiteSpace: 'nowrap',
   },
+  // Beside a compact field's label, the first segment's own inline padding
+  // set its digits further from the colon than an input's text sits, about
+  // 8px against 4px. The line is pulled back by that padding, so a date or a
+  // time reads "Date: mm / dd / yyyy" with the same 4px as "Sort: Newest".
+  segmentsCompact: {
+    marginInlineStart: `calc(-1 * ${spacing.xxs})`,
+  },
   // Kanso's text area: the person can drag it taller, and the rows scroll
   // until they do.
   textArea: {

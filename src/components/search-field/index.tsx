@@ -109,6 +109,14 @@ const styles = stylex.create({
   // label was hidden already, the magnifier saying what the field is for, and
   // stays the field's name; the line under the pill is hidden there too while
   // there is no error to show — see src/field/density.ts.
+  //
+  // A departure from Kanso's SearchField page, which gives the pill one size,
+  // 48px, and no compact one. Its layout and density page gives every other
+  // field 40px at this density, and a 48px pill beside them would stand
+  // taller than the bar's other fields and leave it no room for its 12px
+  // above and below. So the pill takes the same 40px they do; the
+  // `Fields` story in Toolbar shows it beside them, and
+  // `fieldDensity="comfortable"` on the bar keeps Kanso's 48px.
   barCompact: {
     blockSize: sizing.kansoControlMd,
   },

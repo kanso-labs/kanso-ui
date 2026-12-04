@@ -29,6 +29,7 @@ import {
 } from '../../field/root'
 import { CalendarGlyph } from '../../glyphs'
 import { useDockedMonths } from '../../hooks/useDockedMonths'
+import { OverlayScope } from '../../overlay'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { focus } from '../../styles/focus'
@@ -331,19 +332,21 @@ function DateRangePicker<T extends DateValue>({
         error={error}
         isDisabled={isDisabled}
       />
-      <RACPopover
-        className={datePopoverClassName}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-      >
-        <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
-          <RangeCalendar
-            aria-label={label}
-            showMonthYearMenus={showMonthYearMenus}
-            visibleDuration={months}
-          />
-        </RACDialog>
-      </RACPopover>
+      <OverlayScope>
+        <RACPopover
+          className={datePopoverClassName}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+        >
+          <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
+            <RangeCalendar
+              aria-label={label}
+              showMonthYearMenus={showMonthYearMenus}
+              visibleDuration={months}
+            />
+          </RACDialog>
+        </RACPopover>
+      </OverlayScope>
     </RACDateRangePicker>
   )
 }

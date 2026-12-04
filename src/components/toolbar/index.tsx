@@ -12,7 +12,12 @@ import { Toolbar as RACToolbar, SeparatorContext } from 'react-aria-components'
 
 import { FieldDensityContext } from '../../field/density'
 import { mergeStatefulStyles } from '../../styles/merge'
-import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
+import {
+  colors,
+  radii,
+  sizing,
+  spacing,
+} from '../../tokens/design.tokens.stylex'
 
 // The toolbars page's container: a row of frequently used controls, on a
 // surface of its own, with the arrow keys moving between them rather than
@@ -89,6 +94,9 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 // floats over a page rather than docking to its edge — a docked one spans
 // its container and squares its corner, both from the call site.
 
+// The page's 64dp across the bar.
+const BAR_HEIGHT = '64px'
+
 const styles = stylex.create({
   // A grid rather than a flex row, because a flex item shrinks to its
   // min-content width and a Button's is a single letter: it wraps its label
@@ -139,7 +147,9 @@ const styles = stylex.create({
   // A compact field showing an error is taller than its box by the error's
   // line, so the controls align to the row's start while one is, which keeps
   // them level with the field's box rather than centred against the field
-  // and its line together.
+  // and its line together. The padding above them grows at the same moment
+  // to where centring had put the 40px box, so the box the reader is typing
+  // in stays where it was and the bar grows only below it.
   horizontal: {
     alignItems: {
       ':has([data-compact-error])': 'start',
@@ -148,8 +158,12 @@ const styles = stylex.create({
     gridAutoColumns: 'max-content',
     gridAutoFlow: 'column',
     justifyContent: 'safe center',
-    minBlockSize: '64px',
-    paddingBlock: spacing.sm,
+    minBlockSize: BAR_HEIGHT,
+    paddingBlockEnd: spacing.sm,
+    paddingBlockStart: {
+      ':has([data-compact-error])': `calc((${BAR_HEIGHT} - ${sizing.kansoControlMd}) / 2)`,
+      default: spacing.sm,
+    },
     paddingInline: spacing.lg,
   },
   neutral: {

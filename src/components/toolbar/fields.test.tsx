@@ -2,31 +2,46 @@ import type { RenderResult } from '@testing-library/react'
 import type { ReactElement } from 'react'
 
 import { render } from '@testing-library/react'
+import { TokenFieldValue } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Toolbar from '.'
 import { FieldDensityContext } from '../../field/density'
 import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
+import Autocomplete from '../autocomplete'
 import Button from '../button'
 import ColorField from '../color-field'
+import ColorPicker from '../color-picker'
 import ComboBox from '../combo-box'
 import DateField from '../date-field'
 import DatePicker from '../date-picker'
 import DateRangePicker from '../date-range-picker'
+import Dialog from '../dialog'
 import ListBox from '../list-box'
+import Menu from '../menu'
 import NumberField from '../number-field'
 import Popover from '../popover'
 import SearchField from '../search-field'
+import SearchView from '../search-view'
 import Select from '../select'
+import Sheet from '../sheet'
+import TextArea from '../text-area'
 import TextField from '../text-field'
 import TimeField from '../time-field'
 import TimePicker from '../time-picker'
+import TokenField from '../token-field'
 
 // A field in a Toolbar is compact: Kanso's 40px box, with its label inside
 // it before the value, "Sort: Newest", its description for assistive
 // technology alone, and an error under the box while there is one. Without it
 // a Select in the bar drew its label above its box, the bar grew to about
 // 88px, and the label sat inside the pill.
+
+const TOKENS = new TokenFieldValue([
+  { text: '#first', type: 'token' },
+  { text: ' ', type: 'text' },
+  { text: '#second', type: 'token' },
+])
 
 const OPTION = <ListBox.Item id="first">First item</ListBox.Item>
 
@@ -46,9 +61,23 @@ const FIELDS: Record<string, (props: FieldProps) => ReactElement> = {
   NumberField: (props) => <NumberField label="Label" {...props} />,
   SearchField: (props) => <SearchField label="Label" {...props} />,
   Select: (props) => <Select label="Label" options={OPTION} {...props} />,
+  TextArea: (props) => <TextArea label="Label" {...props} />,
   TextField: (props) => <TextField label="Label" {...props} />,
   TimeField: (props) => <TimeField label="Label" {...props} />,
   TimePicker: (props) => <TimePicker label="Label" {...props} />,
+  TokenField: (props) => (
+    <TokenField defaultValue={TOKENS} label="Label" {...props} />
+  ),
+}
+
+/** A bar holding a button and a text field, the field given `error`. */
+function barWith(error?: string) {
+  return (
+    <>
+      <Button>First item</Button>
+      <TextField error={error} label="Label" />
+    </>
+  )
 }
 
 /** The field's box, wherever its label is drawn. */
@@ -67,6 +96,12 @@ function boxOf(label: HTMLElement) {
     throw new Error('expected a box beside or around the label')
   }
   return box
+}
+
+/** From the colon's end to where the value's first glyph starts. */
+function gapAfterColon(view: RenderResult, valueStart: () => number) {
+  const colon = view.getByText(':', { selector: '[aria-hidden="true"]' })
+  return valueStart() - colon.getBoundingClientRect().right
 }
 
 /**
@@ -118,6 +153,12 @@ function partsOf(view: RenderResult) {
       .join(', '),
   )
   return { box, label, named }
+}
+
+function textStart(element: Element) {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return range.getBoundingClientRect().left
 }
 
 /** Whether `element` takes up no room on screen while staying in the tree. */
@@ -269,21 +310,22 @@ describe('a field in a toolbar', () => {
     expect(value.scrollWidth).toBeGreaterThan(value.clientWidth)
   })
 
-  // The bar grows by the error's line, and its controls stay level with the
-  // field's box rather than centred against the field and its line.
-  it('grows while a field is invalid, keeping its controls level with the box', () => {
-    const view = inBar(
-      <>
-        <Button>First item</Button>
-        <TextField error="Supporting line" label="Label" />
-      </>,
-    )
+  // The bar grows by the error's line, below the box: the box stays where
+  // it was before the error appeared, and its controls stay level with it
+  // rather than centred against the field and its line.
+  it('grows while a field is invalid, below a box that stays put', () => {
+    const valid = inBar(barWith())
+    const toolbarTop = valid.getByRole('toolbar').getBoundingClientRect().top
+    const before = partsOf(valid).box.getBoundingClientRect().top - toolbarTop
+    valid.unmount()
+
+    const view = inBar(barWith('Supporting line'))
     const { box } = partsOf(view)
+    const toolbar = view.getByRole('toolbar').getBoundingClientRect()
     const button = view.getByRole('button')
 
-    expect(
-      view.getByRole('toolbar').getBoundingClientRect().height,
-    ).toBeGreaterThan(64)
+    expect(toolbar.height).toBeGreaterThan(64)
+    expect(box.getBoundingClientRect().top - toolbar.top).toBe(before)
     expect(button.getBoundingClientRect().top).toBe(
       box.getBoundingClientRect().top,
     )
@@ -358,21 +400,207 @@ describe('a field in a toolbar', () => {
     expect(style.outlineStyle).not.toBe('none')
     expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2)
   })
+})
 
-  // A popover opened from the bar is a surface with room for a label.
-  it('draws a field in an overlay opened from the bar as it is drawn anywhere', () => {
-    const view = render(
-      <Toolbar aria-label="Toolbar">
-        <Popover defaultOpen>
-          <Button>Open</Button>
-          <Popover.Content>
-            <TextField label="Label" />
-          </Popover.Content>
-        </Popover>
-      </Toolbar>,
+// An overlay opened from the bar is a surface with room for a label, so a
+// field in it is drawn as anywhere else: each one the library draws clears
+// the bar's density (see src/overlay). Each case is read twice, once opened
+// from a bar and once on its own, and the two have to agree; a boxed field is
+// also held to what only the comfortable density draws, its 48px box with
+// the label above it rather than inside it.
+type Probe = { boxHeight: number; fontSize: string; labelInBox: boolean }
+
+function probeBoxed(label: HTMLElement): Probe {
+  const box = boxOf(label)
+  const input = box.querySelector('input')
+  return {
+    boxHeight: box.getBoundingClientRect().height,
+    fontSize: input === null ? '' : getComputedStyle(input).fontSize,
+    labelInBox: box.contains(label),
+  }
+}
+
+function probeSearch(view: RenderResult): Probe {
+  const input = view.getByRole('searchbox')
+  const box = input.parentElement ?? input
+  return {
+    boxHeight: box.getBoundingClientRect().height,
+    fontSize: getComputedStyle(input).fontSize,
+    labelInBox: false,
+  }
+}
+
+const OVERLAYS: Record<
+  string,
+  {
+    boxed: boolean
+    element: ReactElement
+    probe: (view: RenderResult) => Probe
+  }
+> = {
+  ColorPicker: {
+    boxed: true,
+    element: <ColorPicker defaultOpen label="Label" />,
+    probe: (view) => probeBoxed(view.getByText('Label', { selector: 'label' })),
+  },
+  Dialog: {
+    boxed: true,
+    element: (
+      <Dialog defaultOpen>
+        <Button>Open</Button>
+        <Dialog.Content>
+          <TextField label="Label" />
+        </Dialog.Content>
+      </Dialog>
+    ),
+    probe: (view) => probeBoxed(view.getByText('Label', { selector: 'label' })),
+  },
+  Menu: {
+    boxed: false,
+    element: (
+      <Menu defaultOpen>
+        <Button>Open</Button>
+        <Autocomplete>
+          <Menu.Content search={<SearchField label="Search" />}>
+            <Menu.Item id="first">First item</Menu.Item>
+          </Menu.Content>
+        </Autocomplete>
+      </Menu>
+    ),
+    probe: probeSearch,
+  },
+  Popover: {
+    boxed: true,
+    element: (
+      <Popover defaultOpen>
+        <Button>Open</Button>
+        <Popover.Content>
+          <TextField label="Label" />
+        </Popover.Content>
+      </Popover>
+    ),
+    probe: (view) => probeBoxed(view.getByText('Label', { selector: 'label' })),
+  },
+  SearchView: {
+    boxed: false,
+    element: (
+      <SearchView defaultOpen>
+        <Button>Open</Button>
+        <SearchView.Content label="Search">
+          <ListBox aria-label="Results">{OPTION}</ListBox>
+        </SearchView.Content>
+      </SearchView>
+    ),
+    probe: probeSearch,
+  },
+  Sheet: {
+    boxed: true,
+    element: (
+      <Sheet defaultOpen>
+        <Button>Open</Button>
+        <Sheet.Content>
+          <TextField label="Label" />
+        </Sheet.Content>
+      </Sheet>
+    ),
+    probe: (view) => probeBoxed(view.getByText('Label', { selector: 'label' })),
+  },
+}
+
+describe.each(Object.entries(OVERLAYS))(
+  'a field in a %s opened from a toolbar',
+  (_, { boxed, element, probe }) => {
+    it('is drawn as it is drawn anywhere else', () => {
+      const alone = render(element)
+      const expected = probe(alone)
+      alone.unmount()
+
+      const actual = probe(
+        render(<Toolbar aria-label="Toolbar">{element}</Toolbar>),
+      )
+
+      expect(actual).toEqual(expected)
+    })
+
+    it.skipIf(!boxed)('draws its 48px box with its label above it', () => {
+      const actual = probe(
+        render(<Toolbar aria-label="Toolbar">{element}</Toolbar>),
+      )
+
+      expect(actual.boxHeight).toBe(48)
+      expect(actual.labelInBox).toBe(false)
+    })
+  },
+)
+
+// A compact NumberField's stacked steppers are each half of the 40px box,
+// 19px inside its border. Each still takes a press over 24 by 24 (WCAG
+// 2.5.8), its `::before` reaching past its outer edge, and draws a 16px glyph
+// clear of the box's edges rather than Kanso's 20px against them.
+describe('a NumberField in a toolbar', () => {
+  it('keeps each stepper’s press area at 24 by 24 or more', () => {
+    const view = inBar(<NumberField defaultValue={1} label="Label" />)
+    const [increment, decrement] = ['Increase', 'Decrease'].map((name) =>
+      view.getByRole('button', { name: new RegExp(name, 'u') }),
     )
-    const label = view.getByText('Label', { selector: 'label' })
 
-    expect(visuallyHidden(label)).toBe(false)
+    for (const [stepper, grows] of [
+      [increment, -1],
+      [decrement, 1],
+    ] as const) {
+      const rect = stepper.getBoundingClientRect()
+      const centre = rect.left + rect.width / 2
+      // The far edge of a 24px area, measured from the edge it grows away
+      // from, half a pixel inside it.
+      const reach = grows === -1 ? rect.bottom - 23.5 : rect.top + 23.5
+      const hit = document.elementFromPoint(centre, reach)
+
+      expect(rect.width).toBeGreaterThanOrEqual(24)
+      expect(hit?.closest('button')).toBe(stepper)
+    }
+  })
+
+  it('draws 16px glyphs clear of each stepper’s edges', () => {
+    const view = inBar(<NumberField defaultValue={1} label="Label" />)
+
+    for (const name of ['Increase', 'Decrease']) {
+      const stepper = view.getByRole('button', { name: new RegExp(name, 'u') })
+      const glyph = stepper.querySelector('svg')
+      const outer = stepper.getBoundingClientRect()
+      const inner = glyph?.getBoundingClientRect()
+
+      expect(inner?.height).toBe(16)
+      expect(inner?.top).toBeGreaterThan(outer.top)
+      expect(inner?.bottom).toBeLessThan(outer.bottom)
+    }
+  })
+})
+
+// "Date: mm / dd / yyyy" sits as far from its colon as "Sort: Newest": the
+// segments' own padding is taken back, so every compact field reads with the
+// same gap after its label.
+describe('the gap after a compact label', () => {
+  it('is the same for a date or a time as for text', () => {
+    const text = inBar(<TextField defaultValue="First item" label="Label" />)
+    const input = text.getByRole('textbox')
+    const expected = gapAfterColon(
+      text,
+      () =>
+        input.getBoundingClientRect().left +
+        Number.parseFloat(getComputedStyle(input).paddingInlineStart),
+    )
+    text.unmount()
+
+    for (const field of [
+      <DateField key="date" label="Label" />,
+      <TimeField key="time" label="Label" />,
+    ]) {
+      const view = inBar(field)
+      const [first] = view.getAllByRole('spinbutton')
+      const gap = gapAfterColon(view, () => textStart(first))
+      view.unmount()
+
+      expect(Math.abs(gap - expected)).toBeLessThanOrEqual(0.5)
+    }
   })
 })

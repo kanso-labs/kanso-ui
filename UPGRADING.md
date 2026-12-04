@@ -732,13 +732,24 @@ without the colon, so a test finding the field by its label still finds it. Keep
 a toolbar field's label to a word or two: the value is what is cut short when
 the box is narrow, never the label.
 
-The description under the box is drawn for assistive technology alone. An error
-is drawn under the box while the field is invalid, so the bar grows by that line
-for as long as it lasts. A SearchField keeps its label out of sight, its
-magnifier saying what it is for. Pass `fieldDensity="comfortable"` to the
-`Toolbar` to draw its fields' labels above their boxes and their lines under
-them. A field in a popover or dialog opened from the bar is drawn as anywhere
-else.
+**A toolbar field's description is no longer seen.** It is drawn for assistive
+technology alone, so an instruction written there, "Use mm/dd/yyyy" or "Up to 3
+items", now reaches a screen reader's user and nobody else, and a development
+build warns once when a field in a bar is given one. Move the instruction into
+the label or out of the bar, or pass `fieldDensity="comfortable"` to the
+`Toolbar`, which draws its fields' labels above their boxes and their
+descriptions under them.
+
+An error is drawn under the box while the field is invalid, so the bar grows by
+that line, below the box, for as long as it lasts. A SearchField keeps its label
+out of sight, its magnifier saying what it is for. A field in a popover, menu,
+dialog or sheet opened from the bar, ColorPicker's and SearchView's included, is
+drawn as anywhere else.
+
+A SearchField in a bar is a 40px pill rather than Kanso's one size, 48px, so it
+lines up with the other compact fields and leaves the bar at 64px; Kanso's
+SearchField page has no compact size, so this is the library's departure from
+it. Pass `fieldDensity="comfortable"` to keep the 48px pill.
 
 A required field's label now ends in a space and an asterisk, `Label *`, where
 it ended in `Label*`. The space is a no-break space inside the `aria-hidden`

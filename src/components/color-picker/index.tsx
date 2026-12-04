@@ -17,6 +17,7 @@ import {
   useLocale,
 } from 'react-aria-components'
 
+import { OverlayScope } from '../../overlay'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay } from '../../styles/overlay'
@@ -288,54 +289,56 @@ function ColorPicker({
             </>
           )}
         </RACButton>
-        <RACPopover
-          className={popoverClassName}
-          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-          UNSTABLE_portalContainer={container}
-        >
-          <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
-            {/*
-              Disabled reaches every control here, not only the trigger.
-              React Aria's colour picker carries no disabled state of its
-              own — react-stately's `useColorPickerState` has no such
-              concept — so nothing hands it down the way a field's context
-              would. And the surface opens independently of the trigger, so
-              a disabled picker can still be on screen: already open when a
-              form disables it, or opened from outside. Without this the
-              plane could be dragged, the strips moved with the arrow keys
-              and the field typed into, all changing the value of something
-              documented as inert.
+        <OverlayScope>
+          <RACPopover
+            className={popoverClassName}
+            // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+            UNSTABLE_portalContainer={container}
+          >
+            <RACDialog {...stylex.props(overlay.popupDialog, focus.ring)}>
+              {/*
+                Disabled reaches every control here, not only the trigger.
+                React Aria's colour picker carries no disabled state of its
+                own — react-stately's `useColorPickerState` has no such
+                concept — so nothing hands it down the way a field's context
+                would. And the surface opens independently of the trigger, so
+                a disabled picker can still be on screen: already open when a
+                form disables it, or opened from outside. Without this the
+                plane could be dragged, the strips moved with the arrow keys
+                and the field typed into, all changing the value of something
+                documented as inert.
 
-              An arrangement a call site passes as `children` is its own to
-              disable; there is no context to reach it through.
-            */}
-            {children ?? (
-              <div {...stylex.props(styles.body)}>
-                <ColorArea
-                  aria-label={label}
-                  colorSpace="hsl"
-                  isDisabled={isDisabled}
-                  xChannel="saturation"
-                  yChannel="lightness"
-                />
-                <ColorSlider
-                  channel="hue"
-                  colorSpace="hsl"
-                  isDisabled={isDisabled}
-                  label={CHANNELS.getChannelName('hue', locale)}
-                />
-                {alpha ? (
-                  <ColorSlider
-                    channel="alpha"
+                An arrangement a call site passes as `children` is its own to
+                disable; there is no context to reach it through.
+              */}
+              {children ?? (
+                <div {...stylex.props(styles.body)}>
+                  <ColorArea
+                    aria-label={label}
+                    colorSpace="hsl"
                     isDisabled={isDisabled}
-                    label={CHANNELS.getChannelName('alpha', locale)}
+                    xChannel="saturation"
+                    yChannel="lightness"
                   />
-                ) : null}
-                <ColorField isDisabled={isDisabled} label={label} />
-              </div>
-            )}
-          </RACDialog>
-        </RACPopover>
+                  <ColorSlider
+                    channel="hue"
+                    colorSpace="hsl"
+                    isDisabled={isDisabled}
+                    label={CHANNELS.getChannelName('hue', locale)}
+                  />
+                  {alpha ? (
+                    <ColorSlider
+                      channel="alpha"
+                      isDisabled={isDisabled}
+                      label={CHANNELS.getChannelName('alpha', locale)}
+                    />
+                  ) : null}
+                  <ColorField isDisabled={isDisabled} label={label} />
+                </div>
+              )}
+            </RACDialog>
+          </RACPopover>
+        </OverlayScope>
       </RACDialogTrigger>
     </RACColorPicker>
   )

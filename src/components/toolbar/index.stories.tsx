@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
+import { TokenFieldValue } from 'react-aria-components'
 
 import Toolbar from '.'
 import Button from '../button'
@@ -16,9 +17,11 @@ import SearchField from '../search-field'
 import Select from '../select'
 import Separator from '../separator'
 import Stack from '../stack'
+import TextArea from '../text-area'
 import TextField from '../text-field'
 import TimeField from '../time-field'
 import TimePicker from '../time-picker'
+import TokenField from '../token-field'
 
 const styles = stylex.create({
   // Sized in `em` so it follows the button's own type size.
@@ -101,6 +104,12 @@ const MIXED = (
 // Each draws its label inside its box, before the value, and is named by it;
 // SearchField alone keeps its label out of sight, its magnifier saying what
 // it is for.
+const TOKENS = new TokenFieldValue([
+  { text: '#first', type: 'token' },
+  { text: ' ', type: 'text' },
+  { text: '#second', type: 'token' },
+])
+
 const FIELD_KINDS = [
   ['ColorField', <ColorField key="color" label="Colour" />],
   ['ComboBox', <ComboBox key="combo" label="Label" options={OPTIONS} />],
@@ -108,7 +117,10 @@ const FIELD_KINDS = [
   ['DatePicker', <DatePicker key="picker" label="Date" />],
   ['DateRangePicker', <DateRangePicker key="range" label="Dates" />],
   ['NumberField', <NumberField defaultValue={1} key="number" label="Count" />],
-  ['SearchField', <SearchField key="search" label="Search" />],
+  [
+    'SearchField',
+    <SearchField key="search" label="Search" placeholder="Search" />,
+  ],
   [
     'Select',
     <Select
@@ -118,9 +130,11 @@ const FIELD_KINDS = [
       options={OPTIONS}
     />,
   ],
+  ['TextArea', <TextArea key="area" label="Label" />],
   ['TextField', <TextField key="text" label="Label" />],
   ['TimeField', <TimeField key="time" label="Time" />],
   ['TimePicker', <TimePicker key="time-picker" label="Time" />],
+  ['TokenField', <TokenField defaultValue={TOKENS} key="token" label="Tags" />],
 ] as const
 
 function FieldsStory() {
@@ -188,6 +202,13 @@ const InvalidField: Story = {
   },
 }
 
+// The vibrant scheme with a field in it: the box's border takes the bar's
+// content role there, since the field's own outline cleared only 2.8:1
+// against primary container.
+const VibrantWithField: Story = {
+  args: { children: MIXED, tone: 'vibrant' },
+}
+
 // `fieldDensity="comfortable"`: the field drawn as anywhere else, its label
 // above the box, for a bar whose fields need their labels in view. The bar
 // grows to hold it.
@@ -222,6 +243,7 @@ export {
   InvalidField,
   Vertical,
   Vibrant,
+  VibrantWithField,
   WithButtonAndField,
 }
 

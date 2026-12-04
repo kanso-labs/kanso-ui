@@ -24,6 +24,7 @@ import type { AutocompleteProps } from '../autocomplete'
 import { FieldInput } from '../../field'
 import { ArrowBackGlyph, CloseGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
+import { OverlayScope } from '../../overlay'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay } from '../../styles/overlay'
 import {
@@ -326,36 +327,38 @@ function SearchViewContent<T extends object = object>({
   const messages = useMessages()
 
   return (
-    <RACPopover
-      offset={SIDE_OFFSET}
-      placement="bottom start"
-      ref={ref}
-      // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-      UNSTABLE_portalContainer={container}
-      {...mergeStatefulStyles(stylex.props(overlay.popup, styles.view), {
-        className,
-        style,
-      })}
-    >
-      <Dialog aria-label={label} {...stylex.props(styles.dialog)}>
-        <Autocomplete<T> {...props}>
-          <div {...stylex.props(styles.header)}>
-            <IconButton
-              aria-label={backLabel ?? messages.back}
-              slot="close"
-              {...stylex.props(styles.back)}
-            >
-              <ArrowBackGlyph {...stylex.props(styles.backGlyph)} />
-            </IconButton>
-            <RACSearchField {...stylex.props(styles.field)}>
-              {fieldContent(label, placeholder, clearLabel)}
-            </RACSearchField>
-          </div>
-          <hr {...stylex.props(styles.divider)} />
-          <div {...stylex.props(styles.results)}>{children}</div>
-        </Autocomplete>
-      </Dialog>
-    </RACPopover>
+    <OverlayScope>
+      <RACPopover
+        offset={SIDE_OFFSET}
+        placement="bottom start"
+        ref={ref}
+        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+        UNSTABLE_portalContainer={container}
+        {...mergeStatefulStyles(stylex.props(overlay.popup, styles.view), {
+          className,
+          style,
+        })}
+      >
+        <Dialog aria-label={label} {...stylex.props(styles.dialog)}>
+          <Autocomplete<T> {...props}>
+            <div {...stylex.props(styles.header)}>
+              <IconButton
+                aria-label={backLabel ?? messages.back}
+                slot="close"
+                {...stylex.props(styles.back)}
+              >
+                <ArrowBackGlyph {...stylex.props(styles.backGlyph)} />
+              </IconButton>
+              <RACSearchField {...stylex.props(styles.field)}>
+                {fieldContent(label, placeholder, clearLabel)}
+              </RACSearchField>
+            </div>
+            <hr {...stylex.props(styles.divider)} />
+            <div {...stylex.props(styles.results)}>{children}</div>
+          </Autocomplete>
+        </Dialog>
+      </RACPopover>
+    </OverlayScope>
   )
 }
 
