@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
 
+import type { TooltipSide } from '.'
+
 import Tooltip from '.'
 import { SearchGlyph } from '../../glyphs'
 import { spacing } from '../../tokens/design.tokens.stylex'
@@ -35,10 +37,7 @@ const styles = stylex.create({
 // Kanso's tooltip names an icon-only control, so every story here sits on
 // one: a button whose name is already written on it takes none. The label is
 // the button's name, its `aria-label`, so nothing describes the button.
-function Searchable(props: {
-  label: string
-  side?: 'bottom' | 'left' | 'right' | 'top'
-}) {
+function Searchable(props: { label: string; side?: TooltipSide }) {
   return (
     <Tooltip defaultOpen label={props.label} side={props.side}>
       <IconButton aria-label={props.label}>
@@ -117,8 +116,8 @@ const Sides: Story = {
     <div {...stylex.props(styles.sides)}>
       <Searchable label="Above" side="top" />
       <Searchable label="Below" side="bottom" />
-      <Searchable label="Before" side="left" />
-      <Searchable label="After" side="right" />
+      <Searchable label="Before" side="start" />
+      <Searchable label="After" side="end" />
     </div>
   ),
 }
