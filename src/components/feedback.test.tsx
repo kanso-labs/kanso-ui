@@ -44,6 +44,17 @@ afterEach(() => {
   document.body.removeAttribute('style')
 })
 
+/**
+ * The alpha of a colour as `layerOf` reads it, which is what tells one state
+ * layer from another: Kanso's hover is 8%, focus 10% and pressed 12%.
+ */
+function alphaOf(color: string) {
+  const alpha =
+    /\/\s*([\d.]+)\)$/u.exec(color)?.[1] ??
+    /rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/u.exec(color)?.[1]
+  return alpha === undefined ? 1 : Number(alpha)
+}
+
 /** The page colour the empty state is drawn on: the nearest painted fill. */
 function groundOf(element: Element, paper: string) {
   let at: Element | null = element
@@ -90,6 +101,7 @@ async function lowest(button: HTMLElement, ground: string) {
   await userEvent.hover(button)
   const hovered = layerOf(button)
   expect(hovered).toBeDefined()
+  expect(alphaOf(hovered!)).toBeCloseTo(0.08, 3)
   ratios.push(contrastOf(ink, composite(hovered!, ground)))
   await userEvent.unhover(button)
 
@@ -99,6 +111,9 @@ async function lowest(button: HTMLElement, ground: string) {
   await userEvent.keyboard('{ >}')
   const pressed = layerOf(button)
   expect(pressed).toBeDefined()
+  // The pressed layer rather than the focus one beneath it, which is what
+  // makes this the furthest a layer moves the ground.
+  expect(alphaOf(pressed!)).toBeCloseTo(0.12, 3)
   ratios.push(contrastOf(ink, composite(pressed!, ground)))
   await userEvent.keyboard('{/ }')
   return Math.min(...ratios)
@@ -160,20 +175,27 @@ describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
     },
   )
 
-  it("draws the snackbar's ring in accent-on-ink at 3:1 on ink", async () => {
+  // Tab reaches the strip, then Undo, then Close, and each draws its ring
+  // in accent-on-ink while it holds keyboard focus.
+  it("draws the strip's, Undo's and Close's rings at 3:1 on ink", async () => {
     const { strip, view } = await snackbarIn(scheme)
     const ink = getComputedStyle(strip).backgroundColor
-    const undo = view.getByRole('button', { name: 'Undo' })
     act(() => {
-      undo.blur()
+      view.getByRole('button', { name: 'Undo' }).blur()
     })
-    await userEvent.keyboard('{Tab}')
-    const focused = document.activeElement!
-    const style = getComputedStyle(focused)
 
-    expect(strip.contains(focused)).toBe(true)
-    expect(style.outlineStyle).toBe('solid')
-    expect(contrastOf(style.outlineColor, ink)).toBeGreaterThanOrEqual(3)
+    // Tab moves focus to `expected`, which then draws its ring.
+    async function ringAfterTab(expected: Element) {
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(expected)
+      const style = getComputedStyle(expected)
+      expect(style.outlineStyle).toBe('solid')
+      expect(contrastOf(style.outlineColor, ink)).toBeGreaterThanOrEqual(3)
+    }
+
+    await ringAfterTab(strip)
+    await ringAfterTab(view.getByRole('button', { name: 'Undo' }))
+    await ringAfterTab(view.getByRole('button', { name: 'Close' }))
   })
 
   it("draws a failure's glyph at 3:1 on ink", async () => {
