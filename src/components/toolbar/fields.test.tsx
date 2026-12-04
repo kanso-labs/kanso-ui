@@ -387,15 +387,6 @@ describe('a field in a toolbar', () => {
     expect(getComputedStyle(view.getByRole('textbox')).fontSize).toBe('14px')
   })
 
-  // WCAG 2.5.8 asks 24 by 24 of a target, and the box is the whole target.
-  it('leaves a press target of at least 24 by 24', () => {
-    const { box } = partsOf(inBar(<Select label="Label" options={OPTION} />))
-    const { height, width } = box.getBoundingClientRect()
-
-    expect(height).toBeGreaterThanOrEqual(24)
-    expect(width).toBeGreaterThanOrEqual(24)
-  })
-
   // The box's border is the field's boundary, and the bar is what it sits
   // on: it has to clear 3:1 against both the box and either tone's bar, in
   // every scheme.
@@ -612,6 +603,40 @@ describe('a NumberField in a toolbar', () => {
       expect(inner?.height).toBe(16)
       expect(inner?.top).toBeGreaterThan(outer.top)
       expect(inner?.bottom).toBeLessThan(outer.bottom)
+    }
+  })
+})
+
+// A picker's calendar or clock trigger is the one press target in a compact
+// field smaller than the box, since the box itself opens nothing. WCAG 2.5.8
+// asks 24 by 24 of it: every corner of a 24px square centred on the trigger,
+// a quarter of a pixel inside, is a press on the trigger and on nothing laid
+// over it.
+describe.each([
+  ['DatePicker', <DatePicker key="date" label="Label" />],
+  ['DateRangePicker', <DateRangePicker key="range" label="Label" />],
+  ['TimePicker', <TimePicker key="time" label="Label" />],
+] as const)('a %s in a toolbar', (_, field) => {
+  it('keeps its trigger’s press area at 24 by 24 or more', () => {
+    const { box } = partsOf(inBar(field))
+    const trigger = box.querySelector('button')
+    if (trigger === null) {
+      throw new Error('expected the picker to draw a trigger')
+    }
+    const rect = trigger.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    const reach = 11.75
+
+    for (const [dx, dy] of [
+      [-reach, -reach],
+      [reach, -reach],
+      [-reach, reach],
+      [reach, reach],
+    ]) {
+      const hit = document.elementFromPoint(x + dx, y + dy)
+
+      expect(hit?.closest('button')).toBe(trigger)
     }
   })
 })

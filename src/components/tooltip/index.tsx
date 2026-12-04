@@ -13,6 +13,7 @@ import { Tooltip as RACTooltip, TooltipTrigger } from 'react-aria-components'
 
 import type { OverlayAlign, OverlaySide } from '../../styles/overlay'
 
+import { OverlayScope } from '../../overlay'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
 import {
@@ -149,27 +150,31 @@ function Tooltip({
   return (
     <TooltipTrigger {...props}>
       {children}
-      <RACTooltip
-        crossOffset={alignOffset}
-        offset={sideOffset}
-        placement={placementOf(side, align)}
-        // The trigger renders no element of its own, so the ref lands on
-        // the surface, as the call site's class and style do.
-        ref={ref}
-        // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
-        UNSTABLE_portalContainer={container}
-        {...mergeStatefulStyles(
-          (state: TooltipRenderProps) =>
-            stylex.props(
-              overlay.popup,
-              styles.container,
-              popupOrigin(state.placement),
-            ),
-          { className, style },
-        )}
-      >
-        {label}
-      </RACTooltip>
+      {/* A surface of its own, as every overlay is: what a Toolbar sets
+          around its trigger stops here. */}
+      <OverlayScope>
+        <RACTooltip
+          crossOffset={alignOffset}
+          offset={sideOffset}
+          placement={placementOf(side, align)}
+          // The trigger renders no element of its own, so the ref lands on
+          // the surface, as the call site's class and style do.
+          ref={ref}
+          // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
+          UNSTABLE_portalContainer={container}
+          {...mergeStatefulStyles(
+            (state: TooltipRenderProps) =>
+              stylex.props(
+                overlay.popup,
+                styles.container,
+                popupOrigin(state.placement),
+              ),
+            { className, style },
+          )}
+        >
+          {label}
+        </RACTooltip>
+      </OverlayScope>
     </TooltipTrigger>
   )
 }

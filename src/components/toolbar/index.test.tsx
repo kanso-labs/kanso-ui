@@ -13,6 +13,7 @@ import Popover from '../popover'
 import Separator from '../separator'
 import Sheet from '../sheet'
 import TextField from '../text-field'
+import Tooltip from '../tooltip'
 
 // StyleX hashes an atomic class from the property and value, so the same
 // declaration written here produces the same class the component produces.
@@ -114,6 +115,21 @@ const OVERLAYS = [
         </div>
       </Dialog.Content>
     </Dialog>,
+  ],
+  // One that holds no field, so the rule is the only thing to read.
+  [
+    'a tooltip',
+    <Tooltip
+      defaultOpen
+      key="tooltip"
+      label={
+        <div {...stylex.props(testStyles.span)}>
+          <Separator data-testid="inside" />
+        </div>
+      }
+    >
+      <Button>Open</Button>
+    </Tooltip>,
   ],
 ] as const
 
