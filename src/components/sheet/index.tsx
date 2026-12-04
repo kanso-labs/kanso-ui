@@ -458,6 +458,23 @@ function panelStyles({ position }: SheetRenderProps) {
   )
 }
 
+/**
+ * Where the window's bottom edge will lie once a sheet with snap points rests
+ * at its first, in the window's coordinates as they are now: on that snap
+ * point's marker, which React Aria rests one viewport below the scroller's
+ * top, leaving that much of the panel on screen — see `moveToNextSnapPoint`.
+ * It is `[data-sheet-initial]`, React Aria's markup, which marks the snap
+ * point the sheet opens at. The marker moves with the panel, so the line
+ * holds while the panel is still arriving. Null without snap points, where
+ * all of the panel rests on screen.
+ */
+function restingEdgeOf(dialog: HTMLElement) {
+  const marker = dialog
+    .closest('[data-sheet-scroll]')
+    ?.querySelector('[data-sheet-initial]')
+  return marker ? marker.getBoundingClientRect().top : null
+}
+
 function subscribeTo(query: string) {
   return (listener: () => void) => {
     const list = window.matchMedia(query)
@@ -933,7 +950,10 @@ function SheetDialog({
       {/* Focus goes to the first control as the sheet opens, as Kanso's Sheet
           page asks — see src/overlay/initial-focus.ts. */}
       {(renderProps) => (
-        <PanelFocus alert={props.role === 'alertdialog'}>
+        <PanelFocus
+          alert={props.role === 'alertdialog'}
+          restingEdge={restingEdgeOf}
+        >
           {typeof children === 'function' ? children(renderProps) : children}
         </PanelFocus>
       )}

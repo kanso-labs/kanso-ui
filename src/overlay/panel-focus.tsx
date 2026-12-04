@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { useCallback, useEffect, useRef } from 'react'
 
-import type { PanelParts } from './initial-focus'
+import type { PanelParts, RestingEdge } from './initial-focus'
 
 import { PanelPartsContext, placeInitialFocus } from './initial-focus'
 
@@ -29,13 +29,18 @@ import { PanelPartsContext, placeInitialFocus } from './initial-focus'
  * one may still be unset when this effect runs, while the parts inside it,
  * which register in layout effects, are set. A panel with neither part leaves
  * focus to React Aria, which focuses the dialog itself.
+ *
+ * `restingEdge` is for a panel that rests with only part of itself on screen,
+ * and says where that part ends; see ./initial-focus.ts.
  */
 function PanelFocus({
   alert,
   children,
+  restingEdge,
 }: {
   alert: boolean
   children: ReactNode
+  restingEdge?: RestingEdge | undefined
 }) {
   const parts = useRef<PanelParts>({ body: null, footer: null })
   const register = useCallback(
@@ -51,8 +56,8 @@ function PanelFocus({
     const dialog = (body ?? footer)?.closest<HTMLElement>(
       '[role="dialog"], [role="alertdialog"]',
     )
-    placeInitialFocus(dialog ?? null, parts.current, { alert })
-  }, [alert])
+    placeInitialFocus(dialog ?? null, parts.current, { alert, restingEdge })
+  }, [alert, restingEdge])
   return <PanelPartsContext value={register}>{children}</PanelPartsContext>
 }
 

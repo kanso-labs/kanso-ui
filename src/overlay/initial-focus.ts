@@ -52,6 +52,15 @@
 // panel opened to say. Such a control is skipped at every step, as a
 // destructive one is, so focus goes on to the footer, and to the dialog
 // itself where there is nothing else. Tab reaches the control from there.
+//
+// **A panel that rests short of its own height passes over what lies below
+// that.** A bottom sheet with snap points opens at its first, with only its
+// top on screen; its body does not scroll there, so its box holds the whole
+// body, and a control in its lower half lay inside it while sitting under the
+// window's bottom edge. The panel hands `restingEdge` the line the window's
+// bottom edge will rest on, and any control that reaches past it is skipped
+// at every step, the footer's among them. What the sheet shows of itself
+// there, its handle and title row, then takes focus.
 
 import type { RefObject } from 'react'
 
@@ -75,12 +84,22 @@ type PanelParts = {
   footer: HTMLElement | null
 }
 
-function firstIn(part: HTMLElement | null, body: HTMLElement | null) {
+/**
+ * Where a panel's on-screen part will end once it rests, in the window's
+ * coordinates as they are now, or null where all of the panel rests on screen.
+ */
+type RestingEdge = (dialog: HTMLElement) => null | number
+
+function firstIn(
+  part: HTMLElement | null,
+  body: HTMLElement | null,
+  edge: null | number,
+) {
   if (part === null) {
     return null
   }
   for (const element of part.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-    if (isCandidate(element) && isShownBy(body, element)) {
+    if (isCandidate(element) && isShownBy(body, element, edge)) {
       return element
     }
   }
@@ -104,18 +123,26 @@ function isCandidate(element: HTMLElement) {
   )
 }
 
-// Whether all of `element` lies inside what the body shows of its content,
-// or it is outside the body, where nothing scrolls it away. Measured against
-// the body's padding box, which is the edge a scrolling body clips at. Both
-// boxes move together while the panel arrives, so it holds mid-way too.
-function isShownBy(body: HTMLElement | null, element: HTMLElement) {
+// Whether all of `element` lies above the panel's resting edge, where it has
+// one, and inside what the body shows of its content, or outside the body,
+// where nothing scrolls it away. The body's is measured against its padding
+// box, which is the edge a scrolling body clips at. Each box moves with the
+// panel while it arrives, so both hold mid-way too.
+function isShownBy(
+  body: HTMLElement | null,
+  element: HTMLElement,
+  edge: null | number,
+) {
+  const { bottom: end, top: start } = element.getBoundingClientRect()
+  if (edge !== null && end > edge) {
+    return false
+  }
   if (body === null || !body.contains(element)) {
     return true
   }
   const shown = body.getBoundingClientRect()
   const top = shown.top + body.clientTop
   const bottom = top + body.clientHeight
-  const { bottom: end, top: start } = element.getBoundingClientRect()
   return start >= top && end <= bottom
 }
 
@@ -127,15 +154,18 @@ function isShownBy(body: HTMLElement | null, element: HTMLElement) {
 function placeInitialFocus(
   dialog: HTMLElement | null,
   parts: PanelParts,
-  { alert }: { alert: boolean },
+  { alert, restingEdge }: { alert: boolean; restingEdge?: RestingEdge },
 ) {
   if (dialog === null || dialog.contains(document.activeElement)) {
     return null
   }
   const { body, footer } = parts
+  const edge = restingEdge?.(dialog) ?? null
   const target = alert
-    ? (firstIn(footer, body) ?? firstIn(dialog, body))
-    : (firstIn(body, body) ?? firstIn(footer, body) ?? firstIn(dialog, body))
+    ? (firstIn(footer, body, edge) ?? firstIn(dialog, body, edge))
+    : (firstIn(body, body, edge) ??
+      firstIn(footer, body, edge) ??
+      firstIn(dialog, body, edge))
   target?.focus({ preventScroll: true })
   return target
 }
@@ -163,6 +193,6 @@ function usePanelPart(
   }, [name, ref, register])
 }
 
-export type { PanelParts }
+export type { PanelParts, RestingEdge }
 
 export { PanelPartsContext, placeInitialFocus, usePanelPart }
