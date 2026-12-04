@@ -1,95 +1,90 @@
 import * as stylex from '@stylexjs/stylex'
-import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Tag from '.'
+import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 // Compared against elements styled straight from the tokens rather than hex
 // literals, so the assertions pin which role a tone reaches for without also
 // pinning what that role currently resolves to.
 const probeStyles = stylex.create({
-  negative: { color: colors.negative },
-  onNegativeContainer: { color: colors.onNegativeContainer },
-  onPositiveContainer: { color: colors.onPositiveContainer },
-  onPrimaryContainer: { color: colors.onPrimaryContainer },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
-  outlineVariant: { color: colors.outlineVariant },
-  positive: { color: colors.positive },
-  primary: { color: colors.primary },
+  accent: { backgroundColor: colors.accent, color: colors.onAccent },
+  'accent-soft': {
+    backgroundColor: colors.accentSoft,
+    color: colors.onAccentSoft,
+  },
+  caution: { backgroundColor: colors.cautionSoft, color: colors.onCautionSoft },
+  critical: {
+    backgroundColor: colors.criticalSoft,
+    color: colors.onCriticalSoft,
+  },
+  negative: {
+    backgroundColor: colors.negativeSoft,
+    color: colors.onNegativeSoft,
+  },
+  neutral: { backgroundColor: colors.container, color: colors.ink },
+  positive: {
+    backgroundColor: colors.positiveSoft,
+    color: colors.onPositiveSoft,
+  },
 })
 
+const TONES = [
+  'neutral',
+  'accent',
+  'accent-soft',
+  'positive',
+  'caution',
+  'negative',
+  'critical',
+] as const
+
 const LIST_ITEM = <li />
+const ICON = <svg data-testid="icon" />
+const FORCED_COLORS = 'forced-colors: active'
 
-// The roles filled reaches for: an on-container colour against a container of
-// its own, and the surface pairing for neutral.
-function filledRoleColors() {
-  const probe = render(
-    <div>
-      <div
-        data-testid="negative"
-        {...stylex.props(probeStyles.onNegativeContainer)}
-      />
-      <div
-        data-testid="neutral"
-        {...stylex.props(probeStyles.onSurfaceVariant)}
-      />
-      <div
-        data-testid="positive"
-        {...stylex.props(probeStyles.onPositiveContainer)}
-      />
-      <div
-        data-testid="primary"
-        {...stylex.props(probeStyles.onPrimaryContainer)}
-      />
-    </div>,
-  )
-  const read = (id: string) => getComputedStyle(probe.getByTestId(id)).color
-  const expected = {
-    negative: read('negative'),
-    neutral: read('neutral'),
-    positive: read('positive'),
-    primary: read('primary'),
-  }
-  probe.unmount()
-  return expected
-}
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
-// Outlined has no container, so it takes the tone at full strength — and
-// neutral falls back to the border role every rule in the system draws from.
-function outlinedRoleColors() {
-  const probe = render(
-    <div>
-      <div data-testid="negative" {...stylex.props(probeStyles.negative)} />
+// A product colour's scheme, where every tone resolves to a pair of its
+// own. Under the library's own scheme, which sets no product colour,
+// `accent-soft` is the plain container under ink, as `neutral` is.
+const [, VIOLET] = SCHEMES.find(([name]) => name === 'Violet light')!
+
+const TONE_ELEMENTS = (
+  <div>
+    {TONES.map((tone) => (
       <div
-        data-testid="neutral"
-        {...stylex.props(probeStyles.outlineVariant)}
+        data-testid={`probe-${tone}`}
+        key={tone}
+        {...stylex.props(probeStyles[tone])}
       />
-      <div data-testid="positive" {...stylex.props(probeStyles.positive)} />
-      <div data-testid="primary" {...stylex.props(probeStyles.primary)} />
-    </div>,
-  )
-  const read = (id: string) => getComputedStyle(probe.getByTestId(id)).color
-  const expected = {
-    negative: read('negative'),
-    neutral: read('neutral'),
-    positive: read('positive'),
-    primary: read('primary'),
-  }
-  probe.unmount()
-  return expected
+    ))}
+    {TONES.map((tone) => (
+      <Tag data-testid={`tag-${tone}`} key={tone} tone={tone}>
+        Label
+      </Tag>
+    ))}
+  </div>
+)
+
+function pairOf(element: HTMLElement) {
+  const style = getComputedStyle(element)
+  return `${style.backgroundColor} ${style.color}`
 }
 
 function setup(props: Partial<Parameters<typeof Tag>[0]> = {}) {
   const view = render(
     <Tag data-testid="tag" {...props}>
-      Label
+      {props.children ?? 'Label'}
     </Tag>,
   )
   return { ...view, tag: view.getByTestId('tag') }
 }
-
-const TONES = ['negative', 'neutral', 'positive', 'primary'] as const
 
 describe('tag', () => {
   describe('structure', () => {
@@ -110,6 +105,18 @@ describe('tag', () => {
       expect(tag.id).toBe('status')
       expect(tag.getAttribute('title')).toBe('Supporting line')
     })
+
+    it('draws an icon before the words, hidden from assistive technology', () => {
+      const { tag } = setup({ icon: ICON })
+      const slot = screen.getByTestId('icon').parentElement!
+      expect(slot.getAttribute('aria-hidden')).toBe('true')
+      expect(tag.firstElementChild).toBe(slot)
+      expect(tag.textContent).toBe('Label')
+      const style = getComputedStyle(slot)
+      expect(style.inlineSize).toBe('16px')
+      expect(style.blockSize).toBe('16px')
+      expect(style.marginInlineStart).toBe('-2px')
+    })
   })
 
   // The line between this and Chip. A chip is a two-state button and says so
@@ -125,70 +132,117 @@ describe('tag', () => {
     })
   })
 
-  describe('tone', () => {
-    it('gives each filled tone its own text colour', () => {
-      const expected = filledRoleColors()
-      // Guards the comparisons below: four roles that resolved to one colour
-      // would make every assertion here pass without proving anything.
-      expect(new Set(Object.values(expected)).size).toBe(4)
-
-      for (const tone of TONES) {
-        const { tag, unmount } = setup({ tone })
-        expect(getComputedStyle(tag).color).toBe(expected[tone])
-        unmount()
-      }
+  describe("Kanso's pill", () => {
+    it('is 26px tall, 10px either side, with a full corner', () => {
+      const { tag } = setup()
+      const style = getComputedStyle(tag)
+      expect(tag.getBoundingClientRect().height).toBe(26)
+      expect(style.paddingLeft).toBe('10px')
+      expect(style.paddingRight).toBe('10px')
+      expect(style.borderTopWidth).toBe('0px')
+      expect(Number.parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(100)
+      expect(style.boxSizing).toBe('border-box')
     })
 
-    it('colours the rule as well as the text when outlined', () => {
-      const expected = outlinedRoleColors()
-      expect(new Set(Object.values(expected)).size).toBe(4)
-
-      for (const tone of TONES) {
-        const { tag, unmount } = setup({ tone, variant: 'outlined' })
-        expect(getComputedStyle(tag).borderTopColor).toBe(expected[tone])
-        unmount()
-      }
-    })
-  })
-
-  describe('variant', () => {
-    it('fills a container, or leaves the page showing through', () => {
-      const filled = setup()
-      const filledBackground = getComputedStyle(filled.tag).backgroundColor
-      filled.unmount()
-
-      const outlined = setup({ variant: 'outlined' })
-      expect(getComputedStyle(outlined.tag).backgroundColor).toBe(
-        'rgba(0, 0, 0, 0)',
-      )
-      // Without this the assertion above would also pass on a filled tag
-      // that had quietly lost its container.
-      expect(filledBackground).not.toBe('rgba(0, 0, 0, 0)')
-    })
-
-    // Filled keeps a transparent border rather than dropping it, so
-    // emphasising one tag in a row does not nudge its neighbours.
-    it('keeps the same footprint in both variants', () => {
-      const filled = setup()
-      const filledBox = filled.tag.getBoundingClientRect()
-      expect(getComputedStyle(filled.tag).borderTopWidth).toBe('1px')
-      filled.unmount()
-
-      const outlined = setup({ variant: 'outlined' })
-      const outlinedBox = outlined.tag.getBoundingClientRect()
-      expect(getComputedStyle(outlined.tag).borderTopWidth).toBe('1px')
-
-      expect(filledBox.width).toBe(outlinedBox.width)
-      expect(filledBox.height).toBe(outlinedBox.height)
-    })
-  })
-
-  describe('typography', () => {
-    // Ports, counts and versions are what a tag mostly carries, and a
-    // column of them down a list wobbles on proportional digits.
-    it('renders figures on a fixed advance', () => {
+    it('sets its words at 12/16 and weight 700, on a fixed advance', () => {
       const { tag } = setup({ children: '01' })
-      expect(getComputedStyle(tag).fontVariantNumeric).toBe('tabular-nums')
+      const style = getComputedStyle(tag)
+      expect(style.fontSize).toBe('12px')
+      expect(style.lineHeight).toBe('16px')
+      expect(style.fontWeight).toBe('700')
+      expect(style.fontVariantNumeric).toBe('tabular-nums')
+      expect(style.whiteSpace).toBe('nowrap')
     })
+
+    it('gives each tone its own container and on-colour', () => {
+      drawn(VIOLET, TONE_ELEMENTS, () => {
+        const expected = TONES.map((tone) =>
+          pairOf(screen.getByTestId(`probe-${tone}`)),
+        )
+        // Seven roles that resolved to one pair would make every assertion
+        // here pass without proving anything.
+        expect(new Set(expected).size).toBe(TONES.length)
+        expect(
+          TONES.map((tone) => pairOf(screen.getByTestId(`tag-${tone}`))),
+        ).toEqual(expected)
+      })
+    })
+
+    it('draws neutral by default', () => {
+      const plain = setup()
+      const classes = plain.tag.className
+      plain.unmount()
+      expect(setup({ tone: 'neutral' }).tag.className).toBe(classes)
+    })
+
+    it('has no state and no motion', () => {
+      const { tag } = setup()
+      expect(getComputedStyle(tag).transitionDuration).toBe('0s')
+      expect(getComputedStyle(tag).animationName).toBe('none')
+    })
+  })
+
+  describe('forced colours', () => {
+    it('draws a CanvasText border in place of its fill', () => {
+      const { tag } = setup({ tone: 'caution' })
+      const held = declarationsHeld(tag, FORCED_COLORS)
+      expect(held.get('border-top-style')).toBe('solid')
+      expect(held.get('border-top-color')?.toLowerCase()).toBe('canvastext')
+      expect(held.get('forced-color-adjust')).toBe('auto')
+    })
+  })
+
+  describe('deprecations', () => {
+    it('draws accent-soft for tone="primary" and warns once', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const accent = setup({ tone: 'accent-soft' })
+      const classes = accent.tag.className
+      accent.unmount()
+      expect(warn).not.toHaveBeenCalled()
+
+      const old = setup({ tone: 'primary' })
+      expect(old.tag.className).toBe(classes)
+      old.unmount()
+      setup({ tone: 'primary' })
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(`Tag's tone="primary" is deprecated`),
+      )
+    })
+
+    it('draws the filled tag for variant="outlined" and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const filled = setup({ tone: 'positive' })
+      const classes = filled.tag.className
+      filled.unmount()
+
+      const old = setup({ tone: 'positive', variant: 'outlined' })
+      expect(old.tag.className).toBe(classes)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(`Tag's variant="outlined" is deprecated`),
+      )
+    })
+  })
+})
+
+describe.each(SCHEMES)('tag in %s', (_name, scheme) => {
+  it.each(TONES)('draws %s at 4.5:1 and its icon on the same pair', (tone) => {
+    drawn(
+      scheme,
+      <Tag icon={ICON} tone={tone}>
+        Label
+      </Tag>,
+      () => {
+        const tag = screen.getByText('Label')
+        const style = getComputedStyle(tag)
+        expect(
+          contrastOf(style.color, style.backgroundColor),
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          getComputedStyle(screen.getByTestId('icon').parentElement!).color,
+        ).toBe(style.color)
+      },
+    )
   })
 })

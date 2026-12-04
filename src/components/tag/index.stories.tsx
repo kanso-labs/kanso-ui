@@ -26,19 +26,26 @@ const styles = stylex.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  // Rows a story draws one under the other.
-  rows: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacing.lg,
-  },
 })
 
-// The default first, then the three that name a direction.
-const TONES = ['neutral', 'primary', 'positive', 'negative'] as const
+// The default first, then the product's accent, then the states in the
+// order a status moves through them.
+const TONES = [
+  'neutral',
+  'accent',
+  'accent-soft',
+  'positive',
+  'caution',
+  'negative',
+  'critical',
+] as const
 
-// The default first.
-const VARIANTS = ['filled', 'outlined'] as const
+// A clock in the current colour, drawn at 1em so the slot sizes it.
+const CLOCK = (
+  <svg fill="currentColor" height="1em" viewBox="0 0 24 24" width="1em">
+    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7Z" />
+  </svg>
+)
 
 const meta = {
   args: {
@@ -76,26 +83,36 @@ const InListRow: Story = {
   ),
 }
 
-// Each tone in each variant, filled over outlined: the tone's container under
-// its on-colour, then the tone itself at full strength for the rule and the
-// text, with neutral's rule in outline variant. The two rows are the same
-// size, since filled keeps its 1px border, transparent.
+// Each tone, Kanso's status pill: the plain container under ink for an
+// attribute; the solid accent, which Kanso keeps for "Now" alone; then the
+// soft accent, positive, caution, negative and critical containers under
+// their own on-colours. The words say the state, so the colour is never the
+// only cue. Avatar's `accent` is the soft fill, which is `accent-soft` here.
 const Tones: Story = {
   render: () => (
-    <div {...stylex.props(styles.rows)}>
-      {VARIANTS.map((variant) => (
-        <div key={variant} {...stylex.props(styles.row)}>
-          {TONES.map((tone) => (
-            <Tag key={tone} tone={tone} variant={variant}>
-              Label
-            </Tag>
-          ))}
-        </div>
+    <div {...stylex.props(styles.row)}>
+      {TONES.map((tone) => (
+        <Tag key={tone} tone={tone}>
+          Label
+        </Tag>
       ))}
     </div>
   ),
 }
 
-export { Default, InListRow, Tones }
+// A 16px icon before the words, tucked 2px into the padding and hidden from
+// assistive technology, since the words already say what it shows.
+const WithIcon: Story = {
+  args: {
+    children: 'Label',
+    icon: CLOCK,
+    tone: 'caution',
+  },
+  argTypes: {
+    icon: { control: false },
+  },
+}
+
+export { Default, InListRow, Tones, WithIcon }
 
 export default meta

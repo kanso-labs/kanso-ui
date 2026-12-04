@@ -944,6 +944,31 @@ export type FeedProps = {
 export type FieldVariant = 'filled' | 'outlined';
 
 // @public
+export function Figure(input: FigureProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+
+// @public (undocumented)
+export type FigureProps = Omit<RenderComponentProps<'span'>, 'children'> & {
+    caption?: ReactNode;
+    currency?: string;
+    currencyDisplay?: CurrencyDisplay;
+    label?: ReactNode;
+    locale?: string;
+    maximumFractionDigits?: number;
+    minimumFractionDigits?: number;
+    sign?: CurrencySignDisplay;
+    tone?: FigureTone;
+    unit?: ReactNode;
+    value: null | number;
+    variant?: FigureVariant;
+};
+
+// @public (undocumented)
+export type FigureTone = 'inherit' | 'negative' | 'neutral' | 'positive';
+
+// @public (undocumented)
+export type FigureVariant = 'display' | 'hero' | 'inline';
+
+// @public
 export function FileTrigger(props: FileTriggerProps): JSX;
 
 // @public (undocumented)
@@ -2308,6 +2333,39 @@ export type SplitButtonProps = RefAttributes<HTMLDivElement> & {
 export type SplitButtonVariant = 'elevated' | 'filled' | 'outlined' | 'tonal';
 
 // @public
+export function SpotlightCard(input: SpotlightCardProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+
+// @public (undocumented)
+export namespace SpotlightCard {
+    var // (undocumented)
+    Action: typeof SpotlightCardAction;
+}
+
+// @public
+export function SpotlightCardAction(input: SpotlightCardActionProps): JSX;
+
+// @public (undocumented)
+export type SpotlightCardActionProps = Omit<ButtonProps_2, 'isDisabled' | 'isPending'> & RefAttributes<HTMLButtonElement> & {
+    icon?: ReactNode;
+    variant?: SpotlightCardActionVariant;
+};
+
+// @public (undocumented)
+export type SpotlightCardActionVariant = 'filled' | 'outlined' | 'tonal';
+
+// @public (undocumented)
+export type SpotlightCardProps = Omit<RenderComponentProps<'section'>, 'title'> & {
+    children?: ReactNode;
+    eyebrow?: ReactNode;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
+    icon?: ReactNode;
+    meta?: ReactNode;
+    status?: ReactNode;
+    statusIcon?: ReactNode;
+    title: ReactNode;
+};
+
+// @public
 export function Stack(input: StackProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public (undocumented)
@@ -2538,12 +2596,13 @@ export function Tag(input: TagProps): ReactElement<unknown, string | JSXElementC
 
 // @public (undocumented)
 export type TagProps = {
+    icon?: ReactNode;
     tone?: TagTone;
     variant?: TagVariant;
 } & RenderComponentProps<'span'>;
 
 // @public (undocumented)
-export type TagTone = 'negative' | 'neutral' | 'positive' | 'primary';
+export type TagTone = 'accent' | 'accent-soft' | 'caution' | 'critical' | 'negative' | 'neutral' | 'positive' | 'primary';
 
 // @public (undocumented)
 export type TagVariant = 'filled' | 'outlined';

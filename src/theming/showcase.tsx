@@ -67,6 +67,7 @@ import EmptyState from '../components/empty-state'
 import Fab from '../components/fab'
 import FabMenu from '../components/fab-menu'
 import Feed from '../components/feed'
+import Figure from '../components/figure'
 import Form from '../components/form'
 import IconButton from '../components/icon-button'
 import InlineAlert from '../components/inline-alert'
@@ -98,6 +99,7 @@ import Skeleton from '../components/skeleton'
 import Slider from '../components/slider'
 import Snackbar from '../components/snackbar'
 import SplitButton from '../components/split-button'
+import SpotlightCard from '../components/spotlight-card'
 import Stack from '../components/stack'
 import StatusMark from '../components/status-mark'
 import SupportingPane from '../components/supporting-pane'
@@ -316,6 +318,10 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacing.lg,
   },
+  // Kanso draws the spotlight card at most 400px wide.
+  spotlight: {
+    maxInlineSize: '400px',
+  },
   // The plane takes the width it is given, so the page has to give it one.
   swatchPlane: {
     inlineSize: '200px',
@@ -371,11 +377,18 @@ const PRODUCT_ICON_TONES = [
   'negative',
 ] as const
 
-const BADGE_TONES = ['primary', 'positive', 'negative', 'neutral'] as const
-
 // The inline alert's action, which the page shows rather than runs.
 const SHOWCASE_RETRY = { label: 'Try again' }
 
+const TAG_TONES = [
+  'neutral',
+  'accent',
+  'accent-soft',
+  'positive',
+  'caution',
+  'negative',
+  'critical',
+] as const
 // Hoisted so it is one stable array per render, which is what react-perf's
 // no-new-array-as-prop is after.
 // One queue for the page. A snackbar has no trigger of its own, so the page
@@ -1220,6 +1233,31 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
+            description="The hero in the voice face over its label and caption in ink-muted, then figures in mono with tabular digits: coming in in positive with its plus, an ordinary payment out in ink with its minus, and a loss in negative, so the sign says which way each moves before the colour does."
+            title="Figure"
+          >
+            <Stack gap="lg">
+              <Figure
+                caption="Supporting line"
+                label="Label"
+                minimumFractionDigits={2}
+                value={1240.5}
+                variant="hero"
+              />
+              <div {...stylex.props(styles.row)}>
+                <Figure
+                  minimumFractionDigits={2}
+                  tone="positive"
+                  value={106.2}
+                />
+                <Figure value={-11.95} />
+                <Figure minimumFractionDigits={2} tone="negative" value={-88} />
+                <Figure unit="min" value={50} />
+              </div>
+            </Stack>
+          </Section>
+
+          <Section
             description="A form draws nothing and lays nothing out: it hands the fields inside it their validation behaviour, and a message it reports lands in the field's own supporting text."
             title="Form"
           >
@@ -1875,6 +1913,28 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
+            description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
+            title="SpotlightCard"
+          >
+            <div {...stylex.props(styles.spotlight)}>
+              <SpotlightCard
+                eyebrow="1 of 3"
+                meta="Supporting line"
+                status="Late"
+                title="Headline"
+              >
+                <SpotlightCard.Action>Label</SpotlightCard.Action>
+                <SpotlightCard.Action variant="tonal">
+                  Label
+                </SpotlightCard.Action>
+                <SpotlightCard.Action variant="outlined">
+                  Label
+                </SpotlightCard.Action>
+              </SpotlightCard>
+            </div>
+          </Section>
+
+          <Section
             description="The track is sunken inside an outline edge while off and fills with ink once on, with the thumb growing from the outline role to on-ink. Disabled, the track empties and the thumb keeps its size and place, so the switch still reads as on."
             title="Switch"
           >
@@ -1955,17 +2015,12 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Filled and outlined at each tone, the filled one off a container pair and the outlined one off the rule the borders take."
+            description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for now, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
             title="Tag"
           >
             <div {...stylex.props(styles.row)}>
-              {BADGE_TONES.map((tone) => (
+              {TAG_TONES.map((tone) => (
                 <Tag key={tone} tone={tone}>
-                  Label
-                </Tag>
-              ))}
-              {BADGE_TONES.map((tone) => (
-                <Tag key={tone} tone={tone} variant="outlined">
                   Label
                 </Tag>
               ))}

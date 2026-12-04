@@ -42,6 +42,7 @@ import {
   Fab,
   FabMenu,
   Feed,
+  Figure,
   Form,
   IconButton,
   InlineAlert,
@@ -74,6 +75,7 @@ import {
   Slider,
   Snackbar,
   SplitButton,
+  SpotlightCard,
   Stack,
   StatusMark,
   SupportingPane,
@@ -392,6 +394,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'Feed',
   },
+  { element: <Figure {...PROBE} value={1} />, name: 'Figure' },
   { element: <Form {...PROBE}>Label</Form>, name: 'Form' },
   {
     element: (
@@ -792,6 +795,18 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
       </SplitButton>
     ),
     name: 'SplitButton',
+  },
+  {
+    element: <SpotlightCard {...PROBE} title="Headline" />,
+    name: 'SpotlightCard',
+  },
+  {
+    element: (
+      <SpotlightCard title="Headline">
+        <SpotlightCard.Action {...PROBE}>Label</SpotlightCard.Action>
+      </SpotlightCard>
+    ),
+    name: 'SpotlightCard.Action',
   },
   { element: <Stack {...PROBE}>First item</Stack>, name: 'Stack' },
   { element: <StatusMark {...PROBE}>Label</StatusMark>, name: 'StatusMark' },
