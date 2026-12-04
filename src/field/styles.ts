@@ -551,6 +551,13 @@ const fieldChromeStyles = stylex.create({
   // Moved rather than given a negative margin: the field is sized to its
   // min-content, and a margin taken off it narrowed that by the same 2px,
   // which wrapped a DateRangePicker's line onto two.
+  //
+  // The padding taken back is what a focused segment's fill covers, so the
+  // first segment's fill starts 2px after the colon, against the 4px before
+  // the literal after it. Kept on purpose: the digits sit where every other
+  // compact field's value does, and the fill never reaches the colon.
+  // Keeping the fill 4px clear would put the digits 6px out, and starting
+  // the fill at the digits would set them against its rounded corner.
   segmentsCompact: {
     insetInlineStart: `calc(-1 * ${spacing.xxs})`,
     position: 'relative',

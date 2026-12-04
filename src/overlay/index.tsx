@@ -22,8 +22,9 @@ import { FieldDensityContext } from '../field/density'
 // Popover, Dialog and Sheet: the lists of Select and ComboBox, Menu (whose
 // search slot holds a field), FabMenu, the date and time pickers' calendars
 // and dialogs, ColorPicker (whose popover holds a ColorField) and SearchView
-// (whose input is drawn on the field chrome). A new one does the same, or a
-// field in it opened from a Toolbar is drawn compact.
+// (whose input is drawn on the field chrome), and Tooltip, which holds no
+// field but whose label can hold a rule. A new one does the same, or a field
+// in it opened from a Toolbar is drawn compact.
 //
 // Empty rather than null, so the separator reads no props from it rather
 // than finding no context and looking further out; a module constant, so the

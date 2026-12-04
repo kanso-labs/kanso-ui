@@ -220,8 +220,10 @@ type ToolbarProps = Omit<
    * "Sort: Newest", its description for assistive technology alone, and an
    * error under the box while there is one. The label is the field's
    * accessible name as well, so every field still takes one, of a word or
-   * two. `comfortable` draws each as it is drawn anywhere else, its label
-   * above the box and its line under it.
+   * two. Leave a description off a field in a compact bar, moving an
+   * instruction into its label or out of the bar. `comfortable` draws each
+   * as it is drawn anywhere else, its label above the box and its
+   * description and error under it, and is the way to show a description.
    * @default 'compact'
    */
   fieldDensity?: ToolbarFieldDensity
@@ -365,10 +367,13 @@ function ownsHomeAndEnd(target: HTMLElement) {
  * A field in the bar is compact: a 40px box with its label inside it,
  * before the value — "Sort: Newest" — so give it a `label` of a word or two,
  * since the value is what is cut short when the box is narrow. Its
- * description is drawn for assistive technology alone, and an error is drawn
- * under the box while there is one. A SearchField keeps its label out of
- * sight, since its magnifier says what it is for. `fieldDensity="comfortable"`
- * draws a field's label above its box and its line under it.
+ * description is drawn for assistive technology alone, so leave the
+ * description off a field in a bar, moving an instruction into its label or
+ * out of the bar; an error is drawn under the box while there is one. A
+ * SearchField keeps its label out of sight, since its magnifier says what it
+ * is for. `fieldDensity="comfortable"` draws a field's label above its box
+ * and its description and error under it, and is the way to show a
+ * description.
  */
 function Toolbar({
   fieldDensity = 'compact',
