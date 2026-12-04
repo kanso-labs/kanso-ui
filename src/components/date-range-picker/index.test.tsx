@@ -1,8 +1,17 @@
 import type { ReactElement } from 'react'
 
+import robotoFlex from '@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2'
 import * as stylex from '@stylexjs/stylex'
 import { fireEvent, render, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { page } from 'vitest/browser'
 
 import DateRangePicker from '.'
@@ -456,6 +465,59 @@ describe('date range picker', () => {
       expect(triggerColour).not.toBe(probe(probeStyles.onSurfaceVariant))
     })
   })
+  // A phone's 320px field holds both empty dates on one line. In Roboto
+  // Flex, the face the tokens name and the design system's previews draw in,
+  // the two took the whole of the 240px the line had, and wrapped on any
+  // rounding; the trigger now takes the 20px of Kanso's trailing icon and
+  // the dash stands 4px from the dates, which leaves the line 260px.
+  //
+  // Measured in that face rather than the browser's fallback, which is wider
+  // and differs between machines: the unit tests load no font of their own,
+  // so this registers the one Storybook does, and takes it away again.
+  describe('a 320px field', () => {
+    const face = new FontFace(
+      'Roboto Flex',
+      `url(${robotoFlex}) format('woff2')`,
+      {
+        weight: '100 1000',
+      },
+    )
+
+    beforeAll(async () => {
+      document.fonts.add(face)
+      await face.load()
+    })
+
+    afterAll(() => {
+      document.fonts.delete(face)
+    })
+
+    it('keeps both empty dates on one line', () => {
+      const view = renderIn(320, <DateRangePicker label="Label" />)
+      const tops = view
+        .getAllByRole('spinbutton')
+        .map((segment) => segment.getBoundingClientRect().top)
+
+      expect(
+        getComputedStyle(view.getAllByRole('spinbutton')[0]).fontFamily,
+      ).toMatch(/^"Roboto Flex"/)
+      expect(endWrapped(view)).toBe(false)
+      expect(new Set(tops).size).toBe(1)
+      expect(parts(view.container).box.width).toBe(320)
+      expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
+    })
+
+    // What the room is for: the two dates fit with some to spare, so a
+    // rounding no longer decides whether the end date wraps.
+    it('leaves the line room to spare beside the two dates', () => {
+      const view = renderIn(320, <DateRangePicker label="Label" />)
+
+      expect(lineOf(view).width - oneLineWidthOf(view)).toBeGreaterThanOrEqual(
+        16,
+      )
+    })
+  })
+
   // Two dates and the dash are wider than a phone's field, and the line the
   // segments sit on clips them, so at 328px the empty field hid most of the
   // end date. The end date takes a line of its own there, and the box grows
@@ -589,21 +651,6 @@ describe('date range picker', () => {
         expect(endWrapped(view)).toBe(false)
       })
       expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
-    })
-
-    // A phone's 320px field holds both empty dates on one line: the trigger
-    // takes the 20px of Kanso's trailing icon and the dash stands 4px from
-    // the dates, which is the room the two placeholders lacked.
-    it('keeps both empty dates on one line in a 320px field', () => {
-      const view = renderIn(320, <DateRangePicker label="Label" />)
-      const tops = view
-        .getAllByRole('spinbutton')
-        .map((segment) => segment.getBoundingClientRect().top)
-
-      expect(endWrapped(view)).toBe(false)
-      expect(new Set(tops).size).toBe(1)
-      expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
-      expect(parts(view.container).box.width).toBe(320)
     })
 
     // Where both fit, nothing moves: one line, and Kanso's 48px box.
