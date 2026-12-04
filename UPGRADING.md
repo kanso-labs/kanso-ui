@@ -605,6 +605,49 @@ beside what it is about, in a caution, positive, info or critical tone, and
 StatusMark is the small shape before a row's label that shows its type and its
 state. Neither replaces a component, so no call site changes for them.
 
+### 0.57.0: Tag moves to Kanso, and Figure and SpotlightCard are new
+
+Tag takes Kanso's look, as the content family did in 0.56.0. Every name and prop
+still compiles, but this changes what a call site draws:
+
+- **Tag is Kanso's status pill**: 26px tall, 10px either side of its words at
+  12/16 and weight 700, with a full corner and no border, where it was a 4px
+  corner inside a 1px rule at Material Design's label small. Its tones are
+  `neutral` on `container`; `accent`, the solid product colour, kept for "Now";
+  and `accent-soft`, `positive`, `caution`, `negative` and `critical`, each on
+  its own soft container under its on-colour. A new `icon` draws a 16px icon
+  before the words.
+
+**`defineProductTheme` refuses a tonal fill its label cannot be read on.** It
+now throws `ProductThemeError` for a palette whose `spotlightTonal` leaves
+`onSpotlight` below 4.5:1 under the hover or pressed layer, a palette it
+accepted before. Leave `spotlightTonal` out to have it worked out from
+`spotlight` and `onSpotlight`, or pick one that holds 4.5:1 under the pressed
+layer.
+
+Figure and SpotlightCard are new, and nothing they replace changes: Figure sets
+a number in Kanso's hero, display or inline figure, and SpotlightCard holds the
+one thing that needs the person now with its actions. Currency is unchanged, and
+shares its formatter with Figure.
+
+**`--kui-*` overrides aimed at a tag need Kanso's names.** An override of a
+Material Design property still reaches every component that has not moved and
+silently stops reaching Tag. Override the property on the right:
+
+| No longer reaches a tag                                                                                                                                                                                                                                                                                                                                                                                                   | Override instead                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-highest`, `--kui-color-on-surface-variant`, `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-positive-container`, `--kui-color-on-positive-container`, `--kui-color-negative-container`, `--kui-color-on-negative-container`, and the outlined tag's `--kui-color-primary`, `--kui-color-positive`, `--kui-color-negative`, `--kui-color-outline-variant` | `--kui-color-container`, `--kui-color-ink`, `--kui-color-accent`, `--kui-color-on-accent`, and each soft tone's `--kui-color-<tone>-soft` and `--kui-color-on-<tone>-soft`: `accent`, `positive`, `caution`, `negative`, `critical` |
+| `--kui-radius-sm`                                                                                                                                                                                                                                                                                                                                                                                                         | `--kui-radius-kanso-pill`                                                                                                                                                                                                           |
+| `--kui-typography-label-small-*`                                                                                                                                                                                                                                                                                                                                                                                          | `--kui-typography-t-caption-size`, `--kui-typography-t-caption-line-height`, `--kui-typography-font-family-plain`                                                                                                                   |
+| `--kui-spacing-*`                                                                                                                                                                                                                                                                                                                                                                                                         | `--kui-spacing-kanso-*`                                                                                                                                                                                                             |
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                 | What it draws now                                 | Use instead          |
+| -------------------------- | ------------------------------------------------- | -------------------- |
+| Tag's `tone="primary"`     | The `accent-soft` tag, with a development warning | `tone="accent-soft"` |
+| Tag's `variant="outlined"` | The filled tag, with a development warning        | Leave `variant` out  |
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

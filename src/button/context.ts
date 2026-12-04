@@ -32,11 +32,23 @@ type ButtonGroupItem = {
   styles?: (state: ButtonState) => stylex.StyleXStyles[]
 }
 
+/**
+ * Styles a component built on Button lays over the button's own, from its
+ * render state: SpotlightCard's actions, which are Button drawn in the
+ * card's colours and at its 48px step. Applied after the button's shape,
+ * its state layers and a group's styles, and before its pending and
+ * disabled styles, so the press still morphs and ripples as every Button's
+ * does. Private to the library: nothing outside `src` provides it.
+ */
+type ButtonStyles = (state: ButtonState) => stylex.StyleXStyles[]
+
 /** The five sizes Button and IconButton share. */
 type GroupSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
 
 const ButtonGroupItemContext = createContext<ButtonGroupItem | null>(null)
 
-export type { ButtonGroupItem, GroupSize }
+const ButtonStylesContext = createContext<ButtonStyles | null>(null)
 
-export { ButtonGroupItemContext }
+export type { ButtonGroupItem, ButtonStyles, GroupSize }
+
+export { ButtonGroupItemContext, ButtonStylesContext }

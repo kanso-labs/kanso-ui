@@ -136,6 +136,8 @@ export type { FabMenuItemProps, FabMenuProps } from './fab-menu'
 export { default as FabMenu, FabMenuItem } from './fab-menu'
 export type { FeedProps } from './feed'
 export { default as Feed } from './feed'
+export type { FigureProps, FigureTone, FigureVariant } from './figure'
+export { default as Figure } from './figure'
 export type { FormProps } from './form'
 export { default as Form } from './form'
 export type {
@@ -303,6 +305,12 @@ export {
   SplitButtonAction,
   SplitButtonMenu,
 } from './split-button'
+export type {
+  SpotlightCardActionProps,
+  SpotlightCardActionVariant,
+  SpotlightCardProps,
+} from './spotlight-card'
+export { default as SpotlightCard, SpotlightCardAction } from './spotlight-card'
 export type { StackAlign, StackGap, StackJustify, StackProps } from './stack'
 export { default as Stack } from './stack'
 export type {

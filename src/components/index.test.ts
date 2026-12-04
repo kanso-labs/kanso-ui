@@ -171,6 +171,7 @@ import type {
 } from './empty-state'
 import type { FabProps } from './fab'
 import type { FabMenuItemProps, FabMenuProps } from './fab-menu'
+import type { FigureProps, FigureTone, FigureVariant } from './figure'
 import type {
   InlineAlertAction,
   InlineAlertProps,
@@ -195,6 +196,11 @@ import type {
   SplitButtonMenuProps,
   SplitButtonProps,
 } from './split-button'
+import type {
+  SpotlightCardActionProps,
+  SpotlightCardActionVariant,
+  SpotlightCardProps,
+} from './spotlight-card'
 import type {
   StatusMarkProps,
   StatusMarkShape,
@@ -254,6 +260,7 @@ import EmptyStateDefault from './empty-state'
 import FabDefault from './fab'
 import FabMenuDefault, { FabMenuItem } from './fab-menu'
 import FeedDefault from './feed'
+import FigureDefault from './figure'
 import FormDefault from './form'
 import IconButtonDefault from './icon-button'
 import InlineAlertDefault from './inline-alert'
@@ -322,6 +329,7 @@ import SplitButtonDefault, {
   SplitButtonAction,
   SplitButtonMenu,
 } from './split-button'
+import SpotlightCardDefault, { SpotlightCardAction } from './spotlight-card'
 import StackDefault from './stack'
 import StatusMarkDefault from './status-mark'
 import SupportingPaneDefault from './supporting-pane'
@@ -457,6 +465,7 @@ describe('components barrel', () => {
       'FabMenu',
       'FabMenuItem',
       'Feed',
+      'Figure',
       'FileTrigger',
       'Form',
       'IconButton',
@@ -523,6 +532,8 @@ describe('components barrel', () => {
       'SplitButton',
       'SplitButtonAction',
       'SplitButtonMenu',
+      'SpotlightCard',
+      'SpotlightCardAction',
       'Stack',
       'StatusMark',
       'SupportingPane',
@@ -618,6 +629,7 @@ describe('components barrel', () => {
     FabMenu: [components.FabMenu, FabMenuDefault],
     FabMenuItem: [components.FabMenuItem, FabMenuItem],
     Feed: [components.Feed, FeedDefault],
+    Figure: [components.Figure, FigureDefault],
     FileTrigger: [components.FileTrigger, FileTriggerNamed],
     Form: [components.Form, FormDefault],
     IconButton: [components.IconButton, IconButtonDefault],
@@ -690,6 +702,8 @@ describe('components barrel', () => {
     SplitButton: [components.SplitButton, SplitButtonDefault],
     SplitButtonAction: [components.SplitButtonAction, SplitButtonAction],
     SplitButtonMenu: [components.SplitButtonMenu, SplitButtonMenu],
+    SpotlightCard: [components.SpotlightCard, SpotlightCardDefault],
+    SpotlightCardAction: [components.SpotlightCardAction, SpotlightCardAction],
     Stack: [components.Stack, StackDefault],
     StatusMark: [components.StatusMark, StatusMarkDefault],
     SupportingPane: [components.SupportingPane, SupportingPaneDefault],
@@ -1706,6 +1720,36 @@ describe('components barrel', () => {
   it('re-exports the StatusMarkState type', () => {
     const value: StatusMarkState = 'late'
     expect(value).toBe('late')
+  })
+
+  it('re-exports the FigureProps type', () => {
+    const props: FigureProps = { value: 1 }
+    expect(props.value).toBe(1)
+  })
+
+  it('re-exports the FigureTone type', () => {
+    const value: FigureTone = 'positive'
+    expect(value).toBe('positive')
+  })
+
+  it('re-exports the FigureVariant type', () => {
+    const value: FigureVariant = 'hero'
+    expect(value).toBe('hero')
+  })
+
+  it('re-exports the SpotlightCardActionProps type', () => {
+    const props: SpotlightCardActionProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the SpotlightCardActionVariant type', () => {
+    const value: SpotlightCardActionVariant = 'tonal'
+    expect(value).toBe('tonal')
+  })
+
+  it('re-exports the SpotlightCardProps type', () => {
+    const props: SpotlightCardProps = { title: 'test' }
+    expect(props.title).toBe('test')
   })
 
   it('re-exports the TimePickerMode type', () => {

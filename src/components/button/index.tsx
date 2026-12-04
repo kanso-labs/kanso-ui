@@ -18,11 +18,14 @@ import type {
   ButtonState,
   ButtonToggleForm,
 } from '../../button'
-import type { ButtonGroupItem } from '../../button/context'
+import type { ButtonGroupItem, ButtonStyles } from '../../button/context'
 import type { DrawnSize } from '../../button/size'
 
 import { ButtonBase, ToggleButtonBase } from '../../button'
-import { ButtonGroupItemContext } from '../../button/context'
+import {
+  ButtonGroupItemContext,
+  ButtonStylesContext,
+} from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
 import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
@@ -626,6 +629,9 @@ function Button({
   // shape at the group's inner edges and the press interaction; see
   // src/button/context.ts. A size named here still wins.
   const group = useContext(ButtonGroupItemContext)
+  // A component drawn on Button, such as SpotlightCard's actions, lays its
+  // own styles over the button's; see src/button/context.ts.
+  const own = useContext(ButtonStylesContext)
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'Button')
   // A group that selects is React Aria's ToggleButtonGroup, whose buttons
   // have to be toggles to take part in its selection.
@@ -697,7 +703,7 @@ function Button({
         classes={
           isToggleVariant(variant)
             ? toggleClasses(shape, size, variant, group, ripples)
-            : buttonClasses(shape, size, variant, group, ripples)
+            : buttonClasses(shape, size, variant, group, ripples, own)
         }
         isPending={isPending}
       >
@@ -713,7 +719,7 @@ function Button({
       classes={
         isToggle
           ? toggleClasses(shape, size, toggleVariant, group, ripples)
-          : buttonClasses(shape, size, variant, group, ripples)
+          : buttonClasses(shape, size, variant, group, ripples, own)
       }
       href={href}
       isPending={isPending}
@@ -741,6 +747,7 @@ function buttonClasses(
   variant: ButtonVariant,
   group: ButtonGroupItem | null,
   ripples: boolean,
+  own: ButtonStyles | null,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
@@ -759,6 +766,7 @@ function buttonClasses(
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && pressedShapes[size],
       groupStyles(group, size, variant === 'outlined', state),
+      own?.(state),
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && kansoDisabled.backgroundContainerClear,

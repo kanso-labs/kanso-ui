@@ -351,6 +351,31 @@ describe('avatar', () => {
       expect(getComputedStyle(photo).opacity).toBe('0')
       expect(view.container.firstElementChild?.textContent).toBe('AL')
 
+      // A lazy image is fetched once it nears the viewport, and the full
+      // suite runs this file in an iframe that may be off screen, where the
+      // photo never loaded and the wait below ran out. Fetched eagerly from
+      // here, and waited on through its own load event rather than a delay.
+      const loaded = new Promise<void>((resolve, reject) => {
+        photo.addEventListener(
+          'load',
+          () => {
+            resolve()
+          },
+          { once: true },
+        )
+        photo.addEventListener(
+          'error',
+          () => {
+            reject(new Error('expected the photo to load'))
+          },
+          { once: true },
+        )
+      })
+      photo.loading = 'eager'
+      if (!photo.complete) {
+        await loaded
+      }
+
       await waitFor(() => {
         expect(getComputedStyle(photoIn(view.container)).opacity).toBe('1')
       })
