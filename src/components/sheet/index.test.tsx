@@ -1540,6 +1540,44 @@ describe('sheet', () => {
       )
     })
 
+    // Without a handle, what the sheet shows of itself at the first is its
+    // title row, so its close button takes focus in the handle's place.
+    it('pass to Close in a sheet without a handle', async () => {
+      const view = render(
+        <Sheet defaultOpen>
+          <Button>Open</Button>
+          <Sheet.Content snapPoints={SNAP_POINTS}>
+            <Sheet.Header>
+              <Sheet.Title>Headline</Sheet.Title>
+              <IconButton aria-label="Close" slot="close">
+                ×
+              </IconButton>
+            </Sheet.Header>
+            <Sheet.Body>
+              {SOME_BODY}
+              <input aria-label="Field" />
+            </Sheet.Body>
+            <Sheet.Footer>
+              <Button slot="close">Cancel</Button>
+            </Sheet.Footer>
+          </Sheet.Content>
+        </Sheet>,
+      )
+      const close = view.getByRole('button', { name: 'Close' })
+
+      expect(document.activeElement).toBe(close)
+
+      await collapsed(view.getByRole('dialog'))
+      expect(
+        view.getByRole('textbox', { name: 'Field' }).getBoundingClientRect()
+          .top,
+      ).toBeGreaterThan(window.innerHeight)
+      expect(document.activeElement).toBe(close)
+      expect(close.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        window.innerHeight,
+      )
+    })
+
     it('focus a control the first shows as the sheet opens', async () => {
       const view = setup({}, { snapPoints: SNAP_POINTS }, 'en-US', [
         <input aria-label="Field" key="field" />,
