@@ -2758,10 +2758,14 @@ export type TokenSegment = Parameters<TokenInputProps['children']>[0];
 // @public
 export function Toolbar(input: RefAttributes<HTMLDivElement> & ToolbarProps): JSX;
 
+// @public
+export type ToolbarFieldDensity = 'comfortable' | 'compact';
+
 // @public (undocumented)
 export type ToolbarProps = Omit<ToolbarProps_2, 'children' | 'className' | 'style'> & {
     children?: ReactNode;
     className?: ToolbarProps_2['className'];
+    fieldDensity?: ToolbarFieldDensity;
     style?: ToolbarProps_2['style'];
     tone?: ToolbarTone;
 };

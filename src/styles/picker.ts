@@ -132,12 +132,21 @@ const picker = stylex.create({
   // because a pseudo-element is part of the element it belongs to and moves
   // nothing because it is out of flow. A 56dp field holds it with 4dp to
   // spare above and below. `IconButton`'s `md` does the same.
+  //
+  // Along the line it takes the room of Kanso's 20px trailing icon rather
+  // than its own 40px, reaching 10px into the 12px gap before it and the
+  // 11px of padding after it, as it reaches out of the 20px line above and
+  // below — so its glyph sits where Kanso's field pins a trailing icon, 12px
+  // from the box's edge, and the line beside it keeps the 20px the button's
+  // overhang used to take. A date range's two empty dates fit on that line
+  // in a 320px field for it — see DateRangePicker.
   triggerTarget: {
     '::before': {
       content: '""',
       inset: `calc((${sizing.controlSm} - ${TARGET_SIZE}) / 2)`,
       position: 'absolute',
     },
+    marginInline: `calc((${sizing.kansoIconMd} - ${sizing.controlSm}) / 2)`,
     position: 'relative',
   },
 })

@@ -16,6 +16,7 @@ import {
 } from 'react-aria-components'
 
 import { FieldInput, FieldMessage } from '../../field'
+import { useCompactField } from '../../field/density'
 import { focusesControl } from '../../field/press'
 import {
   fieldStyles,
@@ -102,6 +103,13 @@ const styles = stylex.create({
     inlineSize: '100%',
     maxInlineSize: '720px',
     paddingInline: spacing.kansoLg,
+  },
+  // Kanso's compact density, a pill in a `Toolbar`: its 40px control height
+  // rather than 48px, with the input in `t-body-small` from the chrome. The
+  // label was hidden already; the line under the pill is hidden there too —
+  // see src/field/density.ts.
+  barCompact: {
+    blockSize: sizing.kansoControlMd,
   },
   barDisabled: {
     // Grey under forced colours, which no UA greys for itself, so a disabled
@@ -230,6 +238,7 @@ function fieldContent(
   description: string | undefined,
   error: string | undefined,
   inputRef: Ref<HTMLInputElement> | undefined,
+  compact: boolean,
 ) {
   return (state: SearchFieldRenderProps) => (
     <>
@@ -240,6 +249,7 @@ function fieldContent(
         onPointerDown={focusesControl(undefined)}
         {...stylex.props(
           styles.bar,
+          compact && styles.barCompact,
           focus.kansoRingWithin,
           state.isInvalid && !state.isDisabled && styles.barError,
           state.isDisabled && styles.barDisabled,
@@ -299,6 +309,7 @@ function SearchField({
   // written here would replace it, so the default steps aside for it; an
   // undefined prop leaves the context's value standing.
   const inherited = useSlottedContext(FieldInputContext)?.enterKeyHint
+  const compact = useCompactField()
 
   return (
     <RACSearchField
@@ -318,6 +329,7 @@ function SearchField({
         description,
         error,
         inputRef,
+        compact,
       )}
     </RACSearchField>
   )

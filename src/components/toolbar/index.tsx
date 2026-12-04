@@ -10,6 +10,7 @@ import * as stylex from '@stylexjs/stylex'
 import { createElement, useMemo } from 'react'
 import { Toolbar as RACToolbar, SeparatorContext } from 'react-aria-components'
 
+import { FieldDensityContext } from '../../field/density'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 
@@ -59,6 +60,22 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 // it, so a control that has a use for them keeps it: a field moves its
 // caret, and a control that handles the key first, as React Aria's slider
 // does, takes it from the bar.
+//
+// **A field inside it is compact.** A Select, a ComboBox, a TextField or any
+// other field on the shared chrome draws its label above its box and its
+// line under it, which made a bar holding one about 88px tall with the label
+// sitting inside the pill. So the bar provides Kanso's compact density to
+// the fields in it, through a context rather than a prop on each — see
+// `src/field/density.ts`. The box is 40px, inside the bar's 64px, in
+// `t-body-small`; the label is drawn for assistive technology alone and is
+// still the control's name, so a field there still needs a `label`, and its
+// placeholder never stands in for it; and the description and the error
+// are the control's description, the error read out as it arrives, while
+// the box's `critical` border is what is drawn. The boundary, the focus ring
+// and the 40px target are the field's own. `fieldDensity="comfortable"`
+// draws them as anywhere else, for a bar whose fields need their labels in
+// view. Like the separator's, the context stops at an overlay opened from
+// the bar.
 //
 // One departure, and it is about the shape. The page gives the container's
 // corner as a token its widget draws rather than writes, so there is no
@@ -143,12 +160,25 @@ const styles = stylex.create({
   // different colour from everything else the bar carries, and the one
   // Compose's vibrant toolbar does not draw its icons in. A disabled one
   // keeps its own faded on surface, as it does on every surface.
+  //
+  // A field's box takes the same role for its border. Its own `outline`
+  // cleared only 2.8:1 against primary container in light, under the 3:1 a
+  // field's boundary needs; the content role clears it against the bar and
+  // against the box's own surface, and the box's ring still tells focus
+  // apart.
   vibrant: {
+    '--field-outline-color': colors.onPrimaryContainer,
     '--icon-button-standard-color': colors.onPrimaryContainer,
     backgroundColor: colors.primaryContainer,
     color: colors.onPrimaryContainer,
   },
 })
+
+/**
+ * How the fields in a `Toolbar` are drawn — see `fieldDensity`. Kanso's two
+ * densities, the ones the field chrome takes.
+ */
+type ToolbarFieldDensity = 'comfortable' | 'compact'
 
 type ToolbarProps = Omit<
   RACToolbarProps,
@@ -158,6 +188,16 @@ type ToolbarProps = Omit<
   children?: ReactNode
   /** A function may compute the class from the toolbar's render state. */
   className?: RACToolbarProps['className']
+  /**
+   * How the fields in the bar are drawn. `compact`, Kanso's compact density,
+   * draws a field's box 40px tall and its label, description and error for
+   * assistive technology alone: the label is still the field's accessible
+   * name, so every field still takes one. `comfortable` draws each as it is
+   * drawn anywhere else, its label above the box and its line under it, for
+   * a bar whose fields need their labels in view.
+   * @default 'compact'
+   */
+  fieldDensity?: ToolbarFieldDensity
   /** A function may compute the style from the toolbar's render state. */
   style?: RACToolbarProps['style']
   /**
@@ -294,8 +334,13 @@ function ownsHomeAndEnd(target: HTMLElement) {
  * Every control keeps its own width. A bar given less room than its controls
  * need — a phone's width, say — stays inside it and scrolls along its length
  * rather than squeezing a control or overflowing the page.
+ *
+ * A field in the bar is compact: a 40px box with its label, description and
+ * error drawn for assistive technology alone, so give it a `label` as
+ * anywhere else. `fieldDensity="comfortable"` keeps them in view.
  */
 function Toolbar({
+  fieldDensity = 'compact',
   orientation = 'horizontal',
   tone = 'neutral',
   ...props
@@ -311,17 +356,19 @@ function Toolbar({
   )
 
   return (
-    <SeparatorContext value={separator}>
-      <RACToolbar
-        orientation={orientation}
-        {...props}
-        render={toolbarRenderer(props.render)}
-        {...mergeStatefulStyles(
-          stylex.props(styles.base, styles[orientation], styles[tone]),
-          props,
-        )}
-      />
-    </SeparatorContext>
+    <FieldDensityContext value={fieldDensity}>
+      <SeparatorContext value={separator}>
+        <RACToolbar
+          orientation={orientation}
+          {...props}
+          render={toolbarRenderer(props.render)}
+          {...mergeStatefulStyles(
+            stylex.props(styles.base, styles[orientation], styles[tone]),
+            props,
+          )}
+        />
+      </SeparatorContext>
+    </FieldDensityContext>
   )
 }
 
@@ -340,6 +387,6 @@ function toolbarRenderer(render: ToolbarRender): NonNullable<ToolbarRender> {
   }
 }
 
-export type { ToolbarProps, ToolbarTone }
+export type { ToolbarFieldDensity, ToolbarProps, ToolbarTone }
 
 export default Toolbar

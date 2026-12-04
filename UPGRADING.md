@@ -605,7 +605,11 @@ beside what it is about, in a caution, positive, info or critical tone, and
 StatusMark is the small shape before a row's label that shows its type and its
 state. Neither replaces a component, so no call site changes for them.
 
-### 0.57.0: Tag moves to Kanso, and Figure and SpotlightCard are new
+### 0.57.0
+
+Each family 0.57.0 moves or adds has its own part below.
+
+#### Tag moves to Kanso, and Figure and SpotlightCard are new
 
 Tag takes Kanso's look, as the content family did in 0.56.0. Every name and prop
 still compiles, but this changes what a call site draws:
@@ -716,6 +720,22 @@ The wavy and buffered lines keep Material Design's pill corners, so
 | ------------------------------------ | -------------------------------------------------- | --------------- |
 | Meter's `tone="primary"`             | The `accent` meter, with a development warning     | `tone="accent"` |
 | ProgressIndicator's `tone="primary"` | The `accent` indicator, with a development warning | `tone="accent"` |
+
+#### A field in a Toolbar is compact
+
+A Select, ComboBox, TextField, SearchField, NumberField, date or time field, or
+any other field with a box, placed in a `Toolbar` draws Kanso's compact 40px box
+in `t-body-small`, and draws its label, description and error for assistive
+technology alone. The label is still the field's accessible name, so keep
+passing one; the bar stays 64px rather than growing to about 88px. Nothing fails
+to compile. Pass `fieldDensity="comfortable"` to the `Toolbar` to keep its
+fields' labels and supporting lines in view. A field in a popover or dialog
+opened from the bar is drawn as anywhere else.
+
+A required field's label now ends in a space and an asterisk, `Label *`, where
+it ended in `Label*`. The space is a no-break space inside the `aria-hidden`
+mark, so the accessible name is still the label alone, but a test reading the
+label's whole `textContent` sees `Label\u00A0*`.
 
 ### Changes that shipped without a breaking mark
 

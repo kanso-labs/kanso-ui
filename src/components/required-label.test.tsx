@@ -13,6 +13,7 @@ import {
   DateField,
   DatePicker,
   DateRangePicker,
+  Form,
   ListBox,
   NumberField,
   Radio,
@@ -81,10 +82,13 @@ function labelOf(view: RenderResult) {
   return view.getAllByText('Label', { selector: 'label, span' })[0]
 }
 
-/** The asterisk at the end of a label, or `null` where it draws none. */
+/**
+ * The asterisk at the end of a label, or `null` where it draws none. Its
+ * text is the asterisk after the no-break space that sets it apart.
+ */
 function markOf(label: Element) {
   const mark = label.lastElementChild
-  return mark?.textContent === '*' ? mark : null
+  return mark?.textContent.trim() === '*' ? mark : null
 }
 
 const probeStyles = stylex.create({
@@ -107,6 +111,15 @@ describe('a required field', () => {
       expect(mark?.getAttribute('aria-hidden')).toBe('true')
     })
 
+    // Run straight onto the label it read as part of the last word —
+    // "Label*". The space is inside the hidden mark, so the name stays the
+    // label alone.
+    it('sets the asterisk a space apart from the label', () => {
+      const label = labelOf(render(field(true)))
+
+      expect(label.textContent).toBe('Label\u00A0*')
+    })
+
     it('draws no asterisk when it is not required', () => {
       expect(markOf(labelOf(render(field(false))))).toBeNull()
     })
@@ -125,6 +138,25 @@ describe('a required field', () => {
 
     expect(view.getByRole(role, { name: 'Label' })).not.toBeNull()
   })
+
+  // "Required" reaches a screen reader from the control's own state, not
+  // from the asterisk, inside a form or out of one.
+  it.each([
+    ['on its own', (field: ReactElement) => field],
+    ['in a form', (field: ReactElement) => <Form>{field}</Form>],
+  ] as const)(
+    'tells a required field’s state through the control %s',
+    (_, wrap) => {
+      const view = render(wrap(<TextField isRequired label="Headline" />))
+      const control = view.getByRole('textbox', { name: 'Headline' })
+
+      expect(
+        control.getAttribute('aria-required') === 'true' ||
+          control.hasAttribute('required'),
+      ).toBe(true)
+      expect(view.getByText('Headline').textContent).toBe('Headline\u00A0*')
+    },
+  )
 
   // The group is what must have a choice made in it, and its label carries
   // the mark; an item marked as well would say every option is required —

@@ -149,6 +149,7 @@ import type {
   TimeFieldProps,
   TokenFieldProps,
   TokenSegment,
+  ToolbarFieldDensity,
   ToolbarProps,
   ToolbarTone,
   TooltipAlign,
@@ -1355,6 +1356,11 @@ describe('components barrel', () => {
   it('re-exports the TagVariant type', () => {
     const value: TagVariant = 'outlined'
     expect(value).toBe('outlined')
+  })
+
+  it('re-exports the ToolbarFieldDensity type', () => {
+    const value: ToolbarFieldDensity = 'comfortable'
+    expect(value).toBe('comfortable')
   })
 
   it('re-exports the ToolbarTone type', () => {

@@ -40,6 +40,7 @@ import { useMessages } from '../i18n'
 import { focus } from '../styles/focus'
 import { kansoDisabled } from '../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../styles/merge'
+import { useCompactField } from './density'
 import {
   focusesControl,
   forgetsCancelledPress,
@@ -58,6 +59,12 @@ import { fieldChromeStyles, groupStyles } from './styles'
 // React Aria's field component — TextField, NumberField, DateField — and these
 // are the parts it renders inside, which is what keeps the label association,
 // the description and error wiring, and validation on React Aria's side.
+//
+// At Kanso's compact density — a field in a `Toolbar` — the same parts draw
+// the box 40px tall in `t-body-small`, and the label and the line under the
+// box for assistive technology alone: the label is still the control's
+// name, and the description and the error are still its description. See
+// ./density.ts.
 
 type FieldBoxProps = {
   children?: ReactNode
@@ -325,6 +332,7 @@ function boxContent(
 }
 
 function boxStyles(
+  compact: boolean,
   isFocused: boolean,
   isReadOnly: boolean,
   multiline: 'area' | boolean,
@@ -352,10 +360,16 @@ function boxStyles(
       isFocused && fieldChromeStyles.boxFocused,
       isFocused && focus.kansoFieldRingVisible,
       invalid && fieldChromeStyles.boxError,
+      compact &&
+        (invalid
+          ? fieldChromeStyles.boxCompactError
+          : fieldChromeStyles.boxCompact),
       // After the error, whose block padding is a single line's: a text
       // area pads its text by its own measure.
       multiline !== false && fieldChromeStyles.boxMultiline,
+      multiline !== false && compact && fieldChromeStyles.boxMultilineCompact,
       multiline === 'area' && fieldChromeStyles.boxArea,
+      multiline === 'area' && compact && fieldChromeStyles.boxAreaCompact,
       multiline === 'area' &&
         (invalid
           ? fieldChromeStyles.boxMultilineAreaError
@@ -410,6 +424,10 @@ function commitWhileInvalid<E extends HTMLElement>(
  * group the props their hooks wrote for it, which say `aria-disabled` alone
  * — React Aria's `Group` derives its own state from that, so the label does
  * too, and those fields pass `isDisabled` outright as well.
+ *
+ * At the compact density the label is drawn for assistive technology alone,
+ * still React Aria's `Label` and so still the control's name. The field's
+ * placeholder is never made to stand in for it.
  */
 function FieldBox({
   children,
@@ -426,12 +444,21 @@ function FieldBox({
   const group = useSlottedContext(GroupContext)
   const isDisabled =
     props.isDisabled ?? group?.isDisabled ?? isTrue(group?.['aria-disabled'])
+  const compact = useCompactField()
+
+  const boxLabel = (
+    <BoxLabel isDisabled={isDisabled} isRequired={isRequired}>
+      {label}
+    </BoxLabel>
+  )
 
   return (
     <>
-      <BoxLabel isDisabled={isDisabled} isRequired={isRequired}>
-        {label}
-      </BoxLabel>
+      {compact ? (
+        <VisuallyHidden elementType="span">{boxLabel}</VisuallyHidden>
+      ) : (
+        boxLabel
+      )}
       <Group
         {...props}
         // A box with a press target of its own has it covering the box, so it
@@ -454,6 +481,7 @@ function FieldBox({
         }
         {...mergeStatefulStyles(
           boxStyles(
+            compact,
             isFocused,
             isReadOnly,
             multiline,
@@ -487,6 +515,7 @@ function FieldInput({
   suffix,
   ...props
 }: FieldInputProps & RefAttributes<HTMLInputElement>) {
+  const compact = useCompactField()
   const validation = useContext(FieldErrorContext)
   const prefixId = useId()
   const suffixId = useId()
@@ -513,6 +542,7 @@ function FieldInput({
         (state: InputRenderProps) =>
           stylex.props(
             fieldChromeStyles.input,
+            compact && fieldChromeStyles.inputCompact,
             numeric && fieldChromeStyles.numeric,
             leftToRight && fieldChromeStyles.leftToRight,
             state.isDisabled && kansoDisabled.colorContentGray,
@@ -530,13 +560,25 @@ function FieldInput({
   return (
     <span {...stylex.props(fieldChromeStyles.affixLine)}>
       {prefix === undefined ? null : (
-        <span id={prefixId} {...stylex.props(fieldChromeStyles.affix)}>
+        <span
+          id={prefixId}
+          {...stylex.props(
+            fieldChromeStyles.affix,
+            compact && fieldChromeStyles.inputCompact,
+          )}
+        >
           {prefix}
         </span>
       )}
       {control}
       {suffix === undefined ? null : (
-        <span id={suffixId} {...stylex.props(fieldChromeStyles.affix)}>
+        <span
+          id={suffixId}
+          {...stylex.props(
+            fieldChromeStyles.affix,
+            compact && fieldChromeStyles.inputCompact,
+          )}
+        >
           {suffix}
         </span>
       )}
@@ -555,11 +597,16 @@ function FieldInput({
  * see `segments` in ./styles.ts.
  */
 function FieldSegments({ children }: { children: ReactNode }) {
+  const compact = useCompactField()
   return (
     <span
       // What the column and the field's root hold their width to.
       data-field-segments=""
-      {...stylex.props(fieldChromeStyles.input, fieldChromeStyles.segments)}
+      {...stylex.props(
+        fieldChromeStyles.input,
+        compact && fieldChromeStyles.inputCompact,
+        fieldChromeStyles.segments,
+      )}
     >
       {children}
     </span>
@@ -582,6 +629,7 @@ function FieldTextArea({
   autosize = false,
   ...props
 }: FieldTextAreaProps & RefAttributes<HTMLTextAreaElement>) {
+  const compact = useCompactField()
   const context = useSlottedContext(TextAreaContext)
   const validation = useContext(FieldErrorContext)
   const value = typeof context?.value === 'string' ? context.value : ''
@@ -597,6 +645,7 @@ function FieldTextArea({
         (state: InputRenderProps) =>
           stylex.props(
             fieldChromeStyles.input,
+            compact && fieldChromeStyles.inputCompact,
             fieldChromeStyles.textArea,
             autosize && fieldChromeStyles.textAreaAutosize,
             autosize && fieldChromeStyles.autosizeCell,
@@ -621,6 +670,7 @@ function FieldTextArea({
         aria-hidden="true"
         {...stylex.props(
           fieldChromeStyles.input,
+          compact && fieldChromeStyles.inputCompact,
           fieldChromeStyles.replica,
           fieldChromeStyles.autosizeCell,
         )}
@@ -670,12 +720,14 @@ function FieldValue({
   isPlaceholder = false,
   ...props
 }: FieldValueProps) {
+  const compact = useCompactField()
   return (
     <span
       {...props}
       {...mergeStyles(
         stylex.props(
           fieldChromeStyles.input,
+          compact && fieldChromeStyles.inputCompact,
           fieldChromeStyles.value,
           isPlaceholder && fieldChromeStyles.valuePlaceholder,
           isDisabled && kansoDisabled.colorContentGray,
@@ -709,7 +761,12 @@ function isTrue(value: 'false' | 'true' | boolean | undefined) {
 // technology: the control already says it is required, and read out as well
 // the label would end in "star". It is in the label rather than beside it,
 // so it takes the label's colour with it.
-const REQUIRED_MARK = <span aria-hidden="true">*</span>
+//
+// A space before it, inside the hidden span so the name stays the label
+// alone: run straight onto the last letter, it read as part of the word —
+// "Headline*". A no-break space, so a label that wraps never leaves the
+// asterisk alone on a line of its own.
+const REQUIRED_MARK = <span aria-hidden="true">{'\u00A0*'}</span>
 
 /**
  * The error's words after Kanso's `error` icon, for React Aria's
@@ -811,6 +868,7 @@ function FieldMessage({
   const input = useSlottedContext(InputContext)
   const textArea = useSlottedContext(TextAreaContext)
   const insideForm = useInsideForm()
+  const compact = useCompactField()
   // Read directly rather than through `useSlottedContext`, which throws for
   // a missing slot exactly as `Text` does — the throw is the thing being
   // avoided. What it is for is below, at `written`.
@@ -844,7 +902,15 @@ function FieldMessage({
   // and one mounted with its text already in it is not read out. A limit to
   // announce rides in it the same way, rather than drawing the line for
   // something nobody can see.
+  // At the compact density the line under a field's box is drawn for
+  // assistive technology alone, since a bar has no room under a control:
+  // the description and the error are still the control's description, and
+  // the error is still read out as it arrives. A selection control's line,
+  // beside rather than under a box, is drawn as ever.
+  const hiddenLine = compact && inset && indent === false
+
   const collapsed =
+    !hiddenLine &&
     !invalid &&
     description === undefined &&
     !characterCount &&
@@ -951,6 +1017,7 @@ function FieldMessage({
         indent === 'wide' && fieldChromeStyles.messageIndentWide,
         inset && fieldChromeStyles.messageUnderBox,
         collapsed && fieldChromeStyles.messageLineCollapsed,
+        hiddenLine && fieldChromeStyles.messageLineHidden,
       )}
     >
       {/*

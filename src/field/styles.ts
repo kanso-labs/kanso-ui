@@ -39,6 +39,10 @@ const ICON_PADDING_ERROR = `calc(${spacing.kansoMd} - ${BORDER_ERROR})`
 // control height or the body line moves the box with it.
 const PADDING_BLOCK = `calc((${sizing.kansoControlLg} - ${typography.tBodyLineHeight}) / 2 - ${BORDER})`
 const PADDING_BLOCK_ERROR = `calc((${sizing.kansoControlLg} - ${typography.tBodyLineHeight}) / 2 - ${BORDER_ERROR})`
+// The same at Kanso's compact density, around the same 20px line in a 40px
+// box: 9px, and 8px with an error's border — see ./density.ts.
+const PADDING_BLOCK_COMPACT = `calc((${sizing.kansoControlMd} - ${typography.tBodySmallLineHeight}) / 2 - ${BORDER})`
+const PADDING_BLOCK_COMPACT_ERROR = `calc((${sizing.kansoControlMd} - ${typography.tBodySmallLineHeight}) / 2 - ${BORDER_ERROR})`
 
 // The chrome's styles. Apart from the parts in ./index.tsx so that file
 // exports components alone, which is what keeps fast refresh working for it —
@@ -111,10 +115,17 @@ const fieldChromeStyles = stylex.create({
   // border rather than a shadow so forced colours keeps it; the mode paints it
   // in its own text colour. The ring is `focus.kansoFieldRing`, applied
   // beside this.
+  //
+  // A surface that `outline` does not clear 3:1 against names its own
+  // boundary colour through `--field-outline-color`: a vibrant `Toolbar`'s
+  // primary container is one, where `outline` came to 2.8:1 in light.
   box: {
     alignItems: 'center',
     backgroundColor: colors.kansoSurface,
-    borderColor: { ':focus-within': colors.ink, default: colors.outline },
+    borderColor: {
+      ':focus-within': colors.ink,
+      default: `var(--field-outline-color, ${colors.outline})`,
+    },
     borderRadius: radii.kansoMd,
     borderStyle: 'solid',
     borderWidth: BORDER,
@@ -135,6 +146,20 @@ const fieldChromeStyles = stylex.create({
   // A text area's box: Kanso's 96px at least, twice its field.
   boxArea: {
     minBlockSize: `calc(2 * ${sizing.kansoControlLg})`,
+  },
+  // The same at the compact density: twice its 40px.
+  boxAreaCompact: {
+    minBlockSize: `calc(2 * ${sizing.kansoControlMd})`,
+  },
+  // Kanso's compact field, `kui-sizing-kanso-control-md`: 40px rather than
+  // 48px, from the same 20px line, so the box is still as tall as its line
+  // and its padding make it. Applied after the error's, which it restates
+  // for the thicker border.
+  boxCompact: {
+    paddingBlock: PADDING_BLOCK_COMPACT,
+  },
+  boxCompactError: {
+    paddingBlock: PADDING_BLOCK_COMPACT_ERROR,
   },
   // Disabled: the pointer says so, and the border takes
   // `kansoDisabled.borderContainerGray` beside this, Kanso's disabled
@@ -182,6 +207,9 @@ const fieldChromeStyles = stylex.create({
   },
   boxMultilineAreaError: {
     paddingBlock: `calc(${spacing.kansoMd} - ${BORDER_ERROR} + ${BORDER})`,
+  },
+  boxMultilineCompact: {
+    minBlockSize: sizing.kansoControlMd,
   },
   boxPaddedError: {
     paddingInlineEnd: PADDING_ERROR,
@@ -308,6 +336,16 @@ const fieldChromeStyles = stylex.create({
     // or are flex containers, which the property does not reach.
     textOverflow: 'ellipsis',
   },
+  // The control's type at Kanso's compact density, `t-body-small`, 14px on
+  // the same 20px line: what the density page gives a control on the web.
+  // Applied to whatever carries `input`, and to an affix beside it.
+  inputCompact: {
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.tBodySmallWeight,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
+  },
   // The colour alone; the type is the variant's — see `fieldLabel` and
   // `groupStyles`. A word wider than the room breaks rather than widening
   // the page: Kanso's label wraps rather than being cut off, so a long or
@@ -408,6 +446,25 @@ const fieldChromeStyles = stylex.create({
     marginBlockStart: 0,
     minBlockSize: 0,
     position: 'absolute',
+  },
+  // The line under a compact field's box, which a bar has no room for: out
+  // of the flow and clipped to nothing, the way React Aria's `VisuallyHidden`
+  // draws, so the description and the error are still in the field's
+  // `aria-describedby` and the error is still read out as it arrives — the
+  // words a reader is told, since the box's `critical` border is all that is
+  // drawn. See ./density.ts.
+  messageLineHidden: {
+    blockSize: '1px',
+    borderWidth: 0,
+    clipPath: 'inset(50%)',
+    inlineSize: '1px',
+    marginBlockStart: 0,
+    marginInline: '-1px',
+    minBlockSize: 0,
+    overflow: 'hidden',
+    padding: 0,
+    position: 'absolute',
+    whiteSpace: 'nowrap',
   },
   // The live region holding the error. Out of the flow while it is empty,
   // which is whenever the field is valid: the line is a flex row with 16px

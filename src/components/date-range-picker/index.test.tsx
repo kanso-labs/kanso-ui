@@ -591,6 +591,21 @@ describe('date range picker', () => {
       expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
     })
 
+    // A phone's 320px field holds both empty dates on one line: the trigger
+    // takes the 20px of Kanso's trailing icon and the dash stands 4px from
+    // the dates, which is the room the two placeholders lacked.
+    it('keeps both empty dates on one line in a 320px field', () => {
+      const view = renderIn(320, <DateRangePicker label="Label" />)
+      const tops = view
+        .getAllByRole('spinbutton')
+        .map((segment) => segment.getBoundingClientRect().top)
+
+      expect(endWrapped(view)).toBe(false)
+      expect(new Set(tops).size).toBe(1)
+      expect(parts(view.container).box.height).toBe(BOX_HEIGHT)
+      expect(parts(view.container).box.width).toBe(320)
+    })
+
     // Where both fit, nothing moves: one line, and Kanso's 48px box.
     it('keeps both dates on one line in a field that fits them', () => {
       const view = render(
