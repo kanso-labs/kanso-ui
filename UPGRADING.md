@@ -758,8 +758,6 @@ label's whole `textContent` sees `Label\u00A0*`.
 
 ### 0.58.0
 
-Each family 0.58.0 moves has its own part below.
-
 #### Dialog and Sheet move to Kanso
 
 Dialog and Sheet take Kanso's look, as the families before them did. Every name
@@ -825,6 +823,10 @@ right:
 | `--kui-motion-duration-medium1`, for a dialog's entry                                                                 | `--kui-motion-duration-medium2`, Kanso's medium; the curve is still `--kui-motion-easing-emphasized-decelerate`                                   |
 
 Nothing is deprecated: no prop or value of either component changes.
+
+### 0.59.0
+
+Each family 0.59.0 moves has its own part below.
 
 #### Snackbar, Tooltip and EmptyState move to Kanso
 
