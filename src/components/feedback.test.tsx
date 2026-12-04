@@ -225,7 +225,10 @@ describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
       expect(marks.children).toHaveLength(4)
       for (const mark of marks.children) {
         expect(
-          contrastOf(getComputedStyle(mark).borderTopColor, ground),
+          contrastOf(
+            getComputedStyle(mark.firstElementChild!).borderTopColor,
+            ground,
+          ),
         ).toBeGreaterThanOrEqual(3)
       }
     })

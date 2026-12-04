@@ -964,6 +964,7 @@ describe('snackbar', () => {
     })
 
     it('is at most 560 wide in a wide window', async () => {
+      await page.viewport(1024, 768)
       const { queue, view } = setup()
       act(() => {
         queue.add(LONG_MESSAGE.repeat(4), { action: UNDO })
@@ -972,7 +973,11 @@ describe('snackbar', () => {
         expect(view.getByRole('alertdialog')).not.toBeNull()
       })
 
-      expect(snackbarIn(view).getBoundingClientRect().width).toBe(560)
+      try {
+        expect(snackbarIn(view).getBoundingClientRect().width).toBe(560)
+      } finally {
+        await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+      }
     })
   })
 

@@ -203,7 +203,7 @@ const CASES: Record<string, Case> = {
   },
   'Snackbar, the action': {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => {
       const queue = new Snackbar.Queue()
       queue.add('First item', { action: { label: 'Label', onPress() {} } })
@@ -213,7 +213,7 @@ const CASES: Record<string, Case> = {
   },
   'Snackbar, the close button': {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => {
       const queue = new Snackbar.Queue()
       queue.add('First item', { showCloseButton: true })
