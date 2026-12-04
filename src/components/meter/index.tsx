@@ -134,8 +134,9 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
   /**
    * A value on the meter's scale to mark across the bar with a 2px line,
    * such as a target or an even share. Not drawn on a segmented meter. A
-   * screen reader hears no marker, so name the target in `valueLabel` as
-   * well: "64%, target 50%".
+   * screen reader hears no marker, so name the target in words: in
+   * `caption`, which describes the meter, as "Target 50%", or in
+   * `valueLabel`, as "64%, target 50%".
    */
   target?: number
   /**
@@ -325,11 +326,13 @@ function Meter({
   }
   const { locale } = useLocale()
   // A segmented meter counts items, so its value reads as Kanso writes it,
-  // done out of the count, rather than as React Aria's percentage.
+  // done out of the count, rather than as React Aria's percentage. The
+  // count runs from `minValue` and is clamped to the range, as React Aria
+  // clamps `aria-valuenow` and the bar draws it.
   const numbers = new Intl.NumberFormat(locale)
   const counted =
     valueLabel === undefined && segments !== undefined
-      ? `${numbers.format(value)}/${numbers.format(maxValue)}`
+      ? `${numbers.format(Math.min(Math.max(value, minValue), maxValue) - minValue)}/${numbers.format(maxValue - minValue)}`
       : valueLabel
   const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
   const captionId = useId()

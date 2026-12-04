@@ -668,7 +668,8 @@ call site draws:
   selector that finds it by `getByRole('meter')` must look for `progressbar`.
   Its value text comes from `valueLabel` as before, and a segmented meter
   without one reads as the count, "2/4", rather than as a percentage. A `target`
-  reaches a screen reader only in words, so name it in `valueLabel`.
+  reaches a screen reader only in words, so name it in `caption` or
+  `valueLabel`.
 - **ProgressIndicator's linear line is Kanso's bar** by default: the same 4px
   track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
   of the track slides across it every 1.4s, where two bars swept it every 2s.

@@ -87,7 +87,8 @@ const Late: Story = {
 }
 
 // Kanso's thick meter with a marker at the target, for a share against a
-// goal. A screen reader hears no marker, so the value text names the target.
+// goal. A screen reader hears no marker, so the caption, which describes the
+// meter, names the target in words.
 const Target: Story = {
   args: {
     caption: 'Target 50%',
@@ -95,7 +96,6 @@ const Target: Story = {
     target: 50,
     tone: 'ink',
     value: 64,
-    valueLabel: '64%, target 50%',
   },
 }
 

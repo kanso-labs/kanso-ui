@@ -143,7 +143,8 @@ describe('meter', () => {
     })
 
     // A screen reader hears no marker, so the Target story, which is the
-    // documented way to draw one, says the target in its value text.
+    // documented way to draw one, says the target in its value text or its
+    // caption.
     it('names the target in words where it marks one', () => {
       const Story = composeStory(Target, meta)
       const view = render(<Story />)
@@ -155,7 +156,7 @@ describe('meter', () => {
           .filter(Boolean)
           .map((id) => document.getElementById(id)?.textContent),
       ].join(' ')
-      expect(spoken).toContain('target 50%')
+      expect(spoken).toMatch(/target 50%/i)
     })
 
     // A segmented meter counts items, so its value reads as Kanso writes
@@ -164,6 +165,17 @@ describe('meter', () => {
       const view = setup({ maxValue: 4, segments: 4, value: 2 })
       expect(view.meter.getAttribute('aria-valuetext')).toBe('2/4')
       expect(view.getByText('2/4')).not.toBeNull()
+    })
+
+    // The count is done out of the range, so it starts from `minValue` and
+    // stops at the range's end, as the bar and `aria-valuenow` do.
+    it.each([
+      [{ maxValue: 4, segments: 4, value: 5 }, '4/4'],
+      [{ maxValue: 4, segments: 4, value: -1 }, '0/4'],
+      [{ maxValue: 5, minValue: 1, segments: 4, value: 3 }, '2/4'],
+    ])('counts %o as %s', (props, expected) => {
+      const view = setup(props)
+      expect(view.meter.getAttribute('aria-valuetext')).toBe(expected)
     })
 
     it('keeps a segmented meter its own value label', () => {
