@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.56.0](https://github.com/kanso-labs/kanso-ui/compare/v0.55.0...v0.56.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **card:** Avatar, Badge, Card, Separator, ListItem, List and Table draw in Kanso, so a `--kui-*` override of a Material Design property no longer reaches them; override the Kanso property UPGRADING's 0.56.0 table names instead. `collectionSizes.listRow` and `listRowTwoLine` are now 60 and `tableHeaderRow` and `tableRow` 40 and 44; a virtualized ListBox or Tree passing `listRow` switches to the new `listBoxRow`. Avatar's Material Design tones and Card's `variant="filled"` are deprecated: use `tone="ink"`, `"neutral"` or `"accent"`, and `variant="elevated"` or `"outlined"`.
+
+### Features
+
+* **card:** move the content family to Kanso ([#2425](https://github.com/kanso-labs/kanso-ui/issues/2425)) ([b0edb26](https://github.com/kanso-labs/kanso-ui/commit/b0edb269c06734d905f84de7e63d95d115fd4e4c))
+* **inline-alert:** add InlineAlert and StatusMark ([#2439](https://github.com/kanso-labs/kanso-ui/issues/2439)) ([23ad91b](https://github.com/kanso-labs/kanso-ui/commit/23ad91bcb62ebfd9741b8f868eaeedf6cf06fd12))
+
+
+### Bug Fixes
+
+* **badge:** rename --kui-ring to --kui-color-ring ([#2434](https://github.com/kanso-labs/kanso-ui/issues/2434)) ([3045495](https://github.com/kanso-labs/kanso-ui/commit/3045495534b17cb5f832c5cb5c7d56e698bc8341))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.89 ([#2422](https://github.com/kanso-labs/kanso-ui/issues/2422)) ([b6ad8ec](https://github.com/kanso-labs/kanso-ui/commit/b6ad8ecf6d1770dcd2891826624be0d055aebfac))
+* update react-spectrum monorepo ([#2413](https://github.com/kanso-labs/kanso-ui/issues/2413)) ([7a60737](https://github.com/kanso-labs/kanso-ui/commit/7a6073756ae4ca4adae6dd396aa9c30137361234))
+
 ## [0.55.0](https://github.com/kanso-labs/kanso-ui/compare/v0.54.0...v0.55.0) (2026-12-03)
 
 
