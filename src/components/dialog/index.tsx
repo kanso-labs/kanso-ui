@@ -36,6 +36,8 @@ import { createPortal } from 'react-dom'
 import { useHoldBottomEdge } from '../../hooks/useBottomEdge'
 import { useScrollStop } from '../../hooks/useScrollStop'
 import { OverlayScope } from '../../overlay'
+import { usePanelPart } from '../../overlay/initial-focus'
+import { PanelFocus } from '../../overlay/panel-focus'
 import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { overlay } from '../../styles/overlay'
@@ -577,6 +579,8 @@ function DialogBody({
     label: props['aria-label'],
     title: title?.id,
   })
+  // Where the dialog looks first for the control to focus as it opens.
+  usePanelPart('body', ref)
   // The body measures itself through its own ref, and the call site's lands
   // on the same element.
   const merged = useMemo(
@@ -647,6 +651,8 @@ function DialogContent({
   const [body, setBody] = useState<string>()
   // Where the full-screen header holds the footer's actions.
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  // The element with the dialog role, where focus is placed as it opens.
+  const dialog = useRef<HTMLElement>(null)
 
   return (
     <BasicContext value={isBasic}>
@@ -684,9 +690,16 @@ function DialogContent({
                         props['aria-describedby'] ??
                         (isBasic ? body : undefined)
                       }
+                      ref={dialog}
                       {...stylex.props(overlay.modalDialog)}
                     >
-                      {children}
+                      {(renderProps) => (
+                        <PanelFocus alert={isBasic} dialog={dialog}>
+                          {typeof children === 'function'
+                            ? children(renderProps)
+                            : children}
+                        </PanelFocus>
+                      )}
                     </RACDialog>
                   </HeaderContext>
                 </Modal>
@@ -720,6 +733,8 @@ function DialogFooter({
   const slot = fullScreen ? footerSlot : null
   const ref = useRef<HTMLDivElement>(null)
   useHoldBottomEdge(ref, fullScreen && slot === null)
+  // Where an alert dialog looks for Cancel as it opens.
+  usePanelPart('footer', ref)
   // The footer measures itself through its own ref, and the call site's
   // lands on the same element.
   const merged = useMemo(

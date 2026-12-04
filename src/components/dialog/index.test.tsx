@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import type { DialogContentProps } from '.'
 
@@ -287,6 +287,22 @@ async function pressScrim(dialog: HTMLElement) {
     fireEvent.pointerUp(scrim, init)
     fireEvent.click(scrim, init)
   })
+}
+
+/** An alert dialog asking a question, answered by `actions`. */
+function question(actions: ReactNode) {
+  return render(
+    <Dialog defaultOpen>
+      <Button>Open</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Title>Delete this file?</Dialog.Title>
+        <Dialog.Body>
+          It is removed for everyone. You can't undo this.
+        </Dialog.Body>
+        <Dialog.Footer>{actions}</Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>,
+  )
 }
 
 /**
@@ -657,6 +673,142 @@ describe('dialog', () => {
 
   // A dialog nothing on the page opens, such as one a route shows, is the
   // content part on its own, holding the open state the trigger would have.
+  // Kanso's Dialog page: focus moves into the dialog as it opens, to Cancel,
+  // and never to a destructive action; it stays inside while the dialog is
+  // open, and goes back to what opened it. See src/overlay/initial-focus.ts.
+  describe('focus', () => {
+    it('moves to Cancel as an alert dialog opens', () => {
+      const view = question(
+        <>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button variant="critical">Delete</Button>
+        </>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+
+    // Written the other way round, the destructive action is first in the
+    // footer and is still passed over.
+    it('passes over a destructive action written first', () => {
+      const view = question(
+        <>
+          <Button variant="critical">Delete</Button>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+        </>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+
+    // With nothing else to take it, the dialog itself is focused, as React
+    // Aria does, rather than the action.
+    it('never moves to a destructive action', async () => {
+      const view = question(<Button variant="critical">Delete</Button>)
+      const dialog = view.getByRole('alertdialog')
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(dialog)
+      })
+    })
+
+    it('moves to the first control in the body of a dialog', () => {
+      const view = render(
+        <Dialog defaultOpen>
+          <Button>Open</Button>
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>Headline</Dialog.Title>
+              <IconButton aria-label="Close" slot="close">
+                ×
+              </IconButton>
+            </Dialog.Header>
+            <Dialog.Body>
+              <input aria-label="Field" />
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button slot="close">Cancel</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Field' }),
+      )
+    })
+
+    it("leaves a call site's own autoFocus where it is", () => {
+      const view = render(
+        <Dialog defaultOpen>
+          <Button>Open</Button>
+          <Dialog.Content>
+            <Dialog.Title>Headline</Dialog.Title>
+            <Dialog.Body>
+              <input aria-label="First field" />
+              {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the case under test */}
+              <input aria-label="Second field" autoFocus />
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>,
+      )
+
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Second field' }),
+      )
+    })
+
+    it('keeps Tab inside, and goes back to the opener as it closes', async () => {
+      const view = render(
+        <Dialog>
+          <Button>Open</Button>
+          <Dialog.Content role="alertdialog">
+            <Dialog.Title>Skip this item?</Dialog.Title>
+            <Dialog.Body>
+              It shows as skipped. You can add it later.
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button slot="close" variant="text">
+                Cancel
+              </Button>
+              <Button slot="close">Skip item</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>,
+      )
+      const opener = view.getByRole('button', { name: 'Open' })
+      opener.focus()
+      await userEvent.keyboard('{Enter}')
+      const cancel = await view.findByRole('button', { name: 'Cancel' })
+      expect(document.activeElement).toBe(cancel)
+
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Skip item' }),
+      )
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(cancel)
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Skip item' }),
+      )
+
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+        expect(document.activeElement).toBe(opener)
+      })
+    })
+  })
+
   describe('without a trigger', () => {
     it('opens from isOpen, named by its title', () => {
       const view = standalone({ isOpen: true })

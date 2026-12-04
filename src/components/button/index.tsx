@@ -721,6 +721,9 @@ function Button({
           ? toggleClasses(shape, size, toggleVariant, group, ripples)
           : buttonClasses(shape, size, variant, group, ripples, own)
       }
+      // Marks a destructive action, so a Dialog or a Sheet opening never
+      // places focus on it — see src/overlay/initial-focus.ts.
+      data-critical={variant === 'critical' ? '' : undefined}
       href={href}
       isPending={isPending}
       isSelected={isToggle ? selection.selected : undefined}

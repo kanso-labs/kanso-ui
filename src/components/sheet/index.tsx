@@ -45,6 +45,8 @@ import { useHoldBottomEdge } from '../../hooks/useBottomEdge'
 import { useScrollStop } from '../../hooks/useScrollStop'
 import { useMessages } from '../../i18n'
 import { OverlayScope } from '../../overlay'
+import { usePanelPart } from '../../overlay/initial-focus'
+import { PanelFocus } from '../../overlay/panel-focus'
 import { mergeRefs } from '../../render/ref'
 import { layers } from '../../styles/layers.stylex'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
@@ -722,6 +724,8 @@ function SheetBody({
     label: props['aria-label'],
     title: title?.id,
   })
+  // Where the sheet looks first for the control to focus as it opens.
+  usePanelPart('body', ref)
   // The body measures itself through its own ref, and the call site's lands
   // on the same element.
   const merged = useMemo(
@@ -867,20 +871,32 @@ function SheetContent({
 // The element with the dialog role, inside the overlay so it can reach the
 // open state React Aria holds there.
 function SheetDialog({
+  children,
   escape,
   render,
   ...props
 }: DialogProps & { escape: 'close' | 'hold' | undefined }) {
   const state = useContext(OverlayTriggerStateContext)
+  // The element with the dialog role, where focus is placed as it opens: on
+  // the first control, as Kanso's Sheet page asks — see
+  // src/overlay/initial-focus.ts.
+  const dialog = useRef<HTMLDivElement>(null)
 
   return (
     <RACSheetContent
       {...props}
+      ref={dialog}
       render={
         escape === undefined ? render : escapeKeyOn(escape, state, render)
       }
       {...stylex.props(overlay.modalDialog)}
-    />
+    >
+      {(renderProps) => (
+        <PanelFocus alert={props.role === 'alertdialog'} dialog={dialog}>
+          {typeof children === 'function' ? children(renderProps) : children}
+        </PanelFocus>
+      )}
+    </RACSheetContent>
   )
 }
 
@@ -897,6 +913,7 @@ function SheetFooter({
 }: HTMLAttributes<HTMLDivElement> & RefAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement>(null)
   useHoldBottomEdge(ref, true)
+  usePanelPart('footer', ref)
   // The footer measures itself through its own ref, and the call site's
   // lands on the same element.
   const merged = useMemo(
