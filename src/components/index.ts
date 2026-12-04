@@ -144,6 +144,8 @@ export type {
   IconButtonVariant,
 } from './icon-button'
 export { default as IconButton } from './icon-button'
+export type { InlineAlertProps, InlineAlertTone } from './inline-alert'
+export { default as InlineAlert } from './inline-alert'
 export type { KeycapProps } from './keycap'
 export { default as Keycap } from './keycap'
 export type { LinkProps, LinkTone, LinkUnderline } from './link'
@@ -299,6 +301,13 @@ export {
 } from './split-button'
 export type { StackAlign, StackGap, StackJustify, StackProps } from './stack'
 export { default as Stack } from './stack'
+export type {
+  StatusMarkProps,
+  StatusMarkShape,
+  StatusMarkSize,
+  StatusMarkState,
+} from './status-mark'
+export { default as StatusMark } from './status-mark'
 export type { SupportingPaneProps } from './supporting-pane'
 export { default as SupportingPane } from './supporting-pane'
 export type { SwitchProps } from './switch'
