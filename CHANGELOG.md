@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.58.0](https://github.com/kanso-labs/kanso-ui/compare/v0.57.0...v0.58.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dialog:** Dialog and Sheet are drawn in Kanso: the dialog is 280 to 400px wide on `surface` with 28px corners, the side sheet 360px, and focus moves into either as it opens. Overrides of `--kui-color-surface-container-high`, `--kui-color-surface-container-low`, `--kui-color-on-surface`, `--kui-color-on-surface-variant`, `--kui-color-outline-variant`, `--kui-color-secondary`, `--kui-shadow-elevation1`/`3`, `--kui-radius-xl`/`lg`/`pill`, the headline, title and body typography, `--kui-spacing-*` and `--kui-motion-duration-medium1` no longer reach them; override `--kui-color-kanso-surface`, `--kui-color-ink`, `--kui-color-ink-muted`, `--kui-color-outline`, `--kui-color-divider`, `--kui-color-focus-ring`, `--kui-shadow-kanso-3`, `--kui-radius-kanso-3xl`, `--kui-typography-t-section-*`, `--kui-typography-t-body-*`, `--kui-spacing-kanso-*` and `--kui-motion-duration-medium2` instead, as UPGRADING.md maps them. A pending Button or IconButton draws a 24px spinner in every size.
+
+### Features
+
+* **dialog:** move Dialog and Sheet to Kanso ([#2449](https://github.com/kanso-labs/kanso-ui/issues/2449)) ([9d5a839](https://github.com/kanso-labs/kanso-ui/commit/9d5a839aba7d638bdcb946996bb53d5b1a6e4d88))
+
+
+### Bug Fixes
+
+* **dialog:** keep Kanso's 16px gaps, and focus a panel opened from another ([#2453](https://github.com/kanso-labs/kanso-ui/issues/2453)) ([beef6af](https://github.com/kanso-labs/kanso-ui/commit/beef6af23ef11e61106d7aec4d0cebbd6d18c7e9))
+
 ## [0.57.0](https://github.com/kanso-labs/kanso-ui/compare/v0.56.0...v0.57.0) (2026-12-04)
 
 
