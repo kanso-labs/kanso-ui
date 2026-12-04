@@ -1301,13 +1301,13 @@ describe('dialog', () => {
       expect(paddingOf(body).right).toBe('24px')
       // Only a focus ring's room at either end: the header and the footer
       // are what carry the container's 24, and the 16 and 24 they leave in
-      // front of and after the body are the page's two gaps. The body takes
-      // the 4 back from them as a negative margin, so its text lands where
-      // it would with none — see `contentTopOf`.
+      // front of and after the body are the page's two gaps. The body's own
+      // edges keep those gaps, which is where scrolled text is clipped, and
+      // the ring's room is inside them.
       expect(paddingOf(body).top).toBe('4px')
       expect(paddingOf(body).bottom).toBe('4px')
-      expect(getComputedStyle(body).marginTop).toBe('-4px')
-      expect(getComputedStyle(body).marginBottom).toBe('-4px')
+      expect(getComputedStyle(body).marginTop).toBe('0px')
+      expect(getComputedStyle(body).marginBottom).toBe('0px')
       expect(paddingOf(footer)).toEqual({
         bottom: '24px',
         left: '24px',
@@ -1396,7 +1396,8 @@ describe('dialog', () => {
 
         expect(line.bottom - line.top).toBe(32)
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(contentTopOf(body) - line.bottom).toBe(16)
+        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+        expect(contentTopOf(body) - line.bottom).toBe(20)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },
@@ -1418,7 +1419,7 @@ describe('dialog', () => {
         const line = lineOf(title)
 
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(contentTopOf(body) - line.bottom).toBe(16)
+        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },

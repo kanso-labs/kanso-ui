@@ -68,9 +68,13 @@ const HEADLINE_REACH = `max(0px, calc((${sizing.controlSm} - ${typography.headli
 // library draws, Kanso's search pill's, is 2px wide at an offset of 2px. The
 // body scrolls, so it clips whatever reaches past its padding box, and a
 // focused field first in a body under a header had the top of its ring cut
-// off. The body keeps this much padding at an end another part carries, and
-// takes the same back as a negative margin, so nothing moves. A literal,
-// since it is the ring's own geometry and no theme's.
+// off. The body keeps this much padding at an end another part carries. It
+// used to take the same back as a negative margin, which kept its first line
+// where it was but moved the edge the body clips at 4px closer to the
+// headline and the actions: scrolled text ran to 12px under the headline
+// rather than the 16 the gap between them is. The edge now keeps the gap, and
+// the ring's room is inside it, 4px further on. A literal, since it is the
+// ring's own geometry and no theme's.
 const RING_ROOM = '4px'
 
 // The window size the full-screen dialog is drawn at, which the styles read
@@ -168,21 +172,6 @@ const styles = stylex.create({
     gap: spacing.lg,
     letterSpacing: typography.bodyMediumTracking,
     lineHeight: typography.bodyMediumLineHeight,
-    // Pulled into the header's and the footer's padding by `RING_ROOM`
-    // where they carry that end, and given it back as padding below. Not
-    // full screen, where the header's 24 is the body's own and the action
-    // bar is a painted bar with a divider, which the body's scrolled text
-    // would run over: there the body keeps the room inside its own height.
-    marginBlockEnd: {
-      ':last-child': 0,
-      default: `-${RING_ROOM}`,
-      [media.belowMedium]: 0,
-    },
-    marginBlockStart: {
-      ':first-child': 0,
-      default: `-${RING_ROOM}`,
-      [media.belowMedium]: 0,
-    },
     overflowWrap: 'anywhere',
     overflowY: 'auto',
     paddingBlockEnd: { ':last-child': spacing.xl, default: RING_ROOM },
@@ -418,8 +407,6 @@ const styles = stylex.create({
 // comparing an alert dialog on a phone with any dialog on a desktop.
 const basic = stylex.create({
   body: {
-    marginBlockEnd: { ':last-child': 0, default: `-${RING_ROOM}` },
-    marginBlockStart: { ':first-child': 0, default: `-${RING_ROOM}` },
     paddingBlockStart: { ':first-child': spacing.xl, default: RING_ROOM },
   },
   centre: {
