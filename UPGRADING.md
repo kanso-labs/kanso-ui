@@ -826,7 +826,8 @@ Nothing is deprecated: no prop or value of either component changes.
 
 ### 0.59.0
 
-Each family 0.59.0 moves has its own part below.
+0.59.0 moves a family to Kanso and takes a kanso-ui-core release that checks a
+product's colours more strictly. Each has its own part below.
 
 #### Snackbar, Tooltip and EmptyState move to Kanso
 
@@ -917,6 +918,26 @@ silently stops reaching these. Override the property on the right:
 **Deprecated: `icon` on EmptyState's column layouts.** On `first` and `status`
 at the default size it still compiles, draws nothing, and warns once in
 development; remove it. The inline row, `size="inline"`, still draws its icon.
+
+#### kanso-ui-core 0.8.0: a product's action on ink holds 4.5:1 under its layers
+
+kanso-ui builds on `@kanso-labs/kanso-ui-core` 0.8.0, which holds a product's
+`accentOnInk` to more than it did. That is the colour of a snackbar's action on
+the `ink` strip, and the action lays it over the strip at 8%, 10% and 12% when
+hovered, focused and pressed, which brings the ground nearer the label.
+
+- **`defineProductTheme` throws for a palette it accepted before.** It checks
+  `accentOnInk` on `ink` under the 12% pressed layer as well as at rest, in both
+  schemes, and throws a `ProductThemeError` whose `failures` hold one with the
+  `foreground` `accent-on-ink` and the `ground`
+  `accent-on-ink at pressed over ink` for a palette below 4.5:1 there. A theme
+  built at module scope, as it should be, throws as the module loads, so build
+  it once in a test before taking this release. Move `accentOnInk` further from
+  `ink` in the scheme the failure names until it holds.
+- **The Neon and Terminal demo schemes' `accent-on-ink` is deeper**, `#a40384`
+  and `#046928`, so their snackbar action holds 4.5:1 hovered, focused and
+  pressed. A scheme copied from either keeps the old value until it takes the
+  new one.
 
 ### Changes that shipped without a breaking mark
 

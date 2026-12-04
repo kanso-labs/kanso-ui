@@ -715,10 +715,12 @@ function restWhereItOpens(layer: HTMLElement, scroller: HTMLElement) {
 /**
  * Kanso's sheet: a short task over the page, finished in one go without
  * leaving it — a bottom sheet below 600px, and the same sheet from the side
- * from 600px. Focus moves to the first control as it opens, stays inside
- * while it is open, and goes back to what opened it. Close, Escape, a press
- * on the scrim and a drag all close it, so a drag is never the only way.
- * Use a `Dialog` for one question, and a page of its own for a long form.
+ * from 600px. Focus moves as it opens to the first control it shows, in its
+ * body and then its footer — in a sheet resting at a snap point that shows
+ * neither, to its handle — stays inside while it is open, and goes back to
+ * what opened it. Close, Escape, a press on the scrim and a drag all close
+ * it, so a drag is never the only way. Use a `Dialog` for one question, and
+ * a page of its own for a long form.
  * Open state is React Aria's:
  * pass `isOpen` with `onOpenChange` to control it, or `defaultOpen` to let it
  * keep its own.
@@ -947,8 +949,10 @@ function SheetDialog({
       }
       {...stylex.props(overlay.modalDialog)}
     >
-      {/* Focus goes to the first control as the sheet opens, as Kanso's Sheet
-          page asks — see src/overlay/initial-focus.ts. */}
+      {/* Focus goes to the first control the sheet shows as it opens, as
+          Kanso's Sheet page asks, and to the handle when its first snap
+          point shows none of its body and footer — see
+          src/overlay/initial-focus.ts. */}
       {(renderProps) => (
         <PanelFocus
           alert={props.role === 'alertdialog'}

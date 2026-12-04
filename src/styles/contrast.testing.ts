@@ -1,11 +1,11 @@
 import type { CSSProperties, ReactElement } from 'react'
 
-import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
+import { demoProductThemes, demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { createElement } from 'react'
 
-import { colorScheme } from '../color-scheme'
+import { colorScheme, themeScope } from '../color-scheme'
 import { productThemeStyle } from '../product-theme'
 import { colors } from '../tokens/design.tokens.stylex'
 
@@ -27,6 +27,22 @@ const SCHEMES: readonly (readonly [string, Scheme])[] = [
   ['Violet light', { className: colorScheme.light, style: VIOLET }],
   ['Violet dark', { className: colorScheme.dark, style: VIOLET }],
 ]
+
+// Each demo scheme kanso-ui-core ships, a `--kui-*` map declared over the
+// token scope as `ThemeScope` declares one. Their colours reach a component
+// through the showcase alone, where axe neither hovers nor presses, so a pair
+// a scheme moves is held to its ratio here beside the four above.
+const DEMO_SCHEMES: readonly (readonly [string, Scheme])[] = Object.entries(
+  demoThemes,
+).map(([name, { theme }]): [string, Scheme] => [
+  name,
+  {
+    className: themeScope,
+    // A `--kui-*` map is the custom properties it declares, which React
+    // writes on the element as they are, as `ThemeScope` writes them.
+    style: Object.fromEntries(Object.entries(theme)),
+  },
+])
 
 const probeStyles = stylex.create({
   accent: { backgroundColor: colors.accent },
@@ -167,4 +183,13 @@ function settle(element: Element) {
 
 export type { Probes, Scheme }
 
-export { channelsOf, composite, contrastOf, drawn, drawnAsync, SCHEMES, settle }
+export {
+  channelsOf,
+  composite,
+  contrastOf,
+  DEMO_SCHEMES,
+  drawn,
+  drawnAsync,
+  SCHEMES,
+  settle,
+}
