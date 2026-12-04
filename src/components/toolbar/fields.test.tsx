@@ -51,6 +51,9 @@ const NARROW = { inlineSize: '160px' }
 
 type FieldProps = { description?: string; error?: string }
 
+// The fields whose box holds more than one line.
+const MULTILINE = new Set(['TextArea', 'TokenField'])
+
 // Every field on the shared chrome, each given the same label.
 const FIELDS: Record<string, (props: FieldProps) => ReactElement> = {
   ColorField: (props) => <ColorField label="Label" {...props} />,
@@ -80,6 +83,11 @@ function barWith(error?: string) {
   )
 }
 
+/** The height of the field's box in `view`. */
+function boxHeightIn(view: RenderResult) {
+  return partsOf(view).box.getBoundingClientRect().height
+}
+
 /** The field's box, wherever its label is drawn. */
 function boxOf(label: HTMLElement) {
   // Drawn hidden, as SearchField's is, the label sits in React Aria's
@@ -100,7 +108,11 @@ function boxOf(label: HTMLElement) {
 
 /** From the colon's end to where the value's first glyph starts. */
 function gapAfterColon(view: RenderResult, valueStart: () => number) {
-  const colon = view.getByText(':', { selector: '[aria-hidden="true"]' })
+  const { label } = partsOf(view)
+  const colon = label.nextElementSibling
+  if (colon === null) {
+    throw new Error('expected a colon beside the label')
+  }
   return valueStart() - colon.getBoundingClientRect().right
 }
 
@@ -204,17 +216,40 @@ describe('a field in a toolbar', () => {
       },
     )
 
-    it('draws Kanso’s compact 40px box', () => {
+    it.skipIf(MULTILINE.has(name))('draws Kanso’s compact 40px box', () => {
       const { box } = partsOf(inBar(field({})))
 
       expect(box.getBoundingClientRect().height).toBe(40)
     })
 
-    it('keeps the 40px box with an error’s thicker border', () => {
-      const { box } = partsOf(inBar(field({ error: 'Supporting line' })))
+    it.skipIf(MULTILINE.has(name))(
+      'keeps the 40px box with an error’s thicker border',
+      () => {
+        const { box } = partsOf(inBar(field({ error: 'Supporting line' })))
 
-      expect(box.getBoundingClientRect().height).toBe(40)
-    })
+        expect(box.getBoundingClientRect().height).toBe(40)
+      },
+    )
+
+    // A text area keeps two lines' room, and a token's pill is taller than
+    // the line, so neither is 40px: each is still shorter compact than
+    // comfortable, and an error's border leaves its height alone.
+    it.skipIf(!MULTILINE.has(name))(
+      'draws a shorter box than at the comfortable density',
+      () => {
+        const comfortableView = inBar(field({}), 'comfortable')
+        const comfortable = boxHeightIn(comfortableView)
+        comfortableView.unmount()
+        const compactView = inBar(field({}))
+        const compact = boxHeightIn(compactView)
+        compactView.unmount()
+
+        expect(compact).toBeLessThan(comfortable)
+        expect(boxHeightIn(inBar(field({ error: 'Supporting line' })))).toBe(
+          compact,
+        )
+      },
+    )
 
     // An error told to a screen reader alone fails WCAG 3.3.1 for everyone
     // reading the screen, so it is drawn under the box, and is still the
@@ -247,11 +282,14 @@ describe('a field in a toolbar', () => {
       ).not.toBeNull()
     })
 
-    it('draws its 48px box, when the bar is comfortable', () => {
-      const { box } = partsOf(inBar(field({}), 'comfortable'))
+    it.skipIf(MULTILINE.has(name))(
+      'draws its 48px box, when the bar is comfortable',
+      () => {
+        const { box } = partsOf(inBar(field({}), 'comfortable'))
 
-      expect(box.getBoundingClientRect().height).toBe(48)
-    })
+        expect(box.getBoundingClientRect().height).toBe(48)
+      },
+    )
 
     // SearchField's pill draws no label anywhere, as Kanso's page has it.
     it.skipIf(name === 'SearchField')(
@@ -414,7 +452,9 @@ function probeBoxed(label: HTMLElement): Probe {
   const box = boxOf(label)
   const input = box.querySelector('input')
   return {
-    boxHeight: box.getBoundingClientRect().height,
+    // Its layout height: a popover scales in as it opens, so the box's
+    // rectangle is smaller than the box while it does.
+    boxHeight: box.offsetHeight,
     fontSize: input === null ? '' : getComputedStyle(input).fontSize,
     labelInBox: box.contains(label),
   }
@@ -424,7 +464,7 @@ function probeSearch(view: RenderResult): Probe {
   const input = view.getByRole('searchbox')
   const box = input.parentElement ?? input
   return {
-    boxHeight: box.getBoundingClientRect().height,
+    boxHeight: box.offsetHeight,
     fontSize: getComputedStyle(input).fontSize,
     labelInBox: false,
   }

@@ -292,6 +292,14 @@ const fieldChromeStyles = stylex.create({
     color: colors.ink,
     marginInlineStart: BORDER,
   },
+  // In a compact multi-line box, the label and the column beside it share a
+  // baseline, so the label sits on the first line of what it names rather
+  // than at the box's top: a token's pill is taller than the line, and
+  // "Tags:" sat above the words on the pills beside it. The box's icons and
+  // trigger keep to its top.
+  inlineBaseline: {
+    alignSelf: 'baseline',
+  },
   // What holds a compact field's label and its colon, inside its box before
   // the value: `t-body-small` in `ink-muted`, beside the value's `ink`, on one
   // line, and
@@ -540,8 +548,12 @@ const fieldChromeStyles = stylex.create({
   // set its digits further from the colon than an input's text sits, about
   // 8px against 4px. The line is pulled back by that padding, so a date or a
   // time reads "Date: mm / dd / yyyy" with the same 4px as "Sort: Newest".
+  // Moved rather than given a negative margin: the field is sized to its
+  // min-content, and a margin taken off it narrowed that by the same 2px,
+  // which wrapped a DateRangePicker's line onto two.
   segmentsCompact: {
-    marginInlineStart: `calc(-1 * ${spacing.xxs})`,
+    insetInlineStart: `calc(-1 * ${spacing.xxs})`,
+    position: 'relative',
   },
   // Kanso's text area: the person can drag it taller, and the rows scroll
   // until they do.

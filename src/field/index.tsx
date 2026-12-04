@@ -297,6 +297,7 @@ function boxContent(
   leading: ReactNode,
   trailing: ReactNode,
   trigger: ReactNode,
+  baseline: boolean,
 ) {
   return (state: GroupRenderProps) => (
     <>
@@ -316,6 +317,7 @@ function boxContent(
       <div
         {...stylex.props(
           fieldChromeStyles.column,
+          baseline && fieldChromeStyles.inlineBaseline,
           state.isDisabled && kansoDisabled.colorContentGray,
         )}
       >
@@ -506,6 +508,7 @@ function FieldBox({
             <span
               {...stylex.props(
                 fieldChromeStyles.inlineLabel,
+                multiline !== false && fieldChromeStyles.inlineBaseline,
                 isDisabled && kansoDisabled.colorContentGray,
               )}
             >
@@ -522,6 +525,7 @@ function FieldBox({
           leading,
           trailing,
           trigger,
+          compact && multiline !== false,
         )}
       </Group>
     </>
