@@ -1,14 +1,17 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import Tooltip from '.'
+import { SearchGlyph } from '../../glyphs'
 import {
   declarationsHeld,
   reducedMotionOf,
 } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
+import IconButton from '../icon-button'
 
 // StyleX hashes an atomic class from the property and value, so the same
 // declaration written here produces the same class the component produces.
@@ -99,6 +102,19 @@ function alignedEdges(align: 'center' | 'end' | 'start') {
   }
 }
 
+function keyboardModality() {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  fireEvent.keyUp(document.body, { key: 'Tab' })
+}
+
+// React Aria opens a tooltip on hover only once the pointer has moved,
+// and on focus only from the keyboard, both read from a modality it keeps
+// for the whole page. Each test sets the one it needs, since the test
+// before it leaves its own behind.
+function pointerModality() {
+  fireEvent.pointerMove(document.body, { pointerType: 'mouse' })
+}
+
 function setup(props: Partial<Parameters<typeof Tooltip>[0]> = {}) {
   const view = render(
     <div style={ROOM_ABOVE}>
@@ -120,13 +136,49 @@ describe('tooltip', () => {
 
     // React Aria opens on focus without a delay, which is what a keyboard
     // reaches the tooltip with.
-    it('opens on focus and describes the element', async () => {
+    it('opens on focus', async () => {
       const view = setup()
       focus(view.trigger)
 
       const tooltip = await view.findByRole('tooltip')
       expect(tooltip.textContent).toBe('Supporting text')
-      expect(view.trigger.getAttribute('aria-describedby')).toBe(tooltip.id)
+    })
+
+    // The name form, the default: the label shows the button's name, and
+    // nothing describes the button, so the word is read once.
+    it('leaves a control it names undescribed while open', async () => {
+      const view = render(
+        <Tooltip label="Search">
+          <IconButton aria-label="Search">
+            <SearchGlyph />
+          </IconButton>
+        </Tooltip>,
+      )
+      const trigger = view.getByRole('button', { name: 'Search' })
+      focus(trigger)
+
+      const tooltip = await view.findByRole('tooltip')
+      expect(tooltip.textContent).toBe('Search')
+      expect(trigger).toHaveAccessibleName('Search')
+      expect(trigger).toHaveAccessibleDescription('')
+      expect(trigger.hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('describes the control by a hint, leaving its name alone', async () => {
+      const view = render(
+        <Tooltip label="Ctrl+K" purpose="hint">
+          <IconButton aria-label="Search">
+            <SearchGlyph />
+          </IconButton>
+        </Tooltip>,
+      )
+      const trigger = view.getByRole('button', { name: 'Search' })
+      focus(trigger)
+
+      const tooltip = await view.findByRole('tooltip')
+      expect(trigger).toHaveAccessibleName('Search')
+      expect(trigger).toHaveAccessibleDescription('Ctrl+K')
+      expect(trigger.getAttribute('aria-describedby')).toBe(tooltip.id)
     })
 
     it('closes when focus leaves', async () => {
@@ -161,6 +213,91 @@ describe('tooltip', () => {
       fireEvent.keyDown(document.activeElement ?? document.body, {
         key: 'Escape',
       })
+      await waitFor(() => {
+        expect(view.queryByRole('tooltip')).toBeNull()
+      })
+    })
+  })
+
+  // WCAG 1.4.13: content shown on hover can be hovered itself without
+  // leaving, and stays until the pointer or focus leaves or Escape closes it.
+  describe('content on hover or focus', () => {
+    it('stays open while the pointer moves from the control onto it', async () => {
+      // React Aria's tooltip state takes the clock it starts on, so the
+      // fake one is installed before anything renders.
+      vi.useFakeTimers()
+      const view = setup()
+      try {
+        pointerModality()
+        await userEvent.hover(view.trigger)
+        act(() => {
+          vi.advanceTimersByTime(600)
+        })
+        const tooltip = view.getByRole('tooltip')
+
+        await userEvent.hover(tooltip)
+        act(() => {
+          vi.advanceTimersByTime(2000)
+        })
+        expect(view.getByRole('tooltip')).toBe(tooltip)
+
+        await userEvent.unhover(tooltip)
+        act(() => {
+          vi.advanceTimersByTime(2000)
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+      // The fade out runs on the document's timeline, which the fake clock
+      // does not drive.
+      await waitFor(() => {
+        expect(view.queryByRole('tooltip')).toBeNull()
+      })
+    })
+
+    it('stays open while the pointer rests on the control', async () => {
+      vi.useFakeTimers()
+      try {
+        const view = setup()
+        pointerModality()
+        await userEvent.hover(view.trigger)
+        act(() => {
+          vi.advanceTimersByTime(600)
+        })
+        const tooltip = view.getByRole('tooltip')
+
+        act(() => {
+          vi.advanceTimersByTime(30_000)
+        })
+        expect(view.getByRole('tooltip')).toBe(tooltip)
+        await userEvent.unhover(view.trigger)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('stays open while the control holds focus', async () => {
+      // React Aria's tooltip state takes the clock it starts on, so the
+      // fake one is installed before anything renders.
+      vi.useFakeTimers()
+      const view = setup()
+      try {
+        keyboardModality()
+        focus(view.trigger)
+        const tooltip = view.getByRole('tooltip')
+
+        act(() => {
+          vi.advanceTimersByTime(30_000)
+        })
+        expect(view.getByRole('tooltip')).toBe(tooltip)
+
+        blur(view.trigger)
+        act(() => {
+          vi.advanceTimersByTime(2000)
+        })
+      } finally {
+        vi.useRealTimers()
+      }
       await waitFor(() => {
         expect(view.queryByRole('tooltip')).toBeNull()
       })

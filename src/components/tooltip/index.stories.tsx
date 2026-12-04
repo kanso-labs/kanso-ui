@@ -21,16 +21,26 @@ const styles = stylex.create({
     gap: spacing.xxl,
     paddingBlock: spacing.xxl,
   },
+  // Every side open at once: each button far enough from the next, and from
+  // the edge, that its tooltip fits on the side it asks for and meets no
+  // other.
+  sides: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '120px',
+    padding: '64px 96px',
+  },
 })
 
 // Kanso's tooltip names an icon-only control, so every story here sits on
-// one: a button whose name is already written on it takes none.
+// one: a button whose name is already written on it takes none. The label is
+// the button's name, its `aria-label`, so nothing describes the button.
 function Searchable(props: {
   label: string
   side?: 'bottom' | 'left' | 'right' | 'top'
 }) {
   return (
-    <Tooltip label={props.label} side={props.side}>
+    <Tooltip defaultOpen label={props.label} side={props.side}>
       <IconButton aria-label={props.label}>
         <SearchGlyph {...stylex.props(styles.glyph)} />
       </IconButton>
@@ -81,12 +91,30 @@ const LongLabel: Story = {
   ),
 }
 
+// A hint rather than the name: a shortcut the name does not hold. The
+// button keeps its own name, Search, and the tooltip describes it.
+const Hint: Story = {
+  args: {
+    label: 'Ctrl+K',
+    purpose: 'hint',
+  },
+  render: (args) => (
+    <div {...stylex.props(styles.row)}>
+      <Tooltip {...args} defaultOpen>
+        <IconButton aria-label="Search">
+          <SearchGlyph {...stylex.props(styles.glyph)} />
+        </IconButton>
+      </Tooltip>
+    </div>
+  ),
+}
+
 // Opens below by default and flips to the opposite side when there is no
-// room; `side` and `align` place it and `sideOffset` sets the gap. Hover or
-// focus a button here to see each tooltip open.
+// room; `side` and `align` place it and `sideOffset` sets the gap. Each is
+// open here, with room on every side, so each shows the side it asked for.
 const Sides: Story = {
   render: () => (
-    <div {...stylex.props(styles.row)}>
+    <div {...stylex.props(styles.sides)}>
       <Searchable label="Above" side="top" />
       <Searchable label="Below" side="bottom" />
       <Searchable label="Before" side="left" />
@@ -95,6 +123,6 @@ const Sides: Story = {
   ),
 }
 
-export { Default, LongLabel, Sides }
+export { Default, Hint, LongLabel, Sides }
 
 export default meta

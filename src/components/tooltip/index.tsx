@@ -9,7 +9,9 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useContext } from 'react'
 import { Tooltip as RACTooltip, TooltipTrigger } from 'react-aria-components'
+import { FocusableContext } from 'react-aria/private/interactions/useFocusable'
 
 import type { OverlayAlign, OverlaySide } from '../../styles/overlay'
 
@@ -34,6 +36,23 @@ import {
 // It names an icon-only control, so it is text and nothing else, which is
 // why it takes its label as a string rather than as parts. Anything with a
 // button in it, or worth reading twice, is a `Popover`.
+//
+// **It is the control's name or its hint, never both**, as Kanso asks: a
+// screen reader reads a name and then a description, so a label that is both
+// is read twice. `purpose` says which. As the name, the default, the label
+// shows the control's own `aria-label`, and the control is described by
+// nothing: React Aria's trigger describes the control by the tooltip while it
+// is open, and `NamedBy` passes the trigger's props on without that. The
+// name stays the control's, since a tooltip supplying one would override the
+// words written on a button that has them. As a hint — a shortcut, or a word the name does not hold —
+// React Aria's description stays. React Aria renders the tooltip only while
+// it is open, so the label rather than the tooltip has to be the name: an
+// `aria-labelledby` would point at nothing while it is closed.
+//
+// `FocusableContext` is the context React Aria's trigger hands the
+// control's props through, and is reached from `react-aria`'s private entry,
+// since neither package exports it otherwise. `react-aria` is a pinned
+// dependency, and the tooltip's tests fail a release that moves it.
 //
 // The overlay module's popup is the frame: its placement, its origin and its
 // forced-colours border, since that mode paints the fill in the page's own
@@ -60,7 +79,7 @@ const styles = stylex.create({
     color: colors.onInk,
     fontFamily: typography.tCaptionFont,
     fontSize: typography.tCaptionSize,
-    fontWeight: 500,
+    fontWeight: typography.tCaptionWeight,
     letterSpacing: typography.tCaptionTracking,
     lineHeight: typography.tCaptionLineHeight,
     // A label rather than a paragraph, so a long one is capped and wraps
@@ -116,6 +135,17 @@ type TooltipProps = {
   /** What the tooltip says: one to three words, in sentence case. */
   label: ReactNode
   /**
+   * What the label is to the control. `name` is Kanso's tooltip on an
+   * icon-only control: the label shows the control's name, which its
+   * `aria-label` gives, and the control carries no description, so a screen
+   * reader reads the word once. `hint` describes the control instead,
+   * for a shortcut or a word its name does not hold, and leaves its name to
+   * the control. Never both: a label that is the name and the description is
+   * read twice.
+   * @default 'name'
+   */
+  purpose?: TooltipPurpose
+  /**
    * Which side of the element the tooltip opens on. It flips to the opposite
    * side on its own when there is no room. `start` and `end` follow the
    * writing direction, so `end` is the right in English and the left in
@@ -132,7 +162,21 @@ type TooltipProps = {
   style?: StyleOrFunction<TooltipRenderProps>
 } & Omit<TooltipTriggerComponentProps, 'children'>
 
+/** What a tooltip's label is to its control: its name, or a hint. */
+type TooltipPurpose = 'hint' | 'name'
+
 type TooltipSide = OverlaySide
+
+/**
+ * The trigger's props without the description React Aria adds while the
+ * tooltip is open — see the header.
+ */
+function NamedBy({ children }: { children: ReactNode }) {
+  const trigger = useContext(FocusableContext)
+  return (
+    <FocusableContext value={undescribed(trigger)}>{children}</FocusableContext>
+  )
+}
 
 /**
  * A small label naming the element it wraps, shown 500ms after a pointer
@@ -140,6 +184,21 @@ type TooltipSide = OverlaySide
  * is React Aria's: pass `isOpen` with `onOpenChange` to control it,
  * `defaultOpen` to let it keep its own, and `delay` and `closeDelay` for how
  * long a pointer has to rest before it appears and after it leaves.
+ *
+ * By default the label is the control's name: on an icon-only button it
+ * shows the button's `aria-label`, so give the two the same words, and
+ * nothing describes the button. Pass `purpose="hint"` for a tooltip that adds a
+ * shortcut or a word the name does not hold; it then describes the control,
+ * which keeps its own name. A label is never both, or it is read twice.
+ *
+ * ```tsx
+ * <Tooltip label="Search">
+ *   <IconButton aria-label="Search"><SearchIcon /></IconButton>
+ * </Tooltip>
+ * <Tooltip label="Ctrl+K" purpose="hint">
+ *   <IconButton aria-label="Search"><SearchIcon /></IconButton>
+ * </Tooltip>
+ * ```
  *
  * A tooltip is not a place to put anything a person has to read or reach:
  * it is skipped by touch entirely and dismissed by Escape, so what it says
@@ -156,6 +215,7 @@ function Tooltip({
   container,
   delay = DEFAULT_DELAY,
   label,
+  purpose = 'name',
   ref,
   side = 'bottom',
   sideOffset = DEFAULT_SIDE_OFFSET,
@@ -164,7 +224,7 @@ function Tooltip({
 }: RefAttributes<HTMLDivElement> & TooltipProps) {
   return (
     <TooltipTrigger delay={delay} {...props}>
-      {children}
+      {purpose === 'name' ? <NamedBy>{children}</NamedBy> : children}
       {/* A surface of its own, as every overlay is: what a Toolbar sets
           around its trigger stops here. */}
       <OverlayScope>
@@ -194,6 +254,12 @@ function Tooltip({
   )
 }
 
-export type { TooltipAlign, TooltipProps, TooltipSide }
+function undescribed(
+  trigger: Parameters<typeof FocusableContext.Provider>[0]['value'],
+) {
+  return { ...trigger, 'aria-describedby': undefined }
+}
+
+export type { TooltipAlign, TooltipProps, TooltipPurpose, TooltipSide }
 
 export default Tooltip

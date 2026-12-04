@@ -526,10 +526,13 @@ function groupStyles(
  * ```
  *
  * An icon shows a sighted reader no words, so one whose meaning is not plain
- * from its shape goes inside a `Tooltip` that repeats its `aria-label`,
- * shown while a pointer rests on it or it holds focus. The tooltip repeats
- * the name rather than giving it: touch never shows one, so `aria-label` is
- * still what names the button.
+ * from its shape goes inside a `Tooltip` that shows its `aria-label`, while
+ * a pointer rests on it or it holds focus. The tooltip shows the name rather
+ * than giving it: touch never shows one, so `aria-label` is still what names
+ * the button. A tooltip is the button's name by default, so the button is
+ * not also described by the same words, which a screen reader would read
+ * twice. One that adds something the name does not hold, such as a shortcut,
+ * takes `purpose="hint"` and describes the button instead.
  *
  * ```tsx
  * <Tooltip label="Search">

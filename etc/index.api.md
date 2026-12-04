@@ -2787,10 +2787,14 @@ export type TooltipProps = {
     className?: ClassNameOrFunction<TooltipRenderProps>;
     container?: Element;
     label: ReactNode;
+    purpose?: TooltipPurpose;
     side?: TooltipSide;
     sideOffset?: number;
     style?: StyleOrFunction<TooltipRenderProps>;
 } & Omit<TooltipTriggerComponentProps, 'children'>;
+
+// @public
+export type TooltipPurpose = 'hint' | 'name';
 
 // @public (undocumented)
 export type TooltipSide = OverlaySide;

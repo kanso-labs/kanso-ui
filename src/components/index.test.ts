@@ -154,6 +154,7 @@ import type {
   ToolbarTone,
   TooltipAlign,
   TooltipProps,
+  TooltipPurpose,
   TooltipSide,
   TreeProps,
 } from '.'
@@ -1371,6 +1372,11 @@ describe('components barrel', () => {
   it('re-exports the TooltipAlign type', () => {
     const value: TooltipAlign = 'center'
     expect(value).toBe('center')
+  })
+
+  it('re-exports the TooltipPurpose type', () => {
+    const value: TooltipPurpose = 'hint'
+    expect(value).toBe('hint')
   })
 
   it('re-exports the TooltipSide type', () => {
