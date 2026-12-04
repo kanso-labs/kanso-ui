@@ -999,11 +999,18 @@ export type IconButtonVariant = 'filled' | 'outlined' | 'standard' | 'tonal';
 export function InlineAlert(input: InlineAlertProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public (undocumented)
+export type InlineAlertAction = {
+    href?: string;
+    label: string;
+    onPress?: () => void;
+};
+
+// @public (undocumented)
 export type InlineAlertProps = Omit<RenderComponentProps<'div'>, 'children' | 'role' | 'title'> & {
-    actionLabel?: ReactNode;
+    action?: InlineAlertAction | undefined;
     children?: ReactNode;
+    icon?: ReactNode;
     live?: boolean | undefined;
-    onAction?: (() => void) | undefined;
     title?: ReactNode;
     tone?: InlineAlertTone | undefined;
 };

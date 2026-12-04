@@ -377,6 +377,9 @@ const BADGE_TONES = ['primary', 'positive', 'negative', 'neutral'] as const
 // One queue for the page. A snackbar has no trigger of its own, so the page
 // carries a button that shows one — the same shape Dialog and Sheet take
 // here, where what the snapshot pins is the trigger rather than the surface.
+// The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_RETRY = { label: 'Try again' }
+
 const SHOWCASE_MESSAGES = new Snackbar.Queue()
 
 // Built by a call rather than written inline at the prop, which is what
@@ -1304,7 +1307,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               · Second item moved to the next page.
             </InlineAlert>
             <InlineAlert
-              actionLabel="Try again"
+              action={SHOWCASE_RETRY}
               title="Couldn't save the file."
               tone="critical"
             >
@@ -1820,7 +1823,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, each said again in the label in ink-muted."
+            description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, the one thing happening now, each said again in the label in ink-muted."
             title="StatusMark"
           >
             <div {...stylex.props(styles.row)}>
@@ -1834,8 +1837,8 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <StatusMark shape="square" state="now">
                 Fourth item · now
               </StatusMark>
-              <StatusMark shape="circle" size="lg" state="now">
-                Fifth item · now
+              <StatusMark shape="circle" size="lg">
+                Fifth item · done
               </StatusMark>
             </div>
           </Section>

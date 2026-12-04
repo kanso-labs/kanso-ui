@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
-import { act, fireEvent, render } from '@testing-library/react'
-import { useCallback, useState } from 'react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { useCallback, useMemo, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
@@ -15,6 +15,7 @@ import {
 } from '../../styles/contrast.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
+import Button from '../button'
 
 // StyleX hashes an atomic class from the property and value, so the same
 // declaration written here produces the same class the component produces.
@@ -26,6 +27,10 @@ const probeStyles = stylex.create({
 })
 
 const LIST_ITEM = <li />
+
+const RETRY = { label: 'Try again' }
+
+const NARROW = { inlineSize: '320px' }
 
 const TONES = ['caution', 'critical', 'info', 'positive'] as const
 
@@ -46,11 +51,11 @@ function Fixable() {
   const fix = useCallback(() => {
     setFixed(true)
   }, [])
+  const retry = useMemo(() => ({ label: 'Try again', onPress: fix }), [fix])
   return (
     <InlineAlert
-      actionLabel={fixed ? undefined : 'Try again'}
+      action={fixed ? undefined : retry}
       data-testid="alert"
-      onAction={fix}
       title={fixed ? 'Saved' : "Couldn't save the file."}
       tone={fixed ? 'positive' : 'critical'}
     />
@@ -135,10 +140,20 @@ describe('inline alert', () => {
     })
 
     it('draws a 20px icon at the top of the line', () => {
-      const icon = setup().alert.querySelector('svg')!
+      const view = render(
+        <InlineAlert data-testid="alert" style={NARROW} title="Headline">
+          {'Supporting line. '.repeat(20)}
+        </InlineAlert>,
+      )
+      const alert = view.getByTestId('alert')
+      const icon = alert.querySelector('svg')!
       const box = icon.getBoundingClientRect()
       expect(box.width).toBe(20)
       expect(box.height).toBe(20)
+      // The detail wraps, and the icon stays beside its first line.
+      const body = alert.querySelector('strong')!.parentElement!
+      expect(body.getBoundingClientRect().height).toBeGreaterThan(40)
+      expect(box.top).toBe(body.getBoundingClientRect().top)
     })
 
     it('pads the start in the writing direction', () => {
@@ -185,6 +200,28 @@ describe('inline alert', () => {
       expect(icon?.getAttribute('aria-hidden')).toBe('true')
     })
 
+    // Kanso's page: swap the icon only for a closer one in the same tone.
+    it("draws its own icon in the tone's box and colour", () => {
+      const { alert } = setup({
+        icon: (
+          <svg data-testid="own" height="1em" viewBox="0 0 24 24" width="1em">
+            <circle cx="12" cy="12" r="10" />
+          </svg>
+        ),
+        tone: 'caution',
+      })
+      const own = alert.querySelector('[data-testid="own"]')!
+      const slot = own.parentElement!
+      expect(alert.firstElementChild).toBe(slot)
+      expect(slot.getAttribute('aria-hidden')).toBe('true')
+      expect(own.getBoundingClientRect().width).toBe(20)
+      expect(own.getBoundingClientRect().height).toBe(20)
+      const tone = render(
+        <InlineAlert title="Headline" tone="caution" />,
+      ).container.querySelector('svg')!
+      expect(getComputedStyle(slot).color).toBe(getComputedStyle(tone).color)
+    })
+
     // The words stay in the dark `on-…-soft` colour; caution and critical
     // draw their icon in the bright one, which a graphic may be.
     it.each([
@@ -221,8 +258,45 @@ describe('inline alert', () => {
       ).toBe('alert')
     })
 
-    it('stays out of the tab order', () => {
-      expect(setup().alert.tabIndex).toBe(-1)
+    it('takes no tab index of its own', () => {
+      expect(setup().alert.hasAttribute('tabindex')).toBe(false)
+    })
+  })
+
+  // A live region is announced when what is in it changes, so a live alert
+  // is mounted with its role and without its words, and the words follow.
+  describe('the live region', () => {
+    it('mounts the region before it fills it', async () => {
+      const { alert } = setup({ live: true, tone: 'caution' })
+      expect(alert.getAttribute('role')).toBe('status')
+      expect(alert.textContent).toBe('')
+      await waitFor(() => {
+        expect(alert.textContent).toBe('Headline Supporting line.')
+      })
+      expect(alert.getAttribute('role')).toBe('status')
+    })
+
+    it('fills an alert that is there on load at once', () => {
+      expect(setup().alert.textContent).toBe('Headline Supporting line.')
+    })
+
+    // A critical alert turning positive changes its role; the new role is in
+    // place before the words that go with it.
+    it('puts a new role in place before its words', async () => {
+      const view = setup({ live: true, tone: 'critical' })
+      await waitFor(() => {
+        expect(view.alert.textContent).not.toBe('')
+      })
+      view.rerender(
+        <InlineAlert data-testid="alert" live title="Saved" tone="positive">
+          Supporting line.
+        </InlineAlert>,
+      )
+      expect(view.alert.getAttribute('role')).toBe('status')
+      expect(view.alert.textContent).toBe('')
+      await waitFor(() => {
+        expect(view.alert.textContent).toBe('Saved Supporting line.')
+      })
     })
   })
 
@@ -230,17 +304,31 @@ describe('inline alert', () => {
   // button of the alert's own.
   describe('the action', () => {
     it("is the library's ink button at its small size", () => {
-      const onAction = vi.fn<() => void>()
-      const view = setup({ actionLabel: 'Try again', onAction })
+      const onPress = vi.fn<() => void>()
+      const view = setup({ action: { label: 'Try again', onPress } })
       const action = view.getByRole('button', { name: 'Try again' })
+      // The classes the library's own Button draws at that size and variant,
+      // which a button of the alert's own would not carry.
+      const own = render(
+        <Button size="xs" variant="filled">
+          Try again
+        </Button>,
+      ).getAllByRole('button', { name: 'Try again' })[1]
 
+      expect(action.className).toBe(own.className)
       expect(action.getBoundingClientRect().height).toBe(32)
       fireEvent.click(action)
-      expect(onAction).toHaveBeenCalledOnce()
+      expect(onPress).toHaveBeenCalledOnce()
+    })
+
+    it('leads somewhere when it has an href', () => {
+      const view = setup({ action: { href: '/first', label: 'Open' } })
+      const link = view.getByRole('link', { name: 'Open' })
+      expect(link.getAttribute('href')).toBe('/first')
     })
 
     it('sits at the end of the line, centred on it', () => {
-      const view = setup({ actionLabel: 'Try again' })
+      const view = setup({ action: { label: 'Try again' } })
       const action = view.getByRole('button', { name: 'Try again' })
       const wrapper = action.parentElement!
       expect(getComputedStyle(wrapper).alignSelf).toBe('center')
@@ -251,7 +339,7 @@ describe('inline alert', () => {
       )
     })
 
-    it('draws no action without a label', () => {
+    it('draws no action without one', () => {
       expect(setup().alert.querySelector('button')).toBeNull()
     })
 
@@ -266,11 +354,50 @@ describe('inline alert', () => {
       fireEvent.click(action)
 
       expect(view.queryByRole('button')).toBeNull()
+      const alert = view.getByTestId('alert')
+      expect(document.activeElement).toBe(alert)
+      // Focusable for the handoff alone, and no longer once focus moves on.
+      expect(alert.getAttribute('tabindex')).toBe('-1')
+      act(() => {
+        alert.blur()
+      })
+      expect(alert.hasAttribute('tabindex')).toBe(false)
+    })
+
+    // The path the handoff protects: a keyboard reaching the action and
+    // pressing it.
+    it('hands focus over when the keyboard presses the action', async () => {
+      const view = render(<Fixable />)
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Try again' }),
+      )
+      await userEvent.keyboard('{Enter}')
+
+      expect(view.queryByRole('button')).toBeNull()
       expect(document.activeElement).toBe(view.getByTestId('alert'))
     })
 
+    // A reader who clicked away from the action has moved on, and the
+    // action going later must not pull focus back to the alert.
+    it('leaves focus alone when the reader clicked away first', async () => {
+      const view = setup({ action: { label: 'Try again' } })
+      act(() => {
+        view.getByRole('button', { name: 'Try again' }).focus()
+      })
+      await userEvent.click(document.body)
+      expect(document.activeElement).toBe(document.body)
+
+      view.rerender(
+        <InlineAlert data-testid="alert" title="Headline">
+          Supporting line.
+        </InlineAlert>,
+      )
+      expect(document.activeElement).toBe(document.body)
+    })
+
     it('leaves focus alone when the action goes without it', () => {
-      const view = setup({ actionLabel: 'Try again' })
+      const view = setup({ action: { label: 'Try again' } })
       view.rerender(
         <InlineAlert data-testid="alert" title="Headline">
           Supporting line.
@@ -293,7 +420,7 @@ describe('inline alert', () => {
   // a box nothing acts on.
   describe('focus', () => {
     it('draws no ring while it holds focus', () => {
-      const { alert } = setup()
+      const { alert } = setup({ tabIndex: -1 })
       act(() => {
         alert.focus()
       })
@@ -305,7 +432,8 @@ describe('inline alert', () => {
 
 // WCAG 2.2 AA, read off what is drawn, in every scheme the library is shown
 // in: 4.5:1 for the words on their fill, 3:1 for the icon, and 4.5:1 for
-// the action's label on its own fill, at rest and under the hover layer.
+// the action's label on its own fill, at rest and under the hover, pressed
+// and focus layers.
 describe.each(SCHEMES)('an inline alert in %s', (_name, scheme) => {
   it.each(TONES)('sets a %s alert readable on its fill', (tone) => {
     drawn(
@@ -337,7 +465,7 @@ describe.each(SCHEMES)('an inline alert in %s', (_name, scheme) => {
     async (tone) => {
       await drawnAsync(
         scheme,
-        <InlineAlert actionLabel="Try again" title="Headline" tone={tone} />,
+        <InlineAlert action={RETRY} title="Headline" tone={tone} />,
         async (root) => {
           const alert = root.firstElementChild!
           const action = root.querySelector('button')!
@@ -356,12 +484,33 @@ describe.each(SCHEMES)('an inline alert in %s', (_name, scheme) => {
           ).toBeGreaterThanOrEqual(3)
 
           await userEvent.hover(action)
-          const layer = layerOf(action)
-          expect(layer).toBeDefined()
+          const hovered = layerOf(action)
+          expect(hovered).toBeDefined()
           expect(
-            contrastOf(ink, composite(layer!, fill)),
+            contrastOf(ink, composite(hovered!, fill)),
           ).toBeGreaterThanOrEqual(4.5)
+
           await userEvent.unhover(action)
+
+          // Focused from the keyboard, then pressed with Space held down.
+          act(() => {
+            action.blur()
+          })
+          await userEvent.keyboard('{Tab}')
+          expect(document.activeElement).toBe(action)
+          const focused = layerOf(action)
+          expect(focused).toBeDefined()
+          expect(
+            contrastOf(ink, composite(focused!, fill)),
+          ).toBeGreaterThanOrEqual(4.5)
+
+          await userEvent.keyboard('{ >}')
+          const pressed = layerOf(action)
+          expect(pressed).toBeDefined()
+          expect(pressed).not.toBe(focused)
+          const pressedContrast = contrastOf(ink, composite(pressed!, fill))
+          await userEvent.keyboard('{/ }')
+          expect(pressedContrast).toBeGreaterThanOrEqual(4.5)
         },
       )
     },

@@ -171,7 +171,11 @@ import type {
 } from './empty-state'
 import type { FabProps } from './fab'
 import type { FabMenuItemProps, FabMenuProps } from './fab-menu'
-import type { InlineAlertProps, InlineAlertTone } from './inline-alert'
+import type {
+  InlineAlertAction,
+  InlineAlertProps,
+  InlineAlertTone,
+} from './inline-alert'
 import type { LoadingIndicatorProps } from './loading-indicator'
 import type { NavigationBarProps } from './navigation-bar'
 import type {
@@ -1667,6 +1671,11 @@ describe('components barrel', () => {
   it('re-exports the SkeletonRowProps type', () => {
     const props: SkeletonRowProps = { lines: 2 }
     expect(props.lines).toBe(2)
+  })
+
+  it('re-exports the InlineAlertAction type', () => {
+    const action: InlineAlertAction = { label: 'test' }
+    expect(action.label).toBe('test')
   })
 
   it('re-exports the InlineAlertProps type', () => {

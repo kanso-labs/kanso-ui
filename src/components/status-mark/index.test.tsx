@@ -29,6 +29,15 @@ const probeStyles = stylex.create({
   },
 })
 
+// The grounds a row puts a mark on beyond the page: a sunken surface, and
+// a selected row's soft accent.
+const groundStyles = stylex.create({
+  accentSoft: { backgroundColor: colors.accentSoft },
+  surfaceSunken: { backgroundColor: colors.surfaceSunken },
+})
+
+const GROUNDS = ['accentSoft', 'surfaceSunken'] as const
+
 const LIST_ITEM = <li />
 
 const FORCED = 'forced-colors: active'
@@ -67,6 +76,20 @@ describe('status mark', () => {
       expect(view.getByTestId('status').childElementCount).toBe(1)
     })
 
+    // The label is one flex item beside the mark, so an element inside it
+    // stays in the run of text with its spaces rather than taking the row's
+    // gap either side of it.
+    it('keeps an element inside the label in its run of text', () => {
+      const view = render(
+        <StatusMark data-testid="status">
+          First item · <span>01</span>
+        </StatusMark>,
+      )
+      const status = view.getByTestId('status')
+      expect(status.childElementCount).toBe(2)
+      expect(status.innerText).toBe('First item · 01')
+    })
+
     it('renders as another element when given one', () => {
       expect(setup({ render: LIST_ITEM }).status.tagName).toBe('LI')
     })
@@ -77,7 +100,7 @@ describe('status mark', () => {
   })
 
   // Kanso's `k-status`: ink-muted at 13 on 18 and weight 400, 8px after the
-  // mark, which sits centred on the line.
+  // mark, which is centred on the label.
   describe('the label', () => {
     it("is set in Kanso's status line", () => {
       const style = getComputedStyle(setup().status)
@@ -214,6 +237,44 @@ describe.each(SCHEMES)('a status mark in %s', (_name, scheme) => {
         expect(
           contrastOf(getComputedStyle(mark).borderTopColor, paper),
         ).toBeGreaterThanOrEqual(3)
+      },
+    )
+  })
+
+  it.each(
+    GROUNDS.flatMap((ground) =>
+      (['done', 'late', 'now'] as const).map(
+        (state) => [state, ground] as const,
+      ),
+    ),
+  )('draws the %s mark apart from %s', (state, ground) => {
+    drawn(
+      scheme,
+      <div {...stylex.props(groundStyles[ground])}>
+        <StatusMark state={state}>First item</StatusMark>
+      </div>,
+      (root) => {
+        const fill = getComputedStyle(root.firstElementChild!).backgroundColor
+        const mark = root.querySelector('[aria-hidden]')!
+        expect(
+          contrastOf(getComputedStyle(mark).backgroundColor, fill),
+        ).toBeGreaterThanOrEqual(3)
+      },
+    )
+  })
+
+  it.each(GROUNDS)('sets the label readable on %s', (ground) => {
+    drawn(
+      scheme,
+      <div {...stylex.props(groundStyles[ground])}>
+        <StatusMark>First item</StatusMark>
+      </div>,
+      (root) => {
+        const fill = getComputedStyle(root.firstElementChild!).backgroundColor
+        const status = root.querySelector('[aria-hidden]')!.parentElement!
+        expect(
+          contrastOf(getComputedStyle(status).color, fill),
+        ).toBeGreaterThanOrEqual(4.5)
       },
     )
   })

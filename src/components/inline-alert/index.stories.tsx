@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import InlineAlert from '.'
 import { spacing } from '../../tokens/design.tokens.stylex'
@@ -9,12 +9,20 @@ import Button from '../button'
 
 const styles = stylex.create({
   column: {
+    alignItems: 'flex-start',
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.kansoMd,
     maxInlineSize: '520px',
   },
 })
+
+// A clock face, `1em` square in `currentColor` as an icon slot takes it.
+const CLOCK = (
+  <svg fill="currentColor" height="1em" viewBox="0 0 24 24" width="1em">
+    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.6 3.2 1.9-.8 1.3L11 13V7h2v5.6z" />
+  </svg>
+)
 
 const meta = {
   args: {
@@ -52,7 +60,7 @@ const Tones: Story = {
 // The one action that fixes it, the ink button at the end of the line.
 const WithAction: Story = {
   args: {
-    actionLabel: 'Try again',
+    action: { label: 'Try again' },
     children: 'Check the connection and try again.',
     title: "Couldn't save the file.",
     tone: 'critical',
@@ -72,6 +80,7 @@ function FixedByItsActionStory() {
   const fix = useCallback(() => {
     setFixed(true)
   }, [])
+  const retry = useMemo(() => ({ label: 'Try again', onPress: fix }), [fix])
   return (
     <div {...stylex.props(styles.column)}>
       <Button onPress={show} variant="outlined">
@@ -84,9 +93,8 @@ function FixedByItsActionStory() {
           </InlineAlert>
         ) : (
           <InlineAlert
-            actionLabel="Try again"
+            action={retry}
             live
-            onAction={fix}
             title="Couldn't save the file."
             tone="critical"
           >
@@ -102,6 +110,16 @@ const FixedByItsAction: Story = {
   render: () => <FixedByItsActionStory />,
 }
 
-export { Default, FixedByItsAction, Tones, WithAction }
+// A closer icon in the same tone, drawn in the tone's box and colour.
+const WithItsOwnIcon: Story = {
+  args: {
+    children: '· First item is past its due time.',
+    icon: CLOCK,
+    title: 'Late',
+    tone: 'caution',
+  },
+}
+
+export { Default, FixedByItsAction, Tones, WithAction, WithItsOwnIcon }
 
 export default meta

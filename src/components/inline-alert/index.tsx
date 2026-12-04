@@ -3,7 +3,14 @@
 import type { ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
@@ -51,14 +58,32 @@ import Button from '../button'
 // icon's shape and the lead's words say the tone too, so it never rests on
 // colour alone, and the icon is hidden from assistive technology.
 //
+// The icon comes with the tone, and `icon` swaps it for a closer one in the
+// same tone, drawn in the same 20px box and colour, `1em` square in
+// `currentColor` as every icon slot here takes it.
+//
 // The one action is the library's Button, Kanso's ink button at the 32px
 // size, with its own morph, ripple, state layers and focus ring, at the end
-// of the line. If the action goes while it holds focus — the alert turning
-// positive once it is fixed, say — focus moves to the alert itself rather
-// than falling to the page.
+// of the line. It takes the `action` object Snackbar and EmptyState take, a
+// link where it has an `href`. If the action goes while it holds focus — the
+// alert turning positive once it is fixed, say — focus moves to the alert
+// itself rather than falling to the page. Whether it held focus is read as
+// the button leaves, in its wrapper's ref cleanup, which React runs before
+// it takes the element out: a flag kept from focus events would still be set
+// after a reader clicked away or left the window, and would pull focus back.
+// The alert takes `tabIndex={-1}` only for that handoff, and gives it up
+// with focus, so a click on its words otherwise moves focus nowhere. An
+// alert that goes away whole cannot do this for itself, which is why the
+// component's documentation asks the call site to.
 //
 // An alert there when the page loads takes no role. One added afterwards is
-// `live`: it takes `role="status"`, and a critical one `role="alert"`.
+// `live`: it takes `role="status"`, and a critical one `role="alert"`. A
+// live region is announced when what is in it changes, and one inserted
+// already filled is not announced reliably, `status` least of all. So a live
+// alert mounts its region with the role and without its words, and puts the
+// words in a frame later, which is a change the region already knows about.
+// It does the same whenever its role changes, as a critical alert turning
+// positive does: the new role is in place before the words that go with it.
 //
 // Under forced colours the fill is dropped, so the container keeps a 1px
 // `CanvasText` border in its place, a border rather than an outline so the
@@ -97,6 +122,14 @@ const styles = stylex.create({
     flexShrink: 0,
     inlineSize: sizing.kansoIconMd,
   },
+  // The box a call site's own icon is drawn in, `1em` square in
+  // `currentColor`.
+  iconSlot: {
+    alignItems: 'center',
+    display: 'flex',
+    fontSize: sizing.kansoIconMd,
+    justifyContent: 'center',
+  },
   info: {
     backgroundColor: colors.accentSoft,
     color: colors.onAccentSoft,
@@ -132,25 +165,38 @@ const styles = stylex.create({
   },
 })
 
+type InlineAlertAction = {
+  /** Where the button leads, through the app's router. */
+  href?: string
+  /** What the button says. */
+  label: string
+  /** Run when the button is pressed. */
+  onPress?: () => void
+}
+
 type InlineAlertProps = Omit<
   RenderComponentProps<'div'>,
   'children' | 'role' | 'title'
 > & {
   /**
-   * The words of the one action that fixes what the alert says, drawn as
-   * the ink button at the end of the line. Give it with `onAction`.
+   * The one action that fixes what the alert says, drawn as the ink button
+   * at the end of the line, as Snackbar and EmptyState take theirs.
    */
-  actionLabel?: ReactNode
+  action?: InlineAlertAction | undefined
   /** The detail, after the lead: what happened and how to fix it. */
   children?: ReactNode
+  /**
+   * An icon in place of the tone's, for a closer one in the same tone. It is
+   * drawn `1em` square in `currentColor`, in the tone's 20px box and colour,
+   * and hidden from assistive technology as the tone's is.
+   */
+  icon?: ReactNode
   /**
    * Whether the alert was added after the page loaded, so assistive
    * technology hears it: it takes `role="status"`, or `role="alert"` when
    * `tone` is `critical`. Leave it off for an alert that is there on load.
    */
   live?: boolean | undefined
-  /** Called when the action is pressed. */
-  onAction?: (() => void) | undefined
   /**
    * The lead, in bold: the situation in a word or a short sentence, such as
    * "Late" or "Couldn't save the file."
@@ -183,38 +229,47 @@ const ICONS = {
 /**
  * A short message beside what it is about, saying something is late, done,
  * worth knowing or broken: an icon naming the tone, a bold lead, the detail,
- * and at most one action that fixes it.
+ * and at most one action that fixes it. The component writes the space
+ * between the lead and the detail.
  *
  * ```tsx
  * <InlineAlert
- *   actionLabel="Try again"
- *   onAction={retry}
+ *   action={{ label: 'Try again', onPress: retry }}
  *   title="Couldn't save the file."
  *   tone="critical"
  * >
  *   Check the connection and try again.
  * </InlineAlert>
  * ```
+ *
+ * An alert ends by going away or by turning positive. Turning positive is
+ * the form that keeps a keyboard reader's place: when the action goes while
+ * it holds focus, the alert takes focus itself. An alert that is removed
+ * whole cannot, so a call site removing one whose action had focus moves
+ * focus somewhere sensible itself, such as the control the alert was about.
  */
 function InlineAlert({
-  actionLabel,
+  action,
   children,
+  icon,
   live = false,
-  onAction,
   render,
   title,
   tone = 'info',
   ...props
 }: InlineAlertProps) {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
-  const action = useRef<HTMLSpanElement>(null)
-  // Whether the action holds focus, kept across renders so the render that
-  // drops it can tell. A button taken off the page while focused moves
-  // focus to nothing in particular, so only a blur with somewhere to go
-  // clears it.
-  const actionFocused = useRef(false)
-  const hasAction = actionLabel !== undefined && actionLabel !== null
+  // Whether the action held focus as it left, read in its wrapper's ref
+  // cleanup — see the comment at the top.
+  const actionHadFocus = useRef(false)
+  const hasAction = action !== undefined
   const [Icon, iconTone] = ICONS[tone]
+  const role = live ? (tone === 'critical' ? 'alert' : 'status') : undefined
+  // The role the words were last put in under; a live alert's words wait a
+  // frame for a new role — see the comment at the top.
+  const [filledFor, setFilledFor] = useState<typeof role>(undefined)
+  const filled = role === undefined || filledFor === role
+  const ownTabIndex = props.tabIndex
   // The call site's ref lands on the same element. Read off `props` rather
   // than destructured, as `useRender` reads it, so the compiler sees a prop
   // holding still rather than a ref read during render.
@@ -222,38 +277,50 @@ function InlineAlert({
     () => mergeRefs(setElement, props.ref ?? undefined),
     [props.ref],
   )
+  const actionRef = useCallback((wrapper: HTMLSpanElement | null) => {
+    if (wrapper === null) {
+      return undefined
+    }
+    return () => {
+      actionHadFocus.current = wrapper.contains(document.activeElement)
+    }
+  }, [])
 
   useEffect(() => {
-    const onFocusIn = (event: FocusEvent) => {
-      actionFocused.current =
-        event.target instanceof Node &&
-        action.current?.contains(event.target) === true
+    if (role === undefined) {
+      return undefined
     }
-    const onFocusOut = (event: FocusEvent) => {
-      if (event.relatedTarget !== null) {
-        actionFocused.current = false
-      }
-    }
-    element?.addEventListener('focusin', onFocusIn)
-    element?.addEventListener('focusout', onFocusOut)
+    const frame = requestAnimationFrame(() => {
+      setFilledFor(role)
+    })
     return () => {
-      element?.removeEventListener('focusin', onFocusIn)
-      element?.removeEventListener('focusout', onFocusOut)
+      cancelAnimationFrame(frame)
     }
-  }, [element])
+  }, [role])
 
   // Focus moves to the alert only when it has fallen to the page with the
   // action, never away from somewhere a reader has since put it.
   useLayoutEffect(() => {
-    if (hasAction || !actionFocused.current) {
+    if (hasAction || !actionHadFocus.current || element === null) {
       return
     }
-    actionFocused.current = false
+    actionHadFocus.current = false
     const active = document.activeElement
-    if (active === null || active === document.body) {
-      element?.focus()
+    if (active !== null && active !== document.body) {
+      return
     }
-  }, [element, hasAction])
+    if (ownTabIndex === undefined) {
+      element.setAttribute('tabindex', '-1')
+      element.addEventListener(
+        'blur',
+        () => {
+          element.removeAttribute('tabindex')
+        },
+        { once: true },
+      )
+    }
+    element.focus({ preventScroll: true })
+  }, [element, hasAction, ownTabIndex])
 
   return useRender({
     defaultTagName: 'div',
@@ -262,38 +329,59 @@ function InlineAlert({
       ...mergeStyles(stylex.props(styles.root, TONES[tone]), props),
       children: (
         <>
-          <Icon {...stylex.props(styles.icon, iconTone)} />
+          {icon === undefined || icon === null ? (
+            <Icon {...stylex.props(styles.icon, iconTone)} />
+          ) : (
+            <span
+              aria-hidden="true"
+              {...stylex.props(styles.icon, styles.iconSlot, iconTone)}
+            >
+              {icon}
+            </span>
+          )}
           <div {...stylex.props(styles.body)}>
-            {title === undefined || title === null ? null : (
-              <strong {...stylex.props(styles.title)}>{title}</strong>
-            )}
-            {title !== undefined &&
-            title !== null &&
-            children !== undefined &&
-            children !== null
-              ? ' '
-              : null}
-            {children}
+            {filled ? (
+              <>
+                {title === undefined || title === null ? null : (
+                  <strong {...stylex.props(styles.title)}>{title}</strong>
+                )}
+                {title !== undefined &&
+                title !== null &&
+                children !== undefined &&
+                children !== null
+                  ? ' '
+                  : null}
+                {children}
+              </>
+            ) : null}
           </div>
           {hasAction ? (
-            <span ref={action} {...stylex.props(styles.action)}>
-              <Button onPress={onAction} size="xs" variant="filled">
-                {actionLabel}
-              </Button>
+            <span ref={actionRef} {...stylex.props(styles.action)}>
+              {action.href === undefined ? (
+                <Button onPress={action.onPress} size="xs" variant="filled">
+                  {action.label}
+                </Button>
+              ) : (
+                <Button
+                  href={action.href}
+                  onPress={action.onPress}
+                  size="xs"
+                  variant="filled"
+                >
+                  {action.label}
+                </Button>
+              )}
             </span>
           ) : null}
         </>
       ),
       ref: merged,
-      role: live ? (tone === 'critical' ? 'alert' : 'status') : undefined,
-      // Focusable from script alone, so the alert can take focus from an
-      // action that has gone; out of the tab order all the same.
-      tabIndex: props.tabIndex ?? -1,
+      role,
     },
     render,
   })
 }
 
-export type { InlineAlertProps, InlineAlertTone }
+export type { InlineAlertAction, InlineAlertProps, InlineAlertTone }
 
 export default InlineAlert

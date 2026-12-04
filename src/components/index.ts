@@ -144,7 +144,11 @@ export type {
   IconButtonVariant,
 } from './icon-button'
 export { default as IconButton } from './icon-button'
-export type { InlineAlertProps, InlineAlertTone } from './inline-alert'
+export type {
+  InlineAlertAction,
+  InlineAlertProps,
+  InlineAlertTone,
+} from './inline-alert'
 export { default as InlineAlert } from './inline-alert'
 export type { KeycapProps } from './keycap'
 export { default as Keycap } from './keycap'

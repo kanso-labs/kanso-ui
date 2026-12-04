@@ -30,7 +30,14 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 // beside words a row already draws, such as its supporting line.
 //
 // The label is `ink-muted` at 13px on 18 and weight 400, 8px after the mark,
-// which sits centred on its first line.
+// which is centred on the label as a whole, as Kanso's `k-status` centres
+// it: on a label that wraps, the mark sits between its lines. The label is
+// one span, so the row holds two flex items, the mark and the words: an
+// element inside the label, such as a figure in `Code`, stays in the run of
+// text with its spaces, rather than becoming an item of its own with the
+// row's gap either side of it. Kanso's preview writes "· " at the start of
+// a label's state, and the stories here do too; the component writes no
+// separator.
 //
 // Under forced colours a filled mark is a background, which that mode would
 // repaint as the canvas, so the mark keeps its own colours there with the
@@ -180,7 +187,9 @@ function StatusMark({
       children: (
         <>
           {mark}
-          {children}
+          {children === undefined || children === null ? null : (
+            <span>{children}</span>
+          )}
         </>
       ),
     },
