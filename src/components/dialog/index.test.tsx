@@ -1417,8 +1417,9 @@ describe('dialog', () => {
         first.getBoundingClientRect().left -
           container.getBoundingClientRect().left,
       ).toBe(24)
-      // Nothing to scroll, so nothing is clipped and no room is kept.
-      expect(getComputedStyle(body).overflowY).toBe('visible')
+      // Nothing to scroll, so the room a ring keeps inside the body's edge
+      // is taken back outside it.
+      expect(getComputedStyle(body).marginTop).toBe('-4px')
       // The buttons sit at the trailing edge, 8 apart.
       expect(getComputedStyle(parentOf(cancel)).columnGap).toBe('8px')
       expect(
@@ -1524,7 +1525,6 @@ describe('dialog', () => {
 
         expect(line.bottom - line.top).toBe(32)
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
         expect(contentTopOf(body) - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
@@ -1547,7 +1547,7 @@ describe('dialog', () => {
         const line = lineOf(title)
 
         expect(line.top - container.getBoundingClientRect().top).toBe(24)
-        expect(body.getBoundingClientRect().top - line.bottom).toBe(16)
+        expect(contentTopOf(body) - line.bottom).toBe(16)
 
         await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
       },

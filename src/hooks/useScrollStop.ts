@@ -44,7 +44,7 @@ type Naming = {
 type ScrollStop = {
   /**
    * Whether its content runs past its own size in either direction. A panel's
-   * body is a scroll container only then; see `body` in
+   * body moves the edge it clips at only then; see `body` in
    * src/components/dialog/index.tsx.
    */
   scrolls: boolean

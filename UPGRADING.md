@@ -796,12 +796,11 @@ and prop still compiles, but this changes what a call site draws:
   wins. It used to focus the dialog's own element, or wait for every transition
   on the page to end first after a screen reader's click, and then could take
   focus from a menu that had just returned it.
-- **A dialog's or a sheet's body is a scroll container only while its content
-  runs past it.** It is then clipped Kanso's 16px from the title and from the
-  actions, where a dialog's was clipped 12px under its title, and its first and
-  last lines sit 4px further in, the room a focused control's ring needs. A body
-  whose content fits draws the 16px gaps exactly and scrolls nothing, so a
-  scroll listener on it fires only once its content outgrows it.
+- **A dialog's or a sheet's body keeps Kanso's 16px gaps.** A body whose content
+  fits draws its first and last lines 16px from the title and from the actions.
+  One that scrolls is clipped 16px from them, where a dialog's was clipped 12px
+  under its title, and its lines sit 4px further in, the room a focused
+  control's ring needs.
 - **A pending Button or IconButton draws Kanso's 24px spinner in every size**,
   where the ring was as tall as the label. It fits the 32px `xs` button with 4px
   to spare above and below.

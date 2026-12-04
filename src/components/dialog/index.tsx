@@ -71,12 +71,14 @@ const BODY_LINE = '22px'
 const HEADLINE_REACH = `max(0px, calc((${sizing.kansoControlMd} - ${TITLE_LINE}) / 2))`
 
 // The room a focus ring needs outside its control: Kanso's ring is 2px wide
-// at an offset of 2px. A body that scrolls clips whatever reaches past its
-// padding box, and a focused field first in a body under a header had the top
-// of its ring cut off, so a scrolling body keeps this much padding at an end
+// at an offset of 2px. The body scrolls, so it clips whatever reaches past
+// its padding box, and a focused field first in a body under a header had the
+// top of its ring cut off, so the body keeps this much padding at an end
 // another part carries. A literal, since it is the ring's own geometry and no
-// theme's. See `body` and `scrolling` for when it applies.
+// theme's. See `body` and `scrolling` for where its edge sits.
 const RING_ROOM = '4px'
+// The same room taken back, as a margin.
+const RING_ROOM_BACK = '-4px'
 
 // The window size the full-screen dialog is drawn at, which the styles read
 // as `media.belowMedium`. Spelled again for `matchMedia`, which is the one
@@ -151,16 +153,18 @@ const styles = stylex.create({
   // The only part that scrolls, so the headline and the actions keep their
   // place while the middle runs out of room.
   //
-  // **It is a scroll container only while its content runs past it.** The
-  // header and the footer carry Kanso's 16px gaps, so the edge the body clips
-  // at is 16px from the headline's line and 16px from the actions, and
-  // scrolled text runs no nearer either. Inside that edge a scrolling body
-  // keeps `RING_ROOM` for a focused control's ring, which puts its first
-  // line 4px further on; that is `scrolling`, below. At rest, with nothing to
-  // scroll, it clips nothing, so a ring needs no room inside it, and both gaps
-  // are Kanso's 16. `minBlockSize: 0` is what lets it shrink to the room it
-  // has rather than to its content, which is how its content is seen to run
-  // past it before it scrolls; a scroll container has that minimum anyway.
+  // **Its edge moves only while its content runs past it.** The header and
+  // the footer carry Kanso's 16px gaps, and the body keeps `RING_ROOM` inside
+  // its edge at either end for a focused control's ring. At rest, with
+  // nothing to scroll, it takes the same back as a negative margin, so its
+  // first and last lines are Kanso's 16 from the headline's line and from the
+  // actions; its edge then sits 12 from them, which no text reaches, since
+  // none is scrolled. While it scrolls, `scrolling` drops the margin, so the
+  // edge it clips at is 16 from either and scrolled text runs no nearer; its
+  // lines start 4px further in. It is a scroll container either way, so what
+  // it measures to decide does not change with the decision: a body that
+  // stopped being one counted content positioned from outside it, such as a
+  // shared element arriving from the page, and went back and forth.
   //
   // The 24px of padding all round is spent by whichever part is at each end:
   // the header carries the top of it and the footer the bottom, which is what
@@ -189,14 +193,19 @@ const styles = stylex.create({
     gap: spacing.kansoLg,
     letterSpacing: typography.tBodyTracking,
     lineHeight: BODY_LINE,
-    margin: 0,
-    minBlockSize: 0,
+    marginBlockEnd: { ':last-child': 0, default: RING_ROOM_BACK },
+    marginBlockStart: {
+      ':first-child': 0,
+      default: RING_ROOM_BACK,
+      [media.belowMedium]: 0,
+    },
+    marginInline: 0,
     overflowWrap: 'anywhere',
-    overflowY: 'visible',
-    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: 0 },
+    overflowY: 'auto',
+    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
     paddingBlockStart: {
       ':first-child': spacing.kanso2xl,
-      default: 0,
+      default: RING_ROOM,
       [media.belowMedium]: spacing.kanso2xl,
     },
     paddingInline: spacing.kanso2xl,
@@ -378,16 +387,11 @@ const styles = stylex.create({
     },
     paddingInline: spacing.kanso2xl,
   },
-  // The body while its content runs past it: a scroll container, with a
-  // focus ring's room inside the edges another part carries. See `body`.
+  // The body while its content runs past it: its edges at Kanso's gap from
+  // the parts beside it, where scrolled text is clipped. See `body`.
   scrolling: {
-    overflowY: 'auto',
-    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
-    paddingBlockStart: {
-      ':first-child': spacing.kanso2xl,
-      default: RING_ROOM,
-      [media.belowMedium]: spacing.kanso2xl,
-    },
+    marginBlockEnd: 0,
+    marginBlockStart: 0,
   },
   // The question, in Kanso's voice face. Full screen the headline shares a
   // 56px row with the close button, so it takes `t-section`'s 22/28 there.
@@ -430,7 +434,8 @@ const styles = stylex.create({
 // comparing an alert dialog on a phone with any dialog on a desktop.
 const basic = stylex.create({
   body: {
-    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: 0 },
+    marginBlockStart: { ':first-child': 0, default: RING_ROOM_BACK },
+    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },
   centre: {
     padding: spacing.kansoLg,
@@ -460,9 +465,6 @@ const basic = stylex.create({
     minBlockSize: null,
     paddingBlockEnd: `calc(${spacing.kansoLg} - ${HEADLINE_REACH})`,
     paddingBlockStart: `calc(${spacing.kanso2xl} - ${HEADLINE_REACH})`,
-  },
-  scrolling: {
-    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },
   title: {
     flexGrow: null,
@@ -616,7 +618,6 @@ function DialogBody({
           styles.body,
           isBasic && basic.body,
           scrolls && styles.scrolling,
-          isBasic && scrolls && basic.scrolling,
           overlay.modalBodyRing,
         ),
         props,

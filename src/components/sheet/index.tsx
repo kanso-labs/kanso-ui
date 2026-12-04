@@ -142,15 +142,15 @@ const styles = stylex.create({
   // At rest its 16px above and below are Kanso's gap between the parts. Last
   // in the panel, it takes the 24 the actions would have had below them.
   //
-  // **It follows Dialog's rule: a scroll container only while its content
-  // runs past it, with its clip edge Kanso's gap from the part beside it.**
-  // A scroll container clips at its padding box, so a gap kept in its
-  // padding is no gap to scrolled text, which ran to the bottom of the title
-  // row, about 6px under the title's line. While it scrolls, `scrolling`
-  // moves the gap out to a margin, so the edge it clips at is 16px from the
-  // title row and from the actions, and keeps a focus ring's room inside it,
-  // as Dialog's `body` and its `RING_ROOM` do. At rest it clips nothing, so a
-  // ring needs no room and the first line is Kanso's 16 below the row.
+  // **It follows Dialog's rule: its clip edge is Kanso's gap from the part
+  // beside it while its content runs past it.** It clips at its padding box,
+  // so a gap kept in its padding is no gap to scrolled text, which ran to the
+  // bottom of the title row, about 6px under the title's line. While it
+  // scrolls, `scrolling` moves the gap out to a margin, so the edge it clips
+  // at is 16px from the title row and from the actions, and keeps a focus
+  // ring's room inside it, as Dialog's `body` and its `RING_ROOM` do. At rest
+  // nothing is scrolled past the edge, and the gap stays in the padding. It is
+  // a scroll container either way, for the reason Dialog's `body` gives.
   body: {
     boxSizing: 'border-box',
     display: 'flex',
@@ -164,7 +164,7 @@ const styles = stylex.create({
     // rather than running past the body's width, which made the body scroll
     // sideways.
     overflowWrap: 'anywhere',
-    overflowY: 'visible',
+    overflowY: 'auto',
     paddingBlockEnd: {
       ':last-child': spacing.kanso2xl,
       default: spacing.kansoLg,
@@ -179,7 +179,7 @@ const styles = stylex.create({
     },
   },
   // A bottom sheet resting short of its last snap point. Its body is no
-  // scroll container until the sheet is expanded, even while it overflows, so a swipe on the content
+  // scroll container until the sheet is expanded, so a swipe on the content
   // reaches React Aria's scroller and moves the sheet, rather than scrolling
   // the body inside a sheet that has more of itself to show. `clip` rather
   // than `hidden`, which would still be a scroll container: one a swipe
@@ -331,13 +331,12 @@ const styles = stylex.create({
     // stand still, or hold the scrim clear behind a tall bottom sheet.
     overflow: 'clip',
   },
-  // The body while its content runs past it: a scroll container whose clip
-  // edges are Kanso's gap from the parts beside it, with a focus ring's room
-  // inside them. An end the panel's edge bounds keeps its 24. See `body`.
+  // The body while its content runs past it: its clip edges at Kanso's gap
+  // from the parts beside it, with a focus ring's room inside them. An end
+  // the panel's edge bounds keeps its 24. See `body`.
   scrolling: {
     marginBlockEnd: { ':last-child': 0, default: spacing.kansoLg },
     marginBlockStart: { ':first-child': 0, default: spacing.kansoLg },
-    overflowY: 'auto',
     paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
     paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },

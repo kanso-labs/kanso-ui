@@ -983,8 +983,8 @@ describe('sheet', () => {
       expect(getComputedStyle(cancel.parentElement!).borderTopStyle).toBe(
         'none',
       )
-      // Nothing to scroll, so nothing is clipped and no room is kept.
-      expect(getComputedStyle(body).overflowY).toBe('visible')
+      // Nothing to scroll, so the gap stays inside the body's edge.
+      expect(getComputedStyle(body).marginTop).toBe('0px')
     })
 
     // A scroll container clips at its padding box, so a gap kept in the
