@@ -12,9 +12,10 @@ import TextField from './text-field'
 // padding box. A field's focus ring is drawn outside the field — the search
 // pill's 4px out, 2px of offset and 2px of width, and the box's 3px — so a
 // focused field first in a body under a header had the top of its ring cut
-// off. A scrolling body keeps that room inside its padding box; one at rest
-// is no scroll container, and the panel around it is what clips. These read
-// the ring's extent against whichever element clips it.
+// off. The body is a scroll container whether or not its content runs past
+// it, so it is always what clips, at its padding box, and it keeps that room
+// inside it, at rest and while it scrolls. These read the ring's extent
+// against the element that clips it.
 
 const DEFAULT_VIEWPORT = {
   height: window.innerHeight,
@@ -35,8 +36,10 @@ function boxOf(control: Element) {
 }
 
 /**
- * The element that clips `body`'s content: the body while it scrolls, and
- * otherwise the nearest element around it that clips.
+ * The element that clips `body`'s content: the nearest one, from the body
+ * out, whose overflow is not visible. That is the body itself, a scroll
+ * container at rest as while it scrolls; the walk outward is what would say
+ * so if it stopped being one.
  */
 function clipOf(body: Element) {
   for (

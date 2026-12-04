@@ -1516,6 +1516,45 @@ describe('sheet', () => {
       await collapsed(dialog)
     })
 
+    // At the first, only the top of the panel is on screen, and the body does
+    // not scroll, so a control in its lower half sits under the window's
+    // bottom edge. Focus passes over it, and over the footer below it, to
+    // the handle, which is on screen: WCAG 2.4.11, focus not obscured.
+    it('pass over a control below the first as the sheet opens', async () => {
+      const view = setup({}, { snapPoints: SNAP_POINTS }, 'en-US', [
+        ...SOME_BODY,
+        <input aria-label="Field" key="field" />,
+      ])
+      const handle = view.getByRole('button', { name: 'Drag handle' })
+
+      expect(document.activeElement).toBe(handle)
+
+      await collapsed(view.getByRole('dialog'))
+      const field = view.getByRole('textbox', { name: 'Field' })
+      expect(field.getBoundingClientRect().top).toBeGreaterThan(
+        window.innerHeight,
+      )
+      expect(document.activeElement).toBe(handle)
+      expect(handle.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        window.innerHeight,
+      )
+    })
+
+    it('focus a control the first shows as the sheet opens', async () => {
+      const view = setup({}, { snapPoints: SNAP_POINTS }, 'en-US', [
+        <input aria-label="Field" key="field" />,
+        ...SOME_BODY,
+      ])
+      const field = view.getByRole('textbox', { name: 'Field' })
+
+      expect(document.activeElement).toBe(field)
+
+      await collapsed(view.getByRole('dialog'))
+      expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        window.innerHeight,
+      )
+    })
+
     // Short of the last, a swipe on the body moves the sheet, so the body is
     // no scroll container until the sheet is expanded.
     it('keep the body from scrolling until the sheet is expanded', async () => {
