@@ -38,12 +38,14 @@ import { glyphStyles } from './styles'
 // the right and down chevrons, the two sort arrows, the back arrow, the
 // drop-down arrow, the calendar, the schedule clock, the keyboard, the person,
 // and the filled error and check circles. The package is a devDependency, so
-// the build writes them into dist. They are Material Symbols on their 24-unit
-// grid, which is what the checkbox page
+// the build writes them into dist. Two are drawn here instead, the filled
+// info circle and the filled warning triangle an inline alert draws, until
+// kanso-ui-core carries them — see `INFO_PATH` and `WARNING_PATH`. They are
+// Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
-// picker and time picker pages at 24 — the date picker's menu
-// buttons draw their arrow at 18, a split button's menu button its
-// chevron at between 22 and 50, and a meter its two circles at 18.
+// picker and time picker pages at 24 — the date picker's menu buttons draw
+// their arrow at 18, a split button's menu button its chevron at between 22
+// and 50, and a meter its two circles at 18.
 
 type GlyphProps = Omit<SVGProps<SVGSVGElement>, 'children' | 'viewBox'>
 
@@ -127,8 +129,20 @@ function ClockGlyph(props: GlyphProps) {
   )
 }
 
-// What a meter in the negative tone draws beside its value: an exclamation
-// mark in a filled circle — see `CheckCircleGlyph`.
+// What an informing inline alert draws before its words: a lower-case i in
+// a filled circle. Drawn here until kanso-ui-core carries the path, as it
+// does the rest; it is Material Symbols' filled info on the same grid.
+const INFO_PATH =
+  'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z'
+
+// What a cautioning inline alert draws before its words: an exclamation mark
+// in a filled triangle. Drawn here until kanso-ui-core carries the path, as
+// `INFO_PATH` is; Material Symbols' filled warning on the same grid.
+const WARNING_PATH = 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'
+
+// What a meter in the negative tone draws beside its value, and a critical
+// inline alert before its words: an exclamation mark in a filled circle —
+// see `CheckCircleGlyph`.
 function ErrorGlyph(props: GlyphProps) {
   return (
     <Glyph {...props}>
@@ -153,6 +167,14 @@ function Glyph({ children, ...props }: GlyphProps & { children: ReactNode }) {
     >
       {children}
     </svg>
+  )
+}
+
+function InfoGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={INFO_PATH} />
+    </Glyph>
   )
 }
 
@@ -233,6 +255,14 @@ function SearchGlyph(props: GlyphProps) {
   )
 }
 
+function WarningGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={WARNING_PATH} />
+    </Glyph>
+  )
+}
+
 export {
   ArrowBackGlyph,
   ArrowDownwardGlyph,
@@ -247,9 +277,11 @@ export {
   CloseGlyph,
   ErrorGlyph,
   IndeterminateGlyph,
+  InfoGlyph,
   KeyboardGlyph,
   MinusGlyph,
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
+  WarningGlyph,
 }

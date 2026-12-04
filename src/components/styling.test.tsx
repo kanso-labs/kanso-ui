@@ -44,6 +44,7 @@ import {
   Feed,
   Form,
   IconButton,
+  InlineAlert,
   Keycap,
   Link,
   List,
@@ -74,6 +75,7 @@ import {
   Snackbar,
   SplitButton,
   Stack,
+  StatusMark,
   SupportingPane,
   Switch,
   Table,
@@ -407,6 +409,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'IconButton (toggle)',
   },
+  { element: <InlineAlert {...PROBE}>Label</InlineAlert>, name: 'InlineAlert' },
   { element: <Keycap {...PROBE}>Esc</Keycap>, name: 'Keycap' },
   { element: <Link {...PROBE}>Label</Link>, name: 'Link' },
   {
@@ -791,6 +794,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     name: 'SplitButton',
   },
   { element: <Stack {...PROBE}>First item</Stack>, name: 'Stack' },
+  { element: <StatusMark {...PROBE}>Label</StatusMark>, name: 'StatusMark' },
   {
     element: (
       <SupportingPane {...PROBE} main="First item" supporting="Second item" />

@@ -69,6 +69,7 @@ import FabMenu from '../components/fab-menu'
 import Feed from '../components/feed'
 import Form from '../components/form'
 import IconButton from '../components/icon-button'
+import InlineAlert from '../components/inline-alert'
 import Keycap from '../components/keycap'
 import Link from '../components/link'
 import List from '../components/list'
@@ -98,6 +99,7 @@ import Slider from '../components/slider'
 import Snackbar from '../components/snackbar'
 import SplitButton from '../components/split-button'
 import Stack from '../components/stack'
+import StatusMark from '../components/status-mark'
 import SupportingPane from '../components/supporting-pane'
 import Switch from '../components/switch'
 import Table from '../components/table'
@@ -370,6 +372,10 @@ const PRODUCT_ICON_TONES = [
 ] as const
 
 const BADGE_TONES = ['primary', 'positive', 'negative', 'neutral'] as const
+
+// The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_RETRY = { label: 'Try again' }
+
 // Hoisted so it is one stable array per render, which is what react-perf's
 // no-new-array-as-prop is after.
 // One queue for the page. A snackbar has no trigger of its own, so the page
@@ -1289,6 +1295,28 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
+            description="Each tone is its soft fill under its on-soft text, with an icon that names it: caution's warning and critical's error in their bright colours, positive's check and info's mark in the text colour. The action is the ink button at its small size."
+            title="InlineAlert"
+          >
+            <InlineAlert title="Late" tone="caution">
+              · First item is past its due time.
+            </InlineAlert>
+            <InlineAlert title="Done" tone="positive">
+              · Every item is complete.
+            </InlineAlert>
+            <InlineAlert title="Worth knowing" tone="info">
+              · Second item moved to the next page.
+            </InlineAlert>
+            <InlineAlert
+              action={SHOWCASE_RETRY}
+              title="Couldn't save the file."
+              tone="critical"
+            >
+              Check the connection and try again.
+            </InlineAlert>
+          </Section>
+
+          <Section
             description="A key drawn with a border and a rule under it, sized from the text around it rather than from a step of the scale."
             title="Keycap"
           >
@@ -1793,6 +1821,27 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <Placeholder>Second item</Placeholder>
               <Placeholder>Third item</Placeholder>
             </Stack>
+          </Section>
+
+          <Section
+            description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, the one thing happening now, each said again in the label in ink-muted."
+            title="StatusMark"
+          >
+            <div {...stylex.props(styles.row)}>
+              <StatusMark shape="circle">First item · done</StatusMark>
+              <StatusMark shape="pill" state="next">
+                Second item · next
+              </StatusMark>
+              <StatusMark shape="diamond" state="late">
+                Third item · late
+              </StatusMark>
+              <StatusMark shape="square" state="now">
+                Fourth item · now
+              </StatusMark>
+              <StatusMark shape="circle" size="lg">
+                Fifth item · done
+              </StatusMark>
+            </div>
           </Section>
 
           <Section

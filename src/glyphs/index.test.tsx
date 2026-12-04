@@ -37,6 +37,10 @@ const probeStyles = stylex.create({
 // The paths @kanso-labs/kanso-ui-core publishes, read from the package rather
 // than from the source under test, so a glyph drawing any other path fails its
 // case. react-native-kanso-ui draws the same ones.
+//
+// The info and warning glyphs are the two drawn here until the package
+// carries them, so their paths are written out: Material Symbols' filled
+// info and warning on the same 24-unit grid.
 const PATHS: Record<keyof typeof glyphs, string> = {
   ArrowBackGlyph: arrowBackPath,
   ArrowDownwardGlyph: arrowDownwardPath,
@@ -51,11 +55,14 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   CloseGlyph: closePath,
   ErrorGlyph: errorPath,
   IndeterminateGlyph: minusPath,
+  InfoGlyph:
+    'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
   KeyboardGlyph: keyboardPath,
   MinusGlyph: minusPath,
   PersonGlyph: personPath,
   PlusGlyph: plusPath,
   SearchGlyph: searchPath,
+  WarningGlyph: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
 }
 
 const PATH_OF = new Map<string, string>(Object.entries(PATHS))

@@ -600,6 +600,17 @@ so the Material Design overrides above still reach it.
 | Avatar's `tone="primary"`, `"secondary"`, `"tertiary"`, `"positive"`, `"negative"` | The `neutral` avatar, with a development warning                      | `tone="ink"` for the person signed in, `"neutral"` for anyone else, `"accent"` for the product |
 | Card's `variant="filled"`                                                          | A card on `surface-sunken` with no shadow, with a development warning | `variant="elevated"` or `"outlined"`                                                           |
 
+### 0.57.0
+
+Each family 0.57.0 moves or adds has its own part below.
+
+#### InlineAlert and StatusMark are new
+
+InlineAlert and StatusMark are new, and nothing they replace changes:
+InlineAlert is a short message beside what it is about, in a caution, positive,
+info or critical tone, and StatusMark is the small shape before a row's label
+that shows its type and its state.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

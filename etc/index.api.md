@@ -995,6 +995,29 @@ export type IconButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl';
 // @public (undocumented)
 export type IconButtonVariant = 'filled' | 'outlined' | 'standard' | 'tonal';
 
+// @public
+export function InlineAlert(input: InlineAlertProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+
+// @public (undocumented)
+export type InlineAlertAction = {
+    href?: string;
+    label: string;
+    onPress?: () => void;
+};
+
+// @public (undocumented)
+export type InlineAlertProps = Omit<RenderComponentProps<'div'>, 'children' | 'role' | 'title'> & {
+    action?: InlineAlertAction | undefined;
+    children?: ReactNode;
+    icon?: ReactNode;
+    live?: boolean | undefined;
+    title?: ReactNode;
+    tone?: InlineAlertTone | undefined;
+};
+
+// @public (undocumented)
+export type InlineAlertTone = 'caution' | 'critical' | 'info' | 'positive';
+
 export { isDirectoryDropItem }
 
 export { isFileDropItem }
@@ -2304,6 +2327,26 @@ export type StackProps = {
     justify?: StackJustify;
     wrap?: boolean;
 } & RenderComponentProps<'div'>;
+
+// @public
+export function StatusMark(input: StatusMarkProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+
+// @public (undocumented)
+export type StatusMarkProps = {
+    children?: ReactNode;
+    shape?: StatusMarkShape | undefined;
+    size?: StatusMarkSize | undefined;
+    state?: StatusMarkState | undefined;
+} & Omit<RenderComponentProps<'span'>, 'children'>;
+
+// @public (undocumented)
+export type StatusMarkShape = 'circle' | 'diamond' | 'pill' | 'square';
+
+// @public (undocumented)
+export type StatusMarkSize = 'lg' | 'md';
+
+// @public (undocumented)
+export type StatusMarkState = 'done' | 'late' | 'next' | 'now';
 
 // @public
 export function SupportingPane(input: SupportingPaneProps): ReactElement<unknown, string | JSXElementConstructor<any>>;

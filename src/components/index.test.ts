@@ -171,6 +171,11 @@ import type {
 } from './empty-state'
 import type { FabProps } from './fab'
 import type { FabMenuItemProps, FabMenuProps } from './fab-menu'
+import type {
+  InlineAlertAction,
+  InlineAlertProps,
+  InlineAlertTone,
+} from './inline-alert'
 import type { LoadingIndicatorProps } from './loading-indicator'
 import type { NavigationBarProps } from './navigation-bar'
 import type {
@@ -190,6 +195,12 @@ import type {
   SplitButtonMenuProps,
   SplitButtonProps,
 } from './split-button'
+import type {
+  StatusMarkProps,
+  StatusMarkShape,
+  StatusMarkSize,
+  StatusMarkState,
+} from './status-mark'
 import type { TimePickerMode, TimePickerProps } from './time-picker'
 
 import * as components from '.'
@@ -245,6 +256,7 @@ import FabMenuDefault, { FabMenuItem } from './fab-menu'
 import FeedDefault from './feed'
 import FormDefault from './form'
 import IconButtonDefault from './icon-button'
+import InlineAlertDefault from './inline-alert'
 import KeycapDefault from './keycap'
 import LinkDefault from './link'
 import ListDefault, { ListLoadMore, ListRow, ListSection } from './list'
@@ -311,6 +323,7 @@ import SplitButtonDefault, {
   SplitButtonMenu,
 } from './split-button'
 import StackDefault from './stack'
+import StatusMarkDefault from './status-mark'
 import SupportingPaneDefault from './supporting-pane'
 import SwitchDefault from './switch'
 import TableDefault, {
@@ -447,6 +460,7 @@ describe('components barrel', () => {
       'FileTrigger',
       'Form',
       'IconButton',
+      'InlineAlert',
       'Keycap',
       'Link',
       'List',
@@ -510,6 +524,7 @@ describe('components barrel', () => {
       'SplitButtonAction',
       'SplitButtonMenu',
       'Stack',
+      'StatusMark',
       'SupportingPane',
       'Switch',
       'Table',
@@ -606,6 +621,7 @@ describe('components barrel', () => {
     FileTrigger: [components.FileTrigger, FileTriggerNamed],
     Form: [components.Form, FormDefault],
     IconButton: [components.IconButton, IconButtonDefault],
+    InlineAlert: [components.InlineAlert, InlineAlertDefault],
     Keycap: [components.Keycap, KeycapDefault],
     Link: [components.Link, LinkDefault],
     List: [components.List, ListDefault],
@@ -675,6 +691,7 @@ describe('components barrel', () => {
     SplitButtonAction: [components.SplitButtonAction, SplitButtonAction],
     SplitButtonMenu: [components.SplitButtonMenu, SplitButtonMenu],
     Stack: [components.Stack, StackDefault],
+    StatusMark: [components.StatusMark, StatusMarkDefault],
     SupportingPane: [components.SupportingPane, SupportingPaneDefault],
     Switch: [components.Switch, SwitchDefault],
     Table: [components.Table, TableDefault],
@@ -1654,6 +1671,41 @@ describe('components barrel', () => {
   it('re-exports the SkeletonRowProps type', () => {
     const props: SkeletonRowProps = { lines: 2 }
     expect(props.lines).toBe(2)
+  })
+
+  it('re-exports the InlineAlertAction type', () => {
+    const action: InlineAlertAction = { label: 'test' }
+    expect(action.label).toBe('test')
+  })
+
+  it('re-exports the InlineAlertProps type', () => {
+    const props: InlineAlertProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the InlineAlertTone type', () => {
+    const value: InlineAlertTone = 'caution'
+    expect(value).toBe('caution')
+  })
+
+  it('re-exports the StatusMarkProps type', () => {
+    const props: StatusMarkProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the StatusMarkShape type', () => {
+    const value: StatusMarkShape = 'diamond'
+    expect(value).toBe('diamond')
+  })
+
+  it('re-exports the StatusMarkSize type', () => {
+    const value: StatusMarkSize = 'lg'
+    expect(value).toBe('lg')
+  })
+
+  it('re-exports the StatusMarkState type', () => {
+    const value: StatusMarkState = 'late'
+    expect(value).toBe('late')
   })
 
   it('re-exports the TimePickerMode type', () => {
