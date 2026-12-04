@@ -46,7 +46,7 @@ function classesOf(props: { className?: string | undefined }) {
 
 // An alert that turns positive once its action fixes it, taking the action
 // away with it.
-function Fixable() {
+function Fixable({ live = false }: { live?: boolean }) {
   const [fixed, setFixed] = useState(false)
   const fix = useCallback(() => {
     setFixed(true)
@@ -56,6 +56,7 @@ function Fixable() {
     <InlineAlert
       action={fixed ? undefined : retry}
       data-testid="alert"
+      live={live}
       title={fixed ? 'Saved' : "Couldn't save the file."}
       tone={fixed ? 'positive' : 'critical'}
     />
@@ -64,6 +65,13 @@ function Fixable() {
 
 function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
+}
+
+/** The alert's direct parts hidden from assistive technology. */
+function hiddenParts(alert: HTMLElement) {
+  return [...alert.children].filter(
+    (child) => child.getAttribute('aria-hidden') === 'true',
+  )
 }
 
 /**
@@ -264,28 +272,52 @@ describe('inline alert', () => {
   })
 
   // A live region is announced when what is in it changes, so a live alert
-  // is mounted with its role and without its words, and the words follow.
+  // is mounted with its role and its words hidden from assistive technology,
+  // and reveals them a frame later.
   describe('the live region', () => {
-    it('mounts the region before it fills it', async () => {
-      const { alert } = setup({ live: true, tone: 'caution' })
-      expect(alert.getAttribute('role')).toBe('status')
-      expect(alert.textContent).toBe('')
-      await waitFor(() => {
-        expect(alert.textContent).toBe('Headline Supporting line.')
+    it('keeps the words in the document while it mounts the region', async () => {
+      const view = setup({
+        action: RETRY,
+        live: true,
+        tone: 'caution',
       })
+      const { alert } = view
       expect(alert.getAttribute('role')).toBe('status')
+      expect(alert.getAttribute('aria-atomic')).toBe('true')
+      // The words are there to query and to paint from the first render.
+      expect(view.getByText('Headline')).toBeTruthy()
+      expect(alert.textContent).toBe('Headline Supporting line.Try again')
+      const body = view.getByText('Headline').parentElement!
+      const action = view.getByText('Try again').closest('span[aria-hidden]')
+      // The icon is always hidden; the body and the action are hidden with it
+      // for the first frame alone, and together.
+      expect(body.getAttribute('aria-hidden')).toBe('true')
+      expect(action).not.toBeNull()
+      expect(hiddenParts(alert)).toHaveLength(3)
+      await waitFor(() => {
+        expect(body.hasAttribute('aria-hidden')).toBe(false)
+      })
+      expect(action!.hasAttribute('aria-hidden')).toBe(false)
+      expect(hiddenParts(alert)).toHaveLength(1)
+      expect(view.getByRole('status').textContent).toContain(
+        'Headline Supporting line.',
+      )
     })
 
-    it('fills an alert that is there on load at once', () => {
-      expect(setup().alert.textContent).toBe('Headline Supporting line.')
+    it('reveals an alert that is there on load at once', () => {
+      const { alert } = setup({ action: RETRY })
+      expect(alert.hasAttribute('aria-atomic')).toBe(false)
+      expect(hiddenParts(alert)).toHaveLength(1)
+      expect(alert.textContent).toBe('Headline Supporting line.Try again')
     })
 
     // A critical alert turning positive changes its role; the new role is in
-    // place before the words that go with it.
+    // place before the words that go with it are revealed.
     it('puts a new role in place before its words', async () => {
       const view = setup({ live: true, tone: 'critical' })
+      const body = view.getByText('Headline').parentElement!
       await waitFor(() => {
-        expect(view.alert.textContent).not.toBe('')
+        expect(body.hasAttribute('aria-hidden')).toBe(false)
       })
       view.rerender(
         <InlineAlert data-testid="alert" live title="Saved" tone="positive">
@@ -293,9 +325,10 @@ describe('inline alert', () => {
         </InlineAlert>,
       )
       expect(view.alert.getAttribute('role')).toBe('status')
-      expect(view.alert.textContent).toBe('')
+      expect(view.alert.textContent).toBe('Saved Supporting line.')
+      expect(body.getAttribute('aria-hidden')).toBe('true')
       await waitFor(() => {
-        expect(view.alert.textContent).toBe('Saved Supporting line.')
+        expect(body.hasAttribute('aria-hidden')).toBe(false)
       })
     })
   })
@@ -376,6 +409,38 @@ describe('inline alert', () => {
 
       expect(view.queryByRole('button')).toBeNull()
       expect(document.activeElement).toBe(view.getByTestId('alert'))
+    })
+
+    // A live alert turning positive changes its role as the action goes, so
+    // its words are hidden for a frame in the same commit that hands focus
+    // over. Focus has to land on the alert and stay there, with the words in
+    // place and then announced under the new role.
+    it('hands focus over in a live alert turning positive', async () => {
+      const view = render(<Fixable live />)
+      const alert = view.getByTestId('alert')
+      await waitFor(() => {
+        expect(
+          view
+            .getByText("Couldn't save the file.")
+            .parentElement!.hasAttribute('aria-hidden'),
+        ).toBe(false)
+      })
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Try again' }),
+      )
+      await userEvent.keyboard('{Enter}')
+
+      expect(view.queryByRole('button')).toBeNull()
+      expect(document.activeElement).toBe(alert)
+      expect(alert.getAttribute('role')).toBe('status')
+      // The words are in the document at once, hidden for the frame alone.
+      const body = view.getByText('Saved').parentElement!
+      await waitFor(() => {
+        expect(body.hasAttribute('aria-hidden')).toBe(false)
+      })
+      expect(view.getByRole('status').textContent).toBe('Saved')
+      expect(document.activeElement).toBe(alert)
     })
 
     // A reader who clicked away from the action has moved on, and the

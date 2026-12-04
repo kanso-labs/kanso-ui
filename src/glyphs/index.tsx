@@ -40,12 +40,12 @@ import { glyphStyles } from './styles'
 // and the filled error and check circles. The package is a devDependency, so
 // the build writes them into dist. Two are drawn here instead, the filled
 // info circle and the filled warning triangle an inline alert draws, until
-// kanso-ui-core carries them — see `INFO_PATH` and `WARNING_PATH`. They are Material Symbols on their 24-unit
-// grid, which is what the checkbox page
+// kanso-ui-core carries them — see `INFO_PATH` and `WARNING_PATH`. They are
+// Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
-// picker and time picker pages at 24 — the date picker's menu
-// buttons draw their arrow at 18, a split button's menu button its
-// chevron at between 22 and 50, and a meter its two circles at 18.
+// picker and time picker pages at 24 — the date picker's menu buttons draw
+// their arrow at 18, a split button's menu button its chevron at between 22
+// and 50, and a meter its two circles at 18.
 
 type GlyphProps = Omit<SVGProps<SVGSVGElement>, 'children' | 'viewBox'>
 

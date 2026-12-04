@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
+import { Children } from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
@@ -35,7 +36,9 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 // one span, so the row holds two flex items, the mark and the words: an
 // element inside the label, such as a figure in `Code`, stays in the run of
 // text with its spaces, rather than becoming an item of its own with the
-// row's gap either side of it. Kanso's preview writes "· " at the start of
+// row's gap either side of it. Children that render nothing — `false`, an
+// empty string — draw no label and no gap, so the mark stands alone. Kanso's
+// preview writes "· " at the start of
 // a label's state, and the stories here do too; the component writes no
 // separator.
 //
@@ -187,7 +190,7 @@ function StatusMark({
       children: (
         <>
           {mark}
-          {children === undefined || children === null ? null : (
+          {Children.toArray(children).every((child) => child === '') ? null : (
             <span>{children}</span>
           )}
         </>

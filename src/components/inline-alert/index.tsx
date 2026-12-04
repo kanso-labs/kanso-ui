@@ -80,10 +80,17 @@ import Button from '../button'
 // `live`: it takes `role="status"`, and a critical one `role="alert"`. A
 // live region is announced when what is in it changes, and one inserted
 // already filled is not announced reliably, `status` least of all. So a live
-// alert mounts its region with the role and without its words, and puts the
-// words in a frame later, which is a change the region already knows about.
-// It does the same whenever its role changes, as a critical alert turning
-// positive does: the new role is in place before the words that go with it.
+// alert mounts its region with the role and its words and action under
+// `aria-hidden`, and lifts that a frame later, which is a change the region
+// already knows about — React Aria's `useToast` does the same. The words stay
+// in the document and on screen throughout, so the box keeps its size and a
+// query for them finds them at once; only the accessibility tree waits. The
+// words and the action are hidden and revealed together, so the action is
+// never read ahead of the words that explain it. It does the same whenever
+// its role changes, as a critical alert turning positive does: the new role
+// is in place before the words that go with it. The region is
+// `aria-atomic`, so a later change to the lead or the detail alone reads the
+// whole alert.
 //
 // Under forced colours the fill is dropped, so the container keeps a 1px
 // `CanvasText` border in its place, a border rather than an outline so the
@@ -265,10 +272,11 @@ function InlineAlert({
   const hasAction = action !== undefined
   const [Icon, iconTone] = ICONS[tone]
   const role = live ? (tone === 'critical' ? 'alert' : 'status') : undefined
-  // The role the words were last put in under; a live alert's words wait a
-  // frame for a new role — see the comment at the top.
-  const [filledFor, setFilledFor] = useState<typeof role>(undefined)
-  const filled = role === undefined || filledFor === role
+  // The role the words were last revealed under; a live alert's words stay
+  // hidden from assistive technology for a frame under a new role — see the
+  // comment at the top.
+  const [revealedFor, setRevealedFor] = useState<typeof role>(undefined)
+  const hidden = role !== undefined && revealedFor !== role ? 'true' : undefined
   const ownTabIndex = props.tabIndex
   // The call site's ref lands on the same element. Read off `props` rather
   // than destructured, as `useRender` reads it, so the compiler sees a prop
@@ -291,7 +299,7 @@ function InlineAlert({
       return undefined
     }
     const frame = requestAnimationFrame(() => {
-      setFilledFor(role)
+      setRevealedFor(role)
     })
     return () => {
       cancelAnimationFrame(frame)
@@ -327,6 +335,7 @@ function InlineAlert({
     props: {
       ...props,
       ...mergeStyles(stylex.props(styles.root, TONES[tone]), props),
+      'aria-atomic': role === undefined ? undefined : 'true',
       children: (
         <>
           {icon === undefined || icon === null ? (
@@ -339,24 +348,24 @@ function InlineAlert({
               {icon}
             </span>
           )}
-          <div {...stylex.props(styles.body)}>
-            {filled ? (
-              <>
-                {title === undefined || title === null ? null : (
-                  <strong {...stylex.props(styles.title)}>{title}</strong>
-                )}
-                {title !== undefined &&
-                title !== null &&
-                children !== undefined &&
-                children !== null
-                  ? ' '
-                  : null}
-                {children}
-              </>
-            ) : null}
+          <div aria-hidden={hidden} {...stylex.props(styles.body)}>
+            {title === undefined || title === null ? null : (
+              <strong {...stylex.props(styles.title)}>{title}</strong>
+            )}
+            {title !== undefined &&
+            title !== null &&
+            children !== undefined &&
+            children !== null
+              ? ' '
+              : null}
+            {children}
           </div>
           {hasAction ? (
-            <span ref={actionRef} {...stylex.props(styles.action)}>
+            <span
+              aria-hidden={hidden}
+              ref={actionRef}
+              {...stylex.props(styles.action)}
+            >
               {action.href === undefined ? (
                 <Button onPress={action.onPress} size="xs" variant="filled">
                   {action.label}

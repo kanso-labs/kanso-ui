@@ -372,14 +372,15 @@ const PRODUCT_ICON_TONES = [
 ] as const
 
 const BADGE_TONES = ['primary', 'positive', 'negative', 'neutral'] as const
+
+// The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_RETRY = { label: 'Try again' }
+
 // Hoisted so it is one stable array per render, which is what react-perf's
 // no-new-array-as-prop is after.
 // One queue for the page. A snackbar has no trigger of its own, so the page
 // carries a button that shows one — the same shape Dialog and Sheet take
 // here, where what the snapshot pins is the trigger rather than the surface.
-// The inline alert's action, which the page shows rather than runs.
-const SHOWCASE_RETRY = { label: 'Try again' }
-
 const SHOWCASE_MESSAGES = new Snackbar.Queue()
 
 // Built by a call rather than written inline at the prop, which is what

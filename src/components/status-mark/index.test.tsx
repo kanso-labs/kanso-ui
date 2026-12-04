@@ -76,6 +76,24 @@ describe('status mark', () => {
       expect(view.getByTestId('status').childElementCount).toBe(1)
     })
 
+    // A label written as a condition, such as `{shown && label}`, renders
+    // nothing when it is off, and the mark stands alone rather than beside
+    // an empty label and the row's gap.
+    it.each([
+      ['false', false],
+      ['an empty string', ''],
+    ])('draws the mark alone for %s', (_, children) => {
+      const view = render(
+        <StatusMark data-testid="status">{children}</StatusMark>,
+      )
+      const status = view.getByTestId('status')
+      expect(status.childElementCount).toBe(1)
+      expect(status.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+      expect(status.getBoundingClientRect().width).toBe(
+        status.firstElementChild!.getBoundingClientRect().width,
+      )
+    })
+
     // The label is one flex item beside the mark, so an element inside it
     // stays in the run of text with its spaces rather than taking the row's
     // gap either side of it.
