@@ -844,6 +844,14 @@ and, for a snackbar, how long it stays:
   warning shape, rather than its colour, is what sets it apart from a
   confirmation, and it is 12px from the words, where it was 8.
 - **Escape closes a snackbar while focus is inside it.**
+- **A snackbar is announced politely, by a status region of its own.**
+  `Snackbar` renders a visually hidden `role="status"` where it is mounted,
+  before any message arrives, and writes each message's words into it a frame
+  after its strip appears. The strip's content no longer has React Aria's
+  `role="alert"`, so nothing interrupts a screen reader for a confirmation. A
+  test that found a message by the `alert` role finds it by its words in the
+  strip, or reads the `status` region; one that matched the words with
+  `getByText` now finds two copies, the strip's and the region's.
 - **Snackbar timing.** A message alone is shown for 6 seconds, where it was 5,
   and a shorter `timeout` is lengthened to 6 seconds, where 4 was the least. A
   `timeout` given with an action is lengthened to 10 seconds. Either one warns
@@ -856,10 +864,18 @@ and, for a snackbar, how long it stays:
   at once under reduced motion.
 - **A tooltip opens below its control by default**, 4px away, where it opened
   above it 8px away, and shows after 500ms of hover, where React Aria's default
-  was 1500ms. It still shows at once on focus. Pass `side="top"`,
-  `sideOffset={8}` or `delay` to keep the old placement or timing. Kanso puts a
-  tooltip on an icon-only control alone: a button whose name is written on it
-  needs none.
+  was 1500ms. It still shows at once on focus. Pass `side="top"` and
+  `sideOffset={8}` to keep the old placement, and `delay={1500}` to keep the old
+  timing. Kanso puts a tooltip on an icon-only control alone: a button whose
+  name is written on it needs none.
+- **A tooltip is its control's name, and no longer describes it, by default.**
+  React Aria described the control by the tooltip while it was open, so a button
+  named `Search` with a `Search` tooltip was read as "Search, button, Search".
+  The new `purpose` prop says which the label is: `name`, the default, leaves
+  the control with no description, so give the control an `aria-label` of the
+  same words; `hint` keeps the description, for a shortcut or a word the name
+  does not hold. A tooltip a call site relied on to describe its control takes
+  `purpose="hint"`.
 - **EmptyState's column layouts draw the four status marks** — circle, pill,
   diamond and square, outlined, at their large size — in place of the 64px mark
   holding `icon`. The title is in the voice face at 22/28 and weight 300 in
@@ -874,24 +890,27 @@ and, for a snackbar, how long it stays:
 a Material Design property still reaches every component that has not moved and
 silently stops reaching these. Override the property on the right:
 
-| No longer reaches a snackbar, a tooltip or an empty state                                       | Override instead                                                                                |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `--kui-color-inverse-surface`                                                                   | `--kui-color-ink`                                                                               |
-| `--kui-color-inverse-on-surface`                                                                | `--kui-color-on-ink`                                                                            |
-| `--kui-color-inverse-primary`, for a snackbar's action                                          | `--kui-color-accent-on-ink`, which also draws the snackbar's focus rings                        |
-| `--kui-color-inverse-error`, for a failure's glyph                                              | nothing: the glyph is `on-ink`                                                                  |
-| `--kui-color-primary-container`, `--kui-color-on-primary-container`, for an empty state's marks | nothing for the column's marks, which are `ink`; `--kui-color-container` for the row's circle   |
-| `--kui-color-surface-container-highest`, for a status's mark                                    | nothing: a status draws the same marks                                                          |
-| `--kui-color-primary`, for an empty state's button and `done`'s check                           | `--kui-color-accent` for the `first` button; `--kui-color-ink` for the check                    |
-| `--kui-color-on-surface-variant`, for an empty state's line                                     | `--kui-color-ink-muted`                                                                         |
-| `--kui-radius-xs`                                                                               | `--kui-radius-kanso-md` for a snackbar, `--kui-radius-kanso-sm` for a tooltip                   |
-| `--kui-radius-pill`, for an empty state's marks                                                 | `--kui-radius-kanso-pill` for the row's circle; the status marks' shapes are their own          |
-| `--kui-shadow-elevation3` (Snackbar)                                                            | `--kui-shadow-kanso-2`, which a tooltip now casts too                                           |
-| `--kui-typography-body-medium-*` (Snackbar), `--kui-typography-body-small-*` (Tooltip)          | `--kui-typography-t-body-small-*` for a snackbar, `--kui-typography-t-caption-*` for a tooltip  |
-| `--kui-typography-label-large-*`, for a snackbar's action                                       | the `text` Button's own type                                                                    |
-| `--kui-typography-title-large-*`, `--kui-typography-body-medium-*`, for an empty state          | `--kui-typography-t-section-*` for the title, `--kui-typography-t-body-*` for the line          |
-| `--kui-spacing-*`                                                                               | `--kui-spacing-kanso-*`                                                                         |
-| `--kui-motion-duration-medium1`, for a snackbar's entry                                         | `--kui-motion-duration-medium2`; the curve is still `--kui-motion-easing-emphasized-decelerate` |
+| No longer reaches a snackbar, a tooltip or an empty state                                       | Override instead                                                                                     |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `--kui-color-inverse-surface`                                                                   | `--kui-color-ink`                                                                                    |
+| `--kui-color-inverse-on-surface`                                                                | `--kui-color-on-ink`                                                                                 |
+| `--kui-color-inverse-primary`, for a snackbar's action                                          | `--kui-color-accent-on-ink`, which also draws the snackbar's focus rings                             |
+| `--kui-color-inverse-error`, for a failure's glyph                                              | nothing: the glyph is `on-ink`                                                                       |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, for an empty state's marks | nothing for the column's marks, which are `ink`; `--kui-color-container` for the row's circle        |
+| `--kui-color-surface-container-highest`, for a status's mark                                    | nothing: a status draws the same marks                                                               |
+| `--kui-color-primary`, for an empty state's button and `done`'s check                           | `--kui-color-accent` for the `first` button; `--kui-color-ink` for the check                         |
+| `--kui-color-on-surface-variant`, for an empty state's line                                     | `--kui-color-ink-muted`                                                                              |
+| `--kui-radius-xs`                                                                               | `--kui-radius-kanso-md` for a snackbar, `--kui-radius-kanso-sm` for a tooltip                        |
+| `--kui-radius-pill`, for an empty state's marks                                                 | `--kui-radius-kanso-pill` for the row's circle; the status marks' shapes are their own               |
+| `--kui-shadow-elevation3` (Snackbar)                                                            | `--kui-shadow-kanso-2`, which a tooltip now casts too                                                |
+| `--kui-typography-body-medium-*` (Snackbar), `--kui-typography-body-small-*` (Tooltip)          | `--kui-typography-t-body-small-*` for a snackbar, `--kui-typography-t-caption-*` for a tooltip       |
+| `--kui-typography-label-large-*`, for a snackbar's action                                       | the `text` Button's own type                                                                         |
+| `--kui-typography-title-large-*`, `--kui-typography-body-medium-*`, for an empty state          | `--kui-typography-t-section-*` for the title, `--kui-typography-t-body-*` for the line               |
+| `--kui-sizing-control-sm`, `--kui-sizing-control-md`, for a snackbar's action and close button  | nothing: both are Kanso's 36px                                                                       |
+| `--kui-sizing-control-sm`, for an empty state's mark                                            | `--kui-sizing-kanso-control-md` for the row's circle, `--kui-sizing-kanso-control-lg` for the button |
+| `--kui-state-layer-opacity-hover`, `-focus` and `-pressed`, for a snackbar's controls           | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`, which Button's layers draw         |
+| `--kui-spacing-*`                                                                               | `--kui-spacing-kanso-*`                                                                              |
+| `--kui-motion-duration-medium1`, for a snackbar's entry                                         | `--kui-motion-duration-medium2`; the curve is still `--kui-motion-easing-emphasized-decelerate`      |
 
 **Deprecated: `icon` on EmptyState's column layouts.** On `first` and `status`
 at the default size it still compiles, draws nothing, and warns once in
