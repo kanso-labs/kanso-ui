@@ -2,7 +2,6 @@
 
 import type { ReactNode, RefAttributes } from 'react'
 import type {
-  FocusableElement,
   ToastRegionProps as RACToastRegionProps,
   ToastRegionRenderProps,
 } from 'react-aria-components'
@@ -10,7 +9,6 @@ import type {
 import * as stylex from '@stylexjs/stylex'
 import { useSyncExternalStore } from 'react'
 import {
-  Button as RACButton,
   UNSTABLE_Toast as RACToast,
   UNSTABLE_ToastContent as RACToastContent,
   UNSTABLE_ToastQueue as RACToastQueue,
@@ -18,9 +16,12 @@ import {
   Text,
 } from 'react-aria-components'
 
+import type { ButtonStyles } from '../../button/context'
+
+import { ButtonStylesContext } from '../../button/context'
+import { warnOnce } from '../../deprecation'
 import { CloseGlyph, ErrorGlyph } from '../../glyphs'
 import { useBottomEdgeClearance } from '../../hooks/useBottomEdge'
-import { useRipple } from '../../hooks/useRipple'
 import { layers } from '../../styles/layers.stylex'
 import { mergeStatefulStyles } from '../../styles/merge'
 import {
@@ -28,36 +29,39 @@ import {
   motion,
   radii,
   shadows,
-  sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
+import Button from '../button'
+import IconButton from '../icon-button'
 
-// The snackbar page's brief message at the bottom of the screen, with an
-// optional action beside it and an optional close button after that. The
-// page's container is the inverse surface at a 4dp corner and elevation 3,
-// its supporting text is body-medium in inverse on surface, its action label
-// is inverse primary, and its close icon takes the supporting text's colour.
-// The measurements are the page's too: 8dp of margin from the edges of the
-// screen, 8dp of padding inside the container with another 8dp either side
-// of the message, 14dp above and below on a single line, and between 320 and
-// 576dp wide above the page's 600dp breakpoint — full width below it.
+// Kanso's snackbar: a brief message near the bottom of the window that
+// confirms what the person just did and, at most, offers one way to undo it.
+// The strip is `ink`, with Kanso's 12px corner and `shadow-2`, at least 48px
+// tall and at most 560px wide, its message in `on-ink` at 14/20. Kanso pads
+// it 6px top, bottom and at the end and 16px at the start, with 12px between
+// its parts. Below 600px it runs the width of the window, less its 8px of
+// margin.
 //
-// One at a time. The page shows a single snackbar and replaces it rather
-// than stacking, so a message added while another is up closes that one —
-// its `onClose` runs — and takes its place. Nothing waits behind it: React
-// Aria's queue, left to itself, kept every message and showed the one it had
+// Its action is the library's Button and its close button the library's
+// IconButton, drawn in the strip's colours through `ButtonStylesContext`, as
+// SpotlightCard draws its actions: the action is a `text` button in
+// `accent-on-ink` and Close an icon button in `on-ink`, both 36px tall with a
+// 48px press area, the full height of the strip. Their focus ring is
+// `accent-on-ink`, since the usual `focus-ring` falls to about 2:1 on ink.
+// Their state layers are the library's, over the colour each is drawn in.
+//
+// One at a time. A message added while another is up closes that one — its
+// `onClose` runs — and takes its place. Nothing waits behind it: React Aria's
+// queue, left to itself, kept every message and showed the one it had
 // replaced again once the newer closed, so an Undo could come back long after
-// the thing it undid.
+// the thing it undid. A snackbar that stays until it is closed therefore never
+// holds up the next one.
 //
 // React Aria's toast is the behaviour: the region is a landmark that holds
-// the message, moves focus into it for a keyboard, and pauses every timer
-// while it is hovered or focused, so a message never expires while it is
-// being read or acted on.
-//
-// Three things are decided here rather than taken from React Aria or from
-// the page.
+// the message, and pauses every timer while it is hovered or focused, so a
+// message never expires while it is being read or acted on. Escape closes the
+// strip while focus is inside it.
 //
 // **The queue is ours, not React Aria's.** React Aria's toast is still
 // `UNSTABLE_`, and `SnackbarQueue` is what keeps that name out of a
@@ -65,21 +69,9 @@ import {
 // site. It wraps their queue, defaults it to one visible message, and takes
 // the message and its options as one call.
 //
-// **The action and the close button are drawn here rather than through
-// Button and IconButton.** The page colours them inverse primary and inverse
-// on surface, which no variant of either carries, and a colour pushed in
-// from outside through `className` is the merge hazard AGENTS.md describes:
-// StyleX decides between two atomic classes by their order in the compiled
-// stylesheet, not by the order they are applied. Both are React Aria's
-// `Button` with the same ripple and the same state layers, over
-// `currentColor` so each takes the colour the snackbar gives it.
-//
-// **A failure leads with a warning glyph**, which the page does not draw: a
-// message added with `tone: 'failure'` starts with a 20dp exclamation mark in
-// a filled circle, so it no longer looks like a confirmation. It is drawn in
-// the inverse error, the error made to read on the inverse surface, as
-// inverse primary is the primary made to read there: by default the other
-// scheme's error, and a theme's own where it states one. It sits beside the
+// **A failure leads with a glyph**, an exclamation mark in a filled circle in
+// `on-ink`, so a failure differs from a confirmation by its shape rather than
+// by a colour, which the ink strip has no room to vary. It sits beside the
 // message's first line, and is decorative, since the message's words say
 // what failed.
 //
@@ -91,28 +83,26 @@ import {
 // end of `<body>`. An app that scopes its StyleX theme to a subtree has to
 // put the theme on `:root` for the snackbar to be drawn in it.
 
-// How long a message is shown when the call site names no `timeout`. The
-// specs page gives no duration, so these come from the snackbar's guidelines
-// and accessibility pages.
+// How long a message is shown, from Kanso's page: at least six seconds, and
+// at least ten with an action.
 //
-// A message alone leaves after five seconds. The pages allow four to ten, and
-// React Aria's toast docs set five as the least a reader should be given.
-//
-// A call site's own `timeout` is held to the pages' four. A shorter one is
-// lengthened to that, since a message gone in a second cannot be read, and the
-// web gives a reader no setting to slow it down with — the same reason the
-// paragraph below gives. `0` is left alone: it is no timer at all.
+// A message alone leaves after six seconds. A call site's own `timeout` is
+// held to that, and a development build says so once, since a message gone
+// sooner cannot be read and the web gives a reader no setting to slow it down
+// with.
 //
 // A message with an action stays until the action is taken or something
-// closes it, as the pages ask of every actionable snackbar. No timer can know
-// how long a reader needs to act: a screen reader user hears the message
-// first and has to reach the region before the action is any use, and the
-// pause while the region is hovered or focused only starts once they have.
-// Android's snackbar can keep shorter defaults because the platform lengthens
-// them from each user's accessibility settings, and the web has no such
-// setting to read.
-const MESSAGE_MS = 5000
-const MINIMUM_MS = 4000
+// closes it. No timer can know how long a reader needs to act: a screen
+// reader user hears the message first and has to reach the region before the
+// action is any use, and the pause while the region is hovered or focused
+// only starts once they have. Kanso asks for that while a screen reader is
+// running, and the web cannot tell when one is. A `timeout` given with an
+// action is held to ten seconds.
+//
+// `0`, or anything below it, is no timer at all: the message stays until
+// something closes it.
+const MESSAGE_MS = 6000
+const ACTION_MINIMUM_MS = 10_000
 const UNTIL_CLOSED = 0
 
 // How long a closing snackbar takes to fade, and so how long it stays in the
@@ -121,17 +111,19 @@ const UNTIL_CLOSED = 0
 // here, since the queue cannot read a duration out of the stylesheet.
 const EXIT_MS = 150
 
-// Below the page's 600dp breakpoint the snackbar runs the width of the
-// screen; above it, it takes between 320 and 576.
+// Below 600px the strip runs the width of the window; above it, it takes its
+// content's width up to Kanso's 560.
 const WIDE = '@media (min-width: 600px)'
 
-// The page's own is a fade, in and out. It rises a little as it arrives too,
-// which is what the page draws and what says the message came from the edge
-// of the screen rather than appearing over it. It leaves by the fade alone,
-// and quicker than it came, on the curve for something going away: once it is
-// closed there is nothing left on it to read.
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
+
+// Kanso's entry: the strip rises into place as it fades in, over
+// `duration-medium2` on the emphasized-decelerate curve. Under reduced motion
+// the rise is 0 and it only fades in. It leaves by a quicker fade, on the
+// curve for something going away, under reduced motion too: a fade moves
+// nothing.
 const rise = stylex.keyframes({
-  from: { opacity: 0, transform: 'translateY(100%)' },
+  from: { opacity: 0, transform: 'translateY(var(--snackbar-rise))' },
   to: { opacity: 1, transform: 'translateY(0)' },
 })
 
@@ -146,105 +138,61 @@ const fadeOut = stylex.keyframes({
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// The least press area the action keeps, as Button's medium size does. A
-// literal rather than a token, for the reason Button's `TARGET_SIZE` gives: a
-// consumer resizing their controls should not shrink a floor the page states.
+// The least press area the controls keep, the full height of the strip, as
+// Kanso's page asks on phones.
 const TARGET_SIZE = '48px'
 
-const styles = stylex.create({
-  // The action: Material Design's text button in the page's inverse primary,
-  // at the label large the page gives it. That button is 40dp tall with a
-  // 48dp target, as Button's medium size is; sized by its padding alone, it
-  // came out 36dp in the default type scale and 32dp in a tighter one, and a
-  // press just off its box landed on the strip and did nothing.
-  //
-  // The target is a transparent box reaching past the top and bottom to
-  // 48dp, which is the strip's own height, and the 40dp a least height
-  // rather than a height, so a scale with a taller line grows the button
-  // instead of clipping its label.
+// What the strip lays over its Button and IconButton — see the header.
+const controlStyles = stylex.create({
   action: {
+    color: colors.accentOnInk,
+  },
+  close: {
+    color: colors.onInk,
+    inlineSize: '36px',
+  },
+  // Kanso's 36px control, with its 48px press area reaching past its top and
+  // bottom to the strip's edges.
+  control: {
     '::before': {
       content: '""',
-      insetBlock: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
-      insetInline: 0,
+      inset: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
       position: 'absolute',
     },
-    color: colors.inversePrimary,
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
-    minBlockSize: sizing.controlSm,
-    paddingBlock: spacing.sm,
-    paddingInline: spacing.md,
-  },
-  // The close button: the page's 24dp icon in the supporting text's colour,
-  // in a 48dp box. That is the least press area the icon buttons page
-  // allows, which it asks even of its two smallest sizes, 32 and 40dp across
-  // — see IconButton's `TARGET_SIZE`.
-  close: {
-    blockSize: sizing.controlMd,
-    color: colors.inverseOnSurface,
-    inlineSize: sizing.controlMd,
-    padding: 0,
-  },
-  closeGlyph: {
-    blockSize: '24px',
-    inlineSize: '24px',
-  },
-  // The action, and the close button after it. Both take the colour set on
-  // them and lay their state layer over it, so one set of rules serves the
-  // two of them at their two different colours.
-  //
-  // Their focus ring is drawn inside the control, 2dp in from its edge,
-  // where the library's ring stands 2dp outside. The close button is 48dp in
-  // a strip 48dp tall, so a ring outside it crossed the strip's top and
-  // bottom edges onto the page, in a colour chosen to read on the strip and
-  // close to the page by design — 1.07:1 against it in the light scheme.
-  // Inside, it is drawn on the strip's fill, where each control's own colour
-  // already reads. The action takes the same, so the two rings match.
-  control: {
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-    borderRadius: radii.pill,
-    borderWidth: 0,
-    boxSizing: 'border-box',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    flexShrink: 0,
-    justifyContent: 'center',
-    outlineColor: 'currentColor',
-    outlineOffset: '-4px',
-    outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
-    // A positioning context for the ripple and the action's target. Nothing
-    // here clips: the ripple's surface clips itself to the corner, and the
-    // action's target has to reach past the action's box to be pressed.
+    blockSize: '36px',
+    minBlockSize: '36px',
     position: 'relative',
   },
-  // A control's three layers, from React Aria's render state rather than
-  // `:hover`, `:focus-visible` and `:active`, for Button's reasons — see its
-  // header: a hover layer stayed on after a tap, and no pressed layer showed
-  // for a press made from the keyboard. `controlClassName` applies them in
-  // the order the pages draw one layer at a time: focus over hover, and a
-  // press over both.
-  controlFocused: {
-    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * 100%), transparent)`,
+  ring: {
+    outlineColor: {
+      default: colors.accentOnInk,
+      [FORCED_COLORS]: 'Highlight',
+    },
   },
-  controlHovered: {
-    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  controlPressed: {
-    backgroundColor: `color-mix(in srgb, currentColor calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
+})
+
+const ACTION_STYLES: ButtonStyles = () => [
+  controlStyles.control,
+  controlStyles.action,
+  controlStyles.ring,
+]
+
+const CLOSE_STYLES: ButtonStyles = () => [
+  controlStyles.control,
+  controlStyles.close,
+  controlStyles.ring,
+]
+
+const styles = stylex.create({
+  closeGlyph: {
+    blockSize: '20px',
+    inlineSize: '20px',
   },
   // The action and the close button, kept together after the message. They
   // share its row while that leaves the message half the strip, and drop
   // onto a line of their own beneath it, at the trailing edge, once they
-  // take more — Material Design's two-line snackbar with a longer action,
-  // which Compose's `actionOnNewLine` draws the same way, the close button
-  // on that line beside the action. Held on one row whatever their length,
-  // a long action squeezed the message into a column a word or two wide.
+  // take more. Held on one row whatever their length, a long action
+  // squeezed the message into a column a word or two wide.
   //
   // The trailing edge is the auto margin: on the message's row the message
   // grows into all the room first and leaves it nothing, and on a row of
@@ -254,28 +202,24 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
+    gap: spacing.kansoXs,
     marginInlineStart: 'auto',
   },
-  // The failure glyph, 8dp in from the strip's own 8dp, where the message
-  // would otherwise start, which keeps its 8dp before the words. It sits at
-  // the top of the strip, 14dp down, beside the message's first line rather
-  // than between the lines of a longer one. Under forced colours the system
-  // colour replaces the inverse error, as it does every colour on the strip.
+  // The failure glyph, 20px in `on-ink`, beside the message's first line: 8px
+  // under the strip's 6px puts it 14px down, centred on a 48px strip. Under
+  // forced colours the system colour replaces it, as it does every colour on
+  // the strip.
   glyph: {
     alignSelf: 'flex-start',
     blockSize: '20px',
     boxSizing: 'border-box',
-    color: colors.inverseError,
+    color: colors.onInk,
     flexShrink: 0,
     inlineSize: '20px',
-    marginBlockStart: '14px',
-    marginInlineStart: spacing.sm,
+    marginBlockStart: spacing.kansoSm,
   },
-  // The message: body-medium in inverse on surface, with the page's 8dp
-  // either side of it inside the container's own 8dp, and the 14dp above and
-  // below that makes a single line 48 tall. The height is the message's
-  // rather than the container's, which is what lets a 48dp close button sit
-  // beside it without making the snackbar taller than the page draws it.
+  // The message: 14/20 in `on-ink`, 8px above and below, which with the
+  // strip's 6px makes a single line 48 tall.
   //
   // Drawn on React Aria's content element rather than on the text inside it,
   // since that element is the flex child: growing the text would leave the
@@ -288,23 +232,22 @@ const styles = stylex.create({
   // language breaks at a syllable where the browser can hyphenate it.
   message: {
     boxSizing: 'border-box',
-    color: colors.inverseOnSurface,
+    color: colors.onInk,
     flexBasis: '50%',
     flexGrow: 1,
-    fontFamily: typography.bodyMediumFont,
-    fontSize: typography.bodyMediumSize,
-    fontWeight: typography.bodyMediumWeight,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.tBodySmallWeight,
     hyphens: 'auto',
-    letterSpacing: typography.bodyMediumTracking,
-    lineHeight: typography.bodyMediumLineHeight,
-    marginInline: spacing.sm,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
     minInlineSize: 0,
     overflowWrap: 'anywhere',
-    paddingBlock: '14px',
+    paddingBlock: spacing.kansoSm,
   },
-  // The region: a landmark pinned to the bottom of the screen with the
-  // page's 8dp of margin, and transparent to the pointer so the strip it
-  // occupies stays clickable when nothing is in it.
+  // The region: a landmark pinned to the bottom of the screen with 8px of
+  // margin, and transparent to the pointer so the strip it occupies stays
+  // clickable when nothing is in it.
   //
   // The margin is counted from the device's safe area on the three edges the
   // region is pinned to, so a snackbar clears the home indicator. The region
@@ -317,14 +260,14 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.sm,
+    gap: spacing.kansoSm,
     insetBlockEnd: 0,
     insetInline: 0,
     outlineStyle: 'none',
-    paddingBlockEnd: `calc(${spacing.sm} + env(safe-area-inset-bottom, 0px))`,
-    paddingBlockStart: spacing.sm,
-    paddingLeft: `calc(${spacing.sm} + env(safe-area-inset-left, 0px))`,
-    paddingRight: `calc(${spacing.sm} + env(safe-area-inset-right, 0px))`,
+    paddingBlockEnd: `calc(${spacing.kansoSm} + env(safe-area-inset-bottom, 0px))`,
+    paddingBlockStart: spacing.kansoSm,
+    paddingLeft: `calc(${spacing.kansoSm} + env(safe-area-inset-left, 0px))`,
+    paddingRight: `calc(${spacing.kansoSm} + env(safe-area-inset-right, 0px))`,
     pointerEvents: 'none',
     position: 'fixed',
     // Above a modal's scrim — see src/styles/layers.stylex.ts.
@@ -332,71 +275,61 @@ const styles = stylex.create({
   },
   // The region risen clear of the actions an open overlay holds the bottom
   // edge with: a full-screen dialog's action bar, or a sheet's actions. Its
-  // 8dp of margin is then counted from the top of those actions, and the
+  // 8px of margin is then counted from the top of those actions, and the
   // safe area is left out of it, since the strip they hold already reaches
   // the bottom of the window. See src/hooks/useBottomEdge.ts.
   risen: (clearance: string) => ({
     insetBlockEnd: clearance,
-    paddingBlockEnd: spacing.sm,
+    paddingBlockEnd: spacing.kansoSm,
   }),
-  // The container: the page's 8dp either side, and nothing above or below,
-  // since what sets the height is the message and the close button.
+  // The strip — see the header.
   //
-  // Its focus ring is in inverse on surface, drawn inside the fill, 2dp in
-  // from the edge. That role is the one made to read on the inverse surface
-  // the strip is filled with, and the one made to sit close to the page:
-  // drawn outside the strip, as the library's ring is, it was 1.07:1 against
-  // the page in the light scheme and 1.41:1 in the dark one, under the 3:1 a
-  // focus indicator needs. Still an `outline`, which forced colours keeps.
+  // Its own focus ring, for when React Aria moves focus to the strip, is
+  // `accent-on-ink` drawn inside the fill, 2px in from the edge: outside, it
+  // would sit on the page, where the colour made to read on ink need not.
+  // Still an `outline`, which forced colours keeps.
   toast: {
-    alignItems: 'center',
-    // Reduced motion zeroes the duration, so the strip arrives in its settled
-    // place with the rise never drawn. See `popup` in src/styles/overlay.ts for
-    // why all four overlays zero the duration rather than fading. This is the
-    // one with no scrim behind it to fade instead, which is the cost of
-    // answering the preference the same way in all four.
-    animationDuration: {
-      '@media (prefers-reduced-motion: reduce)': '0s',
-      default: motion.durationMedium1,
+    '--snackbar-rise': {
+      default: spacing.kansoLg,
+      [REDUCED_MOTION]: '0px',
     },
+    alignItems: 'center',
+    animationDuration: motion.durationMedium2,
     animationName: rise,
     animationTimingFunction: motion.easingEmphasizedDecelerate,
-    backgroundColor: colors.inverseSurface,
+    backgroundColor: colors.ink,
     // What the strip's edge becomes under forced colours, where the
     // `boxShadow` below is gone and the fill is painted in `Canvas`: a
     // `CanvasText` border, as `popup` in src/styles/overlay.ts draws for
-    // every anchored surface. Without it the message sat on the page with
-    // nothing at its edge. Inside the size, since the strip is `border-box`.
+    // every anchored surface. Inside the size, since the strip is
+    // `border-box`.
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
-    borderRadius: radii.xs,
+    borderRadius: radii.kansoMd,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: shadows.elevation3,
+    boxShadow: shadows.kanso2,
     boxSizing: 'border-box',
+    columnGap: spacing.kansoMd,
     display: 'flex',
     // See `controls`.
     flexWrap: 'wrap',
-    inlineSize: '100%',
-    maxInlineSize: { default: 'none', [WIDE]: '576px' },
-    minBlockSize: sizing.controlMd,
-    minInlineSize: { default: 0, [WIDE]: '320px' },
-    outlineColor: colors.inverseOnSurface,
+    inlineSize: { default: '100%', [WIDE]: 'auto' },
+    maxInlineSize: { default: 'none', [WIDE]: '560px' },
+    minBlockSize: '48px',
+    outlineColor: { default: colors.accentOnInk, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '-4px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
-    outlineWidth: '3px',
-    paddingBlock: 0,
-    paddingInline: spacing.sm,
+    outlineWidth: '2px',
+    paddingBlock: '6px',
+    paddingInlineEnd: '6px',
+    paddingInlineStart: spacing.kansoLg,
     pointerEvents: 'auto',
   },
-  // A strip on its way out — see `FadingToastQueue`. Reduced motion zeroes
-  // the duration as it does the rise's, so the strip is gone at once. It lets
-  // a press through to whatever is beneath it meanwhile, since nothing on it
-  // answers one any more.
+  // A strip on its way out — see `FadingToastQueue`. It lets a press through
+  // to whatever is beneath it meanwhile, since nothing on it answers one any
+  // more.
   toastFading: {
-    animationDuration: {
-      '@media (prefers-reduced-motion: reduce)': '0s',
-      default: motion.durationShort2,
-    },
+    animationDuration: motion.durationShort2,
     animationFillMode: 'forwards',
     animationName: fadeOut,
     animationTimingFunction: motion.easingEmphasizedAccelerate,
@@ -442,24 +375,25 @@ type SnackbarOptions = {
    */
   showCloseButton?: boolean
   /**
-   * How long the snackbar is shown, in milliseconds. Defaults to five seconds
+   * How long the snackbar is shown, in milliseconds. Defaults to six seconds
    * for a message alone. A message with an action defaults to `0` and stays
-   * until the action is taken or something closes it, as Material Design asks
-   * of an actionable snackbar, since a reader may need longer to reach the
-   * action than any timer allows. The timer is paused while the region is
-   * hovered or focused, so a message never expires while it is being read.
+   * until the action is taken or something closes it, since a reader may need
+   * longer to reach the action than any timer allows. The timer is paused
+   * while the region is hovered or focused, so a message never expires while
+   * it is being read.
    *
-   * A timer shorter than four seconds, the least Material Design allows, is
-   * lengthened to four, since a message gone sooner cannot be read.
+   * Kanso's least is six seconds for a message alone and ten for one with an
+   * action. A shorter timer is lengthened to that, and a development build
+   * says so once.
    *
-   * `0` is the page's indefinite length: the snackbar stays until something
-   * closes it. Give one of those an action or `showCloseButton`, or there is no
-   * way to be rid of it.
+   * `0` is no timer: the snackbar stays until something closes it. Give one
+   * of those an action or `showCloseButton`, or there is no way to be rid of
+   * it but Escape.
    */
   timeout?: number
   /**
-   * `failure` leads the message with a warning glyph in the inverse error,
-   * so a failure does not look like a confirmation. Left out, the message is
+   * `failure` leads the message with a warning glyph, so a failure does not
+   * look like a confirmation. Left out, the message is
    * drawn as a confirmation. The glyph is not announced, so the message's
    * words should say that something failed.
    */
@@ -604,6 +538,7 @@ class SnackbarQueue {
       {
         timeout: readableTimeout(
           timeout ?? (action === undefined ? MESSAGE_MS : UNTIL_CLOSED),
+          action !== undefined,
         ),
       },
     )
@@ -653,27 +588,38 @@ function closeToast(queue: SnackbarQueue, key: string) {
   }
 }
 
-// A control's classes, from its own render state — see `controlFocused`.
-function controlClassName(style: stylex.StyleXStyles) {
-  return (state: {
-    isFocusVisible: boolean
-    isHovered: boolean
-    isPressed: boolean
-  }) =>
-    stylex.props(
-      styles.control,
-      style,
-      state.isHovered && styles.controlHovered,
-      state.isFocusVisible && styles.controlFocused,
-      state.isPressed && styles.controlPressed,
-    ).className ?? ''
+// Escape closes the strip while focus is inside it, as Kanso's page asks.
+// A listener on the strip itself, through its ref, since React Aria's toast
+// takes no keyboard handler, and the strip is where React Aria puts focus.
+function escapeCloses(close: () => void) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      close()
+    }
+  }
+  return (strip: HTMLDivElement | null) => {
+    strip?.addEventListener('keydown', onKeyDown)
+    return () => {
+      strip?.removeEventListener('keydown', onKeyDown)
+    }
+  }
 }
 
 // A timer the reader has time to read by — see the durations at the top of
 // this file. Only a timer is held to the minimum: React Aria runs none for `0`
 // or below, which keep the message until something closes it.
-function readableTimeout(timeout: number) {
-  return timeout > UNTIL_CLOSED ? Math.max(timeout, MINIMUM_MS) : timeout
+function readableTimeout(timeout: number, withAction: boolean) {
+  if (timeout <= UNTIL_CLOSED) {
+    return timeout
+  }
+  const least = withAction ? ACTION_MINIMUM_MS : MESSAGE_MS
+  if (timeout < least) {
+    warnOnce(
+      `Snackbar:timeout:${least}`,
+      `a snackbar ${withAction ? 'with an action' : 'alone'} is shown for at least ${least / 1000} seconds, so a timeout of ${timeout}ms is lengthened to ${least}ms`,
+    )
+  }
+  return Math.max(timeout, least)
 }
 
 /**
@@ -729,37 +675,6 @@ function Snackbar({
   )
 }
 
-/**
- * One of the snackbar's two controls. React Aria's `Button` rather than the
- * library's, for the colour reason in the comment at the top of this file;
- * the ripple and the state layers are the same ones every other control
- * here draws, over `currentColor`.
- */
-function SnackbarButton({
-  children,
-  style,
-  ...props
-}: {
-  'aria-label'?: string
-  children: ReactNode
-  onPress?: () => void
-  slot?: string
-  style: stylex.StyleXStyles
-}) {
-  const ripple = useRipple<FocusableElement>()
-
-  return (
-    <RACButton
-      {...ripple.handlers}
-      {...props}
-      className={controlClassName(style)}
-    >
-      {children}
-      {ripple.surface}
-    </RACButton>
-  )
-}
-
 function snackbarContent(queue: SnackbarQueue, closeLabel: string | undefined) {
   return ({ toast }: { toast: SnackbarToastItem }) => (
     <SnackbarToast
@@ -797,21 +712,21 @@ function SnackbarControls({
       {action === undefined ? null : (
         // Nothing on a fading strip answers a press: its action has already
         // run, and an Undo pressed twice would undo twice.
-        <SnackbarButton
-          onPress={fading ? undefined : actionPress(action, close)}
-          style={styles.action}
-        >
-          {action.label}
-        </SnackbarButton>
+        <ButtonStylesContext value={ACTION_STYLES}>
+          <Button
+            onPress={fading ? undefined : actionPress(action, close)}
+            variant="text"
+          >
+            {action.label}
+          </Button>
+        </ButtonStylesContext>
       )}
       {showCloseButton ? (
-        <SnackbarButton
-          aria-label={closeLabel}
-          slot="close"
-          style={styles.close}
-        >
-          <CloseGlyph {...stylex.props(styles.closeGlyph)} />
-        </SnackbarButton>
+        <ButtonStylesContext value={CLOSE_STYLES}>
+          <IconButton aria-label={closeLabel} slot="close">
+            <CloseGlyph {...stylex.props(styles.closeGlyph)} />
+          </IconButton>
+        </ButtonStylesContext>
       ) : null}
     </div>
   )
@@ -834,6 +749,7 @@ function SnackbarToast({
 
   return (
     <RACToast
+      ref={escapeCloses(close)}
       toast={toast}
       {...stylex.props(styles.toast, fading && styles.toastFading)}
     >

@@ -77,7 +77,7 @@ const WithAction: Story = {
   parameters: { docs: { story: { height: '240px', inline: false } } },
 }
 
-// A failure, led by the warning glyph in the inverse error, so it does not
+// A failure, led by the warning glyph in on-ink, a shape of its own, so it does not
 // read as the confirmation WithAction draws with its Undo. The page holds one
 // snackbar at a time, so the two are a story each.
 const Failure: Story = {
@@ -124,7 +124,7 @@ const LongWord: Story = {
   },
 }
 
-// Material Design's two-line snackbar with a longer action: an action too
+// A two-line snackbar with a longer action: an action too
 // long to leave the message half the strip drops onto a line of its own
 // under it, with the close button, at the trailing edge.
 const LongAction: Story = {
@@ -141,7 +141,7 @@ const LongAction: Story = {
 }
 
 // Its own story because the others are seeded to stay up. Here a press adds
-// the message at the component's own duration: five seconds for a bare one,
+// the message at the component's own duration: six seconds for a bare one,
 // until closed for one with an action, and held while hovered or focused.
 // Emptied as the story is left, so it opens empty however it was left.
 const OnDemand: Story = {
