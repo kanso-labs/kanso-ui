@@ -849,17 +849,17 @@ export type EmptyStateProps = ((EmptyStateScreenParts & {
     action?: never;
     description: ReactNode;
     headingLevel?: never;
-    icon?: never;
-    kind: 'done';
-    size?: never;
+    icon?: ReactNode;
+    kind?: 'first';
+    size: 'inline';
     title?: never;
 } | {
     action?: never;
     description: ReactNode;
     headingLevel?: never;
-    icon?: ReactNode;
-    kind?: 'first';
-    size: 'inline';
+    icon?: never;
+    kind: 'done';
+    size?: never;
     title?: never;
 }) & EmptyStateBaseProps;
 
