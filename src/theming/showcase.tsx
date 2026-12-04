@@ -1171,7 +1171,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The mark reads its container off the primary or the highest surface container a scheme sets, its corner off the radius scale, and the button takes the scheme's own."
+            description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
             title="EmptyState"
           >
             <div {...stylex.props(styles.row)}>
@@ -1179,14 +1179,12 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 action={EMPTY_STATE_ACTION}
                 description="Supporting line"
                 headingLevel={3}
-                icon={<CircleIcon />}
                 title="Headline"
               />
               <EmptyState
                 action={EMPTY_STATE_ACTION}
                 description="Supporting line"
                 headingLevel={3}
-                icon={<CircleIcon />}
                 kind="status"
                 title="Headline"
               />
@@ -1874,7 +1872,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A message on the inverse surface, which is the one place a scheme's inverse pair is drawn. It has no trigger of its own, so the page carries a button that shows one."
+            description="A message on Kanso's ink, its text in on-ink and its action and focus ring in accent-on-ink, with its corner and lift off the --kui-radius-kanso-* and --kui-shadow-kanso-* steps. It has no trigger of its own, so the page carries a button that shows one."
             title="Snackbar"
           >
             <div {...stylex.props(styles.row)}>
@@ -2167,12 +2165,14 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The inverse surface again, at the label size, anchored to the control it describes."
+            description="Kanso's ink again, at the caption size, under the icon-only control it names."
             title="Tooltip"
           >
             <div {...stylex.props(styles.row, styles.tooltipRow)}>
-              <Tooltip defaultOpen label="Supporting text">
-                <Button variant="outlined">Hover for a tooltip</Button>
+              <Tooltip defaultOpen label="Search">
+                <IconButton aria-label="Search">
+                  <SearchGlyph {...stylex.props(styles.glyph)} />
+                </IconButton>
               </Tooltip>
             </div>
           </Section>

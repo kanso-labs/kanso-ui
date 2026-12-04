@@ -166,7 +166,6 @@ function showSnackbar() {
 
 const OVERLAYS: ReadonlyArray<{ name: string; open: () => HTMLElement }> = [
   { name: "a dialog's container", open: openDialog },
-  { name: "a snackbar's strip", open: showSnackbar },
   { name: "a popover's surface", open: openPopover },
   { name: "a FAB menu's actions", open: openFabMenu },
   { name: "a tooltip's container", open: openTooltip },
@@ -194,6 +193,29 @@ describe('an overlay that moves as it arrives', () => {
     const container = openDialog()
     expect(animationDurations(container).reduced).toBeUndefined()
     expect(reducedMotionOf(container, '--dialog-rise').reduced).toBe('0px')
+  })
+})
+
+// Kanso's snackbar only fades in for a reader who asked for less motion, so
+// its duration stays and the distance it rises is what goes to nothing.
+describe("a snackbar's strip, which fades rather than rising", () => {
+  it('keeps its fade for a reader who asked for less motion', () => {
+    const strip = showSnackbar()
+    const { reduced, resting } = animationDurations(strip)
+
+    expect(resting).toBeDefined()
+    expect(resting).not.toBe('0s')
+    expect(reduced).toBeUndefined()
+  })
+
+  it('rises nothing for a reader who asked for less motion', () => {
+    const { reduced, resting } = reducedMotionOf(
+      showSnackbar(),
+      '--snackbar-rise',
+    )
+
+    expect(resting).toMatch(/^var\(--/u)
+    expect(reduced).toBe('0px')
   })
 })
 

@@ -48,21 +48,18 @@ const ICON = <CircleIcon />
 const noop = () => {}
 const ACTION = { label: 'Label', onPress: noop }
 
-// A module's own colours, as an app hands a section of itself through
-// ThemeScope: the mark and the button take the scope's primary. A light map,
-// so the scope is pinned to the light scheme it was made for.
+// A module's own colour, as an app hands a section of itself through
+// ThemeScope: the first-use button takes the scope's accent. A light map, so
+// the scope is pinned to the light scheme it was made for.
 const MODULE_THEME: KuiTheme = {
-  '--kui-color-on-primary': '#ffffff',
-  '--kui-color-on-primary-container': '#002113',
-  '--kui-color-primary': '#006c4c',
-  '--kui-color-primary-container': '#89f8c7',
+  '--kui-color-accent': '#006c4c',
+  '--kui-color-on-accent': '#ffffff',
 }
 
 const meta = {
   args: {
     action: ACTION,
     description: 'Supporting line that says what will appear here',
-    icon: ICON,
     title: 'Headline',
   },
   component: EmptyState,
@@ -76,12 +73,29 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// First use: a module or a list with nothing in it yet, with the one thing
-// to do about it.
+// First use: a list or a screen with nothing in it yet, under the four
+// status marks, with the one thing to do about it.
 const Default: Story = {}
 
-// A screen that cannot show what it was opened for: a neutral mark and an
-// outlined button, a way round rather than the screen's main action.
+// Where a list would be in a card, with its title an `h3` under the card's
+// section.
+const InACard: Story = {
+  render: () => (
+    <div {...stylex.props(styles.screen)}>
+      <Card padding="none" variant="outlined">
+        <EmptyState
+          action={ACTION}
+          description="Supporting line that says what will appear here"
+          headingLevel={3}
+          title="Headline"
+        />
+      </Card>
+    </div>
+  ),
+}
+
+// A screen that cannot show what it was opened for: the reason, and a tonal
+// button to try again, a way round rather than the screen's main action.
 const Status: Story = {
   args: {
     description: 'Supporting line that says what went wrong',
@@ -105,10 +119,10 @@ const Rows: Story = {
   ),
 }
 
-// Inside a module's own theme scope, where the mark, the check and the
-// button take the module's primary rather than the app's, and `status` keeps
-// its neutral mark. The scope pins its own scheme, so the story is the same
-// in both modes and is snapshotted once.
+// Inside a module's own theme scope, where the first-use button takes the
+// module's accent rather than the app's, and `status` keeps its tonal one.
+// The scope pins its own scheme, so the story is the same in both modes and
+// is snapshotted once.
 const InAScope: Story = {
   parameters: { chromatic: { modes: { dark: { disable: true } } } },
   render: (args) => (
@@ -119,7 +133,6 @@ const InAScope: Story = {
           action={ACTION}
           description="Supporting line that says what went wrong"
           headingLevel={3}
-          icon={ICON}
           kind="status"
           title="Headline"
         />
@@ -130,6 +143,6 @@ const InAScope: Story = {
   ),
 }
 
-export { Default, InAScope, Rows, Status }
+export { Default, InACard, InAScope, Rows, Status }
 
 export default meta

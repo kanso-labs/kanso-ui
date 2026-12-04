@@ -88,10 +88,12 @@ describe('a control sized from a token a consumer moved', () => {
     expect(box.width).toBe(box.height)
   })
 
-  // Themed on the document rather than on a wrapper: React Aria portals the
-  // toast region to the end of `<body>`, so a class on an element around
-  // `<Snackbar>` never reaches what it renders.
-  it("keeps the snackbar's close button square", () => {
+  // Kanso's snackbar sets its close button at 36px, a size no token holds,
+  // so a moved control size leaves it square at 36. Themed on the document
+  // rather than on a wrapper: React Aria portals the toast region to the end
+  // of `<body>`, so a class on an element around `<Snackbar>` never reaches
+  // what it renders.
+  it("keeps the snackbar's close button square at Kanso's 36", () => {
     const queue = new Snackbar.Queue()
     queue.add('First item', { showCloseButton: true })
     const themed = (stylex.props(wideControls).className ?? '').split(' ')
@@ -102,7 +104,7 @@ describe('a control sized from a token a consumer moved', () => {
       const view = render(<Snackbar queue={queue} />)
       const box = boxOf(view.getByRole('button', { name: 'Close' }))
 
-      expect(box.height).toBe(64)
+      expect(box.height).toBe(36)
       expect(box.width).toBe(box.height)
     } finally {
       root.classList.remove(...themed.filter(Boolean))

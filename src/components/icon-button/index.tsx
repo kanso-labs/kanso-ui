@@ -17,11 +17,14 @@ import type {
   ButtonForm,
   ButtonState,
 } from '../../button'
-import type { ButtonGroupItem } from '../../button/context'
+import type { ButtonGroupItem, ButtonStyles } from '../../button/context'
 import type { DrawnSize } from '../../button/size'
 
 import { ButtonBase, ToggleButtonBase } from '../../button'
-import { ButtonGroupItemContext } from '../../button/context'
+import {
+  ButtonGroupItemContext,
+  ButtonStylesContext,
+} from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
 import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
@@ -523,10 +526,13 @@ function groupStyles(
  * ```
  *
  * An icon shows a sighted reader no words, so one whose meaning is not plain
- * from its shape goes inside a `Tooltip` that repeats its `aria-label`,
- * shown while a pointer rests on it or it holds focus. The tooltip repeats
- * the name rather than giving it: touch never shows one, so `aria-label` is
- * still what names the button.
+ * from its shape goes inside a `Tooltip` that shows its `aria-label`, while
+ * a pointer rests on it or it holds focus. The tooltip shows the name rather
+ * than giving it: touch never shows one, so `aria-label` is still what names
+ * the button. A tooltip is the button's name by default, so the button is
+ * not also described by the same words, which a screen reader would read
+ * twice. One that adds something the name does not hold, such as a shortcut,
+ * takes `purpose="hint"` and describes the button instead.
  *
  * ```tsx
  * <Tooltip label="Search">
@@ -553,6 +559,10 @@ function IconButton({
   // group's inner edges and the press interaction, as it does Button's; see
   // src/button/context.ts. A size named here still wins.
   const group = useContext(ButtonGroupItemContext)
+  // A component drawn on IconButton, such as Snackbar's close button, lays
+  // its own styles over the button's, as it can over Button's; see
+  // src/button/context.ts.
+  const own = useContext(ButtonStylesContext)
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'IconButton')
   const inSelectingGroup = useContext(ToggleGroupStateContext) !== null
   const grouped = groupPressHandlers(
@@ -602,7 +612,7 @@ function IconButton({
       classes={
         isToggle
           ? toggleStyleProps(size, variant, group, ripples)
-          : iconButtonClasses(size, variant, group, ripples)
+          : iconButtonClasses(size, variant, group, ripples, own)
       }
       href={href}
       isPending={isPending}
@@ -627,6 +637,7 @@ function iconButtonClasses(
   variant: IconButtonVariant,
   group: ButtonGroupItem | null,
   ripples: boolean,
+  own: ButtonStyles | null,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
@@ -639,6 +650,7 @@ function iconButtonClasses(
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
+      own?.(state),
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && kansoDisabled.borderContainerGray,

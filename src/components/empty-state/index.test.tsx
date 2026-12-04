@@ -1,17 +1,16 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import EmptyState from '.'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 // The roles each part is drawn in, read off probes drawn in them.
 const roleStyles = stylex.create({
-  onPrimaryContainer: { color: colors.onPrimaryContainer },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
-  primary: { color: colors.primary },
-  primaryContainer: { backgroundColor: colors.primaryContainer },
-  surfaceContainerHighest: { backgroundColor: colors.surfaceContainerHighest },
+  accent: { color: colors.accent },
+  container: { backgroundColor: colors.container },
+  ink: { color: colors.ink },
+  inkMuted: { color: colors.inkMuted },
 })
 
 // What sits above the empty state, as a screen's bar would.
@@ -57,7 +56,7 @@ function boxOf(element: Element) {
   return element.getBoundingClientRect()
 }
 
-/** A first-use empty state under a 64dp bar, with every part. */
+/** A first-use empty state under a 64px bar, with every part. */
 function firstUse() {
   return render(
     <div>
@@ -66,7 +65,6 @@ function firstUse() {
         action={ACTION}
         data-testid="state"
         description="Supporting line"
-        icon={ICON}
         title="Headline"
       />
     </div>,
@@ -104,13 +102,24 @@ function InvalidForms() {
   )
 }
 
-/** The mark the icon is drawn in. */
+/** The circle the row's icon is drawn in. */
 function markOf(view: ReturnType<typeof render>) {
   const mark = view.getByTestId('icon').parentElement
   if (mark === null) {
     throw new Error('expected the icon to sit in a mark')
   }
   return mark
+}
+
+/** The row of four status marks over a column layout's title. */
+function marksOf(view: ReturnType<typeof render>) {
+  const marks = view
+    .getByTestId('state')
+    .querySelector(':scope > [aria-hidden="true"]')
+  if (marks === null) {
+    throw new Error('expected the marks over the title')
+  }
+  return marks
 }
 
 // And the forms it takes, which must keep compiling.
@@ -131,55 +140,76 @@ function ValidForms() {
 
 describe('empty state', () => {
   describe('first use', () => {
-    it('draws a 64dp mark in the primary container, its glyph at 32dp', () => {
-      const view = firstUse()
-      const mark = markOf(view)
-      const style = getComputedStyle(mark)
-
-      expect([boxOf(mark).width, boxOf(mark).height]).toEqual([64, 64])
-      expect(style.borderTopLeftRadius).not.toBe('0px')
-      expect(style.backgroundColor).toBe(roleOf('primaryContainer').background)
-      expect(style.color).toBe(roleOf('onPrimaryContainer').color)
-      expect(boxOf(view.getByTestId('icon')).width).toBe(32)
-      expect(mark).toHaveAttribute('aria-hidden', 'true')
+    afterEach(() => {
+      vi.restoreAllMocks()
     })
 
-    it('titles it in title large at level 2, the line in body medium on on surface variant', () => {
+    // Kanso's picture: the four status marks, outlined, in their order.
+    it('draws the four status marks in their next state, hidden', () => {
+      const view = firstUse()
+      const marks = marksOf(view)
+      // Each StatusMark is a span holding the mark itself.
+      const shapes = [...marks.children].map(
+        (wrapper) => wrapper.firstElementChild!,
+      )
+
+      expect(shapes).toHaveLength(4)
+      expect(marks).toHaveAttribute('aria-hidden', 'true')
+      for (const shape of shapes) {
+        const style = getComputedStyle(shape)
+        expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+        expect(style.borderTopColor).toBe(roleOf('ink').color)
+      }
+      // Large: the circle at 16 and the pill at 22 by 12.
+      expect([boxOf(shapes[0]).width, boxOf(shapes[0]).height]).toEqual([
+        16, 16,
+      ])
+      expect([boxOf(shapes[1]).width, boxOf(shapes[1]).height]).toEqual([
+        22, 12,
+      ])
+    })
+
+    it("titles it in Kanso's section style at level 2, the line in ink-muted", () => {
       const view = firstUse()
       const title = view.getByRole('heading', { level: 2, name: 'Headline' })
       const line = view.getByText('Supporting line')
 
       expect(getComputedStyle(title).fontSize).toBe('22px')
-      expect(getComputedStyle(line).fontSize).toBe('14px')
-      expect(getComputedStyle(line).color).toBe(
-        roleOf('onSurfaceVariant').color,
-      )
-      expect(boxOf(line).width).toBeLessThanOrEqual(280)
+      expect(getComputedStyle(title).lineHeight).toBe('28px')
+      expect(getComputedStyle(title).fontWeight).toBe('300')
+      expect(getComputedStyle(title).color).toBe(roleOf('ink').color)
+      expect(getComputedStyle(line).fontSize).toBe('15px')
+      expect(getComputedStyle(line).lineHeight).toBe('22px')
+      expect(getComputedStyle(line).color).toBe(roleOf('inkMuted').color)
+      expect(boxOf(line).width).toBeLessThanOrEqual(320)
     })
 
-    it('spaces the mark, title, line and button 16, 8 and 24 apart', () => {
+    it('spaces the marks, title, line and button 20, 12 and 12 apart', () => {
       const view = firstUse()
-      const mark = boxOf(markOf(view))
+      const marks = boxOf(marksOf(view))
       const title = boxOf(view.getByRole('heading'))
       const line = boxOf(view.getByText('Supporting line'))
       const button = boxOf(view.getByRole('button', { name: 'Label' }))
 
-      expect(title.top - mark.bottom).toBe(16)
-      expect(line.top - title.bottom).toBe(8)
-      expect(button.top - line.bottom).toBe(24)
+      expect(title.top - marks.bottom).toBe(20)
+      expect(line.top - title.bottom).toBe(12)
+      expect(button.top - line.bottom).toBe(12)
     })
 
-    it('starts 40dp under what is above, centred across', () => {
+    it('starts 32px under what is above, 20px in at the sides, centred', () => {
       const view = firstUse()
       const above = boxOf(view.getByTestId('above'))
-      const state = boxOf(view.getByTestId('state'))
-      const mark = boxOf(markOf(view))
+      const state = view.getByTestId('state')
+      const marks = boxOf(marksOf(view))
+      const box = boxOf(state)
 
-      expect(mark.top - above.bottom).toBe(40)
-      expect(mark.left - state.left).toBeCloseTo(state.right - mark.right, 0)
+      expect(marks.top - above.bottom).toBe(32)
+      expect(getComputedStyle(state).paddingLeft).toBe('20px')
+      expect(getComputedStyle(state).paddingBottom).toBe('32px')
+      expect(marks.left - box.left).toBeCloseTo(box.right - marks.right, 0)
     })
 
-    it('draws one filled button that runs its action', () => {
+    it('draws one 48px accent button that runs its action', () => {
       const view = render(
         <EmptyState
           action={ACTION}
@@ -192,36 +222,35 @@ describe('empty state', () => {
       button.click()
       expect(onActionPress).toHaveBeenCalledOnce()
       expect(view.getAllByRole('button')).toHaveLength(1)
-      // Filled: the primary role as its container, where outlined has none.
       expect(getComputedStyle(button).backgroundColor).toBe(
-        roleOf('primary').color,
+        roleOf('accent').color,
       )
+      expect(boxOf(button).height).toBe(48)
     })
 
     it('draws nothing for a slot handed false, null or an empty string', () => {
       const view = render(
-        <EmptyState
-          data-testid="state"
-          description=""
-          icon={false}
-          title={null}
-        />,
+        <EmptyState data-testid="state" description="" title={null} />,
       )
       const state = view.getByTestId('state')
 
-      expect(state.querySelector('[aria-hidden="true"]')).toBeNull()
       expect(view.queryByRole('heading')).toBeNull()
       expect(state.querySelector('p')).toBeNull()
     })
 
-    it('drops the 8dp over the line when there is no title', () => {
+    // The marks take the icon's place: it compiles, draws nothing, and a
+    // development build says so once.
+    it('draws no icon, and warns that it is deprecated', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const view = render(
-        <EmptyState data-testid="state" description="Supporting line" />,
+        <EmptyState data-testid="state" icon={ICON} title="Headline" />,
       )
-      const line = view.getByText('Supporting line')
 
-      expect(getComputedStyle(line).marginBlockStart).toBe('0px')
-      expect(boxOf(line).top - boxOf(view.getByTestId('state')).top).toBe(40)
+      expect(view.queryByTestId('icon')).toBeNull()
+      expect(marksOf(view).children).toHaveLength(4)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("EmptyState's icon is deprecated"),
+      )
     })
 
     // A value from a call site the type does not reach still draws a heading.
@@ -279,7 +308,7 @@ describe('empty state', () => {
   })
 
   describe('inline', () => {
-    it('draws a 72dp row with a 40dp mark, its glyph at 20dp, and the line alone', () => {
+    it('draws a 72px row with a 40px container circle, its glyph at 20px, and the line alone', () => {
       const view = render(
         <EmptyState
           data-testid="state"
@@ -295,8 +324,9 @@ describe('empty state', () => {
       expect([boxOf(mark).width, boxOf(mark).height]).toEqual([40, 40])
       expect(boxOf(view.getByTestId('icon')).width).toBe(20)
       expect(getComputedStyle(mark).backgroundColor).toBe(
-        roleOf('primaryContainer').background,
+        roleOf('container').background,
       )
+      expect(getComputedStyle(mark).color).toBe(roleOf('ink').color)
       expect(view.queryByRole('heading')).toBeNull()
       expect(view.queryByRole('button')).toBeNull()
       // Left-aligned, after the mark, as a row's headline is.
@@ -307,7 +337,7 @@ describe('empty state', () => {
   })
 
   describe('done', () => {
-    it('draws a 24dp check in the primary role and the line, in a 56dp row', () => {
+    it('draws a 24px check in ink and the line, in a 56px row', () => {
       const view = render(
         <EmptyState
           data-testid="state"
@@ -323,9 +353,9 @@ describe('empty state', () => {
 
       expect(boxOf(state).height).toBe(56)
       expect([boxOf(check).width, boxOf(check).height]).toEqual([24, 24])
-      expect(getComputedStyle(check).color).toBe(roleOf('primary').color)
+      expect(getComputedStyle(check).color).toBe(roleOf('ink').color)
       expect(check).toHaveAttribute('aria-hidden', 'true')
-      // Lined up where the rows were: 16dp in, as a row's leading slot is.
+      // Lined up where the rows were: 16px in, as a row's leading slot is.
       expect(boxOf(check).left - boxOf(state).left).toBe(16)
       expect(view.queryByRole('heading')).toBeNull()
       expect(view.queryByRole('button')).toBeNull()
@@ -333,29 +363,24 @@ describe('empty state', () => {
   })
 
   describe('status', () => {
-    it('draws the first-use layout with a neutral mark and an outlined button', () => {
+    it('draws the first-use column with a tonal button', () => {
       const view = render(
         <EmptyState
           action={ACTION}
+          data-testid="state"
           description="Supporting line"
-          icon={ICON}
           kind="status"
           title="Headline"
         />,
       )
-      const mark = markOf(view)
       const button = view.getByRole('button', { name: 'Label' })
 
-      expect(boxOf(mark).width).toBe(64)
-      expect(getComputedStyle(mark).backgroundColor).toBe(
-        roleOf('surfaceContainerHighest').background,
+      expect(marksOf(view).children).toHaveLength(4)
+      expect(getComputedStyle(button).backgroundColor).toBe(
+        roleOf('container').background,
       )
-      expect(getComputedStyle(mark).color).toBe(
-        roleOf('onSurfaceVariant').color,
-      )
-      // Outlined: a rule and no fill, where the filled button has a fill.
-      expect(getComputedStyle(button).borderTopStyle).toBe('solid')
-      expect(getComputedStyle(button).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(getComputedStyle(button).color).toBe(roleOf('ink').color)
+      expect(boxOf(button).height).toBe(48)
       expect(view.getByRole('heading', { name: 'Headline' })).toBeVisible()
     })
   })

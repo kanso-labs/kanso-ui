@@ -5,8 +5,11 @@ import type { ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { createElement } from 'react'
 
+import type { ButtonStyles } from '../../button/context'
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { ButtonStylesContext } from '../../button/context'
+import { warnDeprecated } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
 import { hasContent } from '../../render/content'
 import { useRender } from '../../render/useRender'
@@ -17,44 +20,44 @@ import {
   radii,
   sizing,
   spacing,
+  typography,
 } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
-import Text from '../text'
+import StatusMark from '../status-mark'
 
-// What a screen, a list or a section draws when it has nothing to show, in
-// one of four layouts. No Material Design page draws an empty state, so the
-// layouts are the library's own, built from the pages' parts: a mark in a
-// filled circle, a title in title large, a line in body medium on on surface
-// variant, and one common button.
+// Kanso's empty state: what a list or a screen draws when it has nothing in
+// it, in plain words with one next step. Kanso draws two of the four layouts
+// here; the two row layouts are the library's own, in Kanso's colours.
 //
-// - **`first`**, a module or a list with nothing in it yet: a 64dp mark at
-//   the full corner in the primary container, its glyph at 32dp in on
-//   primary container; the title; the line, at most 280dp wide; and one
-//   filled button. 16dp from the mark to the title, 8dp to the line and 24dp
-//   to the button. It starts 40dp under what is above it and is centred
-//   across, never down the screen's height, so it reads as the top of the
-//   screen rather than floating in its middle.
-// - **`first` at `size="inline"`**, a section with nothing in it yet: a 40dp
-//   mark with a 20dp glyph and the line alone, in the lists page's 72dp row,
-//   drawn on src/row's styles as ListItem's row is.
-// - **`done`**, a list some things were in and none are left: a 24dp check
-//   in the primary role and the line, in the lists page's 56dp row, lined up
-//   where the rows were. No title and no button: nothing is wrong.
-// - **`status`**, a screen that cannot show what it was opened for: the first
-//   layout with a neutral mark, on surface container highest with its glyph
-//   in on surface variant, and an outlined button, since what it offers is a
-//   way round rather than the screen's main action.
+// - **`first`**, a list or a screen with nothing in it yet: Kanso's column,
+//   centred, 32px above and below and 20px at the sides, its parts 12px
+//   apart. The picture is the four status marks in their outlined `next`
+//   state, circle, pill, diamond and square, at their large size, 8px more
+//   above the title; Kanso uses no illustration. The title is in the voice
+//   face at 22/28 and weight 300, the line in `ink-muted` at 15/22 and at
+//   most 320px wide, and the one action the `accent` Button at 48px.
+// - **`status`**, a screen that cannot show what it was opened for: the same
+//   column, Kanso's "the reason and a retry button", with the action a
+//   `tonal` Button. Kanso spends the accent on the one thing that needs the
+//   person now, and a retry is not that: it is a way round what went wrong,
+//   offered without asking for attention.
+// - **`first` at `size="inline"`**, a section with nothing in it yet: the
+//   icon in a 40px `container` circle and the line alone, in the lists
+//   page's 72px row, drawn on src/row's styles as ListItem's row is.
+// - **`done`**, a list some things were in and none are left: a 24px check
+//   in `ink` and the line, in the 56px row, lined up where the rows were. No
+//   title and no button: nothing is wrong.
 //
 // Each form's props are its own, so a part a layout does not draw, such as
-// a title on `done`, does not compile. A mark is decorative and hidden from
-// screen readers, the app's icon in it with it. An icon is drawn `1em`
-// square in `currentColor`, as every icon here is, and the mark sets both.
+// a title on `done`, does not compile. The marks are decorative and hidden
+// from screen readers, the row's icon with them; the title says what is
+// empty. `icon` on the two column layouts is deprecated, since the marks take
+// its place: it still compiles, draws nothing, and warns in development.
 //
 // The title is a heading at `headingLevel`, 2 unless the app says otherwise:
-// an empty state sits under the page's own title, the app bar's `<h1>`. The
-// 64dp mark and the 280dp measure are literals: the first falls between
-// steps of the sizing scale, and the second bounds a line of reading rather
-// than measuring anything a theme resizes.
+// an empty state sits under the page's own title, the app bar's `<h1>`, and
+// in a card it is an `h3`. The 320px measure is a literal: it bounds a line
+// of reading rather than measuring anything a theme resizes.
 //
 // `size` takes `default` and `inline` rather than the library's size scale:
 // it names a layout, a screen's or a section's row, not a step of a scale,
@@ -66,28 +69,26 @@ import Text from '../text'
 // region already on the page: one inserted with its words inside it is often
 // not read at all.
 //
-// Under forced colours the marks' fills are painted over, which leaves the
-// glyph in the system's text colour on the page, as an icon is anywhere else.
+// Under forced colours the row mark's fill is painted over, which leaves the
+// glyph in the system's text colour on the page, as an icon is anywhere else;
+// the status marks keep their own outlines there.
 
 const styles = stylex.create({
-  action: {
-    boxSizing: 'border-box',
-    marginBlockStart: spacing.xl,
-  },
-  // The screen layouts: centred across, 40dp under what is above.
+  // The screen layouts: Kanso's centred column.
   block: {
     alignItems: 'center',
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    paddingBlockStart: spacing.xxxl,
-    paddingInline: spacing.lg,
+    gap: spacing.kansoMd,
+    paddingBlock: spacing.kanso3xl,
+    paddingInline: spacing.kansoXl,
     textAlign: 'center',
   },
-  // The 24dp check a list done draws in the primary role.
+  // The 24px check a list done draws in `ink`.
   check: {
     blockSize: '24px',
-    color: colors.primary,
+    color: colors.ink,
     flexShrink: 0,
     inlineSize: '24px',
   },
@@ -96,74 +97,71 @@ const styles = stylex.create({
   // past the container rather than breaking inside itself.
   fitted: {
     maxInlineSize: '100%',
+    overflowWrap: 'anywhere',
   },
-  // The 40dp mark of a section's row, with its 20dp glyph.
+  // The 40px circle of a section's row, with its 20px glyph.
   inlineMark: {
     alignItems: 'center',
-    backgroundColor: colors.primaryContainer,
-    blockSize: sizing.controlSm,
-    borderRadius: radii.pill,
+    backgroundColor: colors.container,
+    blockSize: sizing.kansoControlMd,
+    borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
-    color: colors.onPrimaryContainer,
+    color: colors.ink,
     display: 'flex',
     flexShrink: 0,
     fontSize: '20px',
-    inlineSize: sizing.controlSm,
+    inlineSize: sizing.kansoControlMd,
     justifyContent: 'center',
   },
-  // The line's measure, and never wider than the room it is given.
+  // The line: 15/22 in `ink-muted`, as a paragraph.
   line: {
-    maxInlineSize: 'min(280px, 100%)',
+    boxSizing: 'border-box',
+    color: colors.inkMuted,
+    fontFamily: typography.tBodyFont,
+    fontSize: typography.tBodySize,
+    fontWeight: typography.tBodyWeight,
+    letterSpacing: typography.tBodyTracking,
+    lineHeight: '22px',
+    margin: 0,
   },
-  lineUnderTitle: {
-    marginBlockStart: spacing.sm,
+  // The screen line's measure, and never wider than the room it is given.
+  lineMeasure: {
+    maxInlineSize: 'min(320px, 100%)',
   },
-  // The 64dp mark over a screen's title, and its 32dp glyph.
-  mark: {
+  // The four marks over the title, 12px apart, with 8px more below them.
+  marks: {
     alignItems: 'center',
-    blockSize: '64px',
-    borderRadius: radii.pill,
     boxSizing: 'border-box',
     display: 'flex',
-    flexShrink: 0,
-    fontSize: '32px',
-    inlineSize: '64px',
-    justifyContent: 'center',
-    marginBlockEnd: spacing.lg,
+    gap: spacing.kansoMd,
+    marginBlockEnd: spacing.kansoSm,
   },
-  markFirst: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
-  },
-  markStatus: {
-    backgroundColor: colors.surfaceContainerHighest,
-    color: colors.onSurfaceVariant,
-  },
-  // The line beside an inline mark or a check, taking the room left.
+  // The line beside a row's mark or check, taking the room left.
   rowLine: {
     flexGrow: 1,
     minInlineSize: 0,
   },
+  // The title: Kanso's section style, in the voice face.
+  title: {
+    boxSizing: 'border-box',
+    color: colors.ink,
+    fontFamily: typography.tSectionFont,
+    fontSize: typography.tSectionSize,
+    fontWeight: typography.tSectionWeight,
+    letterSpacing: typography.tSectionTracking,
+    lineHeight: typography.tSectionLineHeight,
+    margin: 0,
+  },
 })
-
-// The screen line's two placements, alone or under a title, each one stable
-// value rather than an array built at the prop.
-const lineStyles = {
-  alone: styles.line,
-  underTitle: [styles.line, styles.lineUnderTitle],
-} as const
 
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
-// The title's element, looked up rather than interpolated into a tag name,
-// for the reason AppBar's `heading` gives: a level outside the six falls back
-// to the default rather than rendering a custom element.
-function heading(level: number) {
-  const known = Number.isInteger(level) && level >= 1 && level <= 6
-  return createElement(known ? HEADINGS[level - 1] : HEADINGS[1])
-}
+// The screen line's styles, one stable value rather than an array built at
+// the prop.
+const SCREEN_LINE = [styles.lineMeasure, styles.fitted]
 
-const PARAGRAPH = <p />
+// The four marks, in the order Kanso draws them.
+const MARK_SHAPES = ['circle', 'pill', 'diamond', 'square'] as const
 
 type EmptyStateAction = {
   /** Where the button leads, through the app's router. */
@@ -208,18 +206,22 @@ type EmptyStateProps = (
       action?: never
       description: ReactNode
       headingLevel?: never
-      icon?: never
-      kind: 'done'
-      size?: never
+      /**
+       * The glyph in the row's 40px circle, `1em` square in `currentColor`,
+       * drawn at 20px.
+       */
+      icon?: ReactNode
+      kind?: 'first'
+      size: 'inline'
       title?: never
     }
   | {
       action?: never
       description: ReactNode
       headingLevel?: never
-      icon?: ReactNode
-      kind?: 'first'
-      size: 'inline'
+      icon?: never
+      kind: 'done'
+      size?: never
       title?: never
     }
 ) &
@@ -228,8 +230,8 @@ type EmptyStateProps = (
 // The screen layouts' parts, which `first` and `status` share.
 type EmptyStateScreenParts = {
   /**
-   * The one button, filled for `first` and outlined for `status`. The row
-   * forms draw none.
+   * The one button: the `accent` button for `first`, `tonal` for `status`.
+   * Its label names the outcome with a verb. The row forms draw none.
    */
   action?: EmptyStateAction
   /**
@@ -245,9 +247,12 @@ type EmptyStateScreenParts = {
    */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
   /**
-   * The glyph in the mark, `1em` square in `currentColor`: 32dp in a screen's
-   * 64dp mark and 20dp in a section's 40dp one. `done` draws a check of its
-   * own.
+   * Deprecated on these two layouts, and drawn nowhere: Kanso's empty state
+   * shows the four status marks in place of an icon, and a development build
+   * warns once. Remove it. The section's row, `size="inline"`, still draws
+   * its icon. Not marked `@deprecated` in the types: tried, oxlint's
+   * `typescript/no-deprecated` flagged that row's `icon` too, since the
+   * union's members share the property.
    */
   icon?: ReactNode
   /** The title, a heading in the page's outline. The row forms draw none. */
@@ -256,23 +261,44 @@ type EmptyStateScreenParts = {
 
 type EmptyStateSize = 'default' | 'inline'
 
-// The one button, filled or outlined, as a link where it has somewhere to
-// go.
+// Kanso's empty state sets its button at `size-control-lg`, 48px, a step
+// Button's scale does not have: Button's `md` type and padding at 48px, with
+// the round corner at rest that a press takes Button's pressed corner from,
+// as SpotlightCard's actions are drawn.
+const actionStyles = stylex.create({
+  round: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlLg} / 2))`,
+  },
+  size: {
+    minBlockSize: sizing.kansoControlLg,
+  },
+})
+
+const ACTION_STYLES: ButtonStyles = (state) => [
+  actionStyles.size,
+  !state.isPressed && actionStyles.round,
+]
+
+// The one button, at Kanso's 48px, as a link where it has somewhere to go.
 function ActionButton({
   action,
   variant,
 }: {
   action: EmptyStateAction
-  variant: 'filled' | 'outlined'
+  variant: 'accent' | 'tonal'
 }) {
-  return action.href === undefined ? (
-    <Button onPress={action.onPress} variant={variant}>
-      {action.label}
-    </Button>
-  ) : (
-    <Button href={action.href} onPress={action.onPress} variant={variant}>
-      {action.label}
-    </Button>
+  return (
+    <ButtonStylesContext value={ACTION_STYLES}>
+      {action.href === undefined ? (
+        <Button onPress={action.onPress} variant={variant}>
+          {action.label}
+        </Button>
+      ) : (
+        <Button href={action.href} onPress={action.onPress} variant={variant}>
+          {action.label}
+        </Button>
+      )}
+    </ButtonStylesContext>
   )
 }
 
@@ -283,7 +309,6 @@ function ActionButton({
  * <EmptyState
  *   action={{ label: 'Label', onPress: add }}
  *   description="Supporting line"
- *   icon={<Icon />}
  *   title="Headline"
  * />
  * ```
@@ -331,44 +356,28 @@ function EmptyState(props: EmptyStateProps) {
       </>
     )
   } else {
+    if (icon !== undefined) {
+      warnDeprecated(
+        'EmptyState',
+        'icon',
+        'Kanso draws the four status marks in its place, so remove it',
+      )
+    }
     children = (
       <>
-        {!hasContent(icon) ? null : (
-          <div
-            aria-hidden="true"
-            {...stylex.props(
-              styles.mark,
-              status ? styles.markStatus : styles.markFirst,
-            )}
-          >
-            {icon}
-          </div>
-        )}
+        <div aria-hidden="true" {...stylex.props(styles.marks)}>
+          {MARK_SHAPES.map((shape) => (
+            <StatusMark key={shape} shape={shape} size="lg" state="next" />
+          ))}
+        </div>
         {!hasContent(title) ? null : (
-          <Text
-            render={heading(headingLevel)}
-            variant="titleLarge"
-            {...stylex.props(styles.fitted)}
-          >
-            {title}
-          </Text>
+          <Heading level={headingLevel}>{title}</Heading>
         )}
         {!hasContent(description) ? null : (
-          <Line
-            xstyle={
-              hasContent(title) ? lineStyles.underTitle : lineStyles.alone
-            }
-          >
-            {description}
-          </Line>
+          <Line xstyle={SCREEN_LINE}>{description}</Line>
         )}
         {action === undefined ? null : (
-          <div {...stylex.props(styles.action)}>
-            <ActionButton
-              action={action}
-              variant={status ? 'outlined' : 'filled'}
-            />
-          </div>
+          <ActionButton action={action} variant={status ? 'tonal' : 'accent'} />
         )}
       </>
     )
@@ -391,7 +400,19 @@ function EmptyState(props: EmptyStateProps) {
   })
 }
 
-// The line, in body medium on on surface variant, as a paragraph.
+// The title's element, looked up rather than interpolated into a tag name,
+// for the reason AppBar's `heading` gives: a level outside the six falls back
+// to the default rather than rendering a custom element.
+function Heading({ children, level }: { children: ReactNode; level: number }) {
+  const known = Number.isInteger(level) && level >= 1 && level <= 6
+  return createElement(
+    known ? HEADINGS[level - 1] : HEADINGS[1],
+    stylex.props(styles.title, styles.fitted),
+    children,
+  )
+}
+
+// The line, 15/22 in `ink-muted`, as a paragraph.
 function Line({
   children,
   xstyle,
@@ -399,16 +420,7 @@ function Line({
   children: ReactNode
   xstyle: stylex.StyleXStyles
 }) {
-  return (
-    <Text
-      render={PARAGRAPH}
-      tone="muted"
-      variant="bodyMedium"
-      {...stylex.props(xstyle)}
-    >
-      {children}
-    </Text>
-  )
+  return <p {...stylex.props(styles.line, xstyle)}>{children}</p>
 }
 
 export type {

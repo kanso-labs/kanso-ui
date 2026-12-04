@@ -375,7 +375,12 @@ export type { TokenFieldProps, TokenSegment } from './token-field'
 export { default as TokenField } from './token-field'
 export type { ToolbarFieldDensity, ToolbarProps, ToolbarTone } from './toolbar'
 export { default as Toolbar } from './toolbar'
-export type { TooltipAlign, TooltipProps, TooltipSide } from './tooltip'
+export type {
+  TooltipAlign,
+  TooltipProps,
+  TooltipPurpose,
+  TooltipSide,
+} from './tooltip'
 export { default as Tooltip } from './tooltip'
 export type {
   TreeItemProps,

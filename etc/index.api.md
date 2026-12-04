@@ -849,17 +849,17 @@ export type EmptyStateProps = ((EmptyStateScreenParts & {
     action?: never;
     description: ReactNode;
     headingLevel?: never;
-    icon?: never;
-    kind: 'done';
-    size?: never;
+    icon?: ReactNode;
+    kind?: 'first';
+    size: 'inline';
     title?: never;
 } | {
     action?: never;
     description: ReactNode;
     headingLevel?: never;
-    icon?: ReactNode;
-    kind?: 'first';
-    size: 'inline';
+    icon?: never;
+    kind: 'done';
+    size?: never;
     title?: never;
 }) & EmptyStateBaseProps;
 
@@ -2787,10 +2787,14 @@ export type TooltipProps = {
     className?: ClassNameOrFunction<TooltipRenderProps>;
     container?: Element;
     label: ReactNode;
+    purpose?: TooltipPurpose;
     side?: TooltipSide;
     sideOffset?: number;
     style?: StyleOrFunction<TooltipRenderProps>;
 } & Omit<TooltipTriggerComponentProps, 'children'>;
+
+// @public
+export type TooltipPurpose = 'hint' | 'name';
 
 // @public (undocumented)
 export type TooltipSide = OverlaySide;

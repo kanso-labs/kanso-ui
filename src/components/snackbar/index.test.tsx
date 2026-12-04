@@ -1,5 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
-import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -18,10 +24,10 @@ import Sheet from '../sheet'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  action: { color: colors.inversePrimary },
-  container: { backgroundColor: colors.inverseSurface },
-  glyph: { color: colors.inverseError },
-  message: { color: colors.inverseOnSurface },
+  action: { color: colors.accentOnInk },
+  container: { backgroundColor: colors.ink },
+  glyph: { color: colors.onInk },
+  message: { color: colors.onInk },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -55,6 +61,23 @@ function isFading(content: Element) {
     throw new Error('expected the content to sit in a strip')
   }
   return getComputedStyle(strip).pointerEvents === 'none'
+}
+
+// The status region repeats a message's words a frame after its strip
+// appears, so a query for the words would find both. Every query here that
+// names a message means the strip's copy; the region is read by its role.
+// Each test file runs in a frame of its own, so this reaches no other file.
+configure({ defaultIgnore: 'script, style, [role="status"]' })
+
+/** Puts React Aria's modality on the keyboard, as a Tab press would. */
+function keyboardModality() {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  fireEvent.keyUp(document.body, { key: 'Tab' })
+}
+
+/** The polite region that announces each message. */
+function statusIn(view: ReturnType<typeof render>) {
+  return view.getByRole('status')
 }
 
 const UNDO = { label: 'Undo', onPress: () => {} }
@@ -91,6 +114,22 @@ function shownWith(options: SnackbarOptions = {}) {
 /** The element carrying the alertdialog role: the snackbar's container. */
 function snackbarIn(view: ReturnType<typeof render>) {
   return view.getByRole('alertdialog')
+}
+
+/** A button holding focus, and a region beside it. */
+function withBefore() {
+  const queue = new Snackbar.Queue()
+  const view = render(
+    <>
+      <Button>Before</Button>
+      <Snackbar queue={queue} />
+    </>,
+  )
+  const before = view.getByRole('button', { name: 'Before' })
+  act(() => {
+    before.focus()
+  })
+  return { before, queue, view }
 }
 
 // The runner's own viewport, restored after any test that changes it.
@@ -365,7 +404,7 @@ describe('snackbar', () => {
         expect(view.getByText('Third item')).not.toBeNull()
 
         act(() => {
-          vi.advanceTimersByTime(5000 + EXIT_MS)
+          vi.advanceTimersByTime(6000 + EXIT_MS)
         })
 
         expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(
@@ -378,10 +417,10 @@ describe('snackbar', () => {
   })
 
   describe('timing', () => {
-    // A message alone is shown for five seconds; one carrying an action stays
-    // until it is taken or closed — see the durations in the component. It
-    // then fades, and is gone once the fade has run.
-    it('leaves on its own after five seconds', () => {
+    // A message alone is shown for six seconds, Kanso's least; one carrying
+    // an action stays until it is taken or closed — see the durations in the
+    // component. It then fades, and is gone once the fade has run.
+    it('leaves on its own after six seconds', () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -391,7 +430,7 @@ describe('snackbar', () => {
         expect(view.getByText('First item')).not.toBeNull()
 
         act(() => {
-          vi.advanceTimersByTime(4900)
+          vi.advanceTimersByTime(5900)
         })
         expect(isFading(view.getByText('First item'))).toBe(false)
 
@@ -459,21 +498,26 @@ describe('snackbar', () => {
       }
     })
 
-    // Material Design allows four seconds at the least, and a call site asking
-    // for less is given that rather than a message nobody can read.
-    it.each<[string, SnackbarOptions]>([
-      ['alone', {}],
-      ['with an action', { action: UNDO }],
-    ])('holds a shorter timeout to four seconds, %s', (_, options) => {
+    // Kanso's least is six seconds alone and ten with an action, and a call
+    // site asking for less is given that rather than a message nobody can
+    // read or act on, with a warning in development.
+    it.each<[string, SnackbarOptions, number]>([
+      ['alone', {}, 6000],
+      ['with an action', { action: UNDO }, 10_000],
+    ])('holds a shorter timeout to its least, %s', (_, options, least) => {
       vi.useFakeTimers()
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { queue, view } = setup()
         act(() => {
           queue.add('First item', { ...options, timeout: 1000 })
         })
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(`lengthened to ${least}ms`),
+        )
 
         act(() => {
-          vi.advanceTimersByTime(3900)
+          vi.advanceTimersByTime(least - 100)
         })
         expect(isFading(view.getByText('First item'))).toBe(false)
 
@@ -482,6 +526,7 @@ describe('snackbar', () => {
         })
         expect(view.queryByText('First item')).toBeNull()
       } finally {
+        warn.mockRestore()
         vi.useRealTimers()
       }
     })
@@ -505,16 +550,16 @@ describe('snackbar', () => {
       }
     })
 
-    it('keeps a timeout of four seconds as it is', () => {
+    it('keeps a timeout of seven seconds as it is', () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
         act(() => {
-          queue.add('First item', { timeout: 4000 })
+          queue.add('First item', { timeout: 7000 })
         })
 
         act(() => {
-          vi.advanceTimersByTime(3900)
+          vi.advanceTimersByTime(6900)
         })
         expect(isFading(view.getByText('First item'))).toBe(false)
 
@@ -549,6 +594,51 @@ describe('snackbar', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+
+    // A message that stays until it is closed holds nothing up: the next one
+    // takes its place at once, closing it, and then leaves on its own timer.
+    it('lets the next message replace one that stays until closed', () => {
+      vi.useFakeTimers()
+      try {
+        const onClose = vi.fn<() => void>()
+        const { queue, view } = setup()
+        act(() => {
+          queue.add('First item', { action: UNDO, onClose })
+        })
+        act(() => {
+          vi.advanceTimersByTime(60_000)
+          queue.add('Second item')
+        })
+        expect(onClose).toHaveBeenCalledOnce()
+        expect(view.getByText('Second item')).not.toBeNull()
+
+        act(() => {
+          vi.advanceTimersByTime(6000 + EXIT_MS * 2)
+        })
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // Kanso's page: Escape closes the strip while focus is inside it.
+    it('closes on Escape while focus is inside it', async () => {
+      const onClose = vi.fn<() => void>()
+      const { queue, view } = setup()
+      act(() => {
+        queue.add('First item', { action: UNDO, onClose })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      act(() => {
+        undo.focus()
+      })
+      fireEvent.keyDown(undo, { key: 'Escape' })
+
+      expect(onClose).toHaveBeenCalledOnce()
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
     })
 
     it('calls onClose however the message went away', async () => {
@@ -605,9 +695,9 @@ describe('snackbar', () => {
       }
     })
 
-    // The fade is motion like the rise, so it is answered the same way: the
-    // strip is gone at once rather than fading.
-    it('stops fading for a reader who asked for less motion', () => {
+    // A fade moves nothing, so it stays for a reader who asked for less
+    // motion, as Kanso's page has the strip fade in for them.
+    it('still fades out for a reader who asked for less motion', () => {
       vi.useFakeTimers()
       try {
         const { key, queue, strip } = shownWith()
@@ -621,7 +711,7 @@ describe('snackbar', () => {
         )
         expect(resting).toBeDefined()
         expect(resting).not.toBe('0s')
-        expect(reduced).toBe('0s')
+        expect(reduced).toBeUndefined()
       } finally {
         vi.useRealTimers()
       }
@@ -793,10 +883,156 @@ describe('snackbar', () => {
     })
   })
 
+  describe('while it is being read', () => {
+    // React Aria pauses the timer while the region is hovered or focused, so
+    // a message never leaves while someone is reading or acting on it.
+    it('pauses its timer while hovered', () => {
+      vi.useFakeTimers()
+      try {
+        const { queue, view } = setup()
+        act(() => {
+          queue.add('First item')
+        })
+        act(() => {
+          vi.advanceTimersByTime(5000)
+        })
+        const region = view.getByRole('region')
+        fireEvent.pointerOver(snackbarIn(view), { pointerType: 'mouse' })
+
+        act(() => {
+          vi.advanceTimersByTime(10_000)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(false)
+
+        fireEvent.pointerOut(snackbarIn(view), {
+          pointerType: 'mouse',
+          relatedTarget: document.body,
+        })
+        expect(region.isConnected).toBe(true)
+        act(() => {
+          vi.advanceTimersByTime(1100)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('pauses its timer while focus is inside it', () => {
+      vi.useFakeTimers()
+      try {
+        const queue = new Snackbar.Queue()
+        const view = render(
+          <>
+            <Button>Before</Button>
+            <Snackbar queue={queue} />
+          </>,
+        )
+        act(() => {
+          queue.add('First item')
+        })
+        act(() => {
+          vi.advanceTimersByTime(5000)
+        })
+        act(() => {
+          snackbarIn(view).focus()
+        })
+
+        act(() => {
+          vi.advanceTimersByTime(10_000)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(false)
+
+        act(() => {
+          view.getByRole('button', { name: 'Before' }).focus()
+        })
+        act(() => {
+          vi.advanceTimersByTime(1100)
+        })
+        expect(isFading(view.getByText('First item'))).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe('focus', () => {
+    it('never moves focus when a message is added', async () => {
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO, showCloseButton: true })
+      })
+      await waitFor(() => {
+        expect(statusIn(view).textContent).toBe('First item')
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('goes back to where it was once Escape closes the strip', async () => {
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+      fireEvent.keyDown(undo, { key: 'Escape' })
+
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('goes back to where it was once Undo is taken', async () => {
+      const onPress = vi.fn<() => void>()
+      const { before, queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: { label: 'Undo', onPress } })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+      fireEvent.keyDown(undo, { key: 'Enter' })
+      fireEvent.keyUp(undo, { key: 'Enter' })
+
+      expect(onPress).toHaveBeenCalledOnce()
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(before)
+    })
+
+    it('lands on the newer strip, not the page, when one replaces a focused strip', async () => {
+      const { queue, view } = withBefore()
+      act(() => {
+        queue.add('First item', { action: UNDO })
+      })
+      const undo = await view.findByRole('button', { name: 'Undo' })
+      keyboardModality()
+      act(() => {
+        undo.focus()
+      })
+
+      act(() => {
+        queue.add('Second item', { action: UNDO })
+      })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(snackbarIn(view))
+      })
+      expect(snackbarIn(view)).toHaveAccessibleName('Second item')
+      expect(document.activeElement).not.toBe(document.body)
+    })
+  })
+
   describe('semantics', () => {
-    // React Aria makes the region a landmark and the message itself an
-    // alert dialog, which is what a screen reader announces and can be
-    // moved into with a keyboard.
+    // React Aria makes the region a landmark and the strip an alert dialog,
+    // which a keyboard can move into. The words are announced by the polite
+    // status region beside it — see the header of the component.
     it('puts the message in a landmark region', async () => {
       const { queue, view } = setup()
       act(() => {
@@ -806,6 +1042,139 @@ describe('snackbar', () => {
         expect(view.getByRole('region')).not.toBeNull()
       })
       expect(snackbarIn(view)).not.toBeNull()
+    })
+
+    it('puts a polite status region on the page before any message', () => {
+      const { view } = setup()
+      const status = statusIn(view)
+      expect(status.getAttribute('aria-live')).toBe('polite')
+      expect(status.getAttribute('aria-atomic')).toBe('true')
+      expect(status.textContent).toBe('')
+      expect(view.queryByRole('region')).toBeNull()
+    })
+
+    it('writes the message into it a frame after the strip appears', async () => {
+      const { queue, view } = setup()
+      const status = statusIn(view)
+      act(() => {
+        queue.add('First item')
+      })
+      expect(snackbarIn(view)).not.toBeNull()
+      expect(status.textContent).toBe('')
+
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+      expect(statusIn(view)).toBe(status)
+    })
+
+    it('keeps the message there while the strip fades, and empties once it has gone', async () => {
+      const { queue, view } = setup()
+      let key = ''
+      act(() => {
+        key = queue.add('First item')
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+
+      act(() => {
+        queue.close(key)
+      })
+      expect(isFading(view.getByText('First item'))).toBe(true)
+      expect(status.textContent).toBe('First item')
+
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
+      expect(status.textContent).toBe('')
+    })
+
+    it('replaces the words with the next message, a frame after its strip', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add('First item')
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+
+      act(() => {
+        queue.add('First item')
+      })
+      expect(status.textContent).toBe('')
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+    })
+
+    // React Aria's own content is an assertive alert, which interrupts a
+    // screen reader for a routine confirmation.
+    it('leaves nothing on the page with the alert role', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add('First item', { action: UNDO, showCloseButton: true })
+      })
+      await waitFor(() => {
+        expect(statusIn(view).textContent).toBe('First item')
+      })
+      expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+      expect(view.queryByRole('alert')).toBeNull()
+      expect(snackbarIn(view)).toHaveAccessibleName('First item')
+    })
+
+    // A modal hides everything outside it but what React Aria marks to stay
+    // visible, and a hidden live region announces nothing.
+    it('keeps the status region visible and speaking while a modal is open', async () => {
+      const queue = new Snackbar.Queue()
+      render(
+        <>
+          <Dialog.Content aria-label="Label" isOpen>
+            <Dialog.Body>Supporting line</Dialog.Body>
+          </Dialog.Content>
+          <Snackbar queue={queue} />
+        </>,
+      )
+      const status = document.querySelector('[role="status"]')
+      if (status === null) {
+        throw new Error('expected a status region on the page')
+      }
+      // The modal hides the page as it opens, so that it is hiding something
+      // is what makes the check below mean anything.
+      await waitFor(() => {
+        expect(
+          document.querySelector('[aria-hidden="true"], [inert]'),
+        ).not.toBeNull()
+      })
+
+      act(() => {
+        queue.add('First item')
+      })
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item')
+      })
+      expect(status.closest('[aria-hidden="true"], [inert]')).toBeNull()
+    })
+
+    // The region repeats the words, not the node, so a message's link is on
+    // the page once and the region holds nothing a keyboard can reach.
+    it('writes a message holding a link into the region as text alone', async () => {
+      const { queue, view } = setup()
+      act(() => {
+        queue.add(
+          <>
+            First item, <a href="#details">Details</a>
+          </>,
+        )
+      })
+      const status = statusIn(view)
+      await waitFor(() => {
+        expect(status.textContent).toBe('First item, Details')
+      })
+      expect(status.children).toHaveLength(0)
+      expect(document.querySelectorAll('a')).toHaveLength(1)
     })
 
     it('names the region when asked', async () => {
@@ -845,7 +1214,7 @@ describe('snackbar', () => {
   })
 
   describe('appearance', () => {
-    it('draws the container and its text in the page inverse roles', async () => {
+    it('draws the strip in ink, its text in on-ink and its action in accent-on-ink', async () => {
       const { queue, view } = setup()
       act(() => {
         queue.add('First item', {
@@ -869,11 +1238,9 @@ describe('snackbar', () => {
       ).toBe(true)
     })
 
-    // The page's container: a 4dp corner, 8 either side, and 48 tall on a
-    // single line. The height comes from the message's own 14 above and
-    // below rather than from the container, which is what keeps a 48dp close
-    // button from making the snackbar taller than the page draws it.
-    it('draws the page container shape and single-line height', async () => {
+    // Kanso's strip: a 12px corner, 6px of padding with 16 at the start,
+    // and 48 tall on a single line.
+    it("draws Kanso's strip shape and single-line height", async () => {
       const { queue, view } = setup()
       act(() => {
         queue.add('First item')
@@ -883,13 +1250,14 @@ describe('snackbar', () => {
       })
 
       const style = getComputedStyle(snackbarIn(view))
-      expect(style.borderTopLeftRadius).toBe('4px')
-      expect(style.paddingLeft).toBe('8px')
-      expect(style.paddingTop).toBe('0px')
+      expect(style.borderTopLeftRadius).toBe('12px')
+      expect(style.paddingLeft).toBe('16px')
+      expect(style.paddingRight).toBe('6px')
+      expect(style.paddingTop).toBe('6px')
       expect(snackbarIn(view).getBoundingClientRect().height).toBe(48)
     })
 
-    it('stays 48 tall with a close button beside the message', async () => {
+    it('stays 48 tall with 36px controls beside the message', async () => {
       const { queue, view } = setup()
       act(() => {
         queue.add('First item', {
@@ -902,27 +1270,47 @@ describe('snackbar', () => {
       })
 
       expect(snackbarIn(view).getBoundingClientRect().height).toBe(48)
+      for (const name of ['Undo', 'Close']) {
+        expect(
+          view.getByRole('button', { name }).getBoundingClientRect().height,
+        ).toBe(36)
+      }
       expect(
         view.getByRole('button', { name: 'Close' }).getBoundingClientRect()
-          .height,
-      ).toBe(48)
+          .width,
+      ).toBe(36)
+    })
+
+    it('is at most 560 wide in a wide window', async () => {
+      await page.viewport(1024, 768)
+      const { queue, view } = setup()
+      act(() => {
+        queue.add(LONG_MESSAGE.repeat(4), { action: UNDO })
+      })
+      await waitFor(() => {
+        expect(view.getByRole('alertdialog')).not.toBeNull()
+      })
+
+      try {
+        expect(snackbarIn(view).getBoundingClientRect().width).toBe(560)
+      } finally {
+        await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+      }
     })
   })
 
   // A failure differs from a confirmation by a mark as well as a colour.
   describe('a failure', () => {
-    it('leads with a 20dp warning glyph in the inverse error', async () => {
+    it('leads with a 20px warning glyph in on-ink', async () => {
       const { glyph, strip } = await shownAsFailure()
 
       expect(strip.firstElementChild).toBe(glyph)
       expect(hasClasses(glyph, CLASSES.glyph)).toBe(true)
-      // The library's own inverse error on its light inverse surface.
-      expect(getComputedStyle(glyph).color).toBe('rgb(242, 184, 181)')
       const box = glyph.getBoundingClientRect()
       expect([box.width, box.height]).toEqual([20, 20])
     })
 
-    // 8dp in from the strip's 8dp, 8dp before the words, beside the first
+    // At the strip's 16px start, 12px before the words, beside the first
     // line, and the strip still 48 tall on one line.
     it('sits beside the first line, keeping the strip 48 tall', async () => {
       const { glyph, strip, view } = await shownAsFailure({
@@ -933,7 +1321,7 @@ describe('snackbar', () => {
       const words = view.getByText('First item').getBoundingClientRect()
 
       expect(box.left - frame.left).toBe(16)
-      expect(words.left - box.right).toBe(8)
+      expect(words.left - box.right).toBe(12)
       expect(box.top - frame.top).toBe(14)
       expect(frame.height).toBe(48)
     })
@@ -997,7 +1385,7 @@ describe('snackbar', () => {
 
       expect(action.top).toBeGreaterThanOrEqual(message.bottom)
       expect(close.left).toBeGreaterThanOrEqual(action.right)
-      expect(edge.right - close.right).toBe(8)
+      expect(edge.right - close.right).toBe(6)
       expect(message.width).toBeGreaterThan(edge.width / 2)
     })
 
@@ -1033,51 +1421,25 @@ describe('snackbar', () => {
     })
   })
 
-  // Material Design's text button: 40dp tall with a 48dp target, as
-  // Button's medium size is. Sized by its padding alone it was 36dp, or 32
-  // in a tighter type scale, and a press just off it landed on the strip.
+  // Kanso's 36px control in a 48px strip, with a press area reaching to the
+  // strip's edges, as Kanso's page asks on phones.
   describe("the action's size", () => {
-    it('is 40 tall', async () => {
-      const { view } = await shown()
-      expect(
-        view.getByRole('button', { name: 'Undo' }).getBoundingClientRect()
-          .height,
-      ).toBe(40)
-    })
-
     it('takes a press just above and just below its box', async () => {
       const { view } = await shown()
       const action = view.getByRole('button', { name: 'Undo' })
       const box = action.getBoundingClientRect()
       const x = box.left + box.width / 2
 
-      for (const y of [box.top - 3, box.bottom + 3]) {
+      for (const y of [box.top - 5, box.bottom + 5]) {
         expect(action.contains(document.elementFromPoint(x, y))).toBe(true)
-      }
-    })
-
-    // The height is a least height rather than padding around the line, so
-    // a scheme with a shorter label line keeps the 40.
-    it('stays 40 tall under a shorter label line', async () => {
-      const root = document.documentElement.style
-      root.setProperty('--kui-typography-label-large-line-height', '16px')
-      try {
-        const { view } = await shown()
-        expect(
-          view.getByRole('button', { name: 'Undo' }).getBoundingClientRect()
-            .height,
-        ).toBe(40)
-      } finally {
-        root.removeProperty('--kui-typography-label-large-line-height')
       }
     })
   })
 
-  // A ring outside the strip was drawn on the page, in a colour made to read
-  // on the strip rather than on the page — 1.07:1 against it in the light
-  // scheme. Each ring is now inside the strip, over the fill its colour reads
-  // on: its outer edge, the element's box grown by the offset and the width,
-  // lies within the strip.
+  // Each ring is `accent-on-ink`, made to read on the strip and not on the
+  // page, so each lies inside the strip, over the fill its colour reads on:
+  // its outer edge, the element's box grown by the offset and the width, lies
+  // within the strip.
   describe('the focus rings', () => {
     it.each(['the strip', 'Undo', 'Close'])(
       'draws the ring of %s inside the strip',
@@ -1094,7 +1456,6 @@ describe('snackbar', () => {
         const box = element.getBoundingClientRect()
         const edge = strip.getBoundingClientRect()
 
-        expect(reach).toBeLessThanOrEqual(0)
         expect(box.top - reach).toBeGreaterThanOrEqual(edge.top)
         expect(box.bottom + reach).toBeLessThanOrEqual(edge.bottom)
         expect(box.left - reach).toBeGreaterThanOrEqual(edge.left)
@@ -1102,19 +1463,23 @@ describe('snackbar', () => {
       },
     )
 
-    // The strip's ring lies on its fill, so it is the fill's own contrast
-    // role — the message's colour — rather than the fill's colour.
-    it("draws the strip's ring in the role that reads on its fill", async () => {
-      const { strip, view } = await shown()
-      const message = view.getByText('First item').parentElement
-      if (message === null) {
-        throw new Error('expected the message to sit inside a content element')
-      }
-      const ring = getComputedStyle(strip).outlineColor
+    // Kanso's ring on ink is `accent-on-ink`, for the strip and each control
+    // alike: the usual `focus-ring` falls to about 2:1 on ink.
+    it.each(['the strip', 'Undo', 'Close'])(
+      'draws the ring of %s in accent-on-ink',
+      async (part) => {
+        const { strip, view } = await shown()
+        const element =
+          part === 'the strip'
+            ? strip
+            : view.getByRole('button', { name: part })
+        const undo = view.getByRole('button', { name: 'Undo' })
 
-      expect(ring).toBe(getComputedStyle(message).color)
-      expect(ring).not.toBe(getComputedStyle(strip).backgroundColor)
-    })
+        expect(getComputedStyle(element).outlineColor).toBe(
+          getComputedStyle(undo).color,
+        )
+      },
+    )
   })
 
   // A full-screen dialog's action bar and a sheet's actions sit on the
