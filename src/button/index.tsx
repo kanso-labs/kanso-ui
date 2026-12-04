@@ -304,8 +304,9 @@ function ButtonBase({
 // rather than the label's size, so a pending button shows the same ring
 // wherever it sits. It fits the smallest, the 32px `xs`, with 4px to spare
 // above and below. It takes the button's own content colour rather than the
-// accent, which on an accent button is the fill itself and so invisible. The label stays in the flow so the button keeps its
-// width, which is what stops a form jumping the moment it is submitted.
+// accent, which on an accent button is the fill itself and so invisible. The
+// label stays in the flow so the button keeps its width, which is what stops
+// a form jumping the moment it is submitted.
 // React Aria wants the progress bar in the accessibility tree as soon as the
 // button goes pending, so it is rendered from the render state rather than
 // after a delay.

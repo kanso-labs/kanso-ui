@@ -7,6 +7,7 @@ import Button from '../button'
 import ListBox from '../list-box'
 import Menu from '../menu'
 import Select from '../select'
+import Sheet from '../sheet'
 import Snackbar from '../snackbar'
 
 // A dialog is where a page opens most of its other overlays at once: a menu
@@ -106,6 +107,62 @@ function host() {
     queue,
     view,
   }
+}
+
+/**
+ * A dialog that opens another panel from its body: an alert dialog asking a
+ * question, or a sheet whose body holds a control, as `inner` says.
+ */
+function nested(inner: 'alert' | 'sheet') {
+  const view = render(
+    <Dialog>
+      <Button>Open dialog</Button>
+      <Dialog.Content>
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body>
+          {inner === 'alert' ? (
+            <Dialog>
+              <Button>Open alert</Button>
+              <Dialog.Content role="alertdialog">
+                <Dialog.Header>
+                  <Dialog.Title>Second headline</Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>Supporting line</Dialog.Body>
+                <Dialog.Footer>
+                  <Button slot="close" variant="text">
+                    Cancel
+                  </Button>
+                  <Button slot="close" variant="filled">
+                    Confirm
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog>
+          ) : (
+            <Sheet>
+              <Button>Open sheet</Button>
+              <Sheet.Content>
+                <Sheet.Header>
+                  <Sheet.Title>Second headline</Sheet.Title>
+                </Sheet.Header>
+                <Sheet.Body>
+                  <Button variant="outlined">First item</Button>
+                </Sheet.Body>
+                <Sheet.Footer>
+                  <Button slot="close" variant="filled">
+                    Confirm
+                  </Button>
+                </Sheet.Footer>
+              </Sheet.Content>
+            </Sheet>
+          )}
+        </Dialog.Body>
+      </Dialog.Content>
+    </Dialog>,
+  )
+  return { opener: view.getByRole('button', { name: 'Open dialog' }), view }
 }
 
 /** The next frame, by which React Aria has looked for transitions. */
@@ -258,8 +315,12 @@ describe('a dialog hosting other overlays', () => {
       await pressAt(menuTrigger)
       await view.findByRole('menu')
       settle()
-      pressEscape()
-      await act(async () => {})
+      // Escape, and the check, in one task: React removes the menu within the
+      // key's handler, and FocusScope hands focus back in the next frame, so
+      // an await between the two could let that frame pass.
+      act(() => {
+        pressEscape()
+      })
       expect(view.queryByRole('menu')).toBeNull()
       expect(document.activeElement).toBe(document.body)
 
@@ -335,6 +396,124 @@ describe('a dialog hosting other overlays', () => {
         )
       }
       expect(toast.contains(hitAt(toast))).toBe(true)
+    })
+  })
+})
+
+// A panel opened from inside another is where focus has two scopes to get
+// past. The outer panel's holds focus inside it, and its listener pulled
+// focus straight back from a new panel whose own scope React Aria had not yet
+// registered as its child: the new panel's focus was placed in a layout
+// effect, which runs before the layout effect that registers the scope. The
+// new panel then focused its own element, and after a screen reader's click
+// did so late, once every transition had ended. It is placed in a passive
+// effect now, once the scope is registered.
+describe('a panel opened from inside a dialog', () => {
+  it('focuses Cancel in an alert dialog opened with a pointer', async () => {
+    const { opener, view } = nested('alert')
+    await pressAt(opener)
+    await view.findByRole('dialog', { name: 'Headline' })
+    settle()
+
+    const openAlert = view.getByRole('button', { name: 'Open alert' })
+    await revealed(openAlert)
+    await pressAt(openAlert)
+    await view.findByRole('alertdialog', { name: 'Second headline' })
+    settle()
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+  })
+
+  // The same from the keyboard, Enter on the opener, which moves focus at
+  // once as a pointer does.
+  it('focuses Cancel in an alert dialog opened with Enter', async () => {
+    const { opener, view } = nested('alert')
+    await pressAt(opener)
+    await view.findByRole('dialog', { name: 'Headline' })
+    settle()
+
+    const openAlert = view.getByRole('button', { name: 'Open alert' })
+    act(() => {
+      openAlert.focus()
+    })
+    fireEvent.keyDown(openAlert, { key: 'Enter' })
+    fireEvent.keyUp(openAlert, { key: 'Enter' })
+    await view.findByRole('alertdialog', { name: 'Second headline' })
+    settle()
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Cancel' }),
+      )
+    })
+  })
+
+  // The same press from a screen reader's virtual cursor, with a transition
+  // held running so that React Aria's deferred focus, had it been queued,
+  // runs once it ends; and on past its half-second refocus.
+  //
+  // This one held before the passive effect too, for a reason worth keeping
+  // a test on. After a virtual click the outer scope's pull-back is itself
+  // deferred until the transitions end, through the same `focusSafely`, and
+  // by then React Aria has made everything outside the new panel inert, the
+  // opener the pull-back aims at included, so it moves nothing.
+  it('keeps focus on Cancel after a virtual click', async () => {
+    const busy = document.createElement('div')
+    document.body.append(busy)
+    const transition = (type: string) => {
+      busy.dispatchEvent(
+        new TransitionEvent(type, { bubbles: true, propertyName: 'opacity' }),
+      )
+    }
+    transition('transitionrun')
+    try {
+      const { opener, view } = nested('alert')
+      await pressAt(opener, { detail: 0 })
+      await view.findByRole('dialog', { name: 'Headline' })
+      settle()
+      await act(async () => {})
+      await nextFrame()
+
+      const openAlert = view.getByRole('button', { name: 'Open alert' })
+      await revealed(openAlert)
+      await pressAt(openAlert, { detail: 0 })
+      await view.findByRole('alertdialog', { name: 'Second headline' })
+      settle()
+      await act(async () => {})
+      const cancel = view.getByRole('button', { name: 'Cancel' })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(cancel)
+      })
+
+      transition('transitionend')
+      await nextFrame()
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(document.activeElement).toBe(cancel)
+    } finally {
+      transition('transitionend')
+      busy.remove()
+    }
+  })
+
+  it('focuses the first control in the body of a sheet', async () => {
+    const { opener, view } = nested('sheet')
+    await pressAt(opener)
+    await view.findByRole('dialog', { name: 'Headline' })
+    settle()
+
+    const openSheet = view.getByRole('button', { name: 'Open sheet' })
+    await revealed(openSheet)
+    await pressAt(openSheet)
+    await view.findByRole('dialog', { name: 'Second headline' })
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'First item' }),
+      )
     })
   })
 })

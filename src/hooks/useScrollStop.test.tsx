@@ -63,15 +63,10 @@ function Probe({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const scrollStop = useScrollStop(ref, { label, title })
+  const { stop } = useScrollStop(ref, { label, title })
 
   return (
-    <div
-      data-testid="box"
-      ref={ref}
-      style={tall ? TALL : SHORT}
-      {...scrollStop}
-    >
+    <div data-testid="box" ref={ref} style={tall ? TALL : SHORT} {...stop}>
       {control === 'button' || control === 'disabled' ? (
         <button disabled={control === 'disabled'} type="button">
           Label

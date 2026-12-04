@@ -758,6 +758,8 @@ label's whole `textContent` sees `Label\u00A0*`.
 
 ### 0.58.0
 
+Each family 0.58.0 moves has its own part below.
+
 #### Dialog and Sheet move to Kanso
 
 Dialog and Sheet take Kanso's look, as the families before them did. Every name
@@ -794,8 +796,11 @@ and prop still compiles, but this changes what a call site draws:
   wins. It used to focus the dialog's own element, or wait for every transition
   on the page to end first after a screen reader's click, and then could take
   focus from a menu that had just returned it.
-- **A scrolled dialog body is clipped 16px under the title**, as the gap is
-  drawn, where it was 12. Its first line sits 4px lower than it did.
+- **A dialog's or a sheet's body keeps Kanso's 16px gaps.** A body whose content
+  fits draws its first and last lines 16px from the title and from the actions.
+  One that scrolls is clipped 16px from them, where a dialog's was clipped 12px
+  under its title, and its lines sit 4px further in, the room a focused
+  control's ring needs.
 - **A pending Button or IconButton draws Kanso's 24px spinner in every size**,
   where the ring was as tall as the label. It fits the 32px `xs` button with 4px
   to spare above and below.

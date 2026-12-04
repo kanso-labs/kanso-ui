@@ -20,8 +20,9 @@
 // the test "keeps focus where a menu returned it after a virtual click" in
 // src/components/dialog/stacking.test.tsx.
 //
-// `PanelFocus`, in ./panel-focus.tsx, is the component that does it; this
-// module holds what it and the parts share.
+// `PanelFocus`, in ./panel-focus.tsx, is the component that does it, in a
+// passive effect for the reason it gives; this module holds what it and the
+// parts share.
 //
 // The order:
 //
@@ -43,6 +44,14 @@
 // Focus moves without scrolling. A sheet arrives by scrolling its panel in
 // from off the window, and a focus that scrolled the panel into view would cut
 // that short; a dialog is centred and needs no scroll either.
+//
+// **So a control the body does not show is passed over.** A long body whose
+// first control is a link far down its text would otherwise take focus out of
+// view, which is what WCAG 2.4.11, focus not obscured, rules out; scrolling
+// the body down to it instead would skip the text above it, which is what the
+// panel opened to say. Such a control is skipped at every step, as a
+// destructive one is, so focus goes on to the footer, and to the dialog
+// itself where there is nothing else. Tab reaches the control from there.
 
 import type { RefObject } from 'react'
 
@@ -66,12 +75,12 @@ type PanelParts = {
   footer: HTMLElement | null
 }
 
-function firstIn(part: HTMLElement | null) {
+function firstIn(part: HTMLElement | null, body: HTMLElement | null) {
   if (part === null) {
     return null
   }
   for (const element of part.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-    if (isCandidate(element)) {
+    if (isCandidate(element) && isShownBy(body, element)) {
       return element
     }
   }
@@ -95,6 +104,21 @@ function isCandidate(element: HTMLElement) {
   )
 }
 
+// Whether all of `element` lies inside what the body shows of its content,
+// or it is outside the body, where nothing scrolls it away. Measured against
+// the body's padding box, which is the edge a scrolling body clips at. Both
+// boxes move together while the panel arrives, so it holds mid-way too.
+function isShownBy(body: HTMLElement | null, element: HTMLElement) {
+  if (body === null || !body.contains(element)) {
+    return true
+  }
+  const shown = body.getBoundingClientRect()
+  const top = shown.top + body.clientTop
+  const bottom = top + body.clientHeight
+  const { bottom: end, top: start } = element.getBoundingClientRect()
+  return start >= top && end <= bottom
+}
+
 /**
  * Places focus inside `dialog`, the element with the dialog role, by the order
  * in the header. Returns the element it focused, or null where it left focus
@@ -108,9 +132,10 @@ function placeInitialFocus(
   if (dialog === null || dialog.contains(document.activeElement)) {
     return null
   }
+  const { body, footer } = parts
   const target = alert
-    ? (firstIn(parts.footer) ?? firstIn(dialog))
-    : (firstIn(parts.body) ?? firstIn(parts.footer) ?? firstIn(dialog))
+    ? (firstIn(footer, body) ?? firstIn(dialog, body))
+    : (firstIn(body, body) ?? firstIn(footer, body) ?? firstIn(dialog, body))
   target?.focus({ preventScroll: true })
   return target
 }

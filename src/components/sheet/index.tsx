@@ -119,6 +119,12 @@ const BOTTOM_SHEET = '(width < 600px)'
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
+// The room a focus ring needs outside its control, which a scrolling body
+// keeps inside the edges it clips at: Kanso's ring is 2px wide at an offset of
+// 2px. Dialog's `RING_ROOM`, spelled again because the StyleX compiler
+// resolves a constant across files only out of a `.stylex.ts` module.
+const RING_ROOM = '4px'
+
 // The scrim's range along a sheet with snap points: from closed to the first
 // of them, as React Aria counts its swipe animation's range in snap points.
 const TO_THE_FIRST_SNAP_POINT = { end: 0 }
@@ -133,12 +139,18 @@ const styles = stylex.create({
   // middle runs out of room, which is the whole reason the sheet is a column
   // rather than one scrolling box.
   //
-  // Its 16px above and below are Kanso's gap between the parts, kept inside
-  // the body rather than between it and its neighbours: the body scrolls, so
-  // it clips whatever reaches past its padding box, and this is also the room
-  // a focus ring has around a control at either end of it, against the 4px
-  // Kanso's ring reaches out. Last in the panel, it takes the 24 the actions
-  // would have had below them.
+  // At rest its 16px above and below are Kanso's gap between the parts. Last
+  // in the panel, it takes the 24 the actions would have had below them.
+  //
+  // **It follows Dialog's rule: its clip edge is Kanso's gap from the part
+  // beside it while its content runs past it.** It clips at its padding box,
+  // so a gap kept in its padding is no gap to scrolled text, which ran to the
+  // bottom of the title row, about 6px under the title's line. While it
+  // scrolls, `scrolling` moves the gap out to a margin, so the edge it clips
+  // at is 16px from the title row and from the actions, and keeps a focus
+  // ring's room inside it, as Dialog's `body` and its `RING_ROOM` do. At rest
+  // nothing is scrolled past the edge, and the gap stays in the padding. It is
+  // a scroll container either way, for the reason Dialog's `body` gives.
   body: {
     boxSizing: 'border-box',
     display: 'flex',
@@ -318,6 +330,15 @@ const styles = stylex.create({
     // its subject, so the scrim's fade would read the panel instead and
     // stand still, or hold the scrim clear behind a tall bottom sheet.
     overflow: 'clip',
+  },
+  // The body while its content runs past it: its clip edges at Kanso's gap
+  // from the parts beside it, with a focus ring's room inside them. An end
+  // the panel's edge bounds keeps its 24. See `body`.
+  scrolling: {
+    marginBlockEnd: { ':last-child': 0, default: spacing.kansoLg },
+    marginBlockStart: { ':first-child': 0, default: spacing.kansoLg },
+    paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
+    paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },
   // The side sheet: 360px wide, never wider than the window less 32px, the
   // whole height of the window, and rounded down the edge that faces the
@@ -743,7 +764,7 @@ function SheetBody({
   // keyboard can scroll it, when nothing inside it takes focus; a call
   // site's own name, role and tabIndex still win. See useScrollStop.
   const title = useSlottedContext(HeadingContext, 'title')
-  const scrollStop = useScrollStop(ref, {
+  const { scrolls, stop } = useScrollStop(ref, {
     label: props['aria-label'],
     title: title?.id,
   })
@@ -758,12 +779,13 @@ function SheetBody({
 
   return (
     <div
-      {...scrollStop}
+      {...stop}
       {...props}
       ref={merged}
       {...mergeStyles(
         stylex.props(
           styles.body,
+          scrolls && styles.scrolling,
           snap === 'collapsed' && styles.bodyHeld,
           overlay.modalBodyRing,
         ),

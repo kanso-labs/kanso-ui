@@ -73,14 +73,12 @@ const HEADLINE_REACH = `max(0px, calc((${sizing.kansoControlMd} - ${TITLE_LINE})
 // The room a focus ring needs outside its control: Kanso's ring is 2px wide
 // at an offset of 2px. The body scrolls, so it clips whatever reaches past
 // its padding box, and a focused field first in a body under a header had the
-// top of its ring cut off. The body keeps this much padding at an end another
-// part carries. It used to take the same back as a negative margin, which
-// kept its first line where it was but moved the edge the body clips at 4px
-// closer to the headline and the actions: scrolled text ran to 12px under the
-// headline rather than the 16 the gap between them is. The edge now keeps the
-// gap, and the ring's room is inside it, 4px further on. A literal, since it
-// is the ring's own geometry and no theme's.
+// top of its ring cut off, so the body keeps this much padding at an end
+// another part carries. A literal, since it is the ring's own geometry and no
+// theme's. See `body` and `scrolling` for where its edge sits.
 const RING_ROOM = '4px'
+// The same room taken back, as a margin.
+const RING_ROOM_BACK = '-4px'
 
 // The window size the full-screen dialog is drawn at, which the styles read
 // as `media.belowMedium`. Spelled again for `matchMedia`, which is the one
@@ -155,6 +153,19 @@ const styles = stylex.create({
   // The only part that scrolls, so the headline and the actions keep their
   // place while the middle runs out of room.
   //
+  // **Its edge moves only while its content runs past it.** The header and
+  // the footer carry Kanso's 16px gaps, and the body keeps `RING_ROOM` inside
+  // its edge at either end for a focused control's ring. At rest, with
+  // nothing to scroll, it takes the same back as a negative margin, so its
+  // first and last lines are Kanso's 16 from the headline's line and from the
+  // actions; its edge then sits 12 from them, which no text reaches, since
+  // none is scrolled. While it scrolls, `scrolling` drops the margin, so the
+  // edge it clips at is 16 from either and scrolled text runs no nearer; its
+  // lines start 4px further in. It is a scroll container either way, so what
+  // it measures to decide does not change with the decision: a body that
+  // stopped being one counted content positioned from outside it, such as a
+  // shared element arriving from the page, and went back and forth.
+  //
   // The 24px of padding all round is spent by whichever part is at each end:
   // the header carries the top of it and the footer the bottom, which is what
   // leaves the 16px gaps those two draw. A dialog without one of them has no
@@ -182,7 +193,13 @@ const styles = stylex.create({
     gap: spacing.kansoLg,
     letterSpacing: typography.tBodyTracking,
     lineHeight: BODY_LINE,
-    margin: 0,
+    marginBlockEnd: { ':last-child': 0, default: RING_ROOM_BACK },
+    marginBlockStart: {
+      ':first-child': 0,
+      default: RING_ROOM_BACK,
+      [media.belowMedium]: 0,
+    },
+    marginInline: 0,
     overflowWrap: 'anywhere',
     overflowY: 'auto',
     paddingBlockEnd: { ':last-child': spacing.kanso2xl, default: RING_ROOM },
@@ -370,6 +387,12 @@ const styles = stylex.create({
     },
     paddingInline: spacing.kanso2xl,
   },
+  // The body while its content runs past it: its edges at Kanso's gap from
+  // the parts beside it, where scrolled text is clipped. See `body`.
+  scrolling: {
+    marginBlockEnd: 0,
+    marginBlockStart: 0,
+  },
   // The question, in Kanso's voice face. Full screen the headline shares a
   // 56px row with the close button, so it takes `t-section`'s 22/28 there.
   // It is drawn after whatever else the header holds, the close button among
@@ -411,6 +434,7 @@ const styles = stylex.create({
 // comparing an alert dialog on a phone with any dialog on a desktop.
 const basic = stylex.create({
   body: {
+    marginBlockStart: { ':first-child': 0, default: RING_ROOM_BACK },
     paddingBlockStart: { ':first-child': spacing.kanso2xl, default: RING_ROOM },
   },
   centre: {
@@ -570,7 +594,7 @@ function DialogBody({
   // keyboard can scroll it, when nothing inside it takes focus; a call
   // site's own name, role and tabIndex still win. See useScrollStop.
   const title = useSlottedContext(HeadingContext, 'title')
-  const scrollStop = useScrollStop(ref, {
+  const { scrolls, stop } = useScrollStop(ref, {
     label: props['aria-label'],
     title: title?.id,
   })
@@ -585,12 +609,17 @@ function DialogBody({
 
   return (
     <div
-      {...scrollStop}
+      {...stop}
       id={id}
       {...props}
       ref={merged}
       {...mergeStyles(
-        stylex.props(styles.body, isBasic && basic.body, overlay.modalBodyRing),
+        stylex.props(
+          styles.body,
+          isBasic && basic.body,
+          scrolls && styles.scrolling,
+          overlay.modalBodyRing,
+        ),
         props,
       )}
     />
@@ -610,12 +639,13 @@ function DialogBody({
  * `Dialog.Body` is its description, so the message is read out with the
  * title; an `aria-describedby` of the call site's own names another.
  *
- * A press on the scrim closes the dialog unless `isDismissable` says
- * otherwise, which is the same default `Sheet` takes and the reverse of
- * React Aria's own. Escape is a separate prop, `isKeyboardDismissDisabled`,
- * and `isDismissable` says nothing about it — so a dialog that has to be
- * answered from one of its actions, as an alert dialog usually does, turns
- * off both.
+ * Escape and a press on the scrim cancel the dialog, as Cancel does, which
+ * is what Kanso's page asks of its question, a destructive one included: the
+ * person is never held in it. A press on the scrim closes it unless
+ * `isDismissable` says otherwise, which is the same default `Sheet` takes and
+ * the reverse of React Aria's own. Escape is a separate prop,
+ * `isKeyboardDismissDisabled`, and `isDismissable` says nothing about it, so
+ * a dialog that must be answered from one of its actions turns off both.
  *
  * Inside `Dialog`, the open state is the trigger's. On its own, with no
  * trigger, it is this part's: `isOpen` with `onOpenChange` controls it, and
@@ -861,8 +891,8 @@ type DialogContentProps = {
    * Whether a press on the scrim, outside the container, closes the
    * dialog. `true` here where React Aria's own default is `false`, the
    * same default `Sheet` takes. Escape is `isKeyboardDismissDisabled`'s,
-   * and this says nothing about it — an alert dialog, which has to be
-   * answered from one of its actions, turns off both.
+   * and this says nothing about it — Kanso's question, an alert dialog,
+   * keeps both, so Escape and the scrim cancel it.
    * @default true
    */
   isDismissable?: boolean
