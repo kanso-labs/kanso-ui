@@ -63,20 +63,17 @@ describe('shape', () => {
     }
   })
 
-  // Interchangeable with Avatar in a leading slot, which only holds if the
-  // two agree on what each size means.
-  it('matches Avatar size for size', () => {
-    for (const size of ['sm', 'md', 'lg'] as const) {
+  // ProductIcon keeps Material Design's 36, 40 and 56px until its own family
+  // moves to Kanso, where Avatar has moved to 28, 36 and 56.
+  it("keeps Material Design's sizes", () => {
+    const widths = (['sm', 'md', 'lg'] as const).map((size) => {
       const icon = render(<ProductIcon name="First item" size={size} />)
-      const iconBox = getComputedStyle(iconIn(icon.container)).width
+      const width = getComputedStyle(iconIn(icon.container)).width
       icon.unmount()
+      return width
+    })
 
-      const avatar = render(<Avatar name="Ada Lovelace" size={size} />)
-      const avatarBox = getComputedStyle(iconIn(avatar.container)).width
-      avatar.unmount()
-
-      expect(iconBox).toBe(avatarBox)
-    }
+    expect(widths).toEqual(['36px', '40px', '56px'])
   })
 })
 

@@ -48,6 +48,34 @@ import {
 // size, not through a fixed column width: a list of Avatars all at one size
 // lines up, and that is the same thing the design's 40px column achieves.
 //
+// The fourth variant, `kanso`, is Kanso's ListItem page, which ListItem and
+// List draw; ListBox, Menu, Tree and the navigation drawer keep the three
+// above until their own families move. The page's row is flat on `paper`:
+// at least 60px tall (`size-row`), or 44px compact (`size-row-compact`) for
+// one-line rows on the web, 16px in at either end with 12px between the
+// slots. The title is 16/22 at weight 500 in `ink`, the line under it, and
+// an overline above it, 13/18 in `ink-muted`, and the trail a mono figure,
+// 15/20 at weight 500 with tabular figures. The row is centred top to
+// bottom whatever it holds, as the page draws it, and pads 8px above and
+// below, which the page leaves at none, so a title that wraps does not run
+// into the row's edge.
+//
+// Selected is the page's `accent-soft` fill under `on-accent-soft`, and its
+// title turns semibold, because the fill is only 1.2:1 against the paper and
+// the weight is what carries the state without colour. Hover, focus and
+// press are the states guide's layers at 8%, 10% and 12% of the content
+// colour, from src/styles/state-layer.ts, where the page's own preview lays
+// `surface-sunken` under a hovered row: ink at 8% over the paper is within a
+// shade of it, and the layer composes over a selected row's fill where the
+// sunken fill would replace it. The focus ring is Kanso's 2px `focus-ring`,
+// drawn inside the row as the page's flush card draws it, so a row keeps its
+// whole ring in a container that clips. Disabled, which the page leaves out,
+// is Kanso's: the text at 38% of `ink` and the slots faded to 38%.
+//
+// The hairline between rows is the List's to draw, on every row after its
+// first. A ListItem stands alone and draws none, so the rows a call site
+// stacks take a Separator between them, as they did.
+//
 // The state layer composites over `transparent` rather than over a container
 // colour, because a row's own background is transparent and it therefore
 // tints whatever it happens to be sitting on — a card, a menu, or the page.
@@ -298,6 +326,123 @@ const rowStyles = stylex.create({
       default: 'transparent',
     },
   },
+  // Kanso's row: the page's 60px floor, 16px in, 12px between the slots,
+  // `ink`, and an 8px pad above and below for a title that wraps. Listed
+  // after `base`, whose Material Design values it replaces.
+  kanso: {
+    color: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
+    gap: spacing.kansoMd,
+    minBlockSize: sizing.kansoRow,
+    paddingBlock: spacing.kansoSm,
+    paddingInline: spacing.kansoLg,
+  },
+  // The page's compact row, 44px, for one-line rows on the web.
+  kansoCompact: {
+    minBlockSize: sizing.kansoRowCompact,
+  },
+  // A disabled Kanso row: its text at 38% of `ink`, from
+  // src/styles/kanso-disabled.ts, applied after this, and no layers. Under
+  // forced colours it hands the row back to the mode, as `disabled` does.
+  kansoDisabled: {
+    backgroundColor: 'transparent',
+    backgroundImage: 'none',
+    cursor: 'not-allowed',
+    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'auto' },
+  },
+  // Kanso's dragged row, for the rows that have moved to Kanso, List's and
+  // Table's: the row lifted onto `kanso-surface` with `shadow-2`, Kanso's
+  // shadow for what floats over the page, under `ink` at Kanso's 12% pressed
+  // layer, since a drag is a press held. Listed before the selected styles,
+  // as `dragging` is, so a selected row keeps its fill while it moves.
+  kansoDragging: {
+    backgroundColor: colors.kansoSurface,
+    backgroundImage: `linear-gradient(color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent), color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent))`,
+    boxShadow: shadows.kanso2,
+    zIndex: 1,
+  },
+  // Kanso's drop target for the same rows: the 2px `focus-ring` outline
+  // inside the row, as a focused row draws, over `ink` at Kanso's 8% hover
+  // layer, so a row a drop would land on reads in the product's colour.
+  kansoDropTarget: {
+    backgroundImage: `linear-gradient(color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+  },
+  // The hairline between a List's rows, 1px of `divider` above every row
+  // after the first. Decoration, so it needs no 3:1, and dropped under
+  // forced colours with the rest of the row's colours.
+  kansoHairline: {
+    borderBlockStartColor: colors.divider,
+    borderBlockStartStyle: 'solid',
+    borderBlockStartWidth: { ':first-child': 0, default: '1px' },
+  },
+  kansoHeadline: {
+    fontFamily: typography.tBodyStrongFont,
+    fontSize: typography.tBodyStrongSize,
+    fontWeight: typography.tBodyStrongWeight,
+    letterSpacing: typography.tBodyStrongTracking,
+    lineHeight: typography.tBodyStrongLineHeight,
+    overflowWrap: 'anywhere',
+  },
+  // A selected row's title, semibold, the cue that does not rest on colour.
+  kansoHeadlineSelected: {
+    fontWeight: typography.weightSemibold,
+  },
+  // ListItem's button, a control of its own: the pointer, the button's own
+  // font reset, and the ring inside it — see `focus.kansoRingInset`.
+  kansoInteractive: {
+    cursor: 'pointer',
+    font: 'inherit',
+  },
+  // Kanso's 2px between the title and the line under it.
+  kansoMain: {
+    gap: spacing.kanso2xs,
+  },
+  // The line under the title, and an overline above it: 13/18 in the plain
+  // face at its regular weight, in `ink-muted`. Kanso's type scale has no
+  // regular role at 13, so the size is `t-label`'s and the weight is set.
+  kansoMeta: {
+    color: colors.inkMuted,
+    fontFamily: typography.fontFamilyPlain,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.weightRegular,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
+    overflowWrap: 'anywhere',
+  },
+  // The page's selected row. Under forced colours it is drawn as the
+  // platform draws a selected option, for the reasons `selectedList` gives.
+  kansoSelected: {
+    backgroundColor: {
+      default: colors.accentSoft,
+      [FORCED_COLORS]: 'Highlight',
+    },
+    color: {
+      default: colors.onAccentSoft,
+      [FORCED_COLORS]: 'HighlightText',
+    },
+    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
+  },
+  // A disabled Kanso row's leading and trailing content, faded as a whole,
+  // for the reason `slotDisabled` gives, with the colour set back to `ink`
+  // first so what is drawn in the row's colour fades once.
+  kansoSlotDisabled: {
+    color: { default: colors.ink, [FORCED_COLORS]: 'GrayText' },
+  },
+  // The page's trail: a mono figure with tabular digits, kept on one line.
+  // A chevron or a control there draws in the row's colour and is
+  // unaffected.
+  kansoTrail: {
+    fontFamily: typography.tFigureFont,
+    fontSize: typography.tFigureSize,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.tFigureWeight,
+    letterSpacing: typography.tFigureTracking,
+    lineHeight: typography.tFigureLineHeight,
+    whiteSpace: 'nowrap',
+  },
   // The lists page's one-line container height. A row whose headline wraps
   // grows past it; nothing truncates.
   list: {
@@ -454,6 +599,14 @@ const rowStyles = stylex.create({
       [FORCED_COLORS]: 'HighlightText',
     },
   },
+  // The line under a selected row's title, in the fill's own content
+  // colour, as `supportingSelectedList` is for the same reason.
+  supportingSelectedKanso: {
+    color: {
+      default: colors.onAccentSoft,
+      [FORCED_COLORS]: 'HighlightText',
+    },
+  },
   supportingSelectedList: {
     color: {
       default: colors.onPrimaryContainer,
@@ -524,6 +677,9 @@ function supportingTone(
   }
   if (variant === 'menu') {
     return rowStyles.supportingSelectedMenu
+  }
+  if (variant === 'kanso') {
+    return rowStyles.supportingSelectedKanso
   }
   return rowStyles.supportingSelectedList
 }

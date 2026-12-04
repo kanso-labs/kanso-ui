@@ -28,11 +28,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TableAlign, TableBodyProps } from '.'
 
 import Table from '.'
-import { rowStyles as rowLayers } from '../../row/styles'
 import {
   expectScrollFade,
   scrollFadeMasks,
 } from '../../styles/scroll-fade.testing'
+import { stateLayers } from '../../styles/state-layer'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import {
   colors,
@@ -42,16 +42,15 @@ import {
 import Tag from '../tag'
 
 const probeStyles = stylex.create({
-  bodyMedium: { fontSize: typography.bodyMediumSize },
-  faded: { opacity: stateLayerOpacity.disabledContent },
-  labelLarge: { fontWeight: typography.labelLargeWeight },
+  accentSoft: { color: colors.accentSoft },
+  divider: { color: colors.divider },
+  faded: { opacity: stateLayerOpacity.kansoDisabledContent },
+  focusRing: { color: colors.focusRing },
+  ink: { color: colors.ink },
+  inkMuted: { color: colors.inkMuted },
   narrow: { inlineSize: '320px' },
-  onSurface: { color: colors.onSurface },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
-  outlineVariant: { color: colors.outlineVariant },
-  primary: { color: colors.primary },
-  primaryContainer: { color: colors.primaryContainer },
-  secondary: { color: colors.secondary },
+  tBodySmall: { fontSize: typography.tBodySmallSize },
+  tLabel: { fontWeight: typography.tLabelWeight },
 })
 
 // A column's id and a row's id share one namespace in React Aria's
@@ -411,14 +410,14 @@ describe('table', () => {
       expect(view.getAllByRole('gridcell')).toHaveLength(2)
     })
 
-    it('draws the page heights: 56px for the header and 52px for a row', () => {
+    it("draws Kanso's heights: 40px for the header and 44px for a row", () => {
       const view = render(<Basic />)
 
       const header = view.getAllByRole('columnheader')[0]
       const row = view.getAllByRole('row')[1]
 
-      expect(header.getBoundingClientRect().height).toBe(56)
-      expect(row.getBoundingClientRect().height).toBe(52)
+      expect(header.getBoundingClientRect().height).toBe(40)
+      expect(row.getBoundingClientRect().height).toBe(44)
     })
 
     it('puts the page 16px on each side of a cell, so two columns sit 32px apart', () => {
@@ -436,8 +435,8 @@ describe('table', () => {
       const header = getComputedStyle(view.getAllByRole('columnheader')[0])
       const cell = getComputedStyle(view.getAllByRole('rowheader')[0])
 
-      expect(header.fontWeight).toBe(probe(probeStyles.labelLarge).fontWeight)
-      expect(cell.fontSize).toBe(probe(probeStyles.bodyMedium).fontSize)
+      expect(header.fontWeight).toBe(probe(probeStyles.tLabel).fontWeight)
+      expect(cell.fontSize).toBe(probe(probeStyles.tBodySmall).fontSize)
       expect(header.fontWeight).not.toBe(cell.fontWeight)
     })
 
@@ -450,7 +449,7 @@ describe('table', () => {
       expect(getComputedStyle(first).borderBlockStartWidth).toBe('0px')
       expect(getComputedStyle(second).borderBlockStartWidth).toBe('1px')
       expect(getComputedStyle(second).borderBlockStartColor).toBe(
-        probe(probeStyles.outlineVariant).color,
+        probe(probeStyles.divider).color,
       )
     })
   })
@@ -659,7 +658,7 @@ describe('table', () => {
       const [, selected, plain] = view.getAllByRole('row')
 
       expect(getComputedStyle(selected).backgroundColor).toBe(
-        probe(probeStyles.primaryContainer).color,
+        probe(probeStyles.accentSoft).color,
       )
       expect(getComputedStyle(plain).backgroundColor).not.toBe(
         getComputedStyle(selected).backgroundColor,
@@ -735,7 +734,7 @@ describe('table', () => {
       })
 
       expect(
-        classesOf(rowLayers.hovered).every((name) =>
+        classesOf(stateLayers.hovered).every((name) =>
           first.classList.contains(name),
         ),
       ).toBe(true)
@@ -752,7 +751,7 @@ describe('table', () => {
       })
 
       expect(
-        classesOf(rowLayers.hovered).some((name) =>
+        classesOf(stateLayers.hovered).some((name) =>
           first.classList.contains(name),
         ),
       ).toBe(false)
@@ -777,9 +776,7 @@ describe('table', () => {
       const faded = probe(probeStyles.faded).opacity
 
       expect(faded).not.toBe('1')
-      expect(getComputedStyle(second).color).toBe(
-        probe(probeStyles.onSurface).color,
-      )
+      expect(getComputedStyle(second).color).toBe(probe(probeStyles.ink).color)
       for (const cell of second.children) {
         expect(getComputedStyle(cell).opacity).toBe(faded)
       }
@@ -835,7 +832,7 @@ describe('table', () => {
         <Basic disabledKeys={['second']} selectionMode="multiple" />,
       )
       const [, first, second] = view.getAllByRole('row')
-      const hovered = classesOf(rowLayers.hovered)
+      const hovered = classesOf(stateLayers.hovered)
 
       act(() => {
         fireEvent.pointerOver(first, { pointerType: 'mouse' })
@@ -883,7 +880,7 @@ describe('table', () => {
       const view = render(<Basic renderEmptyState={nothingToShow} rows={[]} />)
 
       expect(getComputedStyle(view.getByText('Nothing to show')).color).toBe(
-        probe(probeStyles.onSurfaceVariant).color,
+        probe(probeStyles.inkMuted).color,
       )
     })
 
@@ -895,7 +892,7 @@ describe('table', () => {
       // here would sit against the table's edge with no height to speak of.
       expect(empty.display).toBe('block')
       expect(empty.textAlign).toBe('center')
-      expect(empty.paddingBlockStart).toBe('32px')
+      expect(empty.paddingBlockStart).toBe('24px')
     })
 
     it('shows nothing in their place when it was given nothing', () => {
@@ -985,7 +982,7 @@ describe('table', () => {
 
       expect(cell.borderBlockEndWidth).toBe('0px')
       expect(cell.boxShadow).toContain('inset')
-      expect(cell.boxShadow).toContain(probe(probeStyles.outlineVariant).color)
+      expect(cell.boxShadow).toContain(probe(probeStyles.divider).color)
     })
 
     it('leaves the rule on the group when the header does not stick', () => {
@@ -1279,7 +1276,7 @@ describe('table', () => {
         throw new Error('expected the ring to sit in a row')
       }
 
-      expect(row.getBoundingClientRect().height).toBe(52)
+      expect(row.getBoundingClientRect().height).toBe(44)
     })
 
     it('carries no aria-level, which a grid row may not have', () => {
@@ -1409,7 +1406,7 @@ describe('table', () => {
       expect(view.getByText('Total')).not.toBeNull()
       expect(getComputedStyle(foot).borderBlockStartWidth).toBe('1px')
       expect(getComputedStyle(foot).borderBlockStartColor).toBe(
-        probe(probeStyles.outlineVariant).color,
+        probe(probeStyles.divider).color,
       )
     })
   })
@@ -1447,9 +1444,9 @@ describe('table', () => {
       // showed before: that one computes `auto`, at a colour and an offset of
       // the UA's choosing.
       expect(getComputedStyle(first).outlineStyle).toBe('solid')
-      expect(getComputedStyle(first).outlineWidth).toBe('3px')
+      expect(getComputedStyle(first).outlineWidth).toBe('2px')
       expect(getComputedStyle(first).outlineColor).toBe(
-        probe(probeStyles.secondary).color,
+        probe(probeStyles.focusRing).color,
       )
     })
   })

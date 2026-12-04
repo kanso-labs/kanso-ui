@@ -184,14 +184,16 @@ const PILL = '40px'
 const barItemStyles = stylex.create({
   // A count badge's mark, placed by the badge itself against the icon's
   // top trailing corner. Beside the label, at the medium breakpoint and
-  // above, it overhangs the icon on the label's side by 4dp at one digit
-  // and 22dp at "999+", against the 4dp between icon and label: a count of
-  // 99 covered the label's first letter. There the mark joins the flow
+  // above, it overhangs the icon on the label's side by 8px at one digit
+  // and about 24px at "999+", against the 4dp between icon and label: a
+  // count of 99 covered the label's first letter. There the mark joins the flow
   // instead, 12dp back over the icon and 2dp above it, which is where the
   // badge's own placement puts it, so the label starts after it. Below the
   // breakpoint the label is under the icon and the badge places itself.
+  // In the flow it wears no ring, as a badge in a line of text does.
   badgeMark: {
     alignSelf: { default: null, [media.medium]: 'flex-start' },
+    boxShadow: { default: null, [media.medium]: 'none' },
     insetInlineStart: { default: 'calc(100% - 12px)', [media.medium]: 0 },
     marginInlineStart: { default: null, [media.medium]: '-12px' },
     position: { default: 'absolute', [media.medium]: 'relative' },
@@ -519,9 +521,11 @@ const collapsedItemStyles = stylex.create({
 const expandedItemStyles = stylex.create({
   // A count badge's mark in the flow beside the icon, for the reason the
   // bar's horizontal form gives: it overhangs the icon on the label's side by
-  // up to 22dp, against the 8dp between the two here.
+  // up to about 24px, against the 8dp between the two here.
   badgeMark: {
     alignSelf: 'flex-start',
+    // In the flow it wears no ring, as a badge in a line of text does.
+    boxShadow: 'none',
     insetInlineStart: 0,
     marginInlineStart: '-12px',
     position: 'relative',

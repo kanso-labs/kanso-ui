@@ -4,6 +4,9 @@ import * as stylex from '@stylexjs/stylex'
 
 import { hasContent } from '../render/content'
 import { rowStyles } from '../row/styles'
+import { focus } from '../styles/focus'
+import { kansoDisabled } from '../styles/kanso-disabled'
+import { stateLayers } from '../styles/state-layer'
 import {
   colors,
   sizing,
@@ -96,6 +99,43 @@ const collectionStyles = stylex.create({
     paddingBlockStart: spacing.md,
     paddingInline: spacing.md,
   },
+  // A List's box on Kanso: `.k-list` has no inset above or below its rows,
+  // which bring their own, so the container's Material Design padding goes.
+  kansoContainer: {
+    paddingBlock: 0,
+  },
+  // Kanso's drop target over a List or a Table as a whole: the row's, over
+  // the whole box. See `kansoDropTarget` in src/row/styles.ts.
+  kansoDropTarget: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+  },
+  // A List section's heading on Kanso. Kanso's pages draw no subhead, so it
+  // is Kanso's label, `t-label` in `ink-muted`, as a field's label and a
+  // figure's are, 16px in to line up with the rows.
+  kansoHeader: {
+    boxSizing: 'border-box',
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
+    paddingBlockEnd: spacing.kansoXs,
+    paddingBlockStart: spacing.kansoLg,
+    paddingInline: spacing.kansoLg,
+  },
+  // A List's loading row on Kanso, at a row's own height in either density,
+  // so the list does not jump as the fetched rows replace it.
+  kansoLoading: {
+    minBlockSize: sizing.kansoRow,
+  },
+  kansoLoadingCompact: {
+    minBlockSize: sizing.kansoRowCompact,
+  },
   // A row's worth of height while more items are on the way, so the list does
   // not jump when they land. Menu's is shorter, matching its own row.
   loading: {
@@ -163,6 +203,59 @@ function containerClasses(state: {
 }
 
 /**
+ * `containerClasses` for the collections on Kanso, List's: the ring an empty
+ * list draws while it holds focus is Kanso's 2px inset `focus-ring`, the
+ * ring its rows draw, and its drop target is Kanso's.
+ */
+function kansoContainerClasses(state: {
+  isDropTarget: boolean
+  isFocusVisible: boolean
+}) {
+  return stylex.props(
+    collectionStyles.container,
+    collectionStyles.kansoContainer,
+    state.isFocusVisible && focus.kansoRingInsetVisible,
+    state.isDropTarget && collectionStyles.kansoDropTarget,
+  )
+}
+
+/**
+ * The styles a List row takes, Kanso's ListItem row, as the function React
+ * Aria's `className` prop wants: the 60px row, or 44px `compact`, with the
+ * hairline above every row after the first; `accent-soft` and a semibold
+ * title when selected; and the states guide's layers, from React Aria's
+ * render state, at 8% hovered, 10% and the inset ring focused, and 12%
+ * pressed. The pressed layer is drawn only for a press with no pointer, a
+ * key's, since a pointer's press is the ripple's, at the same 12% — the two
+ * together read as about 23%. A disabled row is Kanso's, its text at 38% of
+ * `ink`.
+ *
+ * ListBox and Tree keep `rowItemStyles` until their own families move.
+ */
+function kansoRowItemStyles(compact: boolean, pointerPressing: boolean) {
+  return (state: CollectionItemState) =>
+    stylex.props(
+      rowStyles.base,
+      rowStyles.kanso,
+      rowStyles.kansoHairline,
+      compact && rowStyles.kansoCompact,
+      state.isDragging === true && rowStyles.kansoDragging,
+      state.isSelected && rowStyles.kansoSelected,
+      state.isHovered && [rowStyles.kansoInteractive, stateLayers.hovered],
+      state.isFocusVisible && [
+        stateLayers.focused,
+        focus.kansoRingInsetVisible,
+      ],
+      state.isPressed && !pointerPressing && stateLayers.pressed,
+      state.isDropTarget === true && rowStyles.kansoDropTarget,
+      state.isDisabled && [
+        rowStyles.kansoDisabled,
+        kansoDisabled.colorContentGray,
+      ],
+    )
+}
+
+/**
  * The styles a selectable row in a list takes, as the function React Aria's
  * `className` prop wants.
  *
@@ -216,4 +309,10 @@ function rowItemStyles(
 }
 
 export type { CollectionItemState }
-export { collectionStyles, containerClasses, rowItemStyles }
+export {
+  collectionStyles,
+  containerClasses,
+  kansoContainerClasses,
+  kansoRowItemStyles,
+  rowItemStyles,
+}

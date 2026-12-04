@@ -112,6 +112,12 @@ const Selected: Story = {
   render: Default.render,
 }
 
+// Kanso's compact rows, 44px, for a list of one-line rows on the web.
+const Compact: Story = {
+  args: { density: 'compact' },
+  render: Default.render,
+}
+
 const ThreeLine: Story = {
   args: {
     children: (
@@ -334,6 +340,7 @@ const Virtualized: Story = {
 }
 
 export {
+  Compact,
   Default,
   Disabled,
   Loading,

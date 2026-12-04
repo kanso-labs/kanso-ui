@@ -77,4 +77,38 @@ const controlLayers = stylex.create({
   },
 })
 
-export { controlLayers, stateLayers }
+// A pointer that can hover: a mouse or a trackpad, not a finger. Chromium
+// leaves `:hover` on whatever a touch last tapped, so inside this query a
+// touch screen draws no hover layer at all.
+const HOVER_CAPABLE = '@media (hover: hover)'
+
+// The hover and focus layers keyed on pseudo-classes, for a plain element
+// that is a control of its own and has no React Aria render state to read:
+// an interactive Card and ListItem's button. The pressed layer is not here.
+// Both hosts ripple at Kanso's 12% under a pointer and play the ripple for a
+// key, so the press is drawn once, by the ripple, whichever way it is made;
+// a flat `:active` layer as well stacked two 12% layers under a pointer.
+//
+// `:focus-visible` is written twice, bare for a keyboard and again inside
+// the query: StyleX orders a rule by the sum of its conditions, so a hover
+// inside the query would otherwise come after a bare focus and win while
+// both held.
+const pseudoLayers = stylex.create({
+  hoverAndFocus: {
+    backgroundImage: {
+      ':focus-visible': {
+        default: `linear-gradient(${FOCUS}, ${FOCUS})`,
+        [FORCED_COLORS]: 'none',
+        [HOVER_CAPABLE]: `linear-gradient(${FOCUS}, ${FOCUS})`,
+      },
+      ':hover': {
+        default: null,
+        [FORCED_COLORS]: 'none',
+        [HOVER_CAPABLE]: `linear-gradient(${HOVER}, ${HOVER})`,
+      },
+      default: 'none',
+    },
+  },
+})
+
+export { controlLayers, pseudoLayers, stateLayers }

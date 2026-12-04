@@ -71,6 +71,15 @@ import { colors } from '../tokens/design.tokens.stylex'
 // ring round the whole pill, 2px outside it, on `:focus-within`, because the
 // pill is the control people see and the input inside it draws no ring.
 //
+// `kansoRingInset` and `kansoRingInsetVisible` are the content family's: a
+// row of a list or a table, which sits in a card or a list that clips what
+// reaches past its edges. Kanso's flush card draws a row's ring inside the
+// row for that reason (`.k-card--flush :focus-visible`), and the library
+// draws every row's that way, so a focused row shows its whole ring in any
+// container that clips or scrolls. The first lets the browser decide through
+// `:focus-visible`, for ListItem's own button; the second is for a row React
+// Aria reports focused, a List row or a Table row, column or cell.
+//
 // All the Kanso forms name `Highlight` under forced colours. The mode
 // repaints an outline in a system colour on its own, but not inside an
 // element that has opted out with `forced-color-adjust: none` — a selected
@@ -99,6 +108,18 @@ const focus = stylex.create({
     outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
     outlineOffset: '2px',
     outlineStyle: { ':focus-visible': 'solid', default: 'none' },
+    outlineWidth: '2px',
+  },
+  kansoRingInset: {
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
+    outlineStyle: { ':focus-visible': 'solid', default: 'none' },
+    outlineWidth: '2px',
+  },
+  kansoRingInsetVisible: {
+    outlineColor: { default: colors.focusRing, [FORCED_COLORS]: 'Highlight' },
+    outlineOffset: '-2px',
+    outlineStyle: 'solid',
     outlineWidth: '2px',
   },
   kansoRingVisible: {

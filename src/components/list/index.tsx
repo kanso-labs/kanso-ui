@@ -15,7 +15,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
 import {
   GridList as RACGridList,
   GridListHeader as RACGridListHeader,
@@ -27,8 +27,8 @@ import {
 import { CollectionLoadMore } from '../../collection'
 import {
   collectionStyles,
-  containerClasses,
-  rowItemStyles,
+  kansoContainerClasses,
+  kansoRowItemStyles,
 } from '../../collection/styles'
 import { textOf } from '../../collection/text'
 import { useRipple } from '../../hooks/useRipple'
@@ -36,10 +36,12 @@ import { RowContent } from '../../row'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import Checkbox from '../checkbox'
 
-// The lists page's interactive list. Each row is the row every list here
-// draws — `src/row`, shared with ListItem and ListBox — so the 56dp floor,
-// the body-large headline, the body-medium supporting line, the state layers
-// and the disabled treatment are all that module's.
+// Kanso's list: rows of Kanso's ListItem page, flat on the paper with a
+// hairline above each after the first. Each row is `src/row`'s Kanso row,
+// shared with ListItem — the 60px floor, or 44px `compact`, the title, the
+// meta line, the mono trail, the `accent-soft` selected row and its semibold
+// title, the states guide's layers and the disabled treatment are all that
+// module's.
 //
 // ListItem is the static row: one row, on its own, presenting. This is the
 // collection that draws the same row and adds selection, keyboard navigation
@@ -82,6 +84,10 @@ const SelectLabelContext = createContext<string | undefined>(undefined)
 // it again as a prop.
 const RowsActContext = createContext(false)
 
+// How tall the list's rows stand. The list's to decide, for the reason
+// SelectLabelContext gives.
+const DensityContext = createContext<ListDensity>('default')
+
 // What a press inside a row leaves to the element it lands on: a control of
 // the row's own content, which answers the press itself. A label is in the
 // list because a native checkbox or radio is pressed through the label
@@ -107,6 +113,9 @@ interface ItemContentProps {
   trailing: ReactNode
 }
 
+/** How tall a list's rows stand: Kanso's 60px row, or its 44px compact one. */
+type ListDensity = 'compact' | 'default'
+
 type ListLoadMoreProps = Omit<RACGridListLoadMoreItemProps, 'children'> & {
   /**
    * What the row says while it is loading. Read by a screen reader; the ring
@@ -117,9 +126,18 @@ type ListLoadMoreProps = Omit<RACGridListLoadMoreItemProps, 'children'> & {
   label?: string
 }
 
-type ListProps<T extends object = object> = {
+type ListProps<T extends object = object> = Omit<
+  RACGridListProps<T>,
+  'className' | 'selectionBehavior' | 'style'
+> & {
   /** A function may compute the class from the list's render state. */
   className?: RACGridListProps<T>['className']
+  /**
+   * How tall the rows stand: `default`, Kanso's 60px row, or `compact`, its
+   * 44px row for one-line rows on the web.
+   * @default 'default'
+   */
+  density?: ListDensity
   /**
    * How a press selects. `toggle` draws a checkbox on every row, and a press
    * adds that row to the selection or takes it out. `replace` draws none, a
@@ -139,7 +157,7 @@ type ListProps<T extends object = object> = {
   selectLabel?: string
   /** A function may compute the style from the list's render state. */
   style?: RACGridListProps<T>['style']
-} & Omit<RACGridListProps<T>, 'className' | 'selectionBehavior' | 'style'>
+}
 
 // `Row` rather than `Item`, though the component is `List.Item`, because
 // `ListItemProps` is the standalone `ListItem` component's and both are
@@ -148,23 +166,29 @@ type ListProps<T extends object = object> = {
 // passed `textValue`, and an error pointing at `onClick` rather than at the
 // name. `row` is what this file and `src/row` call the thing anyway.
 type ListRowProps<T extends object = object> = {
-  /** The row's headline — the one thing it is mostly about. */
+  /** The row's title — the one thing it is mostly about. */
   children?: ReactNode
   /** A function may compute the class from the row's render state. */
   className?: RACGridListItemProps<T>['className']
-  /** Content before the headline: an avatar, an icon. */
+  /**
+   * Content before the title: an avatar, the time, an icon. Hide an avatar
+   * from assistive technology with its `decorative` when the row's text
+   * names the person.
+   */
   leading?: ReactNode
   /**
-   * A line above the headline, in the page's label-small and the same muted
-   * role the supporting line takes — a category, a date, a status. Given
-   * alongside `supporting` it makes the row the page's three-line item.
+   * A line above the title, in the same 13px `ink-muted` the line under it
+   * takes — a category, a date, a status.
    */
   overline?: ReactNode
   /** A function may compute the style from the row's render state. */
   style?: RACGridListItemProps<T>['style']
-  /** A second line under the headline, in the muted role. */
+  /** The line under the title, Kanso's meta line, 13px in `ink-muted`. */
   supporting?: ReactNode
-  /** Content after the headline, such as an amount or a control. */
+  /**
+   * Content after the title, set in Kanso's mono figure: an amount with its
+   * sign, or a control.
+   */
   trailing?: ReactNode
 } & Omit<RACGridListItemProps<T>, 'children' | 'className' | 'style'>
 
@@ -256,6 +280,7 @@ function ItemContent({
         selection={checkboxFor(shows, selectLabel)}
         supporting={supporting}
         trailing={trailing}
+        variant="kanso"
       >
         {children}
       </RowContent>
@@ -334,6 +359,7 @@ function landsOnControl(event: PointerEvent<HTMLDivElement>) {
  * end of it to the other.
  */
 function List<T extends object>({
+  density = 'default',
   selectionBehavior,
   selectLabel,
   ...props
@@ -348,17 +374,19 @@ function List<T extends object>({
   return (
     <SelectLabelContext value={selectLabel}>
       <RowsActContext value={rowsAct}>
-        <RACGridList
-          {...props}
-          {...mergeStatefulStyles(containerClasses, props)}
-          // React Aria's own default is `toggle` in every mode. Read with `??`
-          // rather than placed before the spread, so a wrapper forwarding an
-          // unset prop still gets the default.
-          selectionBehavior={
-            selectionBehavior ??
-            (props.selectionMode === 'single' ? 'replace' : 'toggle')
-          }
-        />
+        <DensityContext value={density}>
+          <RACGridList
+            {...props}
+            {...mergeStatefulStyles(kansoContainerClasses, props)}
+            // React Aria's own default is `toggle` in every mode. Read with `??`
+            // rather than placed before the spread, so a wrapper forwarding an
+            // unset prop still gets the default.
+            selectionBehavior={
+              selectionBehavior ??
+              (props.selectionMode === 'single' ? 'replace' : 'toggle')
+            }
+          />
+        </DensityContext>
       </RowsActContext>
     </SelectLabelContext>
   )
@@ -373,10 +401,19 @@ function ListLoadMore({
   label,
   ...props
 }: ListLoadMoreProps & RefAttributes<HTMLDivElement>) {
+  const density = useContext(DensityContext)
   return (
     <RACGridListLoadMoreItem
       {...props}
-      {...mergeStyles(stylex.props(collectionStyles.loading), props)}
+      {...mergeStyles(
+        stylex.props(
+          collectionStyles.loading,
+          density === 'compact'
+            ? collectionStyles.kansoLoadingCompact
+            : collectionStyles.kansoLoading,
+        ),
+        props,
+      )}
     >
       <CollectionLoadMore diameter="24px" label={label} />
     </RACGridListLoadMoreItem>
@@ -417,24 +454,43 @@ function ListRow<T extends object = object>({
   // the hook to merge, for the reason ListItem gives, apart from the press
   // itself, which `startsRipple` hands on. React Aria keeps a row's clicks
   // for its own press handling, so the press ends on the release.
+  const density = useContext(DensityContext)
+  // Whether a pointer is pressing the row, which the ripple draws: the flat
+  // pressed layer is then left out, and drawn only for a key's press — see
+  // `kansoRowItemStyles` in src/collection/styles.ts.
+  const [pointerPressing, setPointerPressing] = useState(false)
+  const released =
+    (own: PointerEventHandler<HTMLDivElement> | undefined) =>
+    (event: PointerEvent<HTMLDivElement>) => {
+      setPointerPressing(false)
+      own?.(event)
+    }
   const ripple = useRipple<HTMLDivElement>(
     acts,
     {
       onContextMenu,
-      onPointerCancel,
-      onPointerLeave,
-      onPointerUp,
+      onPointerCancel: released(onPointerCancel),
+      onPointerLeave: released(onPointerLeave),
+      onPointerUp: released(onPointerUp),
     },
     true,
+    false,
+    'kanso',
   )
 
   return (
     <RACGridListItem
       textValue={textValue ?? textOf(children)}
       {...ripple.handlers}
-      onPointerDown={startsRipple(ripple.handlers.onPointerDown, onPointerDown)}
+      onPointerDown={startsRipple(ripple.handlers.onPointerDown, (event) => {
+        setPointerPressing(true)
+        onPointerDown?.(event)
+      })}
       {...props}
-      {...mergeStatefulStyles(rowItemStyles(supporting, overline), props)}
+      {...mergeStatefulStyles(
+        kansoRowItemStyles(density === 'compact', pointerPressing),
+        props,
+      )}
     >
       {itemContent(
         children,
@@ -464,7 +520,7 @@ function ListSection<T extends object = object>({
       {...mergeStyles(stylex.props(collectionStyles.section), props)}
     >
       {header === undefined ? null : (
-        <RACGridListHeader {...stylex.props(collectionStyles.header)}>
+        <RACGridListHeader {...stylex.props(collectionStyles.kansoHeader)}>
           {header}
         </RACGridListHeader>
       )}
@@ -515,7 +571,13 @@ List.Item = ListRow
 List.LoadMore = ListLoadMore
 List.Section = ListSection
 
-export type { ListLoadMoreProps, ListProps, ListRowProps, ListSectionProps }
+export type {
+  ListDensity,
+  ListLoadMoreProps,
+  ListProps,
+  ListRowProps,
+  ListSectionProps,
+}
 
 export { ListLoadMore, ListRow, ListSection }
 

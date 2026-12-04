@@ -16,7 +16,7 @@ export type { AppBarProps } from './app-bar'
 export { default as AppBar } from './app-bar'
 export type { AutocompleteFilter, AutocompleteProps } from './autocomplete'
 export { default as Autocomplete } from './autocomplete'
-export type { AvatarProps } from './avatar'
+export type { AvatarProps, AvatarTone } from './avatar'
 export { default as Avatar } from './avatar'
 export type { BadgeProps } from './badge'
 export { default as Badge } from './badge'
@@ -149,6 +149,7 @@ export { default as Keycap } from './keycap'
 export type { LinkProps, LinkTone, LinkUnderline } from './link'
 export { default as Link } from './link'
 export type {
+  ListDensity,
   ListLoadMoreProps,
   ListProps,
   ListRowProps,
@@ -166,7 +167,7 @@ export { default as ListBox } from './list-box'
 export { ListBoxItem, ListBoxLoadMore, ListBoxSection } from './list-box'
 export type { ListDetailProps } from './list-detail'
 export { default as ListDetail } from './list-detail'
-export type { ListItemProps } from './list-item'
+export type { ListItemDensity, ListItemProps } from './list-item'
 export { default as ListItem } from './list-item'
 export type { LoadingIndicatorProps } from './loading-indicator'
 export { default as LoadingIndicator } from './loading-indicator'

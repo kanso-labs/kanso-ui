@@ -12,6 +12,7 @@ import type {
   AutocompleteFilter,
   AutocompleteProps,
   AvatarProps,
+  AvatarTone,
   BreadcrumbsItemProps,
   BreadcrumbsProps,
   ButtonProps,
@@ -71,7 +72,9 @@ import type {
   ListBoxLoadMoreProps,
   ListBoxProps,
   ListBoxSectionProps,
+  ListDensity,
   ListDetailProps,
+  ListItemDensity,
   ListItemProps,
   ListLoadMoreProps,
   ListProps,
@@ -758,6 +761,17 @@ describe('components barrel', () => {
   it('re-exports the AvatarProps type', () => {
     const props: AvatarProps = { name: 'Ada Lovelace' }
     expect(props.name).toBe('Ada Lovelace')
+  })
+
+  it('re-exports the ListDensity and ListItemDensity types', () => {
+    const list: ListDensity = 'compact'
+    const item: ListItemDensity = 'compact'
+    expect([list, item]).toEqual(['compact', 'compact'])
+  })
+
+  it('re-exports the AvatarTone type', () => {
+    const tone: AvatarTone = 'ink'
+    expect(tone).toBe('ink')
   })
 
   it('re-exports the TagProps type', () => {

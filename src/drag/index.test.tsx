@@ -43,6 +43,14 @@ const probeStyles = stylex.create({
   collectionTarget: {
     backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
   },
+  // The same on Kanso, for a List and a Table.
+  kansoCollectionTarget: {
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+  },
+  kansoLifted: { boxShadow: shadows.kanso2 },
+  kansoRowTarget: {
+    backgroundImage: `linear-gradient(color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+  },
   // The dragged row's lift.
   lifted: { boxShadow: shadows.elevation4 },
   onSurface: { color: colors.onSurface },
@@ -65,10 +73,18 @@ function classesOf(style: stylex.StyleXStyles) {
   return classes
 }
 
-const CLASSES = {
+const MATERIAL = {
   collectionTarget: classesOf(probeStyles.collectionTarget),
   lifted: classesOf(probeStyles.lifted),
   rowTarget: classesOf(probeStyles.rowTarget),
+}
+
+// List and Table draw Kanso's dragged row and drop targets; ListBox and Tree
+// keep Material Design's until their family moves.
+const KANSO = {
+  collectionTarget: classesOf(probeStyles.kansoCollectionTarget),
+  lifted: classesOf(probeStyles.kansoLifted),
+  rowTarget: classesOf(probeStyles.kansoRowTarget),
 }
 
 // One set of hooks handed to whichever collection the case is about, which is
@@ -76,6 +92,10 @@ const CLASSES = {
 type Hooks = ReturnType<typeof useDragAndDrop>['dragAndDropHooks']
 
 type Kind = 'List' | 'ListBox' | 'Table' | 'Tree'
+
+function classesFor(kind: 'List' | 'ListBox' | 'Table' | 'Tree') {
+  return kind === 'List' || kind === 'Table' ? KANSO : MATERIAL
+}
 
 // One of the four collections, two rows deep, under the hooks given. Every
 // row but a ListBox option carries a handle; React Aria starts an option's
@@ -564,8 +584,8 @@ describe('drag and drop', () => {
         const [first, second] = rowsIn(view.container)
 
         expect(first.hasAttribute('data-dragging')).toBe(true)
-        expect(hasClasses(first, CLASSES.lifted)).toBe(true)
-        expect(hasClasses(second, CLASSES.lifted)).toBe(false)
+        expect(hasClasses(first, classesFor(kind).lifted)).toBe(true)
+        expect(hasClasses(second, classesFor(kind).lifted)).toBe(false)
       },
     )
 
@@ -576,7 +596,7 @@ describe('drag and drop', () => {
       press('Escape')
 
       const [first] = rowsIn(view.container)
-      expect(hasClasses(first, CLASSES.lifted)).toBe(false)
+      expect(hasClasses(first, KANSO.lifted)).toBe(false)
     })
   })
 
@@ -593,8 +613,8 @@ describe('drag and drop', () => {
         const [first, second] = rowsIn(view.container)
 
         expect(second.hasAttribute('data-drop-target')).toBe(true)
-        expect(hasClasses(second, CLASSES.rowTarget)).toBe(true)
-        expect(hasClasses(first, CLASSES.rowTarget)).toBe(false)
+        expect(hasClasses(second, classesFor(kind).rowTarget)).toBe(true)
+        expect(hasClasses(first, classesFor(kind).rowTarget)).toBe(false)
       },
     )
 
@@ -610,8 +630,10 @@ describe('drag and drop', () => {
         }
 
         expect(target.hasAttribute('data-drop-target')).toBe(true)
-        expect(hasClasses(target, CLASSES.collectionTarget)).toBe(true)
-        expect(hasClasses(source, CLASSES.collectionTarget)).toBe(false)
+        expect(hasClasses(target, classesFor(kind).collectionTarget)).toBe(true)
+        expect(hasClasses(source, classesFor(kind).collectionTarget)).toBe(
+          false,
+        )
       },
     )
   })

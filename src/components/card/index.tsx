@@ -7,29 +7,45 @@ import { cloneElement, isValidElement } from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { warnDeprecated } from '../../deprecation'
+import { playOnKey } from '../../hooks/playOnKey'
 import { useRipple } from '../../hooks/useRipple'
 import { useRender } from '../../render/useRender'
 import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStyles } from '../../styles/merge'
+import { pseudoLayers } from '../../styles/state-layer'
 import {
   colors,
-  motion,
   radii,
   shadows,
   spacing,
-  stateLayerOpacity,
 } from '../../tokens/design.tokens.stylex'
 
-// The three variants differ only in how they separate themselves from the
-// page: a shadow, a darker fill, or a border. Each therefore sits on a
-// different background, which is why the interaction styles below are keyed
-// by variant too — a state layer composites an 'on-color' over whatever the
-// container already is, so it cannot be written once for all three.
+// Kanso's Card page. A card lifts one object off the paper: the `surface`
+// fill, `shadow-1` and 20px corners (`radius-xl`, the page's web corner,
+// since this is a library for the web), with Kanso's 16px inset. The page's
+// two forms are the library's two variants. `elevated` is its default card;
+// `outlined` is its flat card, no shadow and a 1px `divider` border instead,
+// for a card on `surface` inside a sheet or a dialog, where a shadow does
+// not read. Material Design's `filled` card has no Kanso form: it is
+// deprecated, and draws as the flat card's ground without a border,
+// `surface-sunken`, the fill Kanso gives a recess.
 //
-// color-mix() is inlined at each property rather than factored into a helper:
-// @stylexjs/babel-plugin only statically recognizes expressions written
-// directly as property values. Button's header comment records the same
-// constraint.
+// Kanso's card is not a control and has a rest state only. The library's
+// `interactive` card stays, since a card a consumer presses has to show it,
+// and takes the states every Kanso control takes from the states guide: the
+// content colour at 8% under a hovering pointer and 10% under focus, the
+// press at 12% through the ripple, which a key plays as well, and the 2px
+// `focus-ring` 2px outside it. It does not lift on hover, as the page asks:
+// a card that rose under the pointer read as one more urgent than the rest.
+// A flat card that is pressed draws its border in `outline`, at 3:1 against
+// the paper, rather than the `divider` hairline a card that only presents
+// takes: the border is then a control's boundary.
+//
+// Disabled is Kanso's: the container at 12% of `ink`, the content at 38%,
+// and no shadow and no state layers.
+//
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
@@ -38,29 +54,29 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 const styles = stylex.create({
   base: {
-    // The cards spec page's corner, 12dp, which is the medium shape.
-    borderRadius: radii.md,
+    // Kanso's web corner, 20px.
+    borderRadius: radii.kansoXl,
     borderWidth: 0,
     boxSizing: 'border-box',
     // `render` lets the card be any element, and an <a> arrives carrying the
     // UA's link colour and underline. Both are reset here rather than
     // alongside the button resets below, because they have to hold for a
-    // card that is a link without being `interactive` too. Neither changes
-    // anything for the default <div>, which already inherits its colour and
-    // underlines nothing.
-    color: 'inherit',
+    // card that is a link without being `interactive` too. The colour is
+    // Kanso's `ink`, which the card's content inherits.
+    color: colors.ink,
     display: 'block',
     // A child that reaches the card's edges — a row in a list, an image
     // across the top — is square where the card is round, so its background
     // paints over the corner arcs unless the card clips. The rounding is the
     // card's, so containing it is the card's job too: nothing a child can
     // set fixes this, since a row has no way to know it is the first or last
-    // one and so no way to round only the corners that need it.
+    // one and so no way to round only the corners that need it. A row's
+    // focus ring is drawn inside the row for the same reason.
     //
     // Clips the card's contents, not the card: an element's own box-shadow
     // and outline are drawn outside its border box and are unaffected, which
-    // is what keeps the elevated variant's shadow and the interactive
-    // variant's focus ring intact.
+    // is what keeps the card's shadow and the interactive card's focus ring
+    // intact.
     //
     // `clip` rather than `hidden`, which clips to the same rounded edge but
     // also makes the card a scroll container, and a scroll container's
@@ -97,73 +113,46 @@ const styles = stylex.create({
     display: 'block',
     minBlockSize: '100%',
   },
-  // The cards page's disabled states: each variant's container at 38%, and
-  // the outlined card's rule in the outline role at 12%. The page draws a
-  // disabled card flat, so the elevated card drops its shadow. Applied last,
-  // after the interaction styles, so no hover or press layer shows through,
-  // and the pointer is the plain one, since nothing happens under it.
-  //
-  // Under forced colours the boundary an interactive card draws there is
-  // `GrayText`, the one keyword that mode has for disabled; the fades above
-  // are author colours it repaints.
+  // Kanso's disabled card: no shadow, and the `not-allowed` cursor every
+  // disabled control on Kanso's pages takes, as a disabled ListItem, List
+  // row and Table row do. The fill and the fade come from
+  // src/styles/kanso-disabled.ts, after this.
   disabled: {
-    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
-    cursor: 'default',
-  },
-  // What the card holds, at the 38% Material Design fades disabled content
-  // to. A card's content is the call site's — text, an image, a row of its
-  // own — so no colour role reaches all of it, and an opacity is the one
-  // fade that does.
-  disabledContent: {
-    opacity: stateLayerOpacity.disabledContent,
-  },
-  disabledElevated: {
-    backgroundColor: `color-mix(in srgb, ${colors.surfaceContainerLow} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
     boxShadow: 'none',
+    cursor: 'not-allowed',
   },
-  disabledFilled: {
-    backgroundColor: `color-mix(in srgb, ${colors.surfaceContainerHighest} calc(${stateLayerOpacity.disabledContent} * 100%), transparent)`,
+  // A disabled card's forced-colours boundary, `GrayText` where an enabled
+  // one draws `ButtonText`.
+  disabledBoundary: {
+    borderColor: { default: null, [FORCED_COLORS]: 'GrayText' },
   },
-  disabledOutlined: {
-    borderColor: {
-      default: `color-mix(in srgb, ${colors.outline} calc(${stateLayerOpacity.disabledContainer} * 100%), transparent)`,
-      [FORCED_COLORS]: 'GrayText',
-    },
-  },
+  // The page's default card.
   elevated: {
-    backgroundColor: colors.surfaceContainerLow,
-    boxShadow: shadows.elevation1,
+    backgroundColor: colors.kansoSurface,
+    boxShadow: shadows.kanso1,
   },
+  // Material Design's filled card, deprecated: Kanso's recess, with no
+  // shadow and no border.
   filled: {
-    backgroundColor: colors.surfaceContainerHighest,
+    backgroundColor: colors.surfaceSunken,
   },
   // Resets the parts of a <button> that would otherwise fight the card: its
   // centred text, its own font, and its shrink-to-fit width — and, through
   // `content`, its centring top to bottom. Without these an interactive card
   // would lay its contents out differently from a static one holding exactly
   // the same children.
-  //
-  // It also eases the state layers and the card's lift between states, over
-  // the motion tokens' short duration on the standard curve, as Button's do,
-  // and moves them at once for a reader who asks for reduced motion.
   interactive: {
     cursor: 'pointer',
     font: 'inherit',
     inlineSize: '100%',
     textAlign: 'start',
-    transitionDuration: {
-      '@media (prefers-reduced-motion: reduce)': '0s',
-      default: `${motion.durationShort2}, ${motion.durationShort2}`,
-    },
-    transitionProperty: 'background-color, box-shadow',
-    transitionTimingFunction: `${motion.easingStandard}, ${motion.easingStandard}`,
   },
-  // An elevated or filled card that can be pressed is told apart from the
-  // page by its container's fill and shadow, and forced colours removes the
-  // shadow and repaints the fill in the page's own `Canvas` — so the card
-  // read as loose content until it was focused. A border is what the mode
-  // keeps, in the colour it gives what can be pressed. The outlined card
-  // has one already, and a static card's elevation is decoration.
+  // A card that can be pressed is told apart from the page by its fill and
+  // its shadow, and forced colours removes the shadow and repaints the fill
+  // in the page's own `Canvas` — so the card read as loose content until it
+  // was focused. A border is what the mode keeps, in the colour it gives
+  // what can be pressed. The flat card has one already, and a static card's
+  // elevation is decoration.
   //
   // The width restates the base's 0, which resets a <button>'s own border,
   // since StyleX replaces a property whole.
@@ -172,121 +161,35 @@ const styles = stylex.create({
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: 0, [FORCED_COLORS]: '1px' },
   },
+  // The flat card a consumer presses: its border is a control's boundary
+  // now, so it takes `outline`, 3:1 against the paper and the surface.
+  interactiveOutlined: {
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'ButtonText' },
+  },
+  // The page's flat card.
   outlined: {
-    backgroundColor: colors.surface,
-    borderColor: colors.outlineVariant,
+    backgroundColor: colors.kansoSurface,
+    borderColor: colors.divider,
     borderStyle: 'solid',
     borderWidth: '1px',
   },
-  // A card holding a list wants none, so its rows can run to the edges and
-  // the separators between them can span the full width. That is the whole
-  // of the design's "bordered list container": an outlined card with no
-  // padding of its own.
+  // Kanso's 16px inset. A card holding a list wants none, so its rows can
+  // run to the edges and draw their own hairlines: the page's flush card.
   paddingDefault: {
-    padding: spacing.lg,
+    padding: spacing.kansoLg,
   },
   paddingNone: {
     padding: 0,
   },
-  // The outlined card's rule is inside its border box, so on top of the
-  // padding it set the content 1px further in than the other variants set
-  // theirs: side by side, its headline sat 1px lower and 1px further in. The
-  // padding gives the rule's width back, which puts the content on the same
-  // grid and the card at the same size as an elevated or filled one holding
-  // the same children.
+  // The flat card's border is inside its border box, so on top of the
+  // padding it set the content 1px further in than the default card set
+  // its: side by side, its title sat 1px lower and 1px further in. The
+  // padding gives the border's width back, which puts the content on the
+  // same grid and the card at the same size as a default one holding the
+  // same children.
   paddingOutlined: {
-    padding: `calc(${spacing.lg} - 1px)`,
+    padding: `calc(${spacing.kansoLg} - 1px)`,
   },
-})
-
-// A pointer that can hover: a mouse or a trackpad, not a finger. An
-// interactive card is a plain element React Aria does not host, so it has no
-// `isHovered` to draw its hover layer from, and Chromium leaves `:hover` on
-// whatever a touch last tapped — a card tapped and then navigated back to
-// stayed lifted. Inside this query a touch screen draws no hover at all. A
-// touchscreen laptop still matches it for its trackpad, which is the limit of
-// asking the device rather than the event.
-const HOVER_CAPABLE = '@media (hover: hover)'
-
-// The state layers, from pseudo-classes, since the card has no render state
-// to read — see `HOVER_CAPABLE`.
-// `:active` is written twice, bare for a touch and again inside the query.
-// StyleX orders a rule by the sum of its conditions, so a hover inside the
-// query would otherwise come after a bare press and win while both held.
-//
-// Each variant also lifts one level on hover and comes back down on a press,
-// to the container elevations the cards page gives: the elevated card from
-// level 1 to 2, and the filled and outlined cards from level 0 to 1.
-const interactionStyles = stylex.create({
-  elevated: {
-    backgroundColor: {
-      ':active': {
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerLow})`,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerLow})`,
-      },
-      ':hover': {
-        default: null,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.surfaceContainerLow})`,
-      },
-      default: colors.surfaceContainerLow,
-    },
-    boxShadow: {
-      ':active': {
-        default: shadows.elevation1,
-        [HOVER_CAPABLE]: shadows.elevation1,
-      },
-      ':hover': { default: null, [HOVER_CAPABLE]: shadows.elevation2 },
-      default: shadows.elevation1,
-    },
-  },
-  filled: {
-    backgroundColor: {
-      ':active': {
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerHighest})`,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surfaceContainerHighest})`,
-      },
-      ':hover': {
-        default: null,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.surfaceContainerHighest})`,
-      },
-      default: colors.surfaceContainerHighest,
-    },
-    boxShadow: {
-      ':active': { default: 'none', [HOVER_CAPABLE]: 'none' },
-      ':hover': { default: null, [HOVER_CAPABLE]: shadows.elevation1 },
-      default: null,
-    },
-  },
-  outlined: {
-    backgroundColor: {
-      ':active': {
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surface})`,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), ${colors.surface})`,
-      },
-      ':hover': {
-        default: null,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), ${colors.surface})`,
-      },
-      default: colors.surface,
-    },
-    boxShadow: {
-      ':active': { default: 'none', [HOVER_CAPABLE]: 'none' },
-      ':hover': { default: null, [HOVER_CAPABLE]: shadows.elevation1 },
-      default: null,
-    },
-  },
-})
-
-// The cards page's focus indicator, in secondary on the elevated and filled
-// cards and in on surface on the outlined one, where the shared ring takes
-// primary. Only the colour is the card's: the width, the offset and the
-// `:focus-visible` are the shared ring's, which this is applied over. Under
-// forced colours the mode repaints the outline in a system colour, as it does
-// every ring's.
-const focusColors = stylex.create({
-  elevated: { outlineColor: colors.secondary },
-  filled: { outlineColor: colors.secondary },
-  outlined: { outlineColor: colors.onSurface },
 })
 
 // Typed as the attributes a <div> accepts, because that is the surface every
@@ -294,10 +197,12 @@ const focusColors = stylex.create({
 // `type`, an anchor's `href` — would be wrong for the others, and does not
 // need to be here anyway: those are written on the element handed to
 // `render`, where TypeScript checks them against that element's own props.
-type CardProps = {
+type CardProps = RenderComponentProps<'div'> & {
   /**
-   * Makes the card the thing you press: it ripples, lifts on hover, and takes
-   * a focus ring. Renders a `<button>` unless `render` says otherwise. A
+   * Makes the card the thing you press: it takes Kanso's hover and focus
+   * layers, ripples at its pressed layer, and takes a focus ring. Kanso's
+   * page draws a card that is not a control, so prefer a card whose title is
+   * a link and whose actions are buttons of their own. Renders a `<button>` unless `render` says otherwise. A
    * button holds phrasing content only, so its children are spans, which a
    * `Text` is, laid out through StyleX; for block content, `render` gives it
    * an anchor or another element. Leave it off for a card that merely holds
@@ -306,8 +211,9 @@ type CardProps = {
    */
   interactive?: boolean
   /**
-   * Turns an interactive card off: it fades as the cards page draws a
-   * disabled card, stops rippling and lifting, and takes no press. The
+   * Turns an interactive card off: its fill turns to Kanso's disabled
+   * container and its content fades to 38%, it stops rippling, and it takes
+   * no press. The
    * default `<button>` is disabled outright. An element of the call site's
    * own through `render` is marked `aria-disabled`, and an element handed in
    * directly loses its `href`, `tabIndex` and `onClick`, so a link card can
@@ -318,17 +224,23 @@ type CardProps = {
   isDisabled?: boolean
   /**
    * `none` removes the card's own padding, for a card whose children run to
-   * its edges — a list of rows separated by rules.
+   * its edges: Kanso's flush card, holding a short list of rows that draw
+   * their own hairlines.
    * @default 'default'
    */
   padding?: 'default' | 'none'
   /**
-   * How the card separates itself from the page: `elevated` casts a shadow,
-   * `filled` sits on a darker surface, `outlined` draws a border.
+   * How the card separates itself from the page: `elevated` is Kanso's
+   * default card, lifted by `shadow-1`, and `outlined` its flat card, with a
+   * 1px hairline in place of the shadow, for a card on `surface` inside a
+   * sheet or a dialog.
+   *
+   * `filled` is deprecated: Kanso has no filled card. It draws on Kanso's
+   * recessed `surface-sunken`, and warns once in development.
    * @default 'elevated'
    */
   variant?: CardVariant
-} & RenderComponentProps<'div'>
+}
 
 type CardVariant = 'elevated' | 'filled' | 'outlined'
 
@@ -345,7 +257,7 @@ type CardVariant = 'elevated' | 'filled' | 'outlined'
  * ```
  *
  * `interactive` and `render` are separate axes. `interactive` says the card
- * is pressable and gives it the ripple, the hover lift, and a focus ring;
+ * is pressable and gives it the ripple, the hover layer and a focus ring;
  * `render` says what it is. A pressable card with no `render` is a
  * `<button>`, which is the right default for one that acts rather than
  * navigates.
@@ -370,15 +282,28 @@ function Card({
   // does and for the same reason: a plain spread means whichever object
   // comes last silently wins, so an onPointerDown on the call site would
   // replace the one driving the ripple and the card would stop rippling.
+  if (variant === 'filled') {
+    warnDeprecated(
+      'Card',
+      'variant="filled"',
+      'Use variant="elevated" or "outlined"',
+    )
+  }
   const disabled = interactive && isDisabled
-  const ripple = useRipple(interactive && !disabled, {
-    onClick: disabled ? undefined : onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple(
+    interactive && !disabled,
+    {
+      onClick: disabled ? undefined : onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    'kanso',
+  )
   const padded =
     padding === 'none'
       ? styles.paddingNone
@@ -396,6 +321,12 @@ function Card({
       // element's own attributes are the call site's to write.
       ...(interactive && render === undefined ? { type: 'button' } : undefined),
       ...ripple.handlers,
+      // A key reaches the card as no pointer at all, so it plays the ripple
+      // itself, which is the one pressed layer the card draws — see
+      // `pseudoLayers` in src/styles/state-layer.ts.
+      ...(interactive && !disabled
+        ? { onKeyDown: playOnKey(ripple.play, props.onKeyDown) }
+        : undefined),
       // After the ripple's handlers, whose click it replaces while disabled.
       ...disabledAttributes(disabled, render),
       children: (
@@ -404,7 +335,7 @@ function Card({
             <span
               {...stylex.props(
                 styles.content,
-                disabled && styles.disabledContent,
+                disabled && kansoDisabled.opacityContent,
               )}
             >
               {children}
@@ -422,23 +353,21 @@ function Card({
           padded,
           interactive && styles.interactive,
           interactive && variant !== 'outlined' && styles.interactiveBoundary,
-          interactive && !disabled && focus.ring,
-          interactive && !disabled && focusColors[variant],
-          interactive && !disabled && interactionStyles[variant],
+          interactive && variant === 'outlined' && styles.interactiveOutlined,
+          interactive && !disabled && focus.kansoRing,
+          interactive && !disabled && pseudoLayers.hoverAndFocus,
           disabled && styles.disabled,
-          disabled && disabledStyles[variant],
+          disabled && kansoDisabled.backgroundContainer,
+          disabled &&
+            (variant === 'outlined'
+              ? kansoDisabled.borderContainerGray
+              : styles.disabledBoundary),
         ),
         props,
       ),
     },
     render: disabled ? withoutActivation(render) : render,
   })
-}
-
-const disabledStyles = {
-  elevated: styles.disabledElevated,
-  filled: styles.disabledFilled,
-  outlined: styles.disabledOutlined,
 }
 
 // How a disabled card says so, by the element it renders. The default

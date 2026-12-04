@@ -13,57 +13,25 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ListItem from '.'
-import { computedKeyword } from '../../styles/keyword.testing'
+import { rowStyles } from '../../row/styles'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import {
   disabledContentOpacity,
   opacityWithin,
 } from '../../styles/opacity.testing'
 import { rippleStyles } from '../../styles/ripple'
+import { pseudoLayers } from '../../styles/state-layer'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import {
-  colors,
-  stateLayerOpacity,
-  typography,
-} from '../../tokens/design.tokens.stylex'
+import { colors, typography } from '../../tokens/design.tokens.stylex'
 import { motionDurationMs } from '../../tokens/values'
 import Avatar from '../avatar'
 import Text from '../text'
 
 // The query the row's hover waits on, spelled as src/row/styles.ts spells it.
-const HOVER_CAPABLE = '@media (hover: hover)'
-
 const probeStyles = stylex.create({
-  bodyLarge: { fontSize: typography.bodyLargeSize },
-  bodyMedium: { fontSize: typography.bodyMediumSize },
-  disabled: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-  },
-  focusLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  labelSmall: { fontSize: typography.labelSmallSize },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
-  // The interactive row's three layers and nothing else, written as the row
-  // module writes them so they hash to the same atomic classes: the hover
-  // inside the query for a pointer that can hover, and the focus and the
-  // press both bare and inside it.
-  tints: {
-    backgroundColor: {
-      ':active': {
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.pressed} * 100%), transparent)`,
-      },
-      ':focus-visible': {
-        default: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-      },
-      ':hover': {
-        default: null,
-        [HOVER_CAPABLE]: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-      },
-      default: null,
-    },
-  },
+  inkMuted: { color: colors.inkMuted },
+  tBodyStrong: { fontSize: typography.tBodyStrongSize },
+  tLabel: { fontSize: typography.tLabelSize },
 })
 
 // An empty list would make an `every` vacuously true and a `some` vacuously
@@ -76,13 +44,6 @@ function classesOf(style: StyleXStyles) {
     throw new Error('expected the style to generate at least one class')
   }
   return classes
-}
-
-function probeBackground(element: ReactElement) {
-  const view = render(element)
-  const background = getComputedStyle(view.getByTestId('probe')).backgroundColor
-  view.unmount()
-  return background
 }
 
 function probeColor(element: ReactElement) {
@@ -238,12 +199,12 @@ describe('list item', () => {
     // The lists spec page's type roles: a body-large headline over a
     // body-medium supporting line, compared by computed size against probes
     // styled from the tokens so a retuned scale moves both together.
-    it('sets the headline in body-large and the supporting line in body-medium', () => {
+    it("sets the title in Kanso's 16px and the meta line in its 13px", () => {
       const headlineSize = probeFontSize(
-        <div data-testid="probe" {...stylex.props(probeStyles.bodyLarge)} />,
+        <div data-testid="probe" {...stylex.props(probeStyles.tBodyStrong)} />,
       )
       const supportingSize = probeFontSize(
-        <div data-testid="probe" {...stylex.props(probeStyles.bodyMedium)} />,
+        <div data-testid="probe" {...stylex.props(probeStyles.tLabel)} />,
       )
       expect(headlineSize).not.toBe(supportingSize)
 
@@ -258,10 +219,7 @@ describe('list item', () => {
 
     it('keeps the supporting line in the muted role', () => {
       const expected = probeColor(
-        <div
-          data-testid="probe"
-          {...stylex.props(probeStyles.onSurfaceVariant)}
-        />,
+        <div data-testid="probe" {...stylex.props(probeStyles.inkMuted)} />,
       )
       const view = render(<ListItem supporting="supporting">headline</ListItem>)
       const supporting = view.getByText('supporting')
@@ -277,7 +235,7 @@ describe('list item', () => {
   describe('layout', () => {
     it('holds a minimum row height even with a single line', () => {
       const view = render(<ListItem>headline</ListItem>)
-      expect(getComputedStyle(rowIn(view.container)).minHeight).toBe('56px')
+      expect(getComputedStyle(rowIn(view.container)).minHeight).toBe('60px')
     })
 
     // Deliberately one unbroken token. Ordinary prose wraps, so its
@@ -343,9 +301,9 @@ describe('list item', () => {
       expect(main?.firstElementChild?.textContent).toBe('Overline')
     })
 
-    it('sets it in the page label-small role', () => {
+    it("sets it in Kanso's 13px meta line", () => {
       const expected = probeFontSize(
-        <span data-testid="probe" {...stylex.props(probeStyles.labelSmall)} />,
+        <span data-testid="probe" {...stylex.props(probeStyles.tLabel)} />,
       )
       const view = render(<ListItem overline="Overline">Headline</ListItem>)
 
@@ -359,10 +317,7 @@ describe('list item', () => {
 
     it('draws it in the muted role', () => {
       const expected = probeColor(
-        <span
-          data-testid="probe"
-          {...stylex.props(probeStyles.onSurfaceVariant)}
-        />,
+        <span data-testid="probe" {...stylex.props(probeStyles.inkMuted)} />,
       )
       const view = render(<ListItem overline="Overline">Headline</ListItem>)
 
@@ -378,8 +333,10 @@ describe('list item', () => {
   // The page's three-line item, which is the only row whose slots move: an
   // overline, a headline and a supporting line together take an 88dp
   // container with the leading and trailing slots held at the top.
-  describe('three lines', () => {
-    it('takes the page container height and holds its slots at the top', () => {
+  describe('lines', () => {
+    // Kanso's row is centred top to bottom whatever it holds, so its slots
+    // stay beside the middle of its lines however many it has.
+    it('centres its slots with an overline and a meta line', () => {
       const view = render(
         <ListItem overline="Overline" supporting="Supporting line">
           Headline
@@ -387,41 +344,15 @@ describe('list item', () => {
       )
       const style = getComputedStyle(rowIn(view.container))
 
-      expect(style.minHeight).toBe('88px')
-      expect(style.alignItems).toBe(
-        computedKeyword('align-items', 'flex-start'),
-      )
-    })
-
-    it('stays a centred two-line row with an overline alone', () => {
-      const view = render(<ListItem overline="Overline">Headline</ListItem>)
-      const style = getComputedStyle(rowIn(view.container))
-
-      expect(style.minHeight).toBe('72px')
+      expect(style.minHeight).toBe('60px')
       expect(style.alignItems).toBe('center')
     })
 
-    it('stays a centred two-line row with a supporting line alone', () => {
-      const view = render(
-        <ListItem supporting="Supporting line">Headline</ListItem>,
-      )
-      const style = getComputedStyle(rowIn(view.container))
-
-      expect(style.minHeight).toBe('72px')
-      expect(style.alignItems).toBe('center')
-    })
-
-    // Measured rather than read off `min-height`, since the container height
-    // is the point: the row's own box comes to 58 with an overline and 62
-    // with a supporting line, so only a rendered height proves the floor is
-    // what decides a two-line row. Three lines add up to the page's 88 on
-    // their own, and are here so a change to the padding or the gap that
-    // moved them would be caught in the same place.
-    it('renders the three container heights the page names', () => {
+    // Measured rather than read off `min-height`: two lines fit inside the
+    // 60px floor, and three grow the row past it by their own height and
+    // the 8px above and below.
+    it('stands 60px with one or two lines, and grows with three', () => {
       const oneLine = render(<ListItem>Headline</ListItem>)
-      const withOverline = render(
-        <ListItem overline="Overline">Headline</ListItem>,
-      )
       const withSupporting = render(
         <ListItem supporting="Supporting line">Headline</ListItem>,
       )
@@ -431,19 +362,21 @@ describe('list item', () => {
         </ListItem>,
       )
 
-      expect(rowIn(oneLine.container).offsetHeight).toBe(56)
-      expect(rowIn(withOverline.container).offsetHeight).toBe(72)
-      expect(rowIn(withSupporting.container).offsetHeight).toBe(72)
-      expect(rowIn(threeLine.container).offsetHeight).toBe(88)
+      expect(rowIn(oneLine.container).offsetHeight).toBe(60)
+      expect(rowIn(withSupporting.container).offsetHeight).toBe(60)
+      expect(rowIn(threeLine.container).offsetHeight).toBe(78)
     })
 
-    // The page pads a one-line and a two-line row 8dp above and below, which
-    // is what holds a 40dp avatar to the one-line height and a 56dp one to
-    // the two-line height. At 12dp the two came to 64 and 80. The small
-    // avatar sits inside the floor either way.
+    it('stands 44px compact', () => {
+      const view = render(<ListItem density="compact">Headline</ListItem>)
+      expect(rowIn(view.container).offsetHeight).toBe(44)
+    })
+
+    // 8px above and below, so a 56px avatar takes the row to 72 and the two
+    // smaller ones sit inside its floor.
     it.each([
-      ['sm', 56],
-      ['md', 56],
+      ['sm', 60],
+      ['md', 60],
       ['lg', 72],
     ] as const)('holds a row with a %s avatar to %ipx', (size, height) => {
       const view = render(
@@ -453,46 +386,20 @@ describe('list item', () => {
       )
 
       expect(rowIn(view.container).offsetHeight).toBe(height)
-    })
-
-    // The floor hides the padding of a three-line row, since 8dp above and
-    // below come to 80 and the floor lifts it to 88, so the 12dp the page
-    // gives it is read off where its first line starts. A two-line row
-    // centres its lines in its floor, and its padding is read the same way
-    // off a leading element taller than the lines.
-    it('pads a three-line row 12 above its first line, and the others 8', () => {
-      const threeLine = render(
-        <ListItem overline="Overline" supporting="Supporting line">
-          Headline
-        </ListItem>,
-      )
-      const twoLine = render(
-        <ListItem
-          leading={<Avatar name="Ada Lovelace" size="lg" />}
-          supporting="Supporting line"
-        >
-          Headline
-        </ListItem>,
-      )
-      expect(
-        topInRow(threeLine.container, threeLine.getByText('Overline')),
-      ).toBe(12)
       expect(
         topInRow(
-          twoLine.container,
-          twoLine.getByRole('img', { name: 'Ada Lovelace' }),
+          view.container,
+          view.getByRole('img', { name: 'Ada Lovelace' }),
         ),
-      ).toBe(8)
+      ).toBe((height - { lg: 56, md: 36, sm: 28 }[size]) / 2)
     })
 
-    it('holds its slots at the top while interactive too', () => {
-      const view = render(
-        <ListItem interactive overline="Overline" supporting="Supporting line">
-          Headline
-        </ListItem>,
-      )
-      expect(getComputedStyle(rowIn(view.container)).alignItems).toBe(
-        computedKeyword('align-items', 'flex-start'),
+    it('sets its trailing slot in mono with tabular figures', () => {
+      const view = render(<ListItem trailing="01">Headline</ListItem>)
+      const trail = getComputedStyle(view.getByText('01'))
+      expect(trail.fontVariantNumeric).toBe('tabular-nums')
+      expect(trail.fontFamily).not.toBe(
+        getComputedStyle(view.getByText('Headline')).fontFamily,
       )
     })
   })
@@ -539,11 +446,6 @@ describe('list item', () => {
     // The ring alone left a focused ListItem looking unlike a focused List
     // row, which lays the focus layer under the same ring.
     it('lays the focus layer under its ring for a keyboard', () => {
-      const expected = probeBackground(
-        <div data-testid="probe" {...stylex.props(probeStyles.focusLayer)} />,
-      )
-      expect(expected).not.toBe('rgba(0, 0, 0, 0)')
-
       const view = render(<ListItem interactive>headline</ListItem>)
       const button = view.getByRole('button')
       fireEvent.keyDown(document.body, { key: 'Tab' })
@@ -553,9 +455,10 @@ describe('list item', () => {
       const computed = getComputedStyle(button)
 
       expect(button.matches(':focus-visible')).toBe(true)
-      expect(computed.backgroundColor).toBe(expected)
+      expect(computed.backgroundImage).toContain('gradient')
       expect(computed.outlineStyle).toBe('solid')
-      expect(computed.outlineWidth).toBe('3px')
+      expect(computed.outlineWidth).toBe('2px')
+      expect(computed.outlineOffset).toBe('-2px')
     })
   })
 
@@ -567,17 +470,17 @@ describe('list item', () => {
     // least about as the ones that stand out.
     it('fades the headline and both of its lines', () => {
       const expected = probeColor(
-        <div data-testid="probe" {...stylex.props(probeStyles.disabled)} />,
+        <div
+          data-testid="probe"
+          {...stylex.props(kansoDisabled.colorContentGray)}
+        />,
       )
       // Guards the comparison: the muted role the two lines draw at rest must
       // not already be this colour, or the assertions would hold however the
       // row was styled.
       expect(expected).not.toBe(
         probeColor(
-          <div
-            data-testid="probe"
-            {...stylex.props(probeStyles.onSurfaceVariant)}
-          />,
+          <div data-testid="probe" {...stylex.props(probeStyles.inkMuted)} />,
         ),
       )
 
@@ -701,7 +604,7 @@ describe('list item', () => {
     // this one passed alone and timed out under a full run. The enabled row
     // beside it is what proves these are the tint's classes to look for.
     it('drops the hover, focus and pressed layers and shows a not-allowed cursor', () => {
-      const tints = classesOf(probeStyles.tints)
+      const tints = classesOf(pseudoLayers.hoverAndFocus)
       const view = render(
         <>
           <ListItem interactive>Enabled</ListItem>
@@ -713,9 +616,14 @@ describe('list item', () => {
       const [enabled, disabled] = view.getAllByRole('button')
 
       expect(tints.every((name) => enabled.classList.contains(name))).toBe(true)
-      expect(tints.some((name) => disabled.classList.contains(name))).toBe(
-        false,
-      )
+      // `none` is the disabled row's own background image too, so the class
+      // the layers rest at is left out of the check.
+      const rest = classesOf(rowStyles.kansoDisabled)
+      expect(
+        tints
+          .filter((name) => !rest.includes(name))
+          .some((name) => disabled.classList.contains(name)),
+      ).toBe(false)
       expect(getComputedStyle(disabled).cursor).toBe('not-allowed')
     })
   })

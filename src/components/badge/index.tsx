@@ -2,42 +2,52 @@
 
 import * as stylex from '@stylexjs/stylex'
 import { useContext } from 'react'
-import { useLocale } from 'react-aria-components'
+import { useLocale, VisuallyHidden } from 'react-aria-components'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
 import { BadgeMarkContext } from '../../badge'
 import { useRender } from '../../render/useRender'
 import { mergeStyles } from '../../styles/merge'
-import {
-  colors,
-  radii,
-  spacing,
-  typography,
-} from '../../tokens/design.tokens.stylex'
+import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 
-// The badges page's badge: a mark on the corner of an icon that flags
-// something new there, either as the 6dp small badge or as the 16dp large
-// badge holding a count. Both are the error pair — the error role, with the
-// count in on error — on a full corner, and the count is label small, capped
-// at four characters with a plus, as "999+".
+// Kanso's count, drawn on the corner of an icon, and a dot for a badge with
+// nothing to count. Kanso's Badge page gives the count, `k-badge--count`: an
+// `ink` pill 20px tall and at least as wide, 6px either side of a number in
+// the plain face at 11/16 and weight 700, in `on-ink`, round for one digit.
+// The page has no dot, so the dot is the count's ink at Material Design's
+// 6px, the size it had, which fills the icon's top trailing 6px square. Both
+// are `ink` because Kanso keeps `critical` for errors and the accent for
+// now: a count of what waits is neither.
 //
 // The badge wraps what it is drawn on, usually an icon, and places the mark
-// against that element's box, which is what the page measures from. The
-// small badge fills the icon's top trailing 6dp square. The large badge's
-// bottom leading corner sits 14dp down and 12dp in from the icon's top
-// trailing corner, so it stands 2dp above the icon and grows toward the end
-// as its count lengthens, to the page's 34dp at "999+". Both are logical
-// insets, so the mark stays on the trailing corner under right-to-left.
+// against that element's box. The count's top edge sits 2px above the
+// icon's and its leading edge 12px in from the icon's trailing one, where
+// Material Design's large badge put them, so it stays inside a navigation
+// destination's pill, and grows down and toward the end from there: 8px
+// past the icon at one digit, about 24px at "999+". Both are logical insets, so the
+// mark stays on the trailing corner under right-to-left.
+//
+// Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
+// `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
+// its colour is a custom property, `--kui-ring`, falling back to `paper`:
+// set it to the ground the badge sits on — a card, a selected row, a
+// navigation bar — and the ring reads as a gap in that ground rather than a
+// pale halo. A mark in the flow, standing in a line or placed there by a
+// navigation destination, wears none, since nothing is under it. The ring
+// is a shadow and decoration: under forced colours the mark draws a border.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
-// label with no icon above it.
+// label with no icon above it, and the form Kanso's page draws after a
+// title, "Tasks 3".
 //
 // The mark is hidden from assistive technology. A count read on its own is a
-// number with no subject; it belongs in the name of the control it sits on,
-// where a reader meets it with what it counts — "Notifications, 3 new" — and
-// the stories show it there.
+// number with no subject, and Kanso's page asks for the words that say what
+// it counts: on a control, they belong in the control's name, where a reader
+// meets it with what it counts — "Notifications, 3 new" — and the stories
+// show it there. A badge standing in a line of text takes them as `label`,
+// "3 left", which is read in the mark's place and drawn nowhere.
 //
 // The count is drawn as the mark's generated content rather than written as
 // its text, so it is no part of the text of what it sits on. Written as text
@@ -47,9 +57,9 @@ import {
 // the library recommends. It also ran into anything that copied the
 // control's text.
 //
-// Under forced colours the error fill is painted over in the mode's
-// background, which left the small badge as nothing at all. It takes a 1px
-// border there instead, which the mode keeps and paints in its text colour.
+// Under forced colours the fill is painted over in the mode's background,
+// which left the dot as nothing at all. It takes a 1px border there instead,
+// which the mode keeps and paints in its text colour.
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -77,39 +87,46 @@ const styles = stylex.create({
   inFlow: {
     position: 'static',
   },
-  // The page's large badge, holding a count: 16dp tall and at least as wide,
-  // 4dp either side of its count in label small.
+  // Kanso's count: 20px tall and at least as wide, 6px either side of its
+  // number. The page's 11px and 6px are its own, between the type and
+  // spacing scales' steps.
   large: {
     alignItems: 'center',
-    blockSize: '16px',
-    color: colors.onError,
+    blockSize: '20px',
+    color: colors.onInk,
     display: 'flex',
-    fontFamily: typography.labelSmallFont,
-    fontSize: typography.labelSmallSize,
+    fontFamily: typography.fontFamilyPlain,
+    fontSize: '11px',
     fontVariantNumeric: 'tabular-nums',
-    fontWeight: typography.labelSmallWeight,
+    fontWeight: typography.weightBold,
     insetBlockStart: '-2px',
     insetInlineStart: 'calc(100% - 12px)',
     justifyContent: 'center',
-    letterSpacing: typography.labelSmallTracking,
-    lineHeight: typography.labelSmallLineHeight,
-    minInlineSize: '16px',
-    paddingInline: spacing.xs,
+    letterSpacing: 0,
+    lineHeight: '16px',
+    minInlineSize: '20px',
+    paddingInline: '6px',
     whiteSpace: 'nowrap',
   },
-  // The fill and corner both badges share, and the border forced colours
-  // draw in place of the fill.
+  // The fill and corner both marks share, the ring that keeps them off the
+  // icon under them, and the border forced colours draw in place of the
+  // fill.
   mark: {
-    backgroundColor: colors.error,
+    backgroundColor: colors.ink,
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
-    borderRadius: radii.pill,
+    borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
+    boxShadow: `0 0 0 2px var(--kui-ring, ${colors.paper})`,
     boxSizing: 'border-box',
     pointerEvents: 'none',
     position: 'absolute',
   },
-  // The page's small badge, flagging without counting.
+  // A mark in the line wears no ring: nothing is under it to keep it off.
+  ringless: {
+    boxShadow: 'none',
+  },
+  // The dot, flagging without counting.
   small: {
     blockSize: '6px',
     inlineSize: '6px',
@@ -120,24 +137,33 @@ const styles = stylex.create({
 
 type BadgeProps = RenderComponentProps<'span'> & {
   /**
-   * The number to show, which draws the page's large badge. Left out, the
-   * badge is the small 6dp dot, which flags without counting. A count of 0
-   * still draws, so leave the badge out when there is nothing to count.
+   * The number to show, which draws Kanso's count. Left out, the badge is
+   * the 6px dot, which flags without counting. A count of 0 still draws, so
+   * leave the badge out when there is nothing to count.
    */
   count?: number
   /**
+   * What a screen reader hears in the mark's place, which stays hidden: the
+   * count with the words that say what it counts, "3 left". It is drawn
+   * nowhere. Give it to a badge standing in a line of text, after the title
+   * it counts for. On a control's icon leave it out, and put the count in
+   * the control's own name instead, "Notifications, 3 new", so the name a
+   * speech-input user says is the name the control has.
+   */
+  label?: string
+  /**
    * The largest count drawn as itself. Above it the badge reads `max` and a
-   * plus, which is the page's 999+ at the default.
+   * plus, 999+ at the default.
    * @default 999
    */
   max?: number
 }
 
 /**
- * A badge on the corner of what it wraps, usually an icon: the small dot,
- * or with `count` the large badge holding a number. The mark is hidden from
- * assistive technology, so put what it says in the name of the control it
- * sits on.
+ * A badge on the corner of what it wraps, usually an icon: the dot, or with
+ * `count` Kanso's ink count. The mark is hidden from assistive technology,
+ * so put what it says in the name of the control it sits on, or, for a badge
+ * standing in a line of text, in `label`.
  *
  * ```tsx
  * <IconButton aria-label="Notifications, 3 new">
@@ -148,12 +174,28 @@ type BadgeProps = RenderComponentProps<'span'> & {
  * ```
  *
  * Given no children, the mark stands alone in the line, as a tab draws it
- * after its label.
+ * after its label:
+ *
+ * ```tsx
+ * <Text>
+ *   Tasks <Badge count={3} label="3 left" />
+ * </Text>
+ * ```
+ *
+ * The mark's ring is `paper`. On another ground — a card, a selected row —
+ * set `--kui-ring` to that ground's colour on an element around the badge.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.
  */
-function Badge({ children, count, max = 999, render, ...props }: BadgeProps) {
+function Badge({
+  children,
+  count,
+  label: spoken,
+  max = 999,
+  render,
+  ...props
+}: BadgeProps) {
   const { locale } = useLocale()
   const placed = useContext(BadgeMarkContext)
   const numbers = new Intl.NumberFormat(locale)
@@ -164,6 +206,8 @@ function Badge({ children, count, max = 999, render, ...props }: BadgeProps) {
         ? `${numbers.format(max)}+`
         : numbers.format(count)
 
+  const inFlow = children === undefined || children === null
+
   return useRender({
     defaultTagName: 'span',
     props: {
@@ -172,13 +216,16 @@ function Badge({ children, count, max = 999, render, ...props }: BadgeProps) {
       children: (
         <>
           {children}
+          {spoken === undefined ? null : (
+            <VisuallyHidden elementType="span">{spoken}</VisuallyHidden>
+          )}
           <span
             aria-hidden="true"
             data-count={label}
             {...stylex.props(
               styles.mark,
               label === undefined ? styles.small : [styles.large, styles.count],
-              (children === undefined || children === null) && styles.inFlow,
+              inFlow && [styles.inFlow, styles.ringless],
               // What a destination drawing it asks of a count's mark — see
               // src/badge. The small mark stays inside its icon's box, so
               // nothing has to make room for it.

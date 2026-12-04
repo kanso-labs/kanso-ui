@@ -515,6 +515,91 @@ family that has not moved and silently stops reaching this one:
 | Every field's `floatingLabel`                   | The label above the box, with a development warning | No `floatingLabel` |
 | Every field's `variant`, `filled` or `outlined` | Kanso's bordered box, with a development warning    | No `variant`       |
 
+### 0.56.0: the content family moves to Kanso
+
+Avatar, Badge, Card, Separator, ListItem, List and Table take Kanso's look: its
+colours, type, focus ring, hairlines and state layers, over Material Design's
+ripples. Every name and prop still compiles, but these change what a call site
+draws:
+
+- **Avatar is 28, 36 or 56px**, where it was 36, 40 and 56, with its initials in
+  the voice face. Its tones are Kanso's three: `neutral`, the default, on
+  `container`; `ink` for the person signed in; and `accent` on `accent-soft` for
+  the product itself. A new `group` draws a team as a square with 8px corners.
+- **Badge's count is an ink pill**, 20px tall in `ink` under `on-ink` with a 2px
+  ring, where it was a 16px `error` pill; the dot is `ink` too. The ring is
+  `paper` unless `--kui-ring` names the ground the badge sits on, and a mark in
+  the flow wears none. It sits 2px higher on the icon than before. A new `label`
+  gives a badge standing in a line of text the words a screen reader hears in
+  its place.
+- **Card is `kanso-surface` with 20px corners.** The default card casts
+  `shadow-1`, the flat card draws a `divider` hairline, or `outline` when it is
+  pressable, and both pad 16px. A pressable card no longer lifts on hover; it
+  takes the hover and focus layers at 8% and 10% of `ink` and the focus ring. A
+  disabled card fills at 12% of `ink` and fades its content to 38%.
+- **Separator is a `divider` hairline**, held 16px off an end by `inset`. A new
+  `label` draws the now line: the label in an `accent` pill beside a 2px
+  `accent` rule, read as text rather than as a separator.
+- **A ListItem and a List row are Kanso's row**: 60px, or 44px with the new
+  `density="compact"`, 16px in with 12px between the slots, centred top to
+  bottom. The title is 16/22 at weight 500, the line under it and an overline
+  13/18 in `ink-muted`, and the trailing slot is set in mono with tabular
+  figures. A selected List row is `accent-soft` under `on-accent-soft` with its
+  title at weight 600, where it was `primary-container`. A List draws a
+  `divider` hairline above every row after the first; a ListItem draws none, so
+  the Separators a call site places between ListItems stay.
+- **ListBox and Tree rows keep their Material Design look** until their family
+  moves, so `collectionSizes.listRow` and `listRowTwoLine` now give a List's
+  row, 60px either way, and the new `listBoxRow` and `listBoxRowTwoLine` give
+  the 56 and 72px rows of a ListBox and a Tree. A virtualized ListBox or Tree
+  passing `listRow` has to switch to `listBoxRow`.
+- **Table is Kanso's compact table**: a 40px header in `ink-muted` at 13/18,
+  44px rows at 14/20 with `divider` hairlines, where they were 56 and 52px. A
+  column of `align="end"` cells is set in mono at weight 500 with tabular
+  digits, under a header in the plain face. A row no press acts on takes
+  `surface-sunken` under a hovering pointer; a selected row is `accent-soft`.
+  `collectionSizes.tableHeaderRow` and `tableRow` follow, at 40 and 44. A new
+  `caption` draws the table's title over it, in the voice face, and names it. A
+  captioned table's `ref` and a value `className` and `style` land on a wrapper
+  holding the caption and the table, so `Table`'s `ref` type is
+  `HTMLDivElement | HTMLTableElement`; a function `className` or `style` stays
+  on the table.
+- **Focus rings inside a row, a cell and a header are 2px of `focus-ring`**, 2px
+  in from the edge, where they were 3px of `secondary`.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+family that has not moved and silently stops reaching this one. Override the
+property on the right for the family:
+
+| No longer reaches the family                                                                                                                                                                                                                                                                                                                                                     | Override instead                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-secondary-container`, `--kui-color-on-secondary-container`, `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container`, `--kui-color-positive-container`, `--kui-color-on-positive-container`, `--kui-color-negative-container`, `--kui-color-on-negative-container`, for an avatar | `--kui-color-container`, `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                                                                  |
+| `--kui-color-error`, `--kui-color-on-error`, for a badge                                                                                                                                                                                                                                                                                                                         | `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-paper`                                                                                                                                               |
+| `--kui-color-surface-container-low`, `--kui-color-surface-container-highest`, `--kui-color-surface`, for a card's fill, a sticky table header and a dragged List or Table row                                                                                                                                                                                                    | `--kui-color-kanso-surface`, `--kui-color-surface-sunken`, `--kui-color-paper`                                                                                                                             |
+| `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for a card, a row, a table's text and a List section's heading                                                                                                                                                                                                                                                       | `--kui-color-ink`, `--kui-color-ink-muted`                                                                                                                                                                 |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, for a selected List or Table row                                                                                                                                                                                                                                                                            | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                                                                                                                                    |
+| `--kui-color-outline-variant`, for a separator, a flat card's border, the hairlines between rows and a column's resize rule                                                                                                                                                                                                                                                      | `--kui-color-divider`, and `--kui-color-outline` for a pressable flat card and the resize rule                                                                                                             |
+| `--kui-color-primary`, for a column's resize rule while it is dragged, and for a List or a Table and their rows as a drop target                                                                                                                                                                                                                                                 | `--kui-color-ink`, and `--kui-color-focus-ring` for the drop target's outline                                                                                                                              |
+| `--kui-color-secondary`, as the focus ring of a row, a cell, a header, and an empty List or Table holding focus                                                                                                                                                                                                                                                                  | `--kui-color-focus-ring`                                                                                                                                                                                   |
+| `--kui-shadow-elevation*`, for a card and a dragged List or Table row                                                                                                                                                                                                                                                                                                            | `--kui-shadow-kanso-1` for a card, `--kui-shadow-kanso-2` for a dragged row                                                                                                                                |
+| `--kui-radius-md`, for a card, `--kui-radius-circle`, for an avatar, and `--kui-radius-pill`, for a badge                                                                                                                                                                                                                                                                        | `--kui-radius-kanso-xl`, `--kui-radius-kanso-sm`, `--kui-radius-kanso-pill`                                                                                                                                |
+| `--kui-spacing-*`                                                                                                                                                                                                                                                                                                                                                                | `--kui-spacing-kanso-*`                                                                                                                                                                                    |
+| `--kui-sizing-row-*`                                                                                                                                                                                                                                                                                                                                                             | `--kui-sizing-kanso-row`, `--kui-sizing-kanso-row-compact`, `--kui-sizing-kanso-avatar-*`                                                                                                                  |
+| `--kui-typography-title-medium-*`, `-title-large-*`, `-title-small-*`, `-label-large-*`, `-label-small-*`, `-body-large-*`, `-body-medium-*`                                                                                                                                                                                                                                     | `--kui-typography-t-body-strong-*`, `-t-body-small-*`, `-t-body-*`, `-t-label-*`, `-t-caption-*`, `-t-figure-*`, `-t-section-*`, `--kui-typography-font-family-voice`, `--kui-typography-font-family-mono` |
+| `--kui-state-layer-opacity-*`, for every state layer, a dragged row's and a drop target's included                                                                                                                                                                                                                                                                               | `--kui-state-layer-opacity-kanso-*`                                                                                                                                                                        |
+| `--kui-motion-*`, for a pressable card's lift and colour transitions                                                                                                                                                                                                                                                                                                             | Nothing: a pressable card no longer transitions.                                                                                                                                                           |
+
+ProductIcon keeps Material Design's tones and sizes until its own family moves,
+so the Material Design overrides above still reach it.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                                                         | What it draws now                                                     | Use instead                                                                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Avatar's `tone="primary"`, `"secondary"`, `"tertiary"`, `"positive"`, `"negative"` | The `neutral` avatar, with a development warning                      | `tone="ink"` for the person signed in, `"neutral"` for anyone else, `"accent"` for the product |
+| Card's `variant="filled"`                                                          | A card on `surface-sunken` with no shadow, with a development warning | `variant="elevated"` or `"outlined"`                                                           |
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

@@ -18,13 +18,7 @@ const BROKEN = 'data:image/png;base64,AAAA'
 
 const SIZES = ['sm', 'md', 'lg'] as const
 
-const TONES = [
-  'primary',
-  'secondary',
-  'tertiary',
-  'positive',
-  'negative',
-] as const
+const TONES = ['neutral', 'ink', 'accent'] as const
 
 const styles = stylex.create({
   // Bottom-aligned, so avatars of different sizes sit their labels on one
@@ -70,8 +64,8 @@ const WithPhoto: Story = {
   },
 }
 
-// The three diameters, 36, 40 and 56px, with the initials' type stepping up
-// with them.
+// Kanso's three diameters, 28, 36 and 56px, with the initials in the voice
+// face stepping up with them.
 const Sizes: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
@@ -87,13 +81,22 @@ const Sizes: Story = {
   ),
 }
 
-// The five container and on-container pairs an avatar is tinted with.
+// Kanso's three tones: `neutral` for anyone, `ink` for the person signed
+// in, and `accent` for the product itself, which is never a person, so its
+// sample is a placeholder label rather than a name.
+//
+// Kanso's page draws one initial. The library keeps the two a name gives —
+// "AL" for Ada Lovelace — since two tell apart people whose first names
+// share a letter, and both fit the 36 and 56px discs at the page's size.
 const Tones: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
       {TONES.map((tone) => (
         <div key={tone} {...stylex.props(styles.sample)}>
-          <Avatar name="Ada Lovelace" tone={tone} />
+          <Avatar
+            name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
+            tone={tone}
+          />
           <Text tone="muted" variant="labelSmall">
             {tone}
           </Text>
@@ -124,6 +127,17 @@ const BesideAName: Story = {
   ),
 }
 
+// A team rather than a person: Kanso's group avatar, the square with 8px
+// corners, beside a person's circle so the two read apart.
+const Group: Story = {
+  render: () => (
+    <div {...stylex.props(styles.row)}>
+      <Avatar group name="Grace Hopper" />
+      <Avatar name="Ada Lovelace" />
+    </div>
+  ),
+}
+
 // A blank name has no initials to take, so the avatar draws Material
 // Design's anonymous person in its tone's on-container colour — a name still
 // loading, or a person with none on record.
@@ -131,6 +145,15 @@ const Anonymous: Story = {
   args: { name: '' },
 }
 
-export { Anonymous, BesideAName, Default, Fallback, Sizes, Tones, WithPhoto }
+export {
+  Anonymous,
+  BesideAName,
+  Default,
+  Fallback,
+  Group,
+  Sizes,
+  Tones,
+  WithPhoto,
+}
 
 export default meta

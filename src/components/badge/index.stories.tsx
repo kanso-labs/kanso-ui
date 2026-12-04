@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
-// The large badge, holding a count.
+// Kanso's count, an ink pill holding a number.
 const Count: Story = {
   args: {
     count: 3,
@@ -77,7 +77,8 @@ const Capped: Story = {
 
 // Its own story because it is the badge's setting that changes, not a prop:
 // with nothing to wrap it is the mark alone and stands in the line after a
-// label, which is how a tab draws one.
+// label, which is how a tab draws one. The second takes a `label`, the words
+// a screen reader hears in place of the hidden mark.
 const InLine: Story = {
   render: () => (
     <div {...stylex.props(styles.row)}>
@@ -87,7 +88,7 @@ const InLine: Story = {
       </span>
       <span {...stylex.props(styles.line)}>
         <Text variant="titleSmall">Label</Text>
-        <Badge count={3} />
+        <Badge count={3} label="3 new" />
       </span>
     </div>
   ),

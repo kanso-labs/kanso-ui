@@ -16,8 +16,9 @@ const CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kan
 // Kanso's disabled colours, drawn once for every family that has moved to
 // Kanso's look: the actions (Button, IconButton, Fab, Link, Breadcrumbs) and
 // the selection controls (Checkbox, Switch, RadioGroup, Slider, Chip,
-// SegmentedButton and the row and message they share), and the inputs
-// (every field drawn through src/field, and SearchField). Each of them spelled
+// SegmentedButton and the row and message they share), the inputs (every
+// field drawn through src/field, and SearchField), and the content family
+// (Card, ListItem and the List and Table rows). Each of them spelled
 // the mix out, so a change to it was a dozen edits with nothing failing if
 // one were missed.
 //
@@ -72,6 +73,18 @@ export const kansoDisabled = stylex.create({
   // The content as text, in `GrayText` under forced colours.
   colorContentGray: {
     color: { default: CONTENT, [FORCED_COLORS]: 'GrayText' },
+  },
+  // The content as an opacity, for a part whose content is the call site's
+  // and draws colours of its own — a card's children, a row's avatar, a
+  // table cell holding a tag — which no colour property reaches. The 38% of
+  // `kanso-disabled-content`, the same share the colour forms take of `ink`.
+  // Under forced colours the mode greys the text itself, in `GrayText`, so
+  // the part is drawn at full strength rather than faded twice.
+  opacityContent: {
+    opacity: {
+      default: stateLayerOpacity.kansoDisabledContent,
+      [FORCED_COLORS]: 1,
+    },
   },
   // The content as a control's placeholder, which `color` does not reach:
   // a disabled field's, faded with its value. Left to the forced palette,

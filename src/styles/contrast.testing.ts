@@ -78,6 +78,49 @@ function drawn<T>(
   element: ReactElement,
   read: (root: HTMLElement, probes: Probes) => T,
 ): T {
+  const { probes, root, unmount } = mount(scheme, element)
+  const result = read(root, probes)
+  unmount()
+  return result
+}
+
+/**
+ * `drawn` for a reading that has to wait, such as one behind a real pointer
+ * hovering through `userEvent.hover`, which is the only way a `:hover` rule
+ * applies. Unmounts once `read` settles, whether it passes or throws.
+ */
+async function drawnAsync<T>(
+  scheme: Scheme,
+  element: ReactElement,
+  read: (root: HTMLElement, probes: Probes) => Promise<T>,
+): Promise<T> {
+  const { probes, root, unmount } = mount(scheme, element)
+  try {
+    return await read(root, probes)
+  } finally {
+    unmount()
+  }
+}
+
+/** WCAG's relative luminance of an opaque colour. */
+function luminanceOf(colour: string) {
+  const { a, b, g, r } = channelsOf(colour)
+  // A translucent colour would be read here as though it were solid, which
+  // would report a ratio nothing on screen has.
+  if (a !== 1) {
+    throw new Error(`expected an opaque colour, got ${colour}`)
+  }
+  const [red, green, blue] = [r, g, b].map((part) => {
+    const channel = part / 255
+    return channel <= 0.039_28
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+/** Renders `element` inside the scheme, beside the probes `drawn` reads. */
+function mount(scheme: Scheme, element: ReactElement) {
   const view = render(
     createElement(
       'div',
@@ -97,26 +140,13 @@ function drawn<T>(
     paper: colourOf('paper'),
     surface: colourOf('surface'),
   }
-  const result = read(view.getByTestId('subject'), probes)
-  view.unmount()
-  return result
-}
-
-/** WCAG's relative luminance of an opaque colour. */
-function luminanceOf(colour: string) {
-  const { a, b, g, r } = channelsOf(colour)
-  // A translucent colour would be read here as though it were solid, which
-  // would report a ratio nothing on screen has.
-  if (a !== 1) {
-    throw new Error(`expected an opaque colour, got ${colour}`)
+  return {
+    probes,
+    root: view.getByTestId('subject'),
+    unmount: () => {
+      view.unmount()
+    },
   }
-  const [red, green, blue] = [r, g, b].map((part) => {
-    const channel = part / 255
-    return channel <= 0.039_28
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
 /** A swatch of one role, for `drawn` to read back. */
@@ -137,4 +167,4 @@ function settle(element: Element) {
 
 export type { Probes, Scheme }
 
-export { channelsOf, composite, contrastOf, drawn, SCHEMES, settle }
+export { channelsOf, composite, contrastOf, drawn, drawnAsync, SCHEMES, settle }

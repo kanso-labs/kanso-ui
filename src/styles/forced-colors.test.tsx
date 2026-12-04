@@ -1550,9 +1550,10 @@ describe('a shape drawn by its fill alone', () => {
     },
   )
 
-  // A static card's elevation is decoration, and an outlined card has a
-  // border already.
-  it('leaves a static card and an outlined one to the mode', () => {
+  // A static card's elevation is decoration, so it is left to the mode. A
+  // pressable flat card has a border already, and draws it in the colour the
+  // mode gives what can be pressed, as the other pressable cards do.
+  it('leaves a static card to the mode, and draws a pressable flat card in ButtonText', () => {
     const view = render(
       <>
         <Card>Static</Card>
@@ -1567,7 +1568,7 @@ describe('a shape drawn by its fill alone', () => {
     ).toBeUndefined()
     expect(
       forcedColorRules(view.getByRole('button')).get('border-top-color'),
-    ).toBeUndefined()
+    ).toBe('buttontext')
   })
 
   it("draws a ring's track in CanvasText and its arc in Highlight", () => {

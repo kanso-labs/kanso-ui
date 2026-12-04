@@ -307,46 +307,26 @@ describe('state layers', () => {
 
 // Three surfaces are plain elements rather than ones React Aria hosts, so
 // there is no render state to draw them from. Their hover waits on
-// `@media (hover: hover)` instead, which a touch screen does not match, and
-// their press is written both bare, for a touch, and inside the query, where
-// StyleX orders it after the hover. Read off the stylesheet with the shared
-// walker, since no test can turn the query off.
-const PLAIN: Record<
-  string,
-  { properties: string[]; target: () => HTMLElement }
-> = {
-  'Card, elevated': {
-    properties: ['background-color', 'box-shadow'],
-    target: () =>
-      render(
-        <Card interactive variant="elevated">
-          Headline
-        </Card>,
-      ).getByRole('button'),
-  },
-  'Card, filled': {
-    properties: ['background-color', 'box-shadow'],
-    target: () =>
-      render(
-        <Card interactive variant="filled">
-          Headline
-        </Card>,
-      ).getByRole('button'),
-  },
-  'Card, outlined': {
-    properties: ['background-color', 'box-shadow'],
-    target: () =>
-      render(
-        <Card interactive variant="outlined">
-          Headline
-        </Card>,
-      ).getByRole('button'),
-  },
-  'ListItem, interactive': {
-    properties: ['background-color'],
-    target: () =>
-      render(<ListItem interactive>Headline</ListItem>).getByRole('button'),
-  },
+// `@media (hover: hover)` instead, which a touch screen does not match. Their
+// press is the ripple's alone, which a key plays as well, so no rule draws a
+// flat pressed layer over it: the two together read as about 23%. Read off
+// the stylesheet with the shared walker, since no test can turn the query
+// off.
+const PLAIN: Record<string, () => HTMLElement> = {
+  'Card, elevated': () =>
+    render(
+      <Card interactive variant="elevated">
+        Headline
+      </Card>,
+    ).getByRole('button'),
+  'Card, outlined': () =>
+    render(
+      <Card interactive variant="outlined">
+        Headline
+      </Card>,
+    ).getByRole('button'),
+  'ListItem, interactive': () =>
+    render(<ListItem interactive>Headline</ListItem>).getByRole('button'),
 }
 
 // Where the rules reaching `element` set `property` through a hover or a
@@ -376,19 +356,15 @@ function hoverRulesOf(element: HTMLElement, property: string) {
 }
 
 describe('state layers on a plain element', () => {
-  describe.each(Object.entries(PLAIN))('%s', (_, { properties, target }) => {
-    it('hovers only for a pointer that can, and presses for any', () => {
+  describe.each(Object.entries(PLAIN))('%s', (_, target) => {
+    it('hovers only for a pointer that can, and leaves the press to the ripple', () => {
       const element = target()
+      const rules = hoverRulesOf(element, 'background-image')
 
-      for (const property of properties) {
-        expect({ property, ...hoverRulesOf(element, property) }).toEqual({
-          bareHover: false,
-          barePress: true,
-          heldHover: true,
-          pressOverHover: true,
-          property,
-        })
-      }
+      expect(rules.bareHover).toBe(false)
+      expect(rules.heldHover).toBe(true)
+      expect(rules.barePress).toBe(false)
+      expect(hoverRulesOf(element, 'background-color').barePress).toBe(false)
     })
   })
 })

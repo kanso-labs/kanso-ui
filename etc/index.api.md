@@ -211,13 +211,17 @@ export function Avatar(input: AvatarProps): JSX;
 // @public (undocumented)
 export type AvatarProps = {
     decorative?: boolean;
+    group?: boolean;
     imgProps?: Pick<ImgHTMLAttributes<HTMLImageElement>, 'crossOrigin' | 'decoding' | 'fetchPriority' | 'loading' | 'referrerPolicy' | 'sizes' | 'srcSet'>;
     name: string;
     showPersonIcon?: boolean;
     size?: 'lg' | 'md' | 'sm';
     src?: string;
-    tone?: 'negative' | 'positive' | 'primary' | 'secondary' | 'tertiary';
+    tone?: AvatarTone;
 } & Omit<RenderComponentProps<'span'>, 'children'>;
+
+// @public
+export type AvatarTone = 'accent' | 'ink' | 'negative' | 'neutral' | 'positive' | 'primary' | 'secondary' | 'tertiary';
 
 // @public
 export function Badge(input: BadgeProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
@@ -225,6 +229,7 @@ export function Badge(input: BadgeProps): ReactElement<unknown, string | JSXElem
 // @public (undocumented)
 export type BadgeProps = RenderComponentProps<'span'> & {
     count?: number;
+    label?: string;
     max?: number;
 };
 
@@ -320,12 +325,12 @@ export type CalendarProps<T extends DateValue = DateValue> = {
 export function Card(input: CardProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public (undocumented)
-export type CardProps = {
+export type CardProps = RenderComponentProps<'div'> & {
     interactive?: boolean;
     isDisabled?: boolean;
     padding?: 'default' | 'none';
     variant?: CardVariant;
-} & RenderComponentProps<'div'>;
+};
 
 // @public (undocumented)
 export type CardVariant = 'elevated' | 'filled' | 'outlined';
@@ -457,12 +462,15 @@ export { Collection }
 // @public
 export const collectionSizes: {
     readonly dropIndicator: 2;
-    readonly listRow: 56;
-    readonly listRowTwoLine: 72;
+    readonly listBoxRow: 56;
+    readonly listBoxRowTwoLine: 72;
+    readonly listRow: 60;
+    readonly listRowCompact: 44;
+    readonly listRowTwoLine: 60;
     readonly menuRow: 48;
     readonly sectionHeading: 38;
-    readonly tableHeaderRow: 56;
-    readonly tableRow: 52;
+    readonly tableHeaderRow: 40;
+    readonly tableRow: 44;
 };
 
 // @public
@@ -1440,6 +1448,9 @@ export type ListBoxSectionProps<T extends object = object> = Omit<ListBoxSection
 };
 
 // @public
+export type ListDensity = 'compact' | 'default';
+
+// @public
 export function ListDetail(input: ListDetailProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public (undocumented)
@@ -1452,9 +1463,13 @@ export type ListDetailProps = {
 // @public
 export function ListItem(input: ListItemProps & RefAttributes<HTMLButtonElement | HTMLDivElement>): JSX;
 
+// @public
+export type ListItemDensity = 'compact' | 'default';
+
 // @public (undocumented)
 export type ListItemProps = {
     children?: ReactNode;
+    density?: ListItemDensity;
     interactive?: boolean;
     isDisabled?: boolean;
     leading?: ReactNode;
@@ -1484,12 +1499,13 @@ export type ListLoadMoreProps = Omit<GridListLoadMoreItemProps, 'children'> & {
 };
 
 // @public (undocumented)
-export type ListProps<T extends object = object> = {
+export type ListProps<T extends object = object> = Omit<GridListProps<T>, 'className' | 'selectionBehavior' | 'style'> & {
     className?: GridListProps<T>['className'];
+    density?: ListDensity;
     selectionBehavior?: GridListProps<T>['selectionBehavior'];
     selectLabel?: string;
     style?: GridListProps<T>['style'];
-} & Omit<GridListProps<T>, 'className' | 'selectionBehavior' | 'style'>;
+};
 
 // @public
 export function ListRow<T extends object = object>(input: ListRowProps<T> & RefAttributes<HTMLDivElement>): JSX;
@@ -2039,6 +2055,7 @@ export type SeparatorInset = 'both' | 'none' | 'start';
 export type SeparatorProps = {
     decorative?: boolean;
     inset?: SeparatorInset;
+    label?: ReactNode;
     orientation?: 'horizontal' | 'vertical';
 } & Omit<SeparatorProps_2, 'orientation'>;
 
@@ -2313,7 +2330,7 @@ export type SwitchProps = {
 } & AccessibleName & Omit<SwitchFieldProps, 'children' | 'isInvalid' | 'validationBehavior'>;
 
 // @public
-export function Table(input: RefAttributes<HTMLTableElement> & TableProps): JSX;
+export function Table(input: RefAttributes<HTMLDivElement | HTMLTableElement> & TableProps): JSX;
 
 // @public (undocumented)
 export namespace Table {
@@ -2394,7 +2411,8 @@ export type TableLoadMoreProps = Omit<TableLoadMoreItemProps, 'children'> & {
 };
 
 // @public (undocumented)
-export type TableProps = {
+export type TableProps = Omit<TableProps_2, 'className' | 'style'> & {
+    caption?: ReactNode;
     className?: TableProps_2['className'];
     onResize?: ResizableTableContainerProps['onResize'];
     onResizeEnd?: ResizableTableContainerProps['onResizeEnd'];
@@ -2404,7 +2422,7 @@ export type TableProps = {
     selectLabel?: string;
     stickyHeader?: boolean;
     style?: TableProps_2['style'];
-} & Omit<TableProps_2, 'className' | 'style'>;
+};
 
 // @public
 export function TableRow<T extends object = object>(props: RefAttributes<HTMLTableRowElement> & TableRowProps<T>): JSX;

@@ -5,15 +5,14 @@ import { describe, expect, it } from 'vitest'
 
 import Badge from '.'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import { colors, typography } from '../../tokens/design.tokens.stylex'
+import { colors } from '../../tokens/design.tokens.stylex'
 import IconButton from '../icon-button'
 
 // The badge is measured against a 24dp icon, as the badges page measures it.
 const probeStyles = stylex.create({
-  error: { backgroundColor: colors.error },
   icon: { blockSize: '24px', display: 'block', inlineSize: '24px' },
-  labelSmall: { fontSize: typography.labelSmallSize },
-  onError: { color: colors.onError },
+  ink: { backgroundColor: colors.ink },
+  onInk: { color: colors.onInk },
 })
 
 // Hoisted so it is one stable element per render rather than a fresh one,
@@ -112,18 +111,18 @@ describe('badge', () => {
       expect(badge.getBoundingClientRect().width).toBe(
         mark.getBoundingClientRect().width,
       )
-      expect(badge.getBoundingClientRect().height).toBe(16)
+      expect(badge.getBoundingClientRect().height).toBe(20)
     })
   })
 
   describe('the small badge', () => {
-    it("is the page's 6dp dot on the error role", () => {
+    it('is a 6px dot in ink', () => {
       const { mark } = setup()
       const box = mark.getBoundingClientRect()
 
       expect([box.width, box.height]).toEqual([6, 6])
       expect(getComputedStyle(mark).backgroundColor).toBe(
-        probe(probeStyles.error).background,
+        probe(probeStyles.ink).background,
       )
       expect(countOf(mark)).toBe('')
     })
@@ -138,25 +137,26 @@ describe('badge', () => {
   })
 
   describe('the large badge', () => {
-    it('holds the count in label small on the error pair, 16dp tall', () => {
+    it("holds the count in Kanso's ink pill, 20px tall at 11px bold", () => {
       const { mark } = setup({ count: 3 })
       const style = getComputedStyle(mark)
 
       expect(countOf(mark)).toBe('3')
-      expect(mark.getBoundingClientRect().height).toBe(16)
-      expect(mark.getBoundingClientRect().width).toBe(16)
-      expect(style.backgroundColor).toBe(probe(probeStyles.error).background)
-      expect(style.color).toBe(probe(probeStyles.onError).color)
-      expect(style.fontSize).toBe(probe(probeStyles.labelSmall).fontSize)
+      expect(mark.getBoundingClientRect().height).toBe(20)
+      expect(mark.getBoundingClientRect().width).toBe(20)
+      expect(style.backgroundColor).toBe(probe(probeStyles.ink).background)
+      expect(style.color).toBe(probe(probeStyles.onInk).color)
+      expect(style.fontSize).toBe('11px')
+      expect(style.fontWeight).toBe('700')
     })
 
-    // The page puts the badge's bottom leading corner 14dp down and 12dp in
-    // from the icon's top trailing corner.
-    it('stands 2dp above the icon, its leading edge 12dp inside it', () => {
+    // The count's top edge sits 2px above the icon's and its leading edge
+    // 12px in from the icon's trailing one.
+    it('stands 2px above the icon, its leading edge 12px inside it', () => {
       const { icon, mark } = setup({ count: 3 })
       const box = mark.getBoundingClientRect()
 
-      expect(box.bottom - icon.top).toBe(14)
+      expect(icon.top - box.top).toBe(2)
       expect(icon.right - box.left).toBe(12)
     })
 
