@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.59.0](https://github.com/kanso-labs/kanso-ui/compare/v0.58.0...v0.59.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* `defineProductTheme`, which kanso-ui re-exports, now throws a `ProductThemeError` for a palette whose `accentOnInk` falls below 4.5:1 on `ink` under the 12% pressed layer, a palette it accepted before; move `accentOnInk` further from `ink` in the scheme the error names until it holds. The Neon and Terminal demo schemes' `accent-on-ink` is deeper, `#a40384` and `#046928`, so a snackbar's action holds 4.5:1 there when hovered, focused or pressed.
+* Snackbar, Tooltip and EmptyState draw Kanso's design. Overrides of `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface` and `--kui-color-inverse-primary` no longer reach them; override `--kui-color-ink`, `--kui-color-on-ink` and `--kui-color-accent-on-ink` instead, and `--kui-color-inverse-error` has no replacement, since a failure's glyph is `on-ink`. EmptyState's marks and button take `--kui-color-ink`, `--kui-color-container` and `--kui-color-accent` in place of the primary roles, its line `--kui-color-ink-muted`, and radii, shadows, type and spacing take their `--kui-*-kanso-*` and `t-*` steps. A snackbar alone now shows for at least 6 seconds (was 5 by default and 4 at the least) and a `timeout` given with an action is held to 10 seconds; a snackbar with an action still stays until closed by default, as before. A snackbar's strip no longer holds `role="alert"`; it is announced by a polite status region. A tooltip opens below its control 4px away after 500ms of hover; pass `side="top"` and `sideOffset={8}` to keep the old placement, and `delay={1500}` to keep the old timing. A tooltip is now its control's name and no longer describes it; pass `purpose="hint"` where a call site relied on the description. Snackbar's controls no longer read `--kui-sizing-control-sm`, `--kui-sizing-control-md` or `--kui-state-layer-opacity-hover`, `-focus` and `-pressed`; see the rest of UPGRADING's 0.59.0 table. `icon` on EmptyState's `first` and `status` layouts is deprecated and draws nothing; remove it.
+
+### Features
+
+* move Snackbar, Tooltip and EmptyState to Kanso ([#2451](https://github.com/kanso-labs/kanso-ui/issues/2451)) ([7140991](https://github.com/kanso-labs/kanso-ui/commit/714099158628916816db6394985eeba0add19091))
+
+
+### Bug Fixes
+
+* **sheet:** keep a collapsed bottom sheet's initial focus on screen ([#2454](https://github.com/kanso-labs/kanso-ui/issues/2454)) ([c232ee8](https://github.com/kanso-labs/kanso-ui/commit/c232ee8763c7731a4c9f70304bd53737ff4a7a6f))
+
+
+### Dependencies
+
+* update @kanso-labs/kanso-ui-core to 0.8.0 ([#2456](https://github.com/kanso-labs/kanso-ui/issues/2456)) ([8d0fcf7](https://github.com/kanso-labs/kanso-ui/commit/8d0fcf7bd448973b56ef1739a3168f5a9c3c7656))
+
 ## [0.58.0](https://github.com/kanso-labs/kanso-ui/compare/v0.57.0...v0.58.0) (2026-12-04)
 
 
