@@ -103,7 +103,7 @@ const HeadlineWithActions: Story = {
 const TAGS = (
   <>
     <Tag>First item</Tag>
-    <Tag tone="accent">Second item</Tag>
+    <Tag tone="accent-soft">Second item</Tag>
     <Tag tone="positive">Third item</Tag>
     <Tag tone="caution">Fourth item</Tag>
     <Tag tone="negative">Fifth item</Tag>

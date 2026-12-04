@@ -55,6 +55,30 @@ describe('Figure', () => {
       const [, number] = view.container.firstElementChild!.children
       expect(number.textContent).toBe('')
       expect(number.getBoundingClientRect().height).toBe(58)
+      expect(view.container.firstElementChild!.getAttribute('aria-busy')).toBe(
+        'true',
+      )
+    })
+
+    it('keeps a loading figure inline in running text, marked busy', () => {
+      const view = render(
+        <p>
+          Before <Figure value={null} /> after
+        </p>,
+      )
+      const figure = view.container.querySelector('p > span')!
+      expect(getComputedStyle(figure).display).toBe('inline-block')
+      expect(figure.getAttribute('aria-busy')).toBe('true')
+      const loading = view.container.firstElementChild!.getBoundingClientRect()
+      view.unmount()
+      const plain = render(<p>Before 12 after</p>)
+      const line = plain.container.firstElementChild!.getBoundingClientRect()
+      expect(loading.height).toBeLessThan(line.height * 2)
+    })
+
+    it('is not busy once the value is in', () => {
+      const view = render(<Figure value={12} />)
+      expect(numberOf(view).hasAttribute('aria-busy')).toBe(false)
     })
 
     it('puts the unit after the number, joined by a no-break space', () => {

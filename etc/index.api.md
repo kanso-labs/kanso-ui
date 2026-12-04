@@ -2345,8 +2345,11 @@ export namespace SpotlightCard {
 export function SpotlightCardAction(input: SpotlightCardActionProps): JSX;
 
 // @public (undocumented)
-export type SpotlightCardActionProps = Omit<ButtonProps_2, 'isDisabled' | 'isPending'> & RefAttributes<HTMLButtonElement> & {
+export type SpotlightCardActionProps = Omit<ButtonDOMProps, 'isDisabled' | 'isPending'> & RefAttributes<HTMLButtonElement> & {
+    children?: ReactNode;
+    className?: ClassNameOrFunction<ButtonState>;
     icon?: ReactNode;
+    style?: StyleOrFunction<ButtonState>;
     variant?: SpotlightCardActionVariant;
 };
 
@@ -2359,6 +2362,7 @@ export type SpotlightCardProps = Omit<RenderComponentProps<'section'>, 'title'> 
     eyebrow?: ReactNode;
     headingLevel?: 2 | 3 | 4 | 5 | 6;
     icon?: ReactNode;
+    itemKey?: Key;
     meta?: ReactNode;
     status?: ReactNode;
     statusIcon?: ReactNode;

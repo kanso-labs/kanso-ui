@@ -128,8 +128,10 @@ const QUEUE = [
 ]
 
 // The queue behind the card. Each action resolves the item, and the next one
-// takes the card and fades in, its eyebrow counting what is left; once the
-// queue is empty, the card goes away.
+// takes the card: its text fades in, its eyebrow counting what is left, while
+// the card and its actions stay, so an action pressed from the keyboard keeps
+// focus and the next press resolves the next item. Once the queue is empty,
+// the card goes away.
 function Queue() {
   const [done, setDone] = useState(0)
   const next = useCallback(() => {
@@ -143,7 +145,7 @@ function Queue() {
     <SpotlightCard
       eyebrow={`1 of ${QUEUE.length - done}`}
       icon={ITEM}
-      key={item.title}
+      itemKey={item.title}
       meta={item.meta}
       status={item.status}
       statusIcon={item.status === undefined ? undefined : CLOCK}

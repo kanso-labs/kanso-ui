@@ -2,20 +2,24 @@
 
 import type { ReactNode, RefAttributes } from 'react'
 import type {
-  ButtonRenderProps,
-  ButtonProps as RACButtonProps,
+  ClassNameOrFunction,
+  Key,
+  StyleOrFunction,
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
 import { useId } from 'react'
-import { Button as RACButton } from 'react-aria-components'
 
+import type { ButtonDOMProps, ButtonState } from '../../button'
+import type { ButtonStyles } from '../../button/context'
 import type { RenderComponentProps } from '../../render/useRender'
 
+import {
+  ButtonGroupItemContext,
+  ButtonStylesContext,
+} from '../../button/context'
 import { useRender } from '../../render/useRender'
-import { focus } from '../../styles/focus'
-import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
-import { stateLayers } from '../../styles/state-layer'
+import { mergeStyles } from '../../styles/merge'
 import {
   colors,
   motion,
@@ -25,6 +29,7 @@ import {
   stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
+import Button from '../button'
 import Tag from '../tag'
 
 // Kanso's SpotlightCard: the one thing that needs the person now, with the
@@ -52,30 +57,43 @@ import Tag from '../tag'
 // - and the actions: the main one across the card, a 56px pill in
 //   `spotlight-button`, and up to two more two-up below it at 48px, the tonal
 //   one in `spotlight-tonal` and the outlined one with a 1px `spotlight-line`
-//   edge, each 12px either side of its label.
+//   edge, each 12px either side of its label. One of the two alone takes
+//   the whole row, where Kanso's two-column grid would leave it half of
+//   one: a half-width button beside an empty cell reads as an action
+//   missing.
 //
 // The section is labelled by its title, so a screen reader announces the
 // title before the buttons.
 //
-// The actions are real buttons, named by their labels, with Kanso's states:
-// hover and pressed lay the label colour over the button at 8% and 12%,
-// from src/styles/state-layer.ts, and a press scales it to 0.98.
+// **The actions are Button**, named by their labels, drawn in the card's
+// colours through src/button's private styles context. So they press as
+// every Button does: Kanso's page draws a static pill that shrinks to 98%,
+// and these keep Material Design's expressive morph and ripple, the decision
+// Button's header records. Hover, keyboard focus and a press lay the label
+// colour over the button at 8%, 10% and 12%; the round corner tightens to
+// Button's pressed one; touch leaves no hover behind. The main action is
+// Button's `lg`, 56px with 32px either side; the two-up ones are its `md`
+// type at the card's 48px, 12px either side, which Button's scale lacks.
 //
 // The tonal action is the one departure. Its fill is `on-spotlight` laid
 // thinly over the spotlight, so a layer of its label colour on top washes
 // its white label out: under the violet sample's light spotlight it fell to
-// 4.30:1 hovered and 3.98:1 pressed. Its layer is the `spotlight` colour
-// instead, at the same 8% and 12%, which takes the fill back toward the
-// card and keeps the label above 5:1 in every scheme. Focus is a
-// 2px ring 2px outside the button in `on-spotlight` rather than the
+// 4.30:1 hovered and 3.98:1 pressed. Its layers are the `spotlight` colour
+// instead, at the same 8%, 10% and 12%, which takes the fill back toward the
+// card and keeps the label above 5:1 in every scheme, and its press draws
+// that flat layer without the ripple, which is drawn in the label colour.
+//
+// Focus is Button's 2px ring 2px outside, in `on-spotlight` rather than the
 // `focus-ring` role, since the ring is drawn on the spotlight fill and not
 // on `paper`. Kanso's page draws no disabled action — one that does not
 // apply is left out — so an action takes neither `isDisabled` nor
-// `isPending`.
+// `isPending`, and drops either if it is handed one.
 //
-// When the person acts, the next item takes the card: give the card a `key`
-// per item and its content fades in over 300ms, Kanso's `motion-medium`.
-// Under reduced motion it is swapped at once, and a press does not scale.
+// When the person acts, the next item takes the card: give the card an
+// `itemKey` per item, and its text fades in over 300ms, Kanso's
+// `motion-medium`, while the card and its actions stay mounted, so the
+// action just pressed keeps keyboard focus. Under reduced motion the text is
+// swapped at once, and the corner and colours change without a transition.
 //
 // Under forced colours the fills are painted over, so the card and every
 // action draw a 1px border in the mode's text colour to keep their
@@ -180,47 +198,63 @@ const styles = stylex.create({
   },
 })
 
-const actionStyles = stylex.create({
-  base: {
-    alignItems: 'center',
-    borderColor: { default: 'transparent', [FORCED_COLORS]: 'ButtonText' },
-    borderRadius: radii.kansoPill,
-    borderStyle: 'solid',
-    borderWidth: '1px',
-    boxSizing: 'border-box',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    fontFamily: typography.tLabelStrongFont,
-    fontSize: typography.tLabelStrongSize,
-    fontWeight: typography.tLabelStrongWeight,
-    gap: spacing.kansoSm,
-    justifyContent: 'center',
-    letterSpacing: typography.tLabelStrongTracking,
-    lineHeight: typography.tLabelStrongLineHeight,
-    margin: 0,
-    maxInlineSize: '100%',
-    minInlineSize: 0,
-    overflowWrap: 'anywhere',
-    paddingBlock: spacing.kansoXs,
-    position: 'relative',
-    textAlign: 'center',
-    transform: 'none',
-    transitionDuration: {
-      default: motion.durationShort2,
-      [REDUCED_MOTION]: '0s',
+// The actions are Button, drawn in the card's colours: these lay over
+// Button's own through src/button's private styles context, after its shape
+// and state layers, so a press still morphs the corner and ripples as every
+// Button's does. Each form's fill, label and edge, and its place in the
+// actions: the main action across the card, the other two sharing the row
+// below it.
+const actionVariants = stylex.create({
+  filled: {
+    backgroundColor: colors.spotlightButton,
+    color: colors.onSpotlightButton,
+    flexBasis: '100%',
+    flexGrow: 1,
+  },
+  outlined: {
+    borderColor: {
+      default: colors.spotlightLine,
+      [FORCED_COLORS]: 'ButtonText',
     },
-    transitionProperty: 'transform',
-    transitionTimingFunction: motion.easingSpringFast,
+    color: colors.onSpotlight,
+    flexBasis: 0,
+    flexGrow: 1,
   },
+  tonal: {
+    backgroundColor: colors.spotlightTonal,
+    color: colors.onSpotlight,
+    flexBasis: 0,
+    flexGrow: 1,
+  },
+})
+
+// The two-up actions' 48px step, `size-control-kanso-lg`, which Button's
+// scale does not have: Button's `md` type and pressed corner, at the card's
+// height and its 12px either side. The outlined one gives its 1px edge back
+// out of the padding, as Button's edged sizes do, so the two are one width.
+const rowStyles = stylex.create({
+  edged: {
+    paddingInline: `calc(${spacing.kansoMd} - 1px)`,
+  },
+  // The round corner at rest, half the 48px height; a press takes Button's
+  // pressed corner, so this is left off while pressed.
+  round: {
+    borderRadius: `min(${radii.kansoPill}, calc(${sizing.kansoControlLg} / 2))`,
+  },
+  size: {
+    minBlockSize: sizing.kansoControlLg,
+    paddingInline: spacing.kansoMd,
+  },
+})
+
+const actionStyles = stylex.create({
+  // The icon's slot, which Button draws, holds this span: hidden from
+  // assistive technology, and out of the layout.
   icon: {
-    display: 'inline-flex',
-    flexShrink: 0,
-    fontSize: sizing.kansoIconMd,
+    display: 'contents',
   },
-  pressed: {
-    transform: { default: 'scale(0.98)', [REDUCED_MOTION]: 'none' },
-  },
-  // The ring in `on-spotlight`, over `focus.kansoRing`'s `focus-ring`.
+  // The ring in `on-spotlight`, over `focus.kansoRing`'s `focus-ring`, since
+  // it is drawn on the spotlight fill and not on `paper`.
   ring: {
     outlineColor: { default: colors.onSpotlight, [FORCED_COLORS]: 'Highlight' },
   },
@@ -229,10 +263,17 @@ const actionStyles = stylex.create({
 // The tonal action's layers, in `spotlight` rather than its label colour —
 // see the header. A gradient over the fill, as src/styles/state-layer.ts
 // draws one, and nothing under forced colours.
+const TONAL_FOCUS = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`
 const TONAL_HOVER = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`
 const TONAL_PRESSED = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`
 
 const tonalLayers = stylex.create({
+  focused: {
+    backgroundImage: {
+      default: `linear-gradient(${TONAL_FOCUS}, ${TONAL_FOCUS})`,
+      [FORCED_COLORS]: 'none',
+    },
+  },
   hovered: {
     backgroundImage: {
       default: `linear-gradient(${TONAL_HOVER}, ${TONAL_HOVER})`,
@@ -247,52 +288,46 @@ const tonalLayers = stylex.create({
   },
 })
 
-// Each form's fill, label and edge, and its place in the actions: the main
-// action across the card, the other two sharing the row below it.
-const actionVariants = stylex.create({
-  filled: {
-    backgroundColor: colors.spotlightButton,
-    color: colors.onSpotlightButton,
-    flexBasis: '100%',
-    flexGrow: 1,
-    fontSize: typography.tBodyStrongSize,
-    lineHeight: typography.tBodyStrongLineHeight,
-    minBlockSize: sizing.kansoControlXl,
-    paddingInline: spacing.kanso3xl,
-  },
-  outlined: {
-    backgroundColor: 'transparent',
-    borderColor: {
-      default: colors.spotlightLine,
-      [FORCED_COLORS]: 'ButtonText',
-    },
-    color: colors.onSpotlight,
-    flexBasis: 0,
-    flexGrow: 1,
-    minBlockSize: sizing.kansoControlLg,
-    paddingInline: spacing.kansoMd,
-  },
-  tonal: {
-    backgroundColor: colors.spotlightTonal,
-    color: colors.onSpotlight,
-    flexBasis: 0,
-    flexGrow: 1,
-    minBlockSize: sizing.kansoControlLg,
-    paddingInline: spacing.kansoMd,
-  },
-})
+// What each form lays over Button, from its render state. Built once per
+// form at module scope, so the context value is the same function on every
+// render.
+const ACTION_STYLES: Record<SpotlightCardActionVariant, ButtonStyles> = {
+  filled: () => [actionVariants.filled, actionStyles.ring],
+  outlined: (state) => [
+    actionVariants.outlined,
+    rowStyles.size,
+    rowStyles.edged,
+    !state.isPressed && rowStyles.round,
+    actionStyles.ring,
+  ],
+  tonal: (state) => [
+    actionVariants.tonal,
+    rowStyles.size,
+    !state.isPressed && rowStyles.round,
+    actionStyles.ring,
+    state.isHovered && !state.isPressed && tonalLayers.hovered,
+    state.isFocusVisible && tonalLayers.focused,
+    state.isPressed && tonalLayers.pressed,
+  ],
+}
 
 type SpotlightCardActionProps = Omit<
-  RACButtonProps,
+  ButtonDOMProps,
   'isDisabled' | 'isPending'
 > &
   RefAttributes<HTMLButtonElement> & {
+    /** The label, which names the button. */
+    children?: ReactNode
+    /** A function may compute the class from the button's render state. */
+    className?: ClassNameOrFunction<ButtonState>
     /** An icon before the label. It is hidden from assistive technology. */
     icon?: ReactNode
+    /** A function may compute the style from the button's render state. */
+    style?: StyleOrFunction<ButtonState>
     /**
      * `filled` is the main action, across the card, its label naming the
      * outcome. `tonal` and `outlined` are the two others, side by side below
-     * it.
+     * it; one of them alone takes the whole row.
      * @default 'filled'
      */
     variant?: SpotlightCardActionVariant
@@ -313,6 +348,13 @@ type SpotlightCardProps = Omit<RenderComponentProps<'section'>, 'title'> & {
   headingLevel?: 2 | 3 | 4 | 5 | 6
   /** The item's icon, in the disc before the title. Hidden from assistive technology. */
   icon?: ReactNode
+  /**
+   * The item the card holds now. When it changes, the eyebrow, the status,
+   * the title and the meta line fade in as the next item's, while the card
+   * and its actions stay where they are, so the action just pressed keeps
+   * keyboard focus.
+   */
+  itemKey?: Key
   /** The line under the title: what the item is and when it was due. */
   meta?: ReactNode
   /**
@@ -324,6 +366,16 @@ type SpotlightCardProps = Omit<RenderComponentProps<'section'>, 'title'> & {
   statusIcon?: ReactNode
   /** The item, as a heading that labels the card. */
   title: ReactNode
+}
+
+// The action's icon, hidden from assistive technology, since the label
+// already names the button. Button draws it in its icon slot.
+function hiddenIcon(icon: ReactNode) {
+  return icon === undefined ? undefined : (
+    <span aria-hidden {...stylex.props(actionStyles.icon)}>
+      {icon}
+    </span>
+  )
 }
 
 /**
@@ -346,8 +398,10 @@ type SpotlightCardProps = Omit<RenderComponentProps<'section'>, 'title'> & {
  * The card is a `<section>` labelled by its title, a heading, and its
  * actions are `SpotlightCard.Action` buttons, in the order they are read and
  * tabbed through. When the person acts, the next item takes the card: give
- * it a `key` per item, and the eyebrow the new count. The call site's
- * `className`, `style` and `ref` land on the section.
+ * it an `itemKey` per item, and the eyebrow the new count. The text fades
+ * in as the next item's and the actions stay, so keyboard focus stays on
+ * the action pressed. The call site's `className`, `style` and `ref` land
+ * on the section.
  */
 function SpotlightCard({
   'aria-labelledby': labelledBy,
@@ -355,6 +409,7 @@ function SpotlightCard({
   eyebrow,
   headingLevel = 2,
   icon,
+  itemKey,
   meta,
   render,
   status,
@@ -374,7 +429,7 @@ function SpotlightCard({
       children: (
         <>
           {eyebrow === undefined && status === undefined ? null : (
-            <div {...stylex.props(styles.top, styles.enter)}>
+            <div key={itemKey} {...stylex.props(styles.top, styles.enter)}>
               <span {...stylex.props(styles.eyebrow)}>{eyebrow}</span>
               {status === undefined ? null : (
                 <Tag icon={statusIcon} tone="caution">
@@ -383,7 +438,7 @@ function SpotlightCard({
               )}
             </div>
           )}
-          <div {...stylex.props(styles.main, styles.enter)}>
+          <div key={itemKey} {...stylex.props(styles.main, styles.enter)}>
             {icon === undefined ? null : (
               <span aria-hidden {...stylex.props(styles.lead)}>
                 {icon}
@@ -399,9 +454,7 @@ function SpotlightCard({
             </div>
           </div>
           {children === undefined ? null : (
-            <div {...stylex.props(styles.actions, styles.enter)}>
-              {children}
-            </div>
+            <div {...stylex.props(styles.actions)}>{children}</div>
           )}
         </>
       ),
@@ -412,47 +465,39 @@ function SpotlightCard({
 }
 
 /**
- * One of the card's actions, a button named by its label.
+ * One of the card's actions: a Button, named by its label, drawn in the
+ * card's colours.
  */
 function SpotlightCardAction({
-  children,
-  className,
   icon,
-  style,
+  ref,
   variant = 'filled',
-  ...props
+  ...rest
 }: SpotlightCardActionProps) {
+  // Kanso's card draws no disabled or pending action, and the types refuse
+  // both. A caller passing one anyway, through a spread or a cast, gets an
+  // action that still works rather than one inert while drawn enabled.
+  const {
+    isDisabled: _isDisabled,
+    isPending: _isPending,
+    ...props
+  } = rest as typeof rest & { isDisabled?: boolean; isPending?: boolean }
   return (
-    <RACButton
-      {...props}
-      {...mergeStatefulStyles(
-        (state: ButtonRenderProps) =>
-          stylex.props(
-            actionStyles.base,
-            actionVariants[variant],
-            focus.kansoRing,
-            actionStyles.ring,
-            state.isHovered &&
-              !state.isPressed &&
-              (variant === 'tonal' ? tonalLayers.hovered : stateLayers.hovered),
-            state.isPressed &&
-              (variant === 'tonal' ? tonalLayers.pressed : stateLayers.pressed),
-            state.isPressed && actionStyles.pressed,
-          ),
-        { className, style },
-      )}
-    >
-      {(state) => (
-        <>
-          {icon === undefined ? null : (
-            <span aria-hidden {...stylex.props(actionStyles.icon)}>
-              {icon}
-            </span>
-          )}
-          {typeof children === 'function' ? children(state) : children}
-        </>
-      )}
-    </RACButton>
+    <ButtonGroupItemContext value={null}>
+      <ButtonStylesContext value={ACTION_STYLES[variant]}>
+        <Button
+          {...props}
+          // The tonal action's pressed layer is the flat one in `spotlight`
+          // — see the header — which the ripple, drawn in the label colour,
+          // would cover.
+          disableRipple={variant === 'tonal'}
+          icon={hiddenIcon(icon)}
+          ref={ref}
+          size={variant === 'filled' ? 'lg' : 'md'}
+          variant={variant}
+        />
+      </ButtonStylesContext>
+    </ButtonGroupItemContext>
   )
 }
 

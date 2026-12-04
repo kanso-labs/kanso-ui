@@ -389,6 +389,18 @@ const TAG_TONES = [
   'negative',
   'critical',
 ] as const
+
+// A different word for each tone, so the words, not the colour, tell them
+// apart, as Kanso's Badge page asks.
+const TAG_WORDS = {
+  accent: 'Now',
+  'accent-soft': 'Next',
+  caution: 'Late',
+  critical: 'Not saved',
+  negative: 'Over limit',
+  neutral: 'Label',
+  positive: 'Done',
+} as const satisfies Record<(typeof TAG_TONES)[number], string>
 // Hoisted so it is one stable array per render, which is what react-perf's
 // no-new-array-as-prop is after.
 // One queue for the page. A snackbar has no trigger of its own, so the page
@@ -1913,22 +1925,24 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
+            description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted, the lead disc in spotlight-button and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
             title="SpotlightCard"
           >
             <div {...stylex.props(styles.spotlight)}>
               <SpotlightCard
                 eyebrow="1 of 3"
+                headingLevel={3}
+                icon={<CircleIcon />}
                 meta="Supporting line"
                 status="Late"
                 title="Headline"
               >
-                <SpotlightCard.Action>Label</SpotlightCard.Action>
+                <SpotlightCard.Action>First action</SpotlightCard.Action>
                 <SpotlightCard.Action variant="tonal">
-                  Label
+                  Second action
                 </SpotlightCard.Action>
                 <SpotlightCard.Action variant="outlined">
-                  Label
+                  Third action
                 </SpotlightCard.Action>
               </SpotlightCard>
             </div>
@@ -2021,7 +2035,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             <div {...stylex.props(styles.row)}>
               {TAG_TONES.map((tone) => (
                 <Tag key={tone} tone={tone}>
-                  Label
+                  {TAG_WORDS[tone]}
                 </Tag>
               ))}
             </div>

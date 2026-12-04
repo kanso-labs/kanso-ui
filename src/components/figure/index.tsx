@@ -93,9 +93,10 @@ const styles = stylex.create({
     unicodeBidi: 'isolate',
     whiteSpace: 'nowrap',
   },
-  // A value still loading: no number, and the line it will take.
+  // A value still loading: no number, and the line it will take. Inline,
+  // so a loading figure in running text keeps its place in the line.
   pending: {
-    display: 'block',
+    display: 'inline-block',
     minBlockSize: '1lh',
   },
   unit: {
@@ -202,7 +203,8 @@ type FigureProps = Omit<RenderComponentProps<'span'>, 'children'> & {
   unit?: ReactNode
   /**
    * The number. `null` while it loads, which shows no number rather than a
-   * zero.
+   * zero, keeps the line it will take, and marks the figure `aria-busy`, so
+   * a screen reader does not read a label with nothing after it.
    */
   value: null | number
   /**
@@ -224,7 +226,12 @@ type FigureVariant = 'display' | 'hero' | 'inline'
  * and every other amount, time and count in mono with tabular figures.
  *
  * ```tsx
- * <Figure label="Label" value={1240.5} variant="hero" />
+ * <Figure
+ *   label="Label"
+ *   minimumFractionDigits={2}
+ *   value={1240.5}
+ *   variant="hero"
+ * />
  * <Figure sign="always" tone="positive" value={106.2} />
  * ```
  *
@@ -278,7 +285,9 @@ function Figure({
           })
 
   const stacked = label !== undefined || caption !== undefined
-  const { dir, lang, ...rest } = props
+  const { dir, lang, ...own } = props
+  // A call site's own `aria-busy` still wins.
+  const rest = number === null ? { 'aria-busy': true, ...own } : own
   const numberProps = {
     children:
       number === null ? null : (

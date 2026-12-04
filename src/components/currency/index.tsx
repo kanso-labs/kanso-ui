@@ -168,7 +168,8 @@ type CurrencyTone = 'auto' | 'inherit' | 'negative' | 'neutral' | 'positive'
  * ```
  *
  * It sets no size of its own, so it takes the type around it: wrap it in a
- * Text, or put it in a heading, for a larger figure. A figure that has to
+ * Text, or put it in a heading, for a larger figure. For a hero or display
+ * number, or a signed figure with a label in Kanso's faces, use Figure. A figure that has to
  * fit a narrow space takes `notation="compact"`, which shortens it to a few
  * digits and a scale.
  *

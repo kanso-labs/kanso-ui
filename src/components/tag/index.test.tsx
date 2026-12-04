@@ -216,6 +216,7 @@ describe('tag', () => {
       const classes = filled.tag.className
       filled.unmount()
 
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
       const old = setup({ tone: 'positive', variant: 'outlined' })
       expect(old.tag.className).toBe(classes)
       expect(warn).toHaveBeenCalledTimes(1)

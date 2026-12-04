@@ -40,6 +40,18 @@ const TONES = [
   'critical',
 ] as const
 
+// A different word for each tone, so the words, not the colour, tell them
+// apart, as Kanso's Badge page asks.
+const WORDS = {
+  accent: 'Now',
+  'accent-soft': 'Next',
+  caution: 'Late',
+  critical: 'Not saved',
+  negative: 'Over limit',
+  neutral: 'Label',
+  positive: 'Done',
+} as const satisfies Record<(typeof TONES)[number], string>
+
 // A clock in the current colour, drawn at 1em so the slot sizes it.
 const CLOCK = (
   <svg fill="currentColor" height="1em" viewBox="0 0 24 24" width="1em">
@@ -93,7 +105,7 @@ const Tones: Story = {
     <div {...stylex.props(styles.row)}>
       {TONES.map((tone) => (
         <Tag key={tone} tone={tone}>
-          Label
+          {WORDS[tone]}
         </Tag>
       ))}
     </div>

@@ -149,9 +149,10 @@ type TagProps = {
    */
   tone?: TagTone
   /**
-   * Deprecated. Kanso's tag is filled, so `outlined` draws the filled tag
-   * and warns once in development.
+   * Kanso's tag is filled, so `outlined` draws the filled tag and warns once
+   * in development.
    * @default 'filled'
+   * @deprecated Leave `variant` out: the tag is filled.
    */
   variant?: TagVariant
 } & RenderComponentProps<'span'>
@@ -186,6 +187,7 @@ function Tag({
   icon,
   render,
   tone = 'neutral',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
   variant = 'filled',
   ...props
 }: TagProps) {

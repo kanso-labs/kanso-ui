@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useCallback, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
@@ -73,6 +74,24 @@ function layerOf(element: Element) {
     throw new Error(`expected a state layer, got ${image}`)
   }
   return colour
+}
+
+/** A queue of items behind one card, each action resolving the next. */
+function Queue() {
+  const [item, setItem] = useState(1)
+  const next = useCallback(() => {
+    setItem((n) => n + 1)
+  }, [])
+  return (
+    <SpotlightCard
+      eyebrow={`${item} of 3`}
+      itemKey={item}
+      title={`Item ${item}`}
+    >
+      <SpotlightCard.Action onPress={next}>First action</SpotlightCard.Action>
+      <SpotlightCard.Action variant="tonal">Second action</SpotlightCard.Action>
+    </SpotlightCard>
+  )
 }
 
 describe('SpotlightCard', () => {
@@ -192,7 +211,10 @@ describe('SpotlightCard', () => {
         second.getBoundingClientRect().top -
           first.getBoundingClientRect().bottom,
       ).toBe(16)
-      expect(getComputedStyle(first).borderTopLeftRadius).toBe('999px')
+      // Button's round corner, half the height.
+      expect(getComputedStyle(first).borderTopLeftRadius).toBe('28px')
+      expect(getComputedStyle(second).borderTopLeftRadius).toBe('24px')
+      expect(getComputedStyle(third).borderTopLeftRadius).toBe('24px')
       view.unmount()
     })
 
@@ -223,23 +245,49 @@ describe('SpotlightCard', () => {
       expect(style.outlineColor).toBe(getComputedStyle(section).color)
     })
 
-    it('lays a layer at 8% on hover and 12% on a press', () => {
+    it('lays a layer at 8% on hover, 10% on focus and 12% on a press', () => {
       render(card())
       for (const button of screen.getAllByRole('button')) {
         expect(getComputedStyle(button).backgroundImage).toBe('none')
         fireEvent.pointerOver(button, { pointerType: 'mouse' })
         expect(alphaOf(layerOf(button))).toBeCloseTo(0.08, 2)
+        fireEvent.pointerOut(button, { pointerType: 'mouse' })
+        focusByKeyboard(button)
+        expect(alphaOf(layerOf(button))).toBeCloseTo(0.1, 2)
         fireEvent.keyDown(button, { key: ' ' })
         expect(alphaOf(layerOf(button))).toBeCloseTo(0.12, 2)
-        expect(getComputedStyle(button).transform).toBe(
-          'matrix(0.98, 0, 0, 0.98, 0, 0)',
-        )
         fireEvent.keyUp(button, { key: ' ' })
-        fireEvent.pointerOut(button, { pointerType: 'mouse' })
+        act(() => {
+          button.blur()
+        })
       }
     })
 
-    it('draws the tonal layer in the spotlight colour, the others in the label colour', () => {
+    it("morphs a pressed action's corner, as Button does, rather than scaling it", () => {
+      render(card())
+      for (const button of screen.getAllByRole('button')) {
+        const resting = Number.parseFloat(
+          getComputedStyle(button).borderTopLeftRadius,
+        )
+        fireEvent.keyDown(button, { key: ' ' })
+        const pressed = settle(button)
+        expect(Number.parseFloat(pressed.borderTopLeftRadius)).toBeLessThan(
+          resting,
+        )
+        expect(pressed.transform).toBe('none')
+        fireEvent.keyUp(button, { key: ' ' })
+      }
+    })
+
+    it("ripples from the pointer as Button does, apart from the tonal action's flat layer", () => {
+      render(card())
+      const [first, tonal, outlined] = screen.getAllByRole('button')
+      expect(first.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+      expect(outlined.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+      expect(tonal.querySelector('span[aria-hidden="true"]')).toBeNull()
+    })
+
+    it('draws the tonal layers in the spotlight colour, the others in the label colour', () => {
       const view = render(card())
       const fill = getComputedStyle(view.container.firstElementChild!)
         .backgroundColor.match(/[\d.]+/g)!
@@ -248,20 +296,32 @@ describe('SpotlightCard', () => {
       const [first, tonal] = screen.getAllByRole('button')
       fireEvent.pointerOver(tonal, { pointerType: 'mouse' })
       expect(channels(layerOf(tonal))).toEqual(fill)
+      fireEvent.pointerOut(tonal, { pointerType: 'mouse' })
+      focusByKeyboard(tonal)
+      expect(channels(layerOf(tonal))).toEqual(fill)
       fireEvent.pointerOver(first, { pointerType: 'mouse' })
       expect(channels(layerOf(first))).toEqual(
         channels(getComputedStyle(first).color),
       )
     })
 
-    it('takes no disabled or pending state', () => {
+    it('drops a disabled or pending state handed to it, and still presses', async () => {
+      const onPress = vi.fn<() => void>()
       render(
         <SpotlightCard title="Headline">
           {/* @ts-expect-error: an action that does not apply is left out */}
-          <SpotlightCard.Action isDisabled>First action</SpotlightCard.Action>
+          <SpotlightCard.Action isDisabled isPending onPress={onPress}>
+            First action
+          </SpotlightCard.Action>
         </SpotlightCard>,
       )
-      expect(screen.getByRole('button')).toBeTruthy()
+      const button = screen.getByRole('button', { name: 'First action' })
+      expect(button.hasAttribute('disabled')).toBe(false)
+      expect(button.hasAttribute('aria-busy')).toBe(false)
+      // By keyboard, for the reason the next item's tests give.
+      await userEvent.tab()
+      await userEvent.keyboard('{Enter}')
+      expect(onPress).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -275,15 +335,44 @@ describe('SpotlightCard', () => {
       expect(reducedMotionOf(row, 'animation-name').reduced).toBe('none')
     })
 
-    it('scales a press with a transition, and neither when reduced', () => {
+    it("moves a pressed corner on Button's transition, and at once when reduced", () => {
       render(card())
+      for (const button of screen.getAllByRole('button')) {
+        const style = getComputedStyle(button)
+        expect(style.transitionProperty).toContain('border-radius')
+        expect(style.transitionDuration).toContain('0.15s')
+        expect(reducedMotionOf(button, 'transition-duration').reduced).toBe(
+          '0s',
+        )
+      }
+    })
+  })
+
+  describe('the next item', () => {
+    it('keeps keyboard focus on the action pressed as the next item takes the card', async () => {
+      render(<Queue />)
       const button = screen.getByRole('button', { name: 'First action' })
-      expect(getComputedStyle(button).transitionDuration).toBe('0.15s')
-      expect(getComputedStyle(button).transitionProperty).toBe('transform')
-      expect(reducedMotionOf(button, 'transition-duration').reduced).toBe('0s')
-      fireEvent.keyDown(button, { key: ' ' })
-      expect(reducedMotionOf(button, 'transform').reduced).toBe('none')
-      fireEvent.keyUp(button, { key: ' ' })
+      await userEvent.tab()
+      expect(document.activeElement).toBe(button)
+      await userEvent.keyboard('{Enter}')
+      expect(screen.getByRole('heading').textContent).toBe('Item 2')
+      const region = screen.getByRole('region', { name: 'Item 2' })
+      expect(region.contains(document.activeElement)).toBe(true)
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'First action' }),
+      )
+    })
+
+    it('fades the text in again for the next item', async () => {
+      render(<Queue />)
+      const before = screen.getByRole('heading').parentElement!.parentElement!
+      // By keyboard: a real click leaves the page out of the keyboard
+      // modality the focus tests after this one rely on.
+      await userEvent.tab()
+      await userEvent.keyboard('{Enter}')
+      const after = screen.getByRole('heading').parentElement!.parentElement!
+      expect(after).not.toBe(before)
+      expect(getComputedStyle(after).animationName).not.toBe('none')
     })
   })
 
@@ -302,7 +391,11 @@ describe('SpotlightCard', () => {
         ),
       ).toBe('solid')
       for (const button of screen.getAllByRole('button')) {
-        expect(getComputedStyle(button).borderTopStyle).toBe('solid')
+        const held = declarationsHeld(button, FORCED_COLORS)
+        expect(
+          held.get('border-top-style') ??
+            getComputedStyle(button).borderTopStyle,
+        ).toBe('solid')
         expect(
           declarationsHeld(button, FORCED_COLORS).get('border-top-color'),
         ).toBe('buttontext')
@@ -362,7 +455,7 @@ describe.each(SCHEMES)('SpotlightCard in %s', (_name, scheme) => {
   })
 
   it.each(['First action', 'Second action', 'Third action'])(
-    'draws the label of %s at 4.5:1 at rest, hovered and pressed',
+    'draws the label of %s at 4.5:1 at rest, hovered, focused and pressed',
     (name) => {
       drawn(scheme, card(), (root) => {
         const button = screen.getByRole('button', { name })
@@ -375,12 +468,16 @@ describe.each(SCHEMES)('SpotlightCard in %s', (_name, scheme) => {
         fireEvent.pointerOver(button, { pointerType: 'mouse' })
         const hovered = composite(layerOf(button), ground)
         expect(textContrast(label, hovered)).toBeGreaterThanOrEqual(4.5)
+        fireEvent.pointerOut(button, { pointerType: 'mouse' })
+
+        focusByKeyboard(button)
+        const focused = composite(layerOf(button), ground)
+        expect(textContrast(label, focused)).toBeGreaterThanOrEqual(4.5)
 
         fireEvent.keyDown(button, { key: ' ' })
         const pressed = composite(layerOf(button), ground)
         expect(textContrast(label, pressed)).toBeGreaterThanOrEqual(4.5)
         fireEvent.keyUp(button, { key: ' ' })
-        fireEvent.pointerOut(button, { pointerType: 'mouse' })
       })
     },
   )
