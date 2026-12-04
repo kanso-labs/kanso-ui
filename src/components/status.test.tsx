@@ -1,4 +1,3 @@
-import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { describe, expect, it } from 'vitest'
 
@@ -7,11 +6,12 @@ import type { Scheme } from '../styles/contrast.testing'
 import {
   composite,
   contrastOf,
+  DEMO_SCHEMES,
   drawn,
   SCHEMES,
 } from '../styles/contrast.testing'
 import { declarationsHeld } from '../styles/stylesheet.testing'
-import { colors, tokenScope } from '../tokens/design.tokens.stylex'
+import { colors } from '../tokens/design.tokens.stylex'
 import LoadingIndicator from './loading-indicator'
 import Meter from './meter'
 import ProgressIndicator from './progress-indicator'
@@ -223,21 +223,12 @@ describe.each(SCHEMES)('the status family in %s', (_name, scheme) => {
 // Kanso's still bar under reduced motion is the whole track with the
 // accent laid over it, and it is all a sighted reader sees of the wait, so
 // it is held to 3:1 against the page in every scheme it can be drawn in:
-// the library's four and each demo scheme, a `--kui-*` map declared over the
-// token scope as `ThemeScope` declares one. Kanso's page gives 40%, which
+// the library's four and each demo scheme. Kanso's page gives 40%, which
 // Nordic's tinted ground and the sample product colour fail; the bar is at
 // 66%, the lowest whole percentage that clears all of them.
 const STILL_SCHEMES: readonly (readonly [string, Scheme])[] = [
   ...SCHEMES,
-  ...Object.entries(demoThemes).map(([name, { theme }]): [string, Scheme] => [
-    name,
-    {
-      className: stylex.props(tokenScope).className ?? '',
-      // A `--kui-*` map is the custom properties it declares, which React
-      // writes on the element as they are, as `ThemeScope` writes them.
-      style: Object.fromEntries(Object.entries(theme)),
-    },
-  ]),
+  ...DEMO_SCHEMES,
 ]
 
 describe.each(STILL_SCHEMES)("Kanso's still bar in %s", (_name, scheme) => {

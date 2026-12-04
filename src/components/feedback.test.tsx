@@ -11,6 +11,7 @@ import type { Scheme } from '../styles/contrast.testing'
 import {
   composite,
   contrastOf,
+  DEMO_SCHEMES,
   drawn,
   drawnAsync,
   SCHEMES,
@@ -24,7 +25,7 @@ import Tooltip from './tooltip'
 // The messages on Kanso — Snackbar, Tooltip and EmptyState — read off what
 // the browser draws, in every scheme the library is shown in, as WCAG 2.2
 // AA asks: 4.5:1 for words against what they sit on, each control's label
-// under its hover and pressed layers included, and 3:1 for an icon, a
+// under its hover, focus and pressed layers included, and 3:1 for an icon, a
 // status mark and a focus ring. Labels are read from the buttons as drawn
 // rather than left to axe, which misreads a Button's label (#2435).
 //
@@ -89,34 +90,9 @@ function layerOf(element: Element) {
   return /color\(srgb[^)]*\)|rgba?\([^)]*\)/u.exec(image)?.[0]
 }
 
-/**
- * The lowest ratio `button`'s label or glyph reaches on `ground`, at rest
- * and under its hover and pressed layers. The focus layer lies between the
- * two, so the pressed one is the furthest a layer moves the ground.
- */
+/** The lowest of `ratiosOf`, the furthest any state moves the ground. */
 async function lowest(button: HTMLElement, ground: string) {
-  const ink = getComputedStyle(button).color
-  const ratios = [contrastOf(ink, ground)]
-
-  await userEvent.hover(button)
-  const hovered = layerOf(button)
-  expect(hovered).toBeDefined()
-  expect(alphaOf(hovered!)).toBeCloseTo(0.08, 3)
-  ratios.push(contrastOf(ink, composite(hovered!, ground)))
-  await userEvent.unhover(button)
-
-  act(() => {
-    button.focus()
-  })
-  await userEvent.keyboard('{ >}')
-  const pressed = layerOf(button)
-  expect(pressed).toBeDefined()
-  // The pressed layer rather than the focus one beneath it, which is what
-  // makes this the furthest a layer moves the ground.
-  expect(alphaOf(pressed!)).toBeCloseTo(0.12, 3)
-  ratios.push(contrastOf(ink, composite(pressed!, ground)))
-  await userEvent.keyboard('{/ }')
-  return Math.min(...ratios)
+  return Math.min(...Object.values(await ratiosOf(button, ground)))
 }
 
 function named(container: HTMLElement) {
@@ -129,10 +105,50 @@ function named(container: HTMLElement) {
   )
 }
 
+/**
+ * The ratios `button`'s label or glyph reaches on `ground`: at rest, and
+ * under its hover, focus and pressed layers, each read off the gradient the
+ * button draws in that state.
+ */
+async function ratiosOf(button: HTMLElement, ground: string) {
+  const ink = getComputedStyle(button).color
+  const under = (alpha: number) => {
+    const layer = layerOf(button)
+    expect(layer).toBeDefined()
+    // The layer the state draws, told apart by its opacity, so a reading
+    // never lands on the wrong one or on none.
+    expect(alphaOf(layer!)).toBeCloseTo(alpha, 3)
+    return contrastOf(ink, composite(layer!, ground))
+  }
+  const rest = contrastOf(ink, ground)
+
+  await userEvent.hover(button)
+  const hovered = under(0.08)
+  await userEvent.unhover(button)
+
+  // A key that does nothing on a button puts React Aria in keyboard
+  // modality, which is what draws the focus layer.
+  act(() => {
+    button.focus()
+  })
+  await userEvent.keyboard('{ArrowRight}')
+  const focused = under(0.1)
+
+  await userEvent.keyboard('{ >}')
+  // The pressed layer is drawn over the focus one, so it is what shows.
+  const pressed = under(0.12)
+  await userEvent.keyboard('{/ }')
+  return { focused, hovered, pressed, rest }
+}
+
 /** Shows one snackbar with the scheme on `<body>`, where its region lands. */
 async function snackbarIn(scheme: Scheme, tone?: 'failure') {
   document.body.className = scheme.className
-  Object.assign(document.body.style, scheme.style)
+  // Each declaration through `setProperty`, which is the one way a custom
+  // property reaches an element's style from script.
+  for (const [property, value] of Object.entries(scheme.style ?? {})) {
+    document.body.style.setProperty(property, String(value))
+  }
   const queue = new Snackbar.Queue()
   const view = render(<Snackbar queue={queue} />)
   act(() => {
@@ -148,6 +164,30 @@ async function snackbarIn(scheme: Scheme, tone?: 'failure') {
   return { strip, view }
 }
 
+// The snackbar's controls in the demo schemes as well as the library's
+// four. A demo scheme moves `accent-on-ink`, the action's label, and its
+// snackbar is seen in the showcase alone, where axe neither hovers nor
+// presses — which is how Terminal's and Neon's action fell below 4.5:1 under
+// its layers while every suite passed.
+describe.each([...SCHEMES, ...DEMO_SCHEMES])(
+  "the snackbar's controls in %s",
+  (_name, scheme) => {
+    it.each(['Undo', 'Close'])(
+      'keeps %s at its ratio, at rest and under its layers',
+      async (name) => {
+        const { strip, view } = await snackbarIn(scheme)
+        const ink = getComputedStyle(strip).backgroundColor
+        const button = view.getByRole('button', { name })
+
+        // The action's label is text; the close button's glyph is an icon.
+        expect(await lowest(button, ink)).toBeGreaterThanOrEqual(
+          name === 'Undo' ? 4.5 : 3,
+        )
+      },
+    )
+  },
+)
+
 describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
   it("sets a snackbar's message readable on ink", async () => {
     const { strip } = await snackbarIn(scheme)
@@ -160,20 +200,6 @@ describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
       contrastOf(getComputedStyle(words).color, ink),
     ).toBeGreaterThanOrEqual(4.5)
   })
-
-  it.each(['Undo', 'Close'])(
-    "keeps the snackbar's %s at its ratio, under its layers too",
-    async (name) => {
-      const { strip, view } = await snackbarIn(scheme)
-      const ink = getComputedStyle(strip).backgroundColor
-      const button = view.getByRole('button', { name })
-
-      // The action's label is text; the close button's glyph is an icon.
-      expect(await lowest(button, ink)).toBeGreaterThanOrEqual(
-        name === 'Undo' ? 4.5 : 3,
-      )
-    },
-  )
 
   // Tab reaches the strip, then Undo, then Close, and each draws its ring
   // in accent-on-ink while it holds keyboard focus.
