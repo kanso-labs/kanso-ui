@@ -72,7 +72,8 @@ const Segmented: Story = {
 }
 
 // A late item is hatched, and the caption says so in words, so neither the
-// colour nor the pattern has to carry it alone.
+// colour nor the pattern has to carry it alone. The caption describes the
+// meter, so a screen reader hears it after the value.
 const Late: Story = {
   args: {
     caption: '1 late',
@@ -80,7 +81,7 @@ const Late: Story = {
     maxValue: 4,
     segments: 4,
     value: 2,
-    valueLabel: '2 of 4 done, 1 late',
+    valueLabel: '2 of 4 done',
   },
 }
 

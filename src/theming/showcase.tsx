@@ -1516,7 +1516,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               maxValue={4}
               segments={4}
               value={2}
-              valueLabel="2 of 4 done, 1 late"
+              valueLabel="2 of 4 done"
             />
             <Meter
               caption="Target 50%"
