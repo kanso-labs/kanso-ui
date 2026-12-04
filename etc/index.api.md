@@ -1585,8 +1585,12 @@ export function LoadingIndicator(input: LoadingIndicatorProps & RefAttributes<HT
 export type LoadingIndicatorProps = {
     className?: ProgressBarProps['className'];
     contained?: boolean;
+    size?: LoadingIndicatorSize;
     style?: ProgressBarProps['style'];
 } & Omit<ProgressBarProps, 'children' | 'className' | 'formatOptions' | 'isIndeterminate' | 'maxValue' | 'minValue' | 'style' | 'value' | 'valueLabel'>;
+
+// @public (undocumented)
+export type LoadingIndicatorSize = 'md' | 'sm';
 
 // @public
 export function Menu(input: MenuProps): JSX;
@@ -1688,17 +1692,23 @@ export function Meter(input: MeterProps & RefAttributes<HTMLDivElement>): JSX;
 
 // @public (undocumented)
 export type MeterProps = Omit<MeterProps_2, 'children' | 'className' | 'style'> & {
+    caption?: ReactNode;
     className?: MeterProps_2['className'];
     label?: ReactNode;
+    late?: number;
+    segments?: number;
     showValue?: boolean;
+    size?: MeterSize;
     style?: MeterProps_2['style'];
+    target?: number;
     tone?: MeterTone;
 };
 
-// Warning: (ae-forgotten-export) The symbol "IndicatorTone" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
-export type MeterTone = Extract<IndicatorTone, 'negative' | 'positive' | 'primary'>;
+export type MeterSize = 'lg' | 'md';
+
+// @public (undocumented)
+export type MeterTone = 'accent' | 'ink' | 'negative' | 'positive' | 'primary';
 
 // @public
 export function NavigationBar(input: NavigationBarProps): JSX;
@@ -1963,7 +1973,7 @@ export type ProgressIndicatorProps = {
 export type ProgressIndicatorShape = 'flat' | 'wavy';
 
 // @public (undocumented)
-export type ProgressIndicatorTone = Extract<IndicatorTone, 'inherit' | 'primary'>;
+export type ProgressIndicatorTone = 'accent' | 'inherit' | 'primary';
 
 // @public (undocumented)
 export type ProgressIndicatorVariant = 'circular' | 'linear';

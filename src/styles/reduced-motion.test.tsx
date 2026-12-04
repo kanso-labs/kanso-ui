@@ -142,7 +142,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     name: 'IconButton',
   },
   { element: <Link>Label</Link>, name: 'Link' },
-  // The determinate line, shared with ProgressIndicator.
+  // Kanso's meter, whose fill does not move, so there is nothing to stop.
   { element: <Meter label="Label" value={40} />, name: 'Meter' },
   // Nested, because the chevron that turns is drawn for a row that opens
   // something and a leaf has none — a flat item passed this before it held a
@@ -163,6 +163,11 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   {
     element: <ProgressIndicator label="Label" value={40} variant="circular" />,
     name: 'ProgressIndicator (determinate ring)',
+  },
+  // Kanso's determinate line, whose bar moves to a new value.
+  {
+    element: <ProgressIndicator label="Label" value={40} />,
+    name: 'ProgressIndicator (determinate line)',
   },
   {
     element: (

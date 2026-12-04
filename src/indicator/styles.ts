@@ -8,12 +8,19 @@ import {
   typography,
 } from '../tokens/design.tokens.stylex'
 
-// The line the progress indicators page draws, and the label row above it,
-// shared by the two components that draw one: ProgressIndicator, which adds
-// the ring and the two indeterminate presentations on top, and Meter, which
-// is this and nothing else.
+// The label row Kanso's Meter and ProgressIndicator pages both draw above
+// their bar (`k-meter__head`), and the line Material Design's progress
+// indicators page draws, which ProgressIndicator keeps for its two
+// expressive forms, the wave and the buffer.
 //
-// The page's anatomy names three parts — the active indicator in primary,
+// The head row is Kanso's: the label in `t-label`, 13px on 18 at weight 500,
+// in `ink-muted`, at the start, and the value at the end in the mono face at
+// 14px on 20 and weight 500, in `ink`, with tabular figures so a number that
+// changes does not shift. The row and the bar under it are 6px apart, which
+// is Kanso's literal gap on both pages rather than a step of the spacing
+// scale.
+//
+// Material Design's line names three parts — the active indicator in primary,
 // the track in secondary container, and the stop indicator in primary at the
 // end — at 4dp thick with 4dp between them. The row is a flex line. The
 // active indicator takes the value's share of the row less the stop and the
@@ -33,14 +40,12 @@ import {
 // does, and the track keeps a `CanvasText` edge, drawn as an outline inside
 // it so it takes no room from the line.
 //
-// `tone` is the line's colour. `primary` is the page's own pair, and it is
-// what a progress indicator draws. `negative` and `positive` swap the active
-// indicator and the stop indicator alone, leaving the track in secondary
-// container, so a column of meters reads as one scale with bars of different
-// colours rather than as several unrelated gauges. `inherit` instead takes
-// the colour around it for both, and gives the track a quarter of it, which
-// is what makes a ring legible inside a filled button, where the page's
-// primary is the button's own fill.
+// The line takes Kanso's colours: the active indicator and the stop in
+// `accent`, the track in `container`, as Kanso's own bar is. `tone` is the
+// line's colour. `accent` is that pair. `inherit` instead takes the colour
+// around it for both, and gives the track a quarter of it, which is what
+// makes a ring legible inside a filled button, where the accent is the
+// button's own fill.
 //
 // Apart from ./index.tsx so that file exports components alone, which is
 // what keeps fast refresh working for it.
@@ -57,7 +62,7 @@ export const GAP = 4
  */
 export const DETERMINATE_EASING = 'cubic-bezier(0.4, 0, 0.6, 1)'
 
-export type IndicatorTone = 'inherit' | 'negative' | 'positive' | 'primary'
+export type IndicatorTone = 'accent' | 'inherit'
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -83,7 +88,7 @@ export const indicatorStyles = stylex.create({
   // for those two reasons rather than for want of trying the transform.
   active: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
     blockSize: '100%',
     borderRadius: radii.pill,
     boxSizing: 'border-box',
@@ -121,21 +126,23 @@ export const indicatorStyles = stylex.create({
       [FORCED_COLORS]: 'CanvasText',
     },
   },
+  // Kanso's `t-label` in `ink-muted`: the label's own look, and the value's
+  // until `value` sets it in the mono face.
   label: {
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
   },
   // The label and the value either end of a line above the indicator.
   labels: {
     alignItems: 'baseline',
     boxSizing: 'border-box',
     display: 'flex',
-    gap: spacing.sm,
+    gap: spacing.kansoSm,
     justifyContent: 'space-between',
   },
   // The label's own part of the line. It gives way, and breaks a word wider
@@ -157,27 +164,19 @@ export const indicatorStyles = stylex.create({
     display: 'flex',
     inlineSize: '100%',
   },
-  // What `negative` and `positive` draw the active indicator and the stop
-  // indicator in, over the same track every other tone uses.
-  negativeActive: {
-    backgroundColor: { default: colors.negative, [FORCED_COLORS]: 'Highlight' },
-  },
-  positiveActive: {
-    backgroundColor: { default: colors.positive, [FORCED_COLORS]: 'Highlight' },
-  },
-  // The label row and the line, stacked.
+  // The label row and the bar, stacked, Kanso's 6px apart.
   root: {
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    gap: spacing.xs,
+    gap: '6px',
     inlineSize: '100%',
   },
   // The stop indicator: the page draws it at the end of the track, in the
-  // same primary as the active indicator, with the page's 4dp before it at
+  // same colour as the active indicator, with the page's 4dp before it at
   // every value.
   stop: {
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
     blockSize: `${THICKNESS}px`,
     borderRadius: radii.circle,
     boxSizing: 'border-box',
@@ -204,20 +203,27 @@ export const indicatorStyles = stylex.create({
     overflow: 'hidden',
   },
   trackSolid: {
-    backgroundColor: colors.secondaryContainer,
+    backgroundColor: colors.container,
   },
   // The value: whole, on one line, and at the end of the line whether or not
   // a label is beside it — a lone child of a spaced-between line otherwise
-  // sat at its start. A flex line of its own, so a meter's status glyph sits
-  // before the figure with the chips page's 8dp between an icon and its
-  // label. Its items sit on their baseline, which is what keeps the figure
-  // on the label's: an item that opts out, as the glyph does, leaves the
-  // line's baseline to the text.
+  // sat at its start. Kanso's `k-meter__value`: the mono face at 14px on 20
+  // and weight 500, in `ink`, with tabular figures. A flex line of its own,
+  // so a meter's status glyph sits before the figure 8px from it. Its items
+  // sit on their baseline, which is what keeps the figure on the label's: an
+  // item that opts out, as the glyph does, leaves the line's baseline to the
+  // text.
   value: {
     alignItems: 'baseline',
+    color: colors.ink,
     display: 'flex',
     flexShrink: 0,
-    gap: spacing.sm,
+    fontFamily: typography.fontFamilyMono,
+    fontSize: typography.tBodySmallSize,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.weightMedium,
+    gap: spacing.kansoSm,
+    lineHeight: typography.tBodySmallLineHeight,
     marginInlineStart: 'auto',
     whiteSpace: 'nowrap',
   },

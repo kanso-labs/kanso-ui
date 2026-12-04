@@ -8,16 +8,15 @@ import type { IndicatorTone } from './styles'
 import { hasContent } from '../render/content'
 import { indicatorStyles } from './styles'
 
-// The two pieces a linear indicator is drawn from, shared by
-// ProgressIndicator and Meter. The styles they use are in ./styles.ts.
+// The head row Meter and ProgressIndicator share, and the line
+// ProgressIndicator draws its expressive forms on. The styles they use are in
+// ./styles.ts.
 
 // What each tone draws the active indicator and the stop indicator in.
-// `primary` is the style they already carry, so it adds nothing.
+// `accent` is the style they already carry, so it adds nothing.
 const ACTIVE_TONES = {
+  accent: null,
   inherit: indicatorStyles.inheritActive,
-  negative: indicatorStyles.negativeActive,
-  positive: indicatorStyles.positiveActive,
-  primary: null,
 } as const
 
 /**
@@ -60,7 +59,7 @@ export function IndicatorLabels({
 }
 
 /**
- * The page's line: the active indicator at its share of the width, the track
+ * Material Design's line, in Kanso's colours: the active indicator at its share of the width, the track
  * taking what is left, and the stop indicator at the end. Anything passed as
  * `children` is drawn inside the track, which is what the progress
  * indicator's buffer fills it with; with none the track is solid.

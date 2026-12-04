@@ -126,10 +126,13 @@ describe('an empty slot', () => {
         </>,
       )
 
-      expect(view.getByRole('meter').getAttribute('aria-labelledby')).toBeNull()
-      expect(
-        view.getByRole('progressbar').getAttribute('aria-labelledby'),
-      ).toBeNull()
+      for (const name of ['First', 'Second']) {
+        expect(
+          view
+            .getByRole('progressbar', { name })
+            .getAttribute('aria-labelledby'),
+        ).toBeNull()
+      }
     },
   )
 })

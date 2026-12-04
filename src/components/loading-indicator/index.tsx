@@ -9,18 +9,24 @@ import { ProgressBar } from 'react-aria-components'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { colors, radii } from '../../tokens/design.tokens.stylex'
 
-// The loading indicator page's indicator, at
-// https://m3.material.io/components/loading-indicator/specs: a shape that
-// morphs through a sequence of seven while it turns, for a wait short
-// enough that how long it takes is not worth showing. It is indeterminate:
-// it says that something is happening, and React Aria's `ProgressBar` gives
-// it the role a screen reader announces that by.
+// Kanso's spinner (`k-spinner`), drawn as Material Design's loading
+// indicator, at https://m3.material.io/components/loading-indicator/specs:
+// a shape that morphs through a sequence of seven while it turns, for a wait
+// short enough that how long it takes is not worth showing. Kanso's page
+// names its spinner the Kanso look of this component, and the owner keeps
+// Material Design's shape morphs and springs, so the morph stays and takes
+// Kanso's colours and sizes. It is indeterminate: it says that something is
+// happening, and React Aria's `ProgressBar` gives it the role a screen
+// reader announces that by.
 //
-// The page's tokens are a 48dp container with a full corner and a 38dp
-// active indicator inside it. Uncontained, the container is transparent and
-// the shape is primary; contained, the container is primary container and
-// the shape on primary container, for an indicator drawn over content rather
-// than beside it.
+// The sizes are Kanso's two spinners: `md`, 40px, for a region or a section
+// of a page, and `sm`, 24px, for a row, a button or a small area. Material
+// Design's 48dp container is past Kanso's range. The shape fills the same
+// share of the box at either size, as the page's 38dp does of its 48.
+// Uncontained, the shape is `accent`, the colour of Kanso's spinner arc, on
+// nothing; contained, it is `accent` on a `container` disc, the colour of
+// the spinner's ring, for an indicator drawn over content rather than beside
+// it.
 //
 // The seven shapes are the page's, in its order: soft burst, nine-sided
 // cookie, pentagon, pill, sunny, four-sided cookie and oval. Each is the
@@ -29,7 +35,8 @@ import { colors, radii } from '../../tokens/design.tokens.stylex'
 // points at 4° steps around its centre — one list of points per shape, all
 // the same length, which is what lets `clip-path` interpolate from each to
 // the next. They share one scale, the largest at which the widest of them
-// still fits the 38dp indicator at every angle it turns through.
+// still fits the indicator, 38/48 of the box, at every angle it turns
+// through.
 //
 // The timing is Material's too. Each morph takes the 650ms interval it
 // starts, on a spring of damping ratio 0.6 and stiffness 200, which
@@ -40,15 +47,17 @@ import { colors, radii } from '../../tokens/design.tokens.stylex'
 // their own, four of them to a full turn, beside the morph's cycle of seven,
 // so each animation loops back to where it started.
 //
-// Under `prefers-reduced-motion` it slows rather than stopping, as the
-// progress indicator's ring does and for its reason: an indicator that
-// freezes stops saying the work is going on. The multiplier is the ring's.
+// Under `prefers-reduced-motion` it does what Kanso's page asks of its
+// spinner: the morph and the springing quarter turns stop, and the shape
+// turns at a steady once every 2.4s, slower than it turns at rest, so it
+// still says the work is going on. An indicator that froze would stop
+// saying it.
 //
 // Under forced colours the shape is `CanvasText`, with the mode's own
 // adjustment turned off for it, since the mode would otherwise paint its
 // fill as the page's background and draw nothing at all.
 
-// The shapes as `clip-path` polygons over the 48dp container, generated from
+// The shapes as `clip-path` polygons over the container, generated from
 // the definitions in Material's shape library rather than drawn by hand. Each
 // starts at three o'clock and runs clockwise, so the nth point of one shape
 // becomes the nth point of the next.
@@ -74,8 +83,8 @@ const MORPH_CYCLE_MS = MORPH_MS * 7
 const TURN_CYCLE_MS = MORPH_MS * 4
 const SPIN_MS = 4666
 
-// What `prefers-reduced-motion` slows every animation by.
-const SLOWDOWN = 1.25
+// The steady turn under `prefers-reduced-motion`, Kanso's spinner's.
+const REDUCED_TURN_MS = 2400
 
 // The spring, sampled every 25ms of the 650ms interval. It is within half a
 // percent of rest by the end, and the last sample is rest itself, so a morph
@@ -118,17 +127,19 @@ const spin = stylex.keyframes({
 
 const styles = stylex.create({
   contained: {
-    backgroundColor: colors.primaryContainer,
-    color: colors.onPrimaryContainer,
+    backgroundColor: colors.container,
+    color: colors.accent,
+  },
+  md: {
+    blockSize: '40px',
+    inlineSize: '40px',
   },
   root: {
     alignItems: 'center',
-    blockSize: '48px',
-    borderRadius: radii.circle,
+    borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
     display: 'inline-flex',
     flexShrink: 0,
-    inlineSize: '48px',
     justifyContent: 'center',
   },
   // The morph and the quarter turns, on the shape itself. The shape fills the
@@ -137,7 +148,7 @@ const styles = stylex.create({
   shape: {
     animationDuration: `${MORPH_CYCLE_MS}ms, ${TURN_CYCLE_MS}ms`,
     animationIterationCount: 'infinite, infinite',
-    animationName: `${morph}, ${turn}`,
+    animationName: { default: `${morph}, ${turn}`, [REDUCED_MOTION]: 'none' },
     animationTimingFunction: 'linear, linear',
     backgroundColor: { default: 'currentColor', [FORCED_COLORS]: 'CanvasText' },
     blockSize: '100%',
@@ -146,9 +157,10 @@ const styles = stylex.create({
     display: 'block',
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
     inlineSize: '100%',
-    [REDUCED_MOTION]: {
-      animationDuration: `${MORPH_CYCLE_MS * SLOWDOWN}ms, ${TURN_CYCLE_MS * SLOWDOWN}ms`,
-    },
+  },
+  sm: {
+    blockSize: '24px',
+    inlineSize: '24px',
   },
   // The constant turn underneath, on a wrapper so its transform and the
   // shape's own quarter turns do not replace each other.
@@ -162,11 +174,11 @@ const styles = stylex.create({
     display: 'block',
     inlineSize: '100%',
     [REDUCED_MOTION]: {
-      animationDuration: `${Math.round(SPIN_MS * SLOWDOWN)}ms`,
+      animationDuration: `${REDUCED_TURN_MS}ms`,
     },
   },
   uncontained: {
-    color: colors.primary,
+    color: colors.accent,
   },
 })
 
@@ -174,13 +186,18 @@ type LoadingIndicatorProps = {
   /** A function may compute the class from the indicator's render state. */
   className?: RACProgressBarProps['className']
   /**
-   * Draws the shape on a circular container in the primary container pair,
-   * for an indicator drawn over content — a list being refreshed, an image
-   * being fetched — where a bare shape would have nothing behind it to read
-   * against.
+   * Draws the shape on a `container` disc, for an indicator drawn over
+   * content — a list being refreshed, an image being fetched — where a bare
+   * shape would have nothing behind it to read against.
    * @default false
    */
   contained?: boolean
+  /**
+   * Kanso's two spinner sizes: `md`, 40px, for a region or a section of a
+   * page, and `sm`, 24px, for a row, a button or a small area.
+   * @default 'md'
+   */
+  size?: LoadingIndicatorSize
   /** A function may compute the style from the indicator's render state. */
   style?: RACProgressBarProps['style']
 } & Omit<
@@ -196,6 +213,8 @@ type LoadingIndicatorProps = {
   | 'valueLabel'
 >
 
+type LoadingIndicatorSize = 'md' | 'sm'
+
 /**
  * A shape morphing as it turns, for a wait of a few seconds whose length is
  * not worth showing — where it would otherwise be an indeterminate ring.
@@ -207,6 +226,7 @@ type LoadingIndicatorProps = {
  */
 function LoadingIndicator({
   contained = false,
+  size = 'md',
   ...props
 }: LoadingIndicatorProps & RefAttributes<HTMLDivElement>) {
   return (
@@ -216,6 +236,7 @@ function LoadingIndicator({
       {...mergeStatefulStyles(
         stylex.props(
           styles.root,
+          styles[size],
           contained ? styles.contained : styles.uncontained,
         ),
         props,
@@ -228,6 +249,6 @@ function LoadingIndicator({
   )
 }
 
-export type { LoadingIndicatorProps }
+export type { LoadingIndicatorProps, LoadingIndicatorSize }
 
 export default LoadingIndicator

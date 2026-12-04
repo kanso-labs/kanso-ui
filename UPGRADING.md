@@ -648,6 +648,75 @@ silently stops reaching Tag. Override the property on the right:
 | Tag's `tone="primary"`     | The `accent-soft` tag, with a development warning | `tone="accent-soft"` |
 | Tag's `variant="outlined"` | The filled tag, with a development warning        | Leave `variant` out  |
 
+#### The status family moves to Kanso
+
+Meter, ProgressIndicator and LoadingIndicator take Kanso's look: its colours,
+type and motion. Every name and prop still compiles, but these change what a
+call site draws:
+
+- **Meter is Kanso's meter**: a 4px `container` track with 2px corners and the
+  fill in `accent` from its start, with no stop indicator and no gap, where it
+  was Material Design's three-part line. The label is 13/18 at weight 500 in
+  `ink-muted`, and the value is set in mono at 14/20 with tabular figures in
+  `ink`, 6px above the track. Its tones are `accent`, the default, `ink`,
+  `positive` and `negative`, the last two still with their glyph. New props draw
+  Kanso's variants: `segments` for one segment per item, up to eight; `late` to
+  hatch that many after the done ones in `caution`; `size="lg"` for the 8px
+  thick meter; `target` for a marker across it; and `caption` for the line under
+  it, which also describes the meter. Meter's role is `progressbar`, as Kanso's
+  page asks, since screen readers announce the `meter` role unevenly: a test or
+  selector that finds it by `getByRole('meter')` must look for `progressbar`.
+  Its value text comes from `valueLabel` as before, and a segmented meter
+  without one reads as the count, "2/4", rather than as a percentage. A `target`
+  reaches a screen reader only in words, so name it in `caption` or
+  `valueLabel`.
+- **ProgressIndicator's linear line is Kanso's bar** by default: the same 4px
+  track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
+  of the track slides across it every 1.4s, where two bars swept it every 2s.
+  `shape="wavy"` and `buffer` keep Material Design's line, its stop and gaps and
+  its two-bar sweep, as the expressive forms, recoloured to `accent` and
+  `container`.
+- **ProgressIndicator's ring is `accent` on `container`.** An indeterminate ring
+  now draws its whole track under the arc, as Kanso's spinner does. The wavy
+  ring is 40px, where it was 48, with its wave scaled to fit; a ring of either
+  shape is 40px unless `diameter` says otherwise, and Kanso's range is 24 to 40.
+- **LoadingIndicator is 40px**, where it was 48, and takes a new `size="sm"` for
+  24px. Its shape is `accent`, and a contained one sits on a `container` circle,
+  where it was `on-primary-container` on `primary-container`.
+- **Under reduced motion** the indeterminate line stands still as the whole
+  track with the bar over it at 66% opacity, the wavy one included. Kanso's page
+  gives 40%, but that is under 3:1 against the page in the light scheme, under
+  the sample product colour and under several demo schemes, and the still bar is
+  all a sighted reader sees of the wait. The ring turns once every 2.4s with its
+  arc held at a quarter of the circle, and LoadingIndicator stops morphing and
+  turns once every 2.4s. Each used to slow down instead.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+family that has not moved and silently stops reaching this one. Override the
+property on the right for the family:
+
+| No longer reaches the family                                                                          | Override instead                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary`, for the fill, the bar, the arc, the stop and LoadingIndicator's shape          | `--kui-color-accent`                                                                                                                                                                      |
+| `--kui-color-secondary-container`, for the track                                                      | `--kui-color-container`                                                                                                                                                                   |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, for a contained LoadingIndicator | `--kui-color-container`, `--kui-color-accent`                                                                                                                                             |
+| `--kui-color-on-surface-variant`, for the label                                                       | `--kui-color-ink-muted`, and `--kui-color-ink` for the value                                                                                                                              |
+| `--kui-typography-label-large-*`, for the label and the value                                         | `--kui-typography-t-label-*` for the label, `--kui-typography-font-family-mono` and `--kui-typography-t-body-small-*` for the value, `--kui-typography-t-caption-*` for a meter's caption |
+| `--kui-spacing-sm`, between the label and the value and before a meter's glyph                        | `--kui-spacing-kanso-sm`                                                                                                                                                                  |
+| `--kui-spacing-xs`, between the label row and the line                                                | Nothing: the 6px above the line is Kanso's own                                                                                                                                            |
+| `--kui-radius-pill`, `--kui-radius-circle`, for Kanso's line and LoadingIndicator                     | Nothing for the line, whose 2px corners are Kanso's own; `--kui-radius-kanso-pill` for LoadingIndicator                                                                                   |
+
+The wavy and buffered lines keep Material Design's pill corners, so
+`--kui-radius-pill` and `--kui-radius-circle` still reach them.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                           | What it draws now                                  | Use instead     |
+| ------------------------------------ | -------------------------------------------------- | --------------- |
+| Meter's `tone="primary"`             | The `accent` meter, with a development warning     | `tone="accent"` |
+| ProgressIndicator's `tone="primary"` | The `accent` indicator, with a development warning | `tone="accent"` |
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

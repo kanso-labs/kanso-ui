@@ -571,7 +571,7 @@ function MenuLoadMore({
       {...props}
       {...mergeStyles(stylex.props(styles.loading), props)}
     >
-      <CollectionLoadMore diameter="20px" label={label} />
+      <CollectionLoadMore diameter="24px" label={label} />
     </RACMenuLoadMoreItem>
   )
 }

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type { ProgressIndicatorProps } from '.'
 
@@ -17,18 +17,18 @@ import { colors } from '../../tokens/design.tokens.stylex'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  active: { backgroundColor: colors.primary },
+  active: { backgroundColor: colors.accent },
   // The arcs are drawn with a stroke rather than filled, so their roles
   // hash to different classes from the linear parts'.
-  activeArc: { stroke: colors.primary },
+  activeArc: { stroke: colors.accent },
   // The colour of something an indicator can sit inside, such as a filled
   // button's label.
   ink: { color: colors.onPrimary },
   // A row of a known width, for the gaps a share of it decides: 400 left
   // once the stop and the gap before it are taken.
   measured: { inlineSize: '408px' },
-  track: { backgroundColor: colors.secondaryContainer },
-  trackArc: { stroke: colors.secondaryContainer },
+  track: { backgroundColor: colors.container },
+  trackArc: { stroke: colors.container },
   // Wider than the wave reaches, for the line that draws flat beyond it.
   wide: { inlineSize: '2100px' },
 })
@@ -129,11 +129,6 @@ function drawnTrackOf(track: Element, row: Element) {
   return spans
 }
 
-/** A computed comma list's entries. */
-function entriesOf(list: string | undefined) {
-  return (list ?? '').split(',').map((entry) => entry.trim())
-}
-
 function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
 }
@@ -156,9 +151,17 @@ function lengthOf(spans: Span[]) {
   return spans.reduce((total, [start, end]) => total + end - start, 0)
 }
 
-/** The three parts of a linear indicator, in the order the page draws them. */
+/**
+ * The three parts of Material Design's line, which the expressive forms
+ * draw, in the order the page draws them. A wavy line holds it as the first
+ * of its row's two children, under the wave.
+ */
 function linearPartsOf(bar: HTMLElement) {
-  const row = bar.lastElementChild
+  const outer = bar.lastElementChild
+  const row =
+    outer?.querySelector(':scope > svg') === null
+      ? outer
+      : outer?.firstElementChild
   if (!(row instanceof HTMLElement)) {
     throw new Error('expected the indicator to draw a row')
   }
@@ -246,6 +249,29 @@ function without(spans: Span[], holes: Span[]) {
 
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 
+/** The wavy indeterminate line's row of bars, under its wave. */
+function barsRowOf(name: string, view: ReturnType<typeof render>) {
+  const row = view.getByRole('progressbar', { name }).lastElementChild
+    ?.firstElementChild
+  if (!(row instanceof HTMLElement)) {
+    throw new Error('expected the wavy line to draw its row of bars')
+  }
+  return row
+}
+
+/** The track and the one bar it holds. */
+function kansoLineOf(bar: HTMLElement) {
+  const track = bar.lastElementChild
+  if (!(track instanceof HTMLElement) || track.children.length !== 1) {
+    throw new Error('expected the track to hold the bar alone')
+  }
+  const fill = track.firstElementChild
+  if (!(fill instanceof HTMLElement)) {
+    throw new Error('expected the bar')
+  }
+  return { fill, track }
+}
+
 function setup(props: Partial<Parameters<typeof ProgressIndicator>[0]> = {}) {
   const view = render(<ProgressIndicator label="Label" value={40} {...props} />)
   return { ...view, bar: view.getByRole('progressbar', { name: 'Label' }) }
@@ -269,6 +295,10 @@ function wavyLineOf(bar: HTMLElement) {
   }
   return { active, line, path: svg.firstElementChild, row, svg }
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('progress indicator', () => {
   describe('semantics', () => {
@@ -316,11 +346,189 @@ describe('progress indicator', () => {
     })
   })
 
-  describe('linear', () => {
-    // The page's anatomy: the active indicator, the track, and the stop
-    // indicator at the end, in primary, secondary container and primary.
-    it("draws the three parts in the page's roles", () => {
+  // `primary` is Material Design's name for what is now `accent`, so it
+  // draws the accent and says so once in development, which the suites run
+  // as: `process.env.NODE_ENV` is `test` here, not `production`.
+  describe('the deprecated primary tone', () => {
+    it('draws tone primary as the accent and warns once', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = render(
+        <>
+          <ProgressIndicator label="First" tone="primary" value={40} />
+          <ProgressIndicator label="Second" tone="primary" value={40} />
+        </>,
+      )
+      const { fill } = kansoLineOf(
+        view.getByRole('progressbar', { name: 'First' }),
+      )
+
+      expect(hasClasses(fill, CLASSES.active)).toBe(true)
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn.mock.calls.flat().join(' ')).toContain(
+        'ProgressIndicator\'s tone="primary" is deprecated',
+      )
+    })
+
+    it('warns about nothing for the accent', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      setup({ tone: 'accent' })
+      expect(warn).not.toHaveBeenCalled()
+    })
+  })
+
+  // Kanso's bar (`k-progress`): a 4px track in `container` with 2px
+  // corners, and the bar in `accent` from its start for the value's share,
+  // with no stop at the end and no gap after the bar.
+  describe("Kanso's line", () => {
+    it("draws Kanso's track and bar", () => {
+      const { bar } = setup({ value: 25 })
+      const { fill, track } = kansoLineOf(bar)
+      const trackStyle = getComputedStyle(track)
+      const box = track.getBoundingClientRect()
+
+      expect(box.height).toBe(4)
+      expect(trackStyle.borderTopLeftRadius).toBe('2px')
+      expect(trackStyle.overflow).toBe('hidden')
+      expect(hasClasses(track, CLASSES.track)).toBe(true)
+      expect(hasClasses(fill, CLASSES.active)).toBe(true)
+      expect(getComputedStyle(fill).borderTopLeftRadius).toBe('2px')
+      expect(fill.getBoundingClientRect().left).toBeCloseTo(box.left, 1)
+      expect(fill.getBoundingClientRect().width).toBeCloseTo(box.width / 4, 0)
+    })
+
+    it('starts the bar at the inline start, right to left', () => {
+      const view = render(
+        <div dir="rtl">
+          <ProgressIndicator label="Label" value={25} />
+        </div>,
+      )
+      const { fill, track } = kansoLineOf(
+        view.getByRole('progressbar', { name: 'Label' }),
+      )
+
+      expect(fill.getBoundingClientRect().right).toBeCloseTo(
+        track.getBoundingClientRect().right,
+        1,
+      )
+    })
+
+    it('fills the whole track at the maximum', () => {
+      const { bar } = setup({ value: 100 })
+      const { fill, track } = kansoLineOf(bar)
+
+      expect(fill.getBoundingClientRect().width).toBeCloseTo(
+        track.getBoundingClientRect().width,
+        0,
+      )
+    })
+
+    // A wavy or buffered line is Material Design's, and the plain one is
+    // what every other line draws, a buffer on an indeterminate one
+    // included, since the buffer is drawn only beside a value.
+    it.each([
+      ['a plain line', {}],
+      [
+        'an indeterminate line given a buffer',
+        { buffer: 70, isIndeterminate: true },
+      ],
+    ])('draws %s as Kanso does', (_what, props) => {
+      const { bar } = setup(props)
+      expect(() => kansoLineOf(bar)).not.toThrow()
+      expect(bar.querySelector('svg')).toBeNull()
+    })
+
+    // Kanso's `k-slide`: a bar 40% of the track, sliding across it every
+    // 1.4s on the standard easing.
+    it('slides a 40% bar across the track while indeterminate', () => {
+      const view = render(<ProgressIndicator isIndeterminate label="Label" />)
+      const { fill, track } = kansoLineOf(
+        view.getByRole('progressbar', { name: 'Label' }),
+      )
+      const style = getComputedStyle(fill)
+
+      expect(style.animationName).not.toBe('none')
+      expect(style.animationDuration).toBe('1.4s')
+      expect(style.animationIterationCount).toBe('infinite')
+      expect(style.animationTimingFunction).toBe('cubic-bezier(0.2, 0, 0, 1)')
+      expect(fill.getBoundingClientRect().width).toBeCloseTo(
+        track.getBoundingClientRect().width * 0.4,
+        0,
+      )
+    })
+
+    // The slide's keyframes are physical, so the track is mirrored under a
+    // right-to-left writing mode and the bar crosses in the reading
+    // direction.
+    it('slides in the writing direction', () => {
+      const view = render(
+        <>
+          <ProgressIndicator isIndeterminate label="Left to right" />
+          <div dir="rtl">
+            <ProgressIndicator isIndeterminate label="Right to left" />
+          </div>
+        </>,
+      )
+      const trackOf = (name: string) =>
+        kansoLineOf(view.getByRole('progressbar', { name })).track
+
+      expect(getComputedStyle(trackOf('Left to right')).transform).toBe('none')
+      expect(getComputedStyle(trackOf('Right to left')).transform).toBe(
+        'matrix(-1, 0, 0, 1, 0, 0)',
+      )
+    })
+
+    // Under reduced motion the bar stands still as the whole track, at 66%
+    // rather than Kanso's 40% so it clears 3:1 against the page.
+    it('stands still as the whole track under reduced motion', () => {
+      const view = render(<ProgressIndicator isIndeterminate label="Label" />)
+      const { fill } = kansoLineOf(
+        view.getByRole('progressbar', { name: 'Label' }),
+      )
+      const held = declarationsHeld(fill, REDUCED_MOTION)
+
+      expect(held.get('animation-name')).toBe('none')
+      expect(held.get('width')).toBe('100%')
+      expect(held.get('opacity')).toBe('0.66')
+      // And at rest it is neither, so the rule is what changes it.
+      expect(getComputedStyle(fill).opacity).toBe('1')
+    })
+
+    // The bar moves to a new value over the motion scale's medium step, and
+    // at once under reduced motion.
+    it('moves to a new value, at once under reduced motion', () => {
       const { bar } = setup()
+      const { fill } = kansoLineOf(bar)
+
+      expect(getComputedStyle(fill).transitionProperty).toBe('inline-size')
+      expect(getComputedStyle(fill).transitionDuration).toBe('0.25s')
+      expect(reducedMotionOf(fill, 'transition-duration').reduced).toBe('0s')
+    })
+
+    // Under forced colours the bar is `Highlight` and the track keeps a
+    // `CanvasText` edge, drawn inside it.
+    it('keeps the bar and the track under forced colours', () => {
+      const { bar } = setup()
+      const { fill, track } = kansoLineOf(bar)
+      const forced = 'forced-colors: active'
+
+      expect(
+        declarationsHeld(fill, forced).get('background-color')?.toLowerCase(),
+      ).toBe('highlight')
+      const edge = declarationsHeld(track, forced)
+      expect(edge.get('outline-color')?.toLowerCase()).toBe('canvastext')
+      expect(edge.get('outline-style')).toBe('solid')
+      expect(edge.get('outline-offset')).toBe('-1px')
+    })
+  })
+
+  // Material Design's line, which the wave and the buffer draw: the page's
+  // anatomy and measurements, in Kanso's colours. Read off the wavy line,
+  // whose flat drawing is this line under the wave.
+  describe('the expressive line', () => {
+    // The page's anatomy: the active indicator, the track, and the stop
+    // indicator at the end, in accent, container and accent.
+    it("draws the three parts in Kanso's roles", () => {
+      const { bar } = setup({ shape: 'wavy' })
       const { active, stop, track } = linearPartsOf(bar)
 
       expect(hasClasses(active, CLASSES.active)).toBe(true)
@@ -331,7 +539,7 @@ describe('progress indicator', () => {
     // The page's measurements: 4dp thick, with 4dp between the parts and a
     // 4dp stop indicator.
     it("is 4 thick with the page's 4 between its parts", () => {
-      const { bar } = setup()
+      const { bar } = setup({ shape: 'wavy' })
       const { active, row, stop, track } = linearPartsOf(bar)
       const [activeBox, trackBox, stopBox] = [active, track, stop].map((part) =>
         part.getBoundingClientRect(),
@@ -347,7 +555,7 @@ describe('progress indicator', () => {
     // The share is of the row less the stop indicator and the gap before
     // it, which the line draws at every value.
     it("gives the active indicator the value's share of the row", () => {
-      const { bar } = setup({ value: 25 })
+      const { bar } = setup({ shape: 'wavy', value: 25 })
       const { active, row } = linearPartsOf(bar)
       const room = row.getBoundingClientRect().width - 4 - 4
 
@@ -357,7 +565,7 @@ describe('progress indicator', () => {
     it.each([99, 100])(
       'keeps the stop at the end of the row at %i',
       (value) => {
-        const { bar } = setup({ value })
+        const { bar } = setup({ shape: 'wavy', value })
         const { row, stop } = linearPartsOf(bar)
 
         expect(stop.getBoundingClientRect().right).toBeCloseTo(
@@ -368,13 +576,13 @@ describe('progress indicator', () => {
     )
 
     it('leaves the track what the value has not taken', () => {
-      const full = setup({ value: 100 })
+      const full = setup({ shape: 'wavy', value: 100 })
       expect(
         linearPartsOf(full.bar).track.getBoundingClientRect().width,
       ).toBeCloseTo(0, 0)
       full.unmount()
 
-      const empty = setup({ value: 0 })
+      const empty = setup({ shape: 'wavy', value: 0 })
       const { active, row, track } = linearPartsOf(empty.bar)
       expect(active.getBoundingClientRect().width).toBe(0)
       // The row's width, less the stop indicator and the gap before it.
@@ -388,7 +596,7 @@ describe('progress indicator', () => {
     // whole track from the row's start, and a full one is the active
     // indicator alone, the page's 4dp short of the stop.
     it('starts the track at the start of the row at 0', () => {
-      const { bar } = setup({ value: 0 })
+      const { bar } = setup({ shape: 'wavy', value: 0 })
       const { row, track } = linearPartsOf(bar)
 
       expect(track.getBoundingClientRect().left).toBeCloseTo(
@@ -398,7 +606,7 @@ describe('progress indicator', () => {
     })
 
     it('ends a full active indicator 4 before the stop', () => {
-      const { bar } = setup({ value: 100 })
+      const { bar } = setup({ shape: 'wavy', value: 100 })
       const { active, stop } = linearPartsOf(bar)
 
       expect(
@@ -417,7 +625,7 @@ describe('progress indicator', () => {
     ])('keeps a gap at %f on a row 408 wide of %f', (value, gap) => {
       const view = render(
         <div {...stylex.props(probeStyles.measured)}>
-          <ProgressIndicator label="Label" value={value} />
+          <ProgressIndicator label="Label" shape="wavy" value={value} />
         </div>,
       )
       const { active, track } = linearPartsOf(
@@ -560,7 +768,7 @@ describe('progress indicator', () => {
         const { bar } = setup({ shape, value, variant: 'circular' })
         const { active, svg, track } = arcsOf(bar)
         // The wavy ring's circle is pulled in for the wave's crests.
-        const circumference = 2 * Math.PI * (shape === 'wavy' ? 20.4 : 18)
+        const circumference = 2 * Math.PI * (shape === 'wavy' ? 16.7 : 18)
         const share = (circumference * value) / 100
         const [trackDash] = patternOf(
           track.getAttribute('stroke-dasharray') ?? '',
@@ -631,13 +839,20 @@ describe('progress indicator', () => {
       )
       const bar = view.getByRole('progressbar', { name: 'Label' })
       const svg = bar.querySelector('svg')
-      const arc = svg?.firstElementChild
-      if (!(svg instanceof SVGElement) || !(arc instanceof SVGElement)) {
-        throw new Error('expected the ring to draw one arc')
+      const [track, arc] = [...(svg?.children ?? [])]
+      if (
+        !(svg instanceof SVGElement) ||
+        !(track instanceof SVGElement) ||
+        !(arc instanceof SVGElement)
+      ) {
+        throw new Error('expected the ring to draw its track and one arc')
       }
 
-      // One arc, not the determinate pair.
-      expect(svg.children).toHaveLength(1)
+      // One arc over a whole ring of track, as Kanso's spinner draws its
+      // arc on a `container` ring, not the determinate pair.
+      expect(svg.children).toHaveLength(2)
+      expect(hasClasses(track, CLASSES.trackArc)).toBe(true)
+      expect(track.getAttribute('stroke-dasharray')).toBeNull()
       // The dash lengths are percentages of a path normalised to 100.
       expect(arc.getAttribute('pathLength')).toBe('100')
       // Material's own timings: the arc, four of them to a cycle, and the
@@ -655,7 +870,7 @@ describe('progress indicator', () => {
       )
       const arc = view
         .getByRole('progressbar', { name: 'Label' })
-        .querySelector('circle')
+        .querySelector('[pathLength="100"]')
       if (!(arc instanceof SVGElement)) {
         throw new Error('expected the ring to draw one arc')
       }
@@ -679,7 +894,7 @@ describe('progress indicator', () => {
       )
       const arc = view
         .getByRole('progressbar', { name: 'Label' })
-        .querySelector('circle')
+        .querySelector('[pathLength="100"]')
       if (!(arc instanceof SVGElement)) {
         throw new Error('expected the ring to draw one arc')
       }
@@ -701,6 +916,30 @@ describe('progress indicator', () => {
 
       const [dash] = getComputedStyle(arc).strokeDasharray.split(',')
       expect(Number.parseFloat(dash)).toBeGreaterThanOrEqual(8)
+    })
+  })
+
+  // Kanso's spinner under reduced motion turns once every 2.4s, and the arc
+  // holds still at a quarter of the circle rather than growing and
+  // travelling round it.
+  describe('the ring under reduced motion', () => {
+    it('turns slowly with its arc held still', () => {
+      const view = render(
+        <ProgressIndicator isIndeterminate label="Label" variant="circular" />,
+      )
+      const svg = view
+        .getByRole('progressbar', { name: 'Label' })
+        .querySelector('svg')
+      const arc = svg?.querySelector('[pathLength="100"]')
+      if (!(svg instanceof SVGElement) || !(arc instanceof SVGElement)) {
+        throw new Error('expected the ring and its arc')
+      }
+
+      expect(reducedMotionOf(svg, 'animation-duration').reduced).toBe('2.4s')
+      expect(getComputedStyle(svg).animationDuration).toBe('1.568s')
+      const held = declarationsHeld(arc, REDUCED_MOTION)
+      expect(held.get('animation-name')).toBe('none')
+      expect(held.get('stroke-dasharray')).toBe('25, 75')
     })
   })
 
@@ -776,7 +1015,7 @@ describe('progress indicator', () => {
       )
       const arc = view
         .getByRole('progressbar', { name: 'Label' })
-        .querySelector('circle')
+        .querySelector('[pathLength="100"]')
       if (!(arc instanceof SVGElement)) {
         throw new Error('expected the ring to draw one arc')
       }
@@ -848,8 +1087,13 @@ describe('progress indicator', () => {
     it('draws the buffer in the inherited track colour', () => {
       const view = render(
         <div {...stylex.props(probeStyles.ink)}>
-          <ProgressIndicator label="Page" value={20} />
-          <ProgressIndicator label="Plain" tone="inherit" value={20} />
+          <ProgressIndicator label="Page" shape="wavy" value={20} />
+          <ProgressIndicator
+            label="Plain"
+            shape="wavy"
+            tone="inherit"
+            value={20}
+          />
           <ProgressIndicator
             buffer={70}
             label="Buffered"
@@ -898,7 +1142,7 @@ describe('progress indicator', () => {
     })
 
     it('leaves the track solid without one', () => {
-      const { bar } = setup()
+      const { bar } = setup({ shape: 'wavy' })
       const { track } = linearPartsOf(bar)
       expect(track.children).toHaveLength(0)
       expect(hasClasses(track, CLASSES.track)).toBe(true)
@@ -914,22 +1158,23 @@ describe('progress indicator', () => {
     })
   })
 
+  // The wavy line's own indeterminate motion, which is Material Design's:
+  // the plain line's slide is under "Kanso's line".
   describe('motion', () => {
     // Material Web's indeterminate line is two bars, each translated and
     // scaled at once over 2s; a determinate one only moves when its value
     // does.
     it('animates only while indeterminate', () => {
-      const still = setup()
+      const still = setup({ shape: 'wavy' })
       expect(
         getComputedStyle(linearPartsOf(still.bar).active).animationName,
       ).toBe('none')
       still.unmount()
 
-      const moving = render(<ProgressIndicator isIndeterminate label="Label" />)
-      const row = moving.getByRole('progressbar', {
-        name: 'Label',
-      }).lastElementChild
-      const [, primary, secondary] = [...(row?.children ?? [])]
+      const moving = render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
+      const [, primary, secondary] = [...barsRowOf('Label', moving).children]
       if (
         !(primary instanceof HTMLElement) ||
         !(secondary instanceof HTMLElement)
@@ -958,31 +1203,32 @@ describe('progress indicator', () => {
     // writing mode. `:dir()` is an ordinary pseudo-class, so a wrapper with
     // `dir` is all it takes to read both.
     it('sweeps in the writing direction', () => {
-      // One indicator in each direction, since the row's mirror is the thing
-      // the two differ in.
       const view = render(
         <>
-          <ProgressIndicator isIndeterminate label="Left to right" />
+          <ProgressIndicator
+            isIndeterminate
+            label="Left to right"
+            shape="wavy"
+          />
           <div dir="rtl">
-            <ProgressIndicator isIndeterminate label="Right to left" />
+            <ProgressIndicator
+              isIndeterminate
+              label="Right to left"
+              shape="wavy"
+            />
           </div>
         </>,
       )
-      const rowOf = (name: string) => {
-        const row = view.getByRole('progressbar', { name }).lastElementChild
-        if (!(row instanceof HTMLElement)) {
-          throw new Error('expected the indicator to draw its row')
-        }
-        return row
-      }
-      const row = rowOf('Right to left')
+      const row = barsRowOf('Right to left', view)
       const bar = row.children[1]
       if (!(bar instanceof HTMLElement)) {
         throw new Error('expected the row to hold its primary bar')
       }
 
       // The row carries the mirror, so the sweep turns over as a whole.
-      expect(getComputedStyle(rowOf('Left to right')).transform).toBe('none')
+      expect(getComputedStyle(barsRowOf('Left to right', view)).transform).toBe(
+        'none',
+      )
       expect(getComputedStyle(row).transform).toBe('matrix(-1, 0, 0, 1, 0, 0)')
 
       // And the bar's start is physical, so it does not flip underneath that
@@ -997,84 +1243,78 @@ describe('progress indicator', () => {
     // pieces the bars leave, before, between and after them, each 4dp clear
     // of the bar beside it. Frozen at moments across the cycle, what is drawn
     // of the track is the row less each bar and the gap either side of it.
-    // The wavy line's dashes are where its flat bars are — see "moves each
-    // dash with its flat bar" — so its track leaves the same gaps under the
-    // wave.
-    it.each(['flat', 'wavy'] as const)(
-      'leaves the gap between each bar and the track, %s',
-      (shape) => {
-        const view = render(
-          <div {...stylex.props(probeStyles.measured)}>
-            <ProgressIndicator isIndeterminate label="Label" shape={shape} />
-          </div>,
-        )
-        const indicator = view.getByRole('progressbar', {
-          name: 'Label',
-        }).lastElementChild
-        // The wavy line's row holds the flat one and the wave over it.
-        const row = shape === 'wavy' ? indicator?.firstElementChild : indicator
-        if (!(row instanceof HTMLElement)) {
-          throw new Error('expected the indicator to draw its row')
-        }
-        const [track, ...bars] = [...row.children]
-        if (!(track instanceof HTMLElement) || bars.length !== 2) {
-          throw new Error('expected the track and the two bars')
-        }
-        const animations = row.getAnimations({ subtree: true })
-        expect(animations.length).toBeGreaterThan(0)
+    // The wave's dashes are where those bars are — see "moves each dash with
+    // its flat bar" — so the track leaves the same gaps under the wave.
+    it('leaves the gap between each bar and the track', () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.measured)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const row = barsRowOf('Label', view)
+      const [track, ...bars] = [...row.children]
+      if (!(track instanceof HTMLElement) || bars.length !== 2) {
+        throw new Error('expected the track and the two bars')
+      }
+      const animations = row.getAnimations({ subtree: true })
+      expect(animations.length).toBeGreaterThan(0)
 
-        let barsSeen = 0
-        for (let time = 0; time < 2000; time += 100) {
-          for (const animation of animations) {
-            animation.pause()
-            animation.currentTime = time
-          }
-          const box = row.getBoundingClientRect()
-          const holes = bars
-            .map((bar) => spanOf(bar.firstElementChild, box))
-            .filter(([start, end]) => end > 0 && start < box.width)
-            .map(([start, end]): Span => [start - 4, end + 4])
-          barsSeen += holes.length
-          const expected = without([[0, box.width]], holes)
-          const drawn = drawnTrackOf(track, row)
-
-          // Within half a pixel, for the rounding of a box measured mid-move;
-          // the moment rides along so a failure names it.
-          expect({ close: mismatchOf(drawn, expected) < 0.5, time }).toEqual({
-            close: true,
-            time,
-          })
+      let barsSeen = 0
+      for (let time = 0; time < 2000; time += 100) {
+        for (const animation of animations) {
+          animation.pause()
+          animation.currentTime = time
         }
-        // A cycle with no bar in sight would pass whatever the track drew.
-        expect(barsSeen).toBeGreaterThan(10)
-      },
-    )
+        const box = row.getBoundingClientRect()
+        const holes = bars
+          .map((bar) => spanOf(bar.firstElementChild, box))
+          .filter(([start, end]) => end > 0 && start < box.width)
+          .map(([start, end]): Span => [start - 4, end + 4])
+        barsSeen += holes.length
+        const expected = without([[0, box.width]], holes)
+        const drawn = drawnTrackOf(track, row)
 
-    // Under reduced motion the track's pieces slow with the bars they follow,
-    // so the gap stays where the bars are.
-    it('slows the track with the bars under reduced motion', () => {
-      const view = render(<ProgressIndicator isIndeterminate label="Label" />)
-      const row = view.getByRole('progressbar', {
+        // Within half a pixel, for the rounding of a box measured mid-move;
+        // the moment rides along so a failure names it.
+        expect({ close: mismatchOf(drawn, expected) < 0.5, time }).toEqual({
+          close: true,
+          time,
+        })
+      }
+      // A cycle with no bar in sight would pass whatever the track drew.
+      expect(barsSeen).toBeGreaterThan(10)
+    })
+
+    // Under reduced motion the wavy line's bars and wave give way to Kanso's
+    // still bar, which is otherwise not drawn.
+    it("stands still as Kanso's bar under reduced motion", () => {
+      const view = render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
+      const outer = view.getByRole('progressbar', {
         name: 'Label',
       }).lastElementChild
-      const [track, primary] = [...(row?.children ?? [])]
+      const [bars, wave, still] = [...(outer?.children ?? [])]
       if (
-        !(track instanceof HTMLElement) ||
-        !(primary instanceof HTMLElement)
+        !(bars instanceof HTMLElement) ||
+        !(still instanceof HTMLElement) ||
+        !(wave instanceof SVGSVGElement)
       ) {
-        throw new Error('expected the track and the primary bar')
+        throw new Error('expected the bars, the still bar and the wave')
       }
-      const bar = reducedMotionOf(primary, 'animation-duration')
-      const moving = [...track.querySelectorAll('*')].filter(
-        (part) => getComputedStyle(part).animationName !== 'none',
-      )
+      const fill = still.firstElementChild?.firstElementChild
+      if (!(fill instanceof HTMLElement)) {
+        throw new Error("expected the still bar to hold Kanso's bar")
+      }
 
-      expect(moving.length).toBeGreaterThan(0)
-      for (const part of moving) {
-        const { reduced, resting } = reducedMotionOf(part, 'animation-duration')
-        expect(new Set(entriesOf(resting))).toEqual(new Set([bar.resting]))
-        expect(new Set(entriesOf(reduced))).toEqual(new Set([bar.reduced]))
-      }
+      expect(getComputedStyle(still).display).toBe('none')
+      expect(getComputedStyle(bars).display).not.toBe('none')
+      expect(declarationsHeld(still, REDUCED_MOTION).get('display')).toBe(
+        'block',
+      )
+      expect(declarationsHeld(bars, REDUCED_MOTION).get('display')).toBe('none')
+      expect(declarationsHeld(wave, REDUCED_MOTION).get('display')).toBe('none')
+      expect(declarationsHeld(fill, REDUCED_MOTION).get('opacity')).toBe('0.66')
     })
   })
 
@@ -1208,14 +1448,15 @@ describe('progress indicator', () => {
       )
       expect(midway.y).toBeCloseTo(5, 0)
 
-      // The flat bars are what reduced motion draws instead.
+      // The flat bars are out of sight under the wave; reduced motion draws
+      // Kanso's still bar instead of either — see "stands still as Kanso's
+      // bar under reduced motion".
       const [, primary, secondary] = [...bars.children]
       for (const bar of [primary, secondary]) {
         if (!(bar instanceof HTMLElement)) {
           throw new Error('expected the two flat bars')
         }
         expect(getComputedStyle(bar).opacity).toBe('0')
-        expect(declarationsHeld(bar, REDUCED_MOTION).get('opacity')).toBe('1')
       }
       expect(declarationsHeld(svg, REDUCED_MOTION).get('display')).toBe('none')
     })
@@ -1286,9 +1527,11 @@ describe('progress indicator', () => {
       expect(getComputedStyle(svg).transform).toBe('matrix(-1, 0, 0, 1, 0, 0)')
     })
 
-    // The page's wavy ring is 48 across, with the wave's 1.6 either side of
-    // a circle pulled in by that much so the crests stay inside the box.
-    it('draws a 48 ring with a wave over the active arc', () => {
+    // Material Design's wavy ring is 48 across with a 1.6 wave; Kanso's
+    // range stops at 40, so it is drawn at 40 with the wave scaled by the
+    // same 40/48, either side of a circle pulled in by that much so the
+    // crests stay inside the box.
+    it('draws a 40 ring with a wave over the active arc', () => {
       const { bar } = setup({ shape: 'wavy', value: 50, variant: 'circular' })
       const svg = bar.querySelector('svg')
       const [track, active, wave] = [...(svg?.children ?? [])]
@@ -1301,11 +1544,11 @@ describe('progress indicator', () => {
         throw new Error('expected the track, the active arc and the wave')
       }
 
-      expect(svg.getBoundingClientRect().width).toBe(48)
-      expect(svg.getAttribute('viewBox')).toBe('0 0 48 48')
-      expect(track.getAttribute('r')).toBe('20.4')
+      expect(svg.getBoundingClientRect().width).toBe(40)
+      expect(svg.getAttribute('viewBox')).toBe('0 0 40 40')
+      expect(track.getAttribute('r')).toBe('16.7')
       // Measured as the circle it runs round, and cut by the same dash.
-      const circumference = 2 * Math.PI * 20.4
+      const circumference = 2 * Math.PI * 16.7
       expect(Number(wave.getAttribute('pathLength'))).toBeCloseTo(
         circumference,
         3,
@@ -1313,21 +1556,21 @@ describe('progress indicator', () => {
       expect(wave.getAttribute('stroke-dasharray')).toBe(
         active.getAttribute('stroke-dasharray'),
       )
-      // Nine crests, each 1.6 out from the circle, and nine troughs 1.6 in.
+      // Eight crests, each 1.3 out from the circle, and eight troughs 1.3 in.
       const total = wave.getTotalLength()
       const radii = Array.from({ length: 720 }, (_, index) => {
         const point = wave.getPointAtLength((total * index) / 720)
-        return Math.hypot(point.x - 24, point.y - 24)
+        return Math.hypot(point.x - 20, point.y - 20)
       })
-      expect(Math.max(...radii)).toBeCloseTo(22, 1)
-      expect(Math.min(...radii)).toBeCloseTo(18.8, 1)
+      expect(Math.max(...radii)).toBeCloseTo(18, 1)
+      expect(Math.min(...radii)).toBeCloseTo(15.4, 1)
       const crests = radii.filter(
         (radius, index) =>
-          radius > 21.9 &&
+          radius > 17.9 &&
           radius >= (radii.at(index - 1) ?? 0) &&
           radius > (radii[(index + 1) % radii.length] ?? 0),
       )
-      expect(crests).toHaveLength(9)
+      expect(crests).toHaveLength(8)
       expect(getComputedStyle(wave).opacity).toBe('1')
       expect(declarationsHeld(wave, REDUCED_MOTION).get('display')).toBe('none')
       expect(reducedMotionOf(active, 'opacity')).toEqual({
@@ -1357,9 +1600,9 @@ describe('progress indicator', () => {
       const svg = view
         .getByRole('progressbar', { name: 'Label' })
         .querySelector('svg')
-      const [arc, wave] = [...(svg?.children ?? [])]
+      const [, arc, wave] = [...(svg?.children ?? [])]
       if (!(arc instanceof SVGElement) || !(wave instanceof SVGElement)) {
-        throw new Error('expected the flat arc and the wave')
+        throw new Error('expected the track, the flat arc and the wave')
       }
 
       expect(wave.getAttribute('pathLength')).toBe('100')

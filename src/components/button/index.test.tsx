@@ -1196,7 +1196,9 @@ describe('pending', () => {
   it("draws the ring in the button's colour, not the page's primary", () => {
     const view = render(<Button isPending>Label</Button>)
     const button = view.getByRole('button')
-    const arc = button.querySelector('svg circle')
+    // The arc, after the whole ring of track the indeterminate ring draws
+    // under it.
+    const arc = button.querySelector('svg [pathLength="100"]')
     if (!(arc instanceof SVGElement)) {
       throw new Error('expected the ring to draw an arc')
     }

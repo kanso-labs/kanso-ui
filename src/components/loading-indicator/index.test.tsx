@@ -13,9 +13,8 @@ import { colors } from '../../tokens/design.tokens.stylex'
 // declaration written here produces the same class the component produces —
 // see progress-indicator/index.test.tsx.
 const probeStyles = stylex.create({
-  container: { backgroundColor: colors.primaryContainer },
-  onContainer: { color: colors.onPrimaryContainer },
-  primary: { color: colors.primary },
+  accent: { color: colors.accent },
+  container: { backgroundColor: colors.container },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -110,19 +109,23 @@ describe('loading indicator', () => {
   })
 
   describe('container', () => {
-    it('is a 48px circle', () => {
-      const { indicator } = setup()
+    // Kanso's two spinners: 40px for a region by default, and 24px for a
+    // row or a button.
+    it.each([
+      [undefined, '40px'],
+      ['md', '40px'],
+      ['sm', '24px'],
+    ] as const)('is a circle at size %s, %s across', (size, length) => {
+      const { indicator } = setup(size === undefined ? {} : { size })
       const style = getComputedStyle(indicator)
-      expect(style.inlineSize).toBe('48px')
-      expect(style.blockSize).toBe('48px')
+      expect(style.inlineSize).toBe(length)
+      expect(style.blockSize).toBe(length)
       expect(style.borderTopLeftRadius).not.toBe('0px')
     })
 
-    it('draws the bare shape in primary by default', () => {
+    it('draws the bare shape in accent by default', () => {
       const { indicator } = setup()
-      expect(hasClasses(indicator, stylex.props(probeStyles.primary))).toBe(
-        true,
-      )
+      expect(hasClasses(indicator, stylex.props(probeStyles.accent))).toBe(true)
       expect(hasClasses(indicator, stylex.props(probeStyles.container))).toBe(
         false,
       )
@@ -131,17 +134,14 @@ describe('loading indicator', () => {
       )
     })
 
-    it('draws the shape on primary container when contained', () => {
+    // The colours of Kanso's spinner: the shape in its arc's `accent`, on
+    // a disc in its ring's `container`.
+    it('draws the accent shape on container when contained', () => {
       const { indicator } = setup({ contained: true })
       expect(hasClasses(indicator, stylex.props(probeStyles.container))).toBe(
         true,
       )
-      expect(hasClasses(indicator, stylex.props(probeStyles.onContainer))).toBe(
-        true,
-      )
-      expect(hasClasses(indicator, stylex.props(probeStyles.primary))).toBe(
-        false,
-      )
+      expect(hasClasses(indicator, stylex.props(probeStyles.accent))).toBe(true)
     })
 
     it('fills the shape with the colour the container sets', () => {
@@ -173,10 +173,11 @@ describe('loading indicator', () => {
       expect(new Set(counts)).toEqual(new Set([90]))
     })
 
-    // The active indicator is 38dp across inside the 48dp container, so no
-    // point may sit further than 19dp from the centre at any angle the shape
-    // turns through, and turning it changes no point's distance.
-    it('keeps every shape inside the 38dp active indicator', () => {
+    // The active indicator is 38/48 of the container, as Material Design's
+    // 38dp is of its 48dp, so no point may sit further than 19/48 of it from
+    // the centre at any angle the shape turns through, and turning it
+    // changes no point's distance.
+    it('keeps every shape inside the active indicator', () => {
       const { shape } = setup()
       const [morph] = keyframesOf(shape)
       const reach = Math.max(
@@ -214,15 +215,16 @@ describe('loading indicator', () => {
       expect(spin && getComputedStyle(spin).animationDuration).toBe('4.666s')
     })
 
-    it('slows rather than stopping for reduced motion', () => {
+    // Kanso's page: the spinner keeps turning, once every 2.4s, so it still
+    // says the work is going on. The morph and its springing quarter turns
+    // stop, holding the first shape.
+    it('turns steadily and stops morphing for reduced motion', () => {
       const { shape } = setup()
       const spin = shape.parentElement
-      expect(reducedMotionOf(shape, 'animation-duration')).toEqual({
-        reduced: '5.6875s, 3.25s',
-        resting: '4.55s, 2.6s',
-      })
+      expect(reducedMotionOf(shape, 'animation-name').reduced).toBe('none')
+      expect(getComputedStyle(shape).animationName).not.toBe('none')
       expect(spin && reducedMotionOf(spin, 'animation-duration')).toEqual({
-        reduced: '5.833s',
+        reduced: '2.4s',
         resting: '4.666s',
       })
     })

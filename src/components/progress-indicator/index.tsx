@@ -11,19 +11,37 @@ import { ProgressBar } from 'react-aria-components'
 
 import type { IndicatorTone } from '../../indicator/styles'
 
+import { warnDeprecated } from '../../deprecation'
 import { IndicatorLabels, IndicatorLine } from '../../indicator'
 import { indicatorStyles } from '../../indicator/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 
-// The progress indicators page's indicator, as a line or a ring, in either
-// of the page's two shapes, flat and wavy. Both carry the three parts the
-// page's anatomy names — the active indicator in primary, the track in
-// secondary container, and, on the line, the stop indicator in primary at
-// the end — at the page's 4dp thickness, with the 4dp gap its measurements
-// give either side of the track. The flat ring is the page's default 40dp of
-// the four sizes it draws, and the wavy ring the 48dp its wave needs room
-// for.
+// Kanso's ProgressIndicator page (`k-progress`, `k-spinner`): a bar, or a
+// ring, for work the app is doing. The head row above it is Kanso's, shared
+// with Meter through `src/indicator`: the label in `t-label` and `ink-muted`,
+// and the value, when shown, in the mono face in `ink`.
+//
+// Kanso's bar is the default: a 4px track in `container` with 2px corners,
+// and the bar in `accent` from its start for the value's share — see
+// `KansoLine`. While the length of the work is unknown, a bar 40% of the
+// track slides across it every 1.4s on the standard easing, Kanso's
+// `k-slide`. Kanso's page draws no stop at the end and no gap after the bar,
+// and the plain bar draws neither.
+//
+// Material Design's expressive forms are kept, as the owner asks, and opted
+// into: `shape="wavy"` draws the active indicator as a wave, and `buffer`
+// marks how far the work has loaded ahead of it. Either draws the line
+// Material Design's progress indicators page draws, in Kanso's colours —
+// the active indicator and the stop in `accent`, the track in `container` —
+// with the page's 4dp gap either side of the track, and the rest of this
+// header is about that line and the ring.
+//
+// The ring is Material Design's in Kanso's colours, and in Kanso's range:
+// 40px for the flat ring and the wavy one alike, which is Kanso's spinner
+// for a region, down to its 24px for a row, which `diameter` sets. While its
+// work is unknown it turns over a full ring of `container`, as Kanso's
+// spinner draws its arc on one.
 //
 // The determinate line is a row of those parts: the active indicator takes
 // the value's share of what the stop and the gap before it leave, and the
@@ -60,32 +78,42 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // over the arc's duration, its start travels the circle over four of those,
 // and the whole thing turns over the rotation's.
 //
-// Under `prefers-reduced-motion` the motion slows rather than stopping,
-// which is Angular's answer and the better one: an indicator that freezes
-// stops saying the work is going on, and a frozen arc caught at its short
-// end reads as broken. The multipliers are Angular's — two for the line,
-// and a quarter more for the ring. The buffer's dots are the exception and
-// stop: they are drawn on a determinate line, whose value is what says the
-// work is going on, so their movement tells a reader nothing and is only
+// Under `prefers-reduced-motion` the indicators do what Kanso's page says.
+// A bar whose length is unknown stands still as the whole track, the wavy
+// one included, since its sweeping bars and its wave are motion however
+// slowly they go. Kanso's page draws that bar at 40% opacity; here it is at
+// 66%, which is a departure: under reduced motion the still bar is all a
+// sighted reader sees of the wait, and at 40% it is under 3:1 against the
+// page in Kanso's light scheme (2.8:1), under the sample product colour
+// (2.2:1) and under most demo schemes. 66% is the lowest whole percentage
+// that clears 3:1 in all of them, Nordic being the one that needs it. The
+// ring keeps turning, once every 2.4s, with its arc held at a quarter of the
+// circle rather than growing and travelling, so it still says the work is
+// going on without the arc's choreography: a ring that froze would stop
+// saying it, and one caught at its short end reads as broken. The buffer's
+// dots stop: they are drawn on a determinate line, whose value is what says
+// the work is going on, so their movement tells a reader nothing and is only
 // movement.
 //
 // The wavy shape draws the active indicator as a wave and leaves the track
 // and the stop flat, as the page does. Its numbers are Material's own, from
 // its Compose and Android components: on the line a 3dp amplitude, a 40dp
 // wavelength and a 10dp row, with a 20dp wavelength while indeterminate; on
-// the ring a 1.6dp amplitude and a 15dp wavelength, rounded to a whole
-// number of waves so the wave closes on itself. A determinate wave lies flat
-// up to a tenth of the way and from 95% on, which is Material's rule too: a
-// wave too short to hold a crest reads as a wobble, and one about to finish
-// settles into the line it ends as.
+// the ring Material's 1.6dp amplitude and 15dp wavelength scaled from its
+// 48dp ring to Kanso's 40px, rounded to a whole number of waves so the wave
+// closes on itself. A determinate wave lies flat up to a tenth of the way
+// and from 95% on, which is Material's rule too: a wave too short to hold a
+// crest reads as a wobble, and one about to finish settles into the line it
+// ends as.
 //
 // The wave is drawn over the flat drawing rather than in place of it, and
 // the two are crossfaded as the value crosses those bounds. The flat drawing
-// is also what a reader who has asked for reduced motion sees, since a wave
-// is motion even standing still, and what a line wider than `WAVE_REACH` is
-// drawn as. The line's wave is a path of that fixed length, cut to the value
-// by a dash written against the row's own width in container query units,
-// `100cqi`, so nothing has to measure the row before the wave can be drawn.
+// is also what a reader who has asked for reduced motion sees on a
+// determinate line or a ring, since a wave is motion even standing still,
+// and what a line wider than `WAVE_REACH` is drawn as. The line's wave is a
+// path of that fixed length, cut to the value by a dash written against the
+// row's own width in container query units, `100cqi`, so nothing has to
+// measure the row before the wave can be drawn.
 //
 // React Aria's `ProgressBar` is the root: it carries the role, the value and
 // its text, and reports the percentage and whether it is indeterminate as
@@ -94,6 +122,12 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // The circle the arcs are cut from. The radius is the diameter less the
 // stroke, halved, so the stroke sits inside the 40dp box rather than
 // straddling its edge.
+//
+// The stroke scales with the ring, since it is drawn in the `viewBox`: a
+// tenth of the diameter, so a 24px ring draws 2.4px where Kanso's 24px
+// spinner draws 3. One ratio at every size keeps the ring the same shape
+// wherever a `diameter` puts it, and the arc's contrast does not depend on
+// its width.
 //
 // The thickness and the gap are the same 4dp the shared line is drawn at,
 // written again rather than imported from `src/indicator/styles`: StyleX
@@ -140,9 +174,21 @@ const PRIMARY_MIDDLE = -95.167
 const SECONDARY_MIDDLE = -4.8889
 const TRACK_REACH = 200
 
-// What `prefers-reduced-motion` slows each indeterminate shape by.
-const LINE_SLOWDOWN = 2
-const RING_SLOWDOWN = 1.25
+// What an indeterminate ring does under `prefers-reduced-motion`: Kanso's
+// spinner, one turn every 2.4s, with the arc held at a quarter of the
+// circle rather than growing, shrinking and travelling round it.
+const REDUCED_TURN_MS = 2400
+const REDUCED_ARC = '25 75'
+
+// Kanso's indeterminate bar (`k-progress--indeterminate`): 40% of the track,
+// sliding across it in 1.4s on the standard easing, from a bar's width
+// before the track to two and a half after its start.
+const SLIDE_MS = 1400
+const SLIDE_SHARE = 40
+
+// The still bar's opacity under reduced motion — see the comment at the top
+// for why it is not Kanso's 40%.
+const STILL_OPACITY = 0.66
 
 // The wavy line: the wave's amplitude either side of the middle, its two
 // wavelengths, and the row it is drawn in, which is the amplitude either side
@@ -161,13 +207,15 @@ const DETERMINATE_EASING = 'cubic-bezier(0.4, 0, 0.6, 1)'
 const WAVE_FROM = 10
 const WAVE_UNTIL = 95
 
-// The wavy ring: the 48dp box, the amplitude, and the circle the wave runs
-// round, pulled in by the amplitude so its crests stay inside the box. The
-// wave count is the wavelength's share of that circle, rounded — nine.
-const WAVY_SIZE = 48
-const WAVY_SIZE_PX = `${WAVY_SIZE}px`
-const RING_AMPLITUDE = 1.6
-const RING_WAVELENGTH = 15
+// The wavy ring: the box, the amplitude, and the circle the wave runs round,
+// pulled in by the amplitude so its crests stay inside the box. Material
+// draws it in a 48dp box with a 1.6dp amplitude and a 15dp wavelength;
+// Kanso's range stops at 40px, so it is drawn in the flat ring's 40 with
+// both scaled by the same 40/48, which keeps the wave's proportions. The
+// wave count is the wavelength's share of that circle, rounded — eight.
+const WAVY_SIZE = 40
+const RING_AMPLITUDE = 1.3
+const RING_WAVELENGTH = 12.5
 const WAVY_RADIUS = (WAVY_SIZE - THICKNESS) / 2 - RING_AMPLITUDE
 const WAVY_CIRCUMFERENCE = 2 * Math.PI * WAVY_RADIUS
 const RING_WAVES = Math.round(WAVY_CIRCUMFERENCE / RING_WAVELENGTH)
@@ -546,6 +594,13 @@ const secondaryWaveLength = stylex.keyframes({
   '100%': { strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi` },
 })
 
+// Kanso's `k-slide`: the bar from a whole width before the track's start to
+// two and a half widths after it.
+const slide = stylex.keyframes({
+  from: { transform: 'translateX(-100%)' },
+  to: { transform: 'translateX(250%)' },
+})
+
 const styles = stylex.create({
   // The flat line's active indicator, likewise, and the same out of sight
   // under a standing wave as `flatUnderLineWave` is.
@@ -557,7 +612,7 @@ const styles = stylex.create({
     transitionProperty: 'inline-size, opacity',
   },
   arcActive: {
-    stroke: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
   },
   // The flat ring's active arc moves its opacity as well as its dashes when
   // a wave is drawn over it, so the two crossfade in step.
@@ -566,15 +621,19 @@ const styles = stylex.create({
   },
   // Two of the ring's three animations: the arc's length, and its start
   // travelling the circle.
+  //
+  // Under reduced motion both stop and the arc holds a quarter of the
+  // circle, which the rotation alone turns — see `REDUCED_TURN_MS`.
   arcIndeterminate: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${ARC_MS * RING_SLOWDOWN}ms, ${CYCLE_MS * RING_SLOWDOWN}ms`,
-    },
     animationDuration: `${ARC_MS}ms, ${CYCLE_MS}ms`,
     animationIterationCount: 'infinite, infinite',
-    animationName: `${expandArc}, ${travelArc}`,
+    animationName: {
+      default: `${expandArc}, ${travelArc}`,
+      [REDUCED_MOTION]: 'none',
+    },
     animationTimingFunction: `${RING_EASING}, ${RING_EASING}`,
-    stroke: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+    strokeDasharray: { default: null, [REDUCED_MOTION]: REDUCED_ARC },
     transitionProperty: 'none',
   },
   // Material's own transition for a determinate ring, on both arcs rather
@@ -594,7 +653,7 @@ const styles = stylex.create({
     // no extent: the track takes `CanvasText`, as the line's track keeps an
     // edge, and the active part takes `Highlight` over it.
     stroke: {
-      default: colors.secondaryContainer,
+      default: colors.container,
       [FORCED_COLORS]: 'CanvasText',
     },
   },
@@ -608,10 +667,10 @@ const styles = stylex.create({
   // The third of the ring's animations: the whole thing turning, under the
   // arc's own growth and travel.
   circularIndeterminate: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${Math.round(ROTATE_MS * RING_SLOWDOWN)}ms`,
+    animationDuration: {
+      default: `${ROTATE_MS}ms`,
+      [REDUCED_MOTION]: `${REDUCED_TURN_MS}ms`,
     },
-    animationDuration: `${ROTATE_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: spin,
     animationTimingFunction: 'linear',
@@ -637,7 +696,7 @@ const styles = stylex.create({
     animationIterationCount: 'infinite',
     animationName: { default: buffering, [REDUCED_MOTION]: 'none' },
     animationTimingFunction: 'linear',
-    backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, ${colors.secondaryContainer} ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
+    backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, ${colors.container} ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
     backgroundRepeat: 'repeat-x',
     backgroundSize: `${THICKNESS * 2.5}px ${THICKNESS}px`,
     blockSize: '100%',
@@ -652,11 +711,17 @@ const styles = stylex.create({
   dotsInherit: {
     backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, color-mix(in srgb, currentColor 25%, transparent) ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
   },
-  // The same on the line, which also draws flat once it is wider than the
-  // wave reaches. The indeterminate line's track is drawn either way, so
-  // only its bars take this.
+  // The wavy indeterminate line, which reduced motion swaps for Kanso's
+  // still bar: a wave is motion even standing still, and so are bars that
+  // keep sweeping, however slowly.
+  expressiveMotion: {
+    display: { default: null, [REDUCED_MOTION]: 'none' },
+  },
+  // The same on the line, which draws flat once it is wider than the wave
+  // reaches. The indeterminate line's track is drawn either way, so only its
+  // bars take this.
   flatUnderLineWave: {
-    opacity: { default: 0, [REDUCED_MOTION]: 1, [TOO_WIDE]: 1 },
+    opacity: { default: 0, [TOO_WIDE]: 1 },
   },
   // The flat drawing a wave is drawn over: out of sight while the wave
   // stands, and the drawing itself under reduced motion.
@@ -689,7 +754,7 @@ const styles = stylex.create({
   // Under forced colours the bars are `Highlight` and the track keeps an
   // edge, as the determinate line's parts do — see src/indicator/styles.ts.
   indeterminateBarInner: {
-    backgroundColor: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
     borderRadius: radii.pill,
     boxSizing: 'border-box',
     inset: 0,
@@ -716,10 +781,63 @@ const styles = stylex.create({
     position: 'relative',
     transform: { ':dir(rtl)': 'scaleX(-1)', default: 'none' },
   },
-  primaryBar: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${INDETERMINATE_MS * LINE_SLOWDOWN}ms`,
+  // Kanso's bar (`k-progress__bar`), from the track's start, in `accent`.
+  // Its width moves when the value changes, as the expressive line's does,
+  // and at once under reduced motion.
+  kansoBar: {
+    backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    insetBlock: 0,
+    insetInlineStart: 0,
+    position: 'absolute',
+    transitionDuration: {
+      default: motion.durationMedium1,
+      [REDUCED_MOTION]: '0s',
     },
+    transitionProperty: 'inline-size',
+    transitionTimingFunction: DETERMINATE_EASING,
+  },
+  kansoBarAt: (percentage: number) => ({
+    inlineSize: `${percentage}%`,
+  }),
+  // Kanso's indeterminate bar, sliding across. Physical for the reason
+  // `kansoTrackSliding` gives. Under reduced motion it stands still as the
+  // whole track at 40%, which Kanso's page draws, so a reader who has asked
+  // for less motion still sees that something is going on.
+  kansoBarSliding: {
+    animationDuration: `${SLIDE_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: slide, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: motion.easingStandard,
+    inlineSize: { default: `${SLIDE_SHARE}%`, [REDUCED_MOTION]: '100%' },
+    left: 0,
+    opacity: { default: null, [REDUCED_MOTION]: STILL_OPACITY },
+    transitionProperty: 'none',
+  },
+  // Kanso's line (`k-progress`): a 4px track in `container` with 2px
+  // corners, clipping the bar inside it. Its edge under forced colours is an
+  // outline inside it, as the expressive line's track keeps.
+  kansoTrack: {
+    backgroundColor: colors.container,
+    blockSize: `${THICKNESS}px`,
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    inlineSize: '100%',
+    outlineColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+    outlineOffset: { default: null, [FORCED_COLORS]: '-1px' },
+    outlineStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    outlineWidth: { default: null, [FORCED_COLORS]: '1px' },
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  // The indeterminate track is mirrored under a right-to-left writing mode,
+  // so the bar slides in the reading direction while its keyframes stay
+  // physical.
+  kansoTrackSliding: {
+    transform: { ':dir(rtl)': 'scaleX(-1)', default: 'none' },
+  },
+  primaryBar: {
     animationDuration: `${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: primaryTranslate,
@@ -727,9 +845,6 @@ const styles = stylex.create({
     left: '-145.167%',
   },
   primaryBarInner: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${INDETERMINATE_MS * LINE_SLOWDOWN}ms`,
-    },
     animationDuration: `${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: primaryScale,
@@ -737,15 +852,20 @@ const styles = stylex.create({
   },
   // The indeterminate line's waves, one per bar, each placed by its middle
   // and the half scale before it added together — see `primaryWaveOffset`.
-  // Hidden rather than slowed under reduced motion, which draws the flat bars
-  // instead.
+  // Under reduced motion the whole wavy row gives way to Kanso's still bar —
+  // see `expressiveMotion`.
   primaryWave: {
     animationComposition: 'replace, add, replace',
     animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite, infinite, infinite',
     animationName: `${primaryWaveOffset}, ${primaryWaveStart}, ${primaryWaveLength}`,
     animationTimingFunction: 'linear, linear, linear',
-    stroke: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+  },
+  // The full ring of track an indeterminate ring turns over, as Kanso's
+  // spinner draws its arc on a `container` ring.
+  ringTrack: {
+    stroke: { default: colors.container, [FORCED_COLORS]: 'CanvasText' },
   },
   // The ring's wave, hidden under reduced motion, where the flat arc
   // beneath it is drawn instead.
@@ -766,9 +886,6 @@ const styles = stylex.create({
     verticalAlign: 'middle',
   },
   secondaryBar: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${INDETERMINATE_MS * LINE_SLOWDOWN}ms`,
-    },
     animationDuration: `${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: secondaryTranslate,
@@ -776,9 +893,6 @@ const styles = stylex.create({
     left: '-54.8889%',
   },
   secondaryBarInner: {
-    '@media (prefers-reduced-motion: reduce)': {
-      animationDuration: `${INDETERMINATE_MS * LINE_SLOWDOWN}ms`,
-    },
     animationDuration: `${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: secondaryScale,
@@ -790,7 +904,11 @@ const styles = stylex.create({
     animationIterationCount: 'infinite, infinite, infinite',
     animationName: `${secondaryWaveOffset}, ${secondaryWaveStart}, ${secondaryWaveLength}`,
     animationTimingFunction: 'linear, linear, linear',
-    stroke: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+  },
+  stillOnly: {
+    display: { default: 'none', [REDUCED_MOTION]: 'block' },
+    inlineSize: '100%',
   },
   // The indeterminate track's pieces, each placed by the bar end it follows:
   // its static place is that end before the bar moves, the gap beyond it,
@@ -838,7 +956,7 @@ const styles = stylex.create({
     left: `calc(${TRACK_REACH}cqi - ${SECONDARY_MIDDLE}cqi + ${GAP}px)`,
   },
   trackBuffered: {
-    backgroundColor: colors.secondaryContainer,
+    backgroundColor: colors.container,
     blockSize: '100%',
     boxSizing: 'border-box',
     flexShrink: 0,
@@ -853,20 +971,16 @@ const styles = stylex.create({
     overflow: 'hidden',
   },
   trackFill: {
-    backgroundColor: colors.secondaryContainer,
+    backgroundColor: colors.container,
   },
   // A clip's contents, a row wide and back where the row is.
   trackFrame: {
     inlineSize: '100cqi',
   },
   // What every element of the indeterminate track shares: placed in the
-  // row's height, and moved over the bars' 2s, slowed with them under
-  // reduced motion.
+  // row's height, and moved over the bars' 2s.
   trackMotion: {
-    animationDuration: {
-      default: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
-      [REDUCED_MOTION]: `${INDETERMINATE_MS * LINE_SLOWDOWN}ms, ${INDETERMINATE_MS * LINE_SLOWDOWN}ms`,
-    },
+    animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite, infinite',
     animationTimingFunction: 'linear, linear',
     blockSize: '100%',
@@ -921,7 +1035,7 @@ const styles = stylex.create({
   // indicator's width, and its opacity in step with the flat one's.
   waveMotion: {
     [REDUCED_MOTION]: { transitionDuration: '0s' },
-    stroke: { default: colors.primary, [FORCED_COLORS]: 'Highlight' },
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
     transitionDuration: motion.durationMedium1,
     transitionProperty: 'stroke-dasharray, opacity',
     transitionTimingFunction: DETERMINATE_EASING,
@@ -943,18 +1057,22 @@ type ProgressIndicatorProps = {
   /**
    * How far the work is loaded ahead of the value — a video's buffered
    * seconds, a queue's fetched pages. Read on the same scale as `value`: the
-   * track is solid up to it and dotted beyond. Ignored while the indicator
-   * is indeterminate, and by the ring, which draws no buffer; left out for
-   * work with nothing to buffer.
+   * track is solid up to it and dotted beyond. One of Material Design's
+   * expressive forms, so a line given a buffer is drawn as Material Design
+   * draws it, with a 4px gap after the bar and a stop at the end. Ignored
+   * while the indicator is indeterminate, and by the ring, which draws no
+   * buffer; left out for work with nothing to buffer.
    */
   buffer?: number
   /** A function may compute the class from the indicator's render state. */
   className?: RACProgressBarProps['className']
   /**
-   * How wide the ring is drawn, as a CSS length: 40px unless given, or 48px
-   * for the wavy ring. Everything inside scales with it, so `1em` gives a
-   * ring the size of the type around it. Ignored by the line, which fills
-   * the width it is given.
+   * How wide the ring is drawn, as a CSS length: 40px unless given, for the
+   * flat ring and the wavy one alike. Everything inside scales with it, so
+   * `1em` gives a ring the size of the type around it. Kanso's range is 24px
+   * to 40px — its spinner in a row or a button, and the one for a region —
+   * so stay inside it. Ignored by the line, which fills the width it is
+   * given.
    *
    * A length rather than a step of the size scale: a ring sized to the type
    * around it is what the prop is for, and no fixed scale gives that.
@@ -968,10 +1086,12 @@ type ProgressIndicatorProps = {
    */
   label?: ReactNode
   /**
-   * The page's two shapes. `wavy` draws the active indicator as a wave,
-   * which lies flat near either end of a determinate value, and leaves the
-   * track and the stop flat; the wavy ring is 48dp across rather than 40.
-   * Under `prefers-reduced-motion` a wavy indicator is drawn flat.
+   * `flat` is Kanso's plain bar and ring. `wavy` is Material Design's
+   * expressive form: the active indicator drawn as a wave, which lies flat
+   * near either end of a determinate value, beside a flat track with
+   * Material Design's 4px gap and its stop at the end. Under
+   * `prefers-reduced-motion` a wavy indicator is drawn flat, and a wavy line
+   * whose length is unknown stands still as Kanso's does.
    * @default 'flat'
    */
   shape?: ProgressIndicatorShape
@@ -986,16 +1106,19 @@ type ProgressIndicatorProps = {
   /** A function may compute the style from the indicator's render state. */
   style?: RACProgressBarProps['style']
   /**
-   * Which colours it is drawn in. `primary` is the page's own pair — the
-   * active indicator in primary over a secondary container track — and
-   * `inherit` takes the colour around it, for an indicator inside something
-   * that already has one, such as a button, where primary would be the fill.
-   * @default 'primary'
+   * Which colours it is drawn in. `accent` is Kanso's — the bar in `accent`
+   * over a `container` track — and `inherit` takes the colour around it, for
+   * an indicator inside something that already has one, such as a button,
+   * where the accent would be the fill.
+   *
+   * `primary` is deprecated: it is Material Design's name for what is now
+   * `accent`, and draws the accent.
+   * @default 'accent'
    */
   tone?: ProgressIndicatorTone
   /**
-   * The line the page draws, or the ring: `linear` fills the width it is
-   * given, `circular` is 40dp across, or 48dp for the wavy ring.
+   * The bar or the ring: `linear` fills the width it is given, `circular`
+   * is 40px across unless `diameter` says otherwise.
    * @default 'linear'
    */
   variant?: ProgressIndicatorVariant
@@ -1003,10 +1126,9 @@ type ProgressIndicatorProps = {
 
 type ProgressIndicatorShape = 'flat' | 'wavy'
 
-// The two of the shared line's four tones an indicator draws. The other two
-// say how a measurement reads, which is a meter's business rather than a
-// running task's.
-type ProgressIndicatorTone = Extract<IndicatorTone, 'inherit' | 'primary'>
+// The shared line's two tones, and Material Design's name for the first,
+// kept working and deprecated.
+type ProgressIndicatorTone = 'accent' | 'inherit' | 'primary'
 
 type ProgressIndicatorVariant = 'circular' | 'linear'
 
@@ -1082,7 +1204,7 @@ function CircularTrack({
   isIndeterminate: boolean
   percentage: number | undefined
   shape: ProgressIndicatorShape
-  tone: ProgressIndicatorTone
+  tone: IndicatorTone
 }) {
   const inherit = tone === 'inherit'
   const wavy = shape === 'wavy'
@@ -1102,7 +1224,19 @@ function CircularTrack({
         isIndeterminate && styles.circularIndeterminate,
       )}
     >
-      {isIndeterminate ? null : (
+      {isIndeterminate ? (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          fill="none"
+          r={radius}
+          strokeWidth={THICKNESS}
+          {...stylex.props(
+            styles.ringTrack,
+            inherit && indicatorStyles.inheritTrack,
+          )}
+        />
+      ) : (
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -1180,7 +1314,7 @@ function indicatorContent(
   maxValue: number,
   diameter: string,
   shape: ProgressIndicatorShape,
-  tone: ProgressIndicatorTone,
+  tone: IndicatorTone,
 ) {
   return (state: ProgressBarRenderProps) => (
     <>
@@ -1217,6 +1351,39 @@ function isWaving(percentage: number | undefined) {
   return value > WAVE_FROM && value < WAVE_UNTIL
 }
 
+// Kanso's line: the track, and the bar at the value's share of it or
+// sliding across it.
+function KansoLine({
+  isIndeterminate,
+  percentage,
+  tone,
+}: {
+  isIndeterminate: boolean
+  percentage: number | undefined
+  tone: IndicatorTone
+}) {
+  const inherit = tone === 'inherit'
+  return (
+    <div
+      {...stylex.props(
+        styles.kansoTrack,
+        isIndeterminate && styles.kansoTrackSliding,
+        inherit && indicatorStyles.inheritTrack,
+      )}
+    >
+      <span
+        {...stylex.props(
+          styles.kansoBar,
+          isIndeterminate
+            ? styles.kansoBarSliding
+            : styles.kansoBarAt(percentage ?? 0),
+          inherit && indicatorStyles.inheritActive,
+        )}
+      />
+    </div>
+  )
+}
+
 function LinearTrack({
   buffer,
   isIndeterminate,
@@ -1228,17 +1395,29 @@ function LinearTrack({
   isIndeterminate: boolean
   percentage: number | undefined
   shape: ProgressIndicatorShape
-  tone: ProgressIndicatorTone
+  tone: IndicatorTone
 }) {
   const inherit = tone === 'inherit'
   const wavy = shape === 'wavy'
 
+  // Kanso's plain line, unless one of the expressive forms is asked for: the
+  // wave, or a buffer, which is drawn only while there is a value.
+  if (!wavy && (isIndeterminate || buffer === undefined)) {
+    return (
+      <KansoLine
+        isIndeterminate={isIndeterminate}
+        percentage={percentage}
+        tone={tone}
+      />
+    )
+  }
+
   if (isIndeterminate) {
-    // The track's pieces are the same under the wave as beside the flat
-    // bars, since the wave's dashes are drawn where those bars are.
+    // Material Design's two bars, with the track's pieces kept 4dp clear of
+    // them, under the wave whose dashes are drawn where those bars are.
     const fill = [styles.trackFill, inherit && indicatorStyles.inheritTrack]
     const bars = (
-      <div {...stylex.props(styles.indeterminateRow)}>
+      <div {...stylex.props(styles.indeterminateRow, styles.expressiveMotion)}>
         <span {...stylex.props(styles.trackPieces)}>
           <span
             {...stylex.props(
@@ -1337,9 +1516,6 @@ function LinearTrack({
         </span>
       </div>
     )
-    if (!wavy) {
-      return bars
-    }
     return (
       <div {...stylex.props(styles.wavyRow)}>
         {bars}
@@ -1367,6 +1543,9 @@ function LinearTrack({
             )}
           />
         </svg>
+        <div {...stylex.props(styles.stillOnly)}>
+          <KansoLine isIndeterminate percentage={undefined} tone={tone} />
+        </div>
       </div>
     )
   }
@@ -1462,10 +1641,13 @@ function ProgressIndicator({
   minValue = 0,
   shape = 'flat',
   showValue = false,
-  tone = 'primary',
+  tone = 'accent',
   variant = 'linear',
   ...props
 }: ProgressIndicatorProps & RefAttributes<HTMLDivElement>) {
+  if (tone === 'primary') {
+    warnDeprecated('ProgressIndicator', 'tone="primary"', 'Write tone="accent"')
+  }
   return (
     <ProgressBar
       maxValue={maxValue}
@@ -1486,9 +1668,9 @@ function ProgressIndicator({
         buffer,
         minValue,
         maxValue,
-        diameter ?? (shape === 'wavy' ? WAVY_SIZE_PX : CIRCULAR_SIZE_PX),
+        diameter ?? CIRCULAR_SIZE_PX,
         shape,
-        tone,
+        tone === 'primary' ? 'accent' : tone,
       )}
     </ProgressBar>
   )

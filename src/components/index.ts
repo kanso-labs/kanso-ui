@@ -177,7 +177,10 @@ export type { ListDetailProps } from './list-detail'
 export { default as ListDetail } from './list-detail'
 export type { ListItemDensity, ListItemProps } from './list-item'
 export { default as ListItem } from './list-item'
-export type { LoadingIndicatorProps } from './loading-indicator'
+export type {
+  LoadingIndicatorProps,
+  LoadingIndicatorSize,
+} from './loading-indicator'
 export { default as LoadingIndicator } from './loading-indicator'
 export type {
   MenuAlign,
@@ -199,7 +202,7 @@ export {
   MenuSeparator,
   MenuSubmenu,
 } from './menu'
-export type { MeterProps, MeterTone } from './meter'
+export type { MeterProps, MeterSize, MeterTone } from './meter'
 export { default as Meter } from './meter'
 export type {
   NavigationBarItemProps,

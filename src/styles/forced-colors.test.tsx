@@ -161,7 +161,7 @@ function forcedColorRules(element: Element, pseudoElement = '') {
  */
 function lineOf(element: ReactElement): Element[] {
   const view = render(element)
-  const indicator = view.queryByRole('meter') ?? view.queryByRole('progressbar')
+  const indicator = view.queryByRole('progressbar')
   const line = indicator?.lastElementChild
 
   if (line === null || line === undefined) {
@@ -444,10 +444,10 @@ describe('a boundary drawn in a shadow or a fill', () => {
   })
 
   // A meter and a linear progress indicator say everything they say with
-  // backgrounds too — the active indicator, the track and the stop — so the
-  // mode left them drawing nothing at all. The value takes `Highlight`, as
-  // the slider's does, and the track keeps an edge, so the line is still a
-  // shape with the value along it.
+  // backgrounds too — Kanso's fill and track — so the mode left them
+  // drawing nothing at all. The value takes `Highlight`, as the slider's
+  // does, and the track keeps an edge, so the line is still a shape with the
+  // value along it.
   it.each([
     { element: <Meter label="Label" value={40} />, name: 'a meter' },
     {
@@ -463,30 +463,64 @@ describe('a boundary drawn in a shadow or a fill', () => {
       name: 'a positive meter',
     },
     {
+      element: <Meter label="Label" tone="ink" value={40} />,
+      name: 'an ink meter',
+    },
+    {
       element: <ProgressIndicator label="Label" tone="inherit" value={40} />,
       name: 'a progress indicator of the inherited tone',
+    },
+    {
+      element: <ProgressIndicator isIndeterminate label="Label" />,
+      name: 'an indeterminate line',
+    },
+    {
+      element: (
+        <ProgressIndicator isIndeterminate label="Label" tone="inherit" />
+      ),
+      name: 'an indeterminate line of the inherited tone',
     },
   ])(
     'draws the value of $name in Highlight on an edged track',
     ({ element }) => {
-      const [active, track, stop] = lineOf(element)
+      const [fill] = lineOf(element)
+      const track = parentOf(fill)
 
-      expect(forcedColorRules(active).get('background-color')).toBe('highlight')
-      expect(forcedColorRules(stop).get('background-color')).toBe('highlight')
+      expect(forcedColorRules(fill).get('background-color')).toBe('highlight')
       expect(forcedColorRules(track).get('outline-style')).toBe('solid')
       expect(forcedColorRules(track).get('outline-color')).toBe('canvastext')
     },
   )
 
+  // The buffered line is Material Design's, with a stop at its end.
+  it('draws the value and the stop of a buffered line in Highlight', () => {
+    const [active, track, stop] = lineOf(
+      <ProgressIndicator buffer={70} label="Label" value={40} />,
+    )
+
+    expect(forcedColorRules(active).get('background-color')).toBe('highlight')
+    expect(forcedColorRules(stop).get('background-color')).toBe('highlight')
+    expect(forcedColorRules(track).get('outline-style')).toBe('solid')
+  })
+
   it.each([
-    { name: 'an indeterminate line', tone: 'primary' },
-    { name: 'an indeterminate line of the inherited tone', tone: 'inherit' },
+    { name: 'a wavy indeterminate line', tone: 'accent' },
+    {
+      name: 'a wavy indeterminate line of the inherited tone',
+      tone: 'inherit',
+    },
   ] as const)(
     'draws the bars of $name in Highlight on an edged track',
     ({ tone }) => {
-      const [track, ...bars] = lineOf(
-        <ProgressIndicator isIndeterminate label="Label" tone={tone} />,
+      const [row] = lineOf(
+        <ProgressIndicator
+          isIndeterminate
+          label="Label"
+          shape="wavy"
+          tone={tone}
+        />,
       )
+      const [track, ...bars] = [...row.children]
 
       expect(bars).toHaveLength(2)
       for (const bar of bars) {
