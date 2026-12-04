@@ -26,7 +26,6 @@ import {
   radii,
   sizing,
   spacing,
-  stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
@@ -71,17 +70,11 @@ import Tag from '../tag'
 // and these keep Material Design's expressive morph and ripple, the decision
 // Button's header records. Hover, keyboard focus and a press lay the label
 // colour over the button at 8%, 10% and 12%; the round corner tightens to
-// Button's pressed one; touch leaves no hover behind. The main action is
+// Button's pressed one; touch leaves no hover behind. The tonal action takes
+// the same layers as the others: kanso-ui-core works its `spotlight-tonal`
+// out so the label holds 4.5:1 under the pressed one. The main action is
 // Button's `lg`, 56px with 32px either side; the two-up ones are its `md`
 // type at the card's 48px, 12px either side, which Button's scale lacks.
-//
-// The tonal action is the one departure. Its fill is `on-spotlight` laid
-// thinly over the spotlight, so a layer of its label colour on top washes
-// its white label out: under the violet sample's light spotlight it fell to
-// 4.30:1 hovered and 3.98:1 pressed. Its layers are the `spotlight` colour
-// instead, at the same 8%, 10% and 12%, which takes the fill back toward the
-// card and keeps the label above 5:1 in every scheme, and its press draws
-// that flat layer without the ripple, which is drawn in the label colour.
 //
 // Focus is Button's 2px ring 2px outside, in `on-spotlight` rather than the
 // `focus-ring` role, since the ring is drawn on the spotlight fill and not
@@ -260,34 +253,6 @@ const actionStyles = stylex.create({
   },
 })
 
-// The tonal action's layers, in `spotlight` rather than its label colour —
-// see the header. A gradient over the fill, as src/styles/state-layer.ts
-// draws one, and nothing under forced colours.
-const TONAL_FOCUS = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`
-const TONAL_HOVER = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`
-const TONAL_PRESSED = `color-mix(in srgb, ${colors.spotlight} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`
-
-const tonalLayers = stylex.create({
-  focused: {
-    backgroundImage: {
-      default: `linear-gradient(${TONAL_FOCUS}, ${TONAL_FOCUS})`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  hovered: {
-    backgroundImage: {
-      default: `linear-gradient(${TONAL_HOVER}, ${TONAL_HOVER})`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-  pressed: {
-    backgroundImage: {
-      default: `linear-gradient(${TONAL_PRESSED}, ${TONAL_PRESSED})`,
-      [FORCED_COLORS]: 'none',
-    },
-  },
-})
-
 // What each form lays over Button, from its render state. Built once per
 // form at module scope, so the context value is the same function on every
 // render.
@@ -305,9 +270,6 @@ const ACTION_STYLES: Record<SpotlightCardActionVariant, ButtonStyles> = {
     rowStyles.size,
     !state.isPressed && rowStyles.round,
     actionStyles.ring,
-    state.isHovered && !state.isPressed && tonalLayers.hovered,
-    state.isFocusVisible && tonalLayers.focused,
-    state.isPressed && tonalLayers.pressed,
   ],
 }
 
@@ -487,10 +449,6 @@ function SpotlightCardAction({
       <ButtonStylesContext value={ACTION_STYLES[variant]}>
         <Button
           {...props}
-          // The tonal action's pressed layer is the flat one in `spotlight`
-          // — see the header — which the ripple, drawn in the label colour,
-          // would cover.
-          disableRipple={variant === 'tonal'}
           icon={hiddenIcon(icon)}
           ref={ref}
           size={variant === 'filled' ? 'lg' : 'md'}

@@ -281,30 +281,26 @@ describe('SpotlightCard', () => {
       }
     })
 
-    it("ripples from the pointer as Button does, apart from the tonal action's flat layer", () => {
+    it('ripples from the pointer as Button does, the tonal action too', () => {
       render(card())
-      const [first, tonal, outlined] = screen.getAllByRole('button')
-      expect(first.querySelector('span[aria-hidden="true"]')).not.toBeNull()
-      expect(outlined.querySelector('span[aria-hidden="true"]')).not.toBeNull()
-      expect(tonal.querySelector('span[aria-hidden="true"]')).toBeNull()
+      for (const button of screen.getAllByRole('button')) {
+        expect(button.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+      }
     })
 
-    it('draws the tonal layers in the spotlight colour, the others in the label colour', () => {
-      const view = render(card())
-      const fill = getComputedStyle(view.container.firstElementChild!)
-        .backgroundColor.match(/[\d.]+/g)!
-        .slice(0, 3)
-        .map(Number)
-      const [first, tonal] = screen.getAllByRole('button')
-      fireEvent.pointerOver(tonal, { pointerType: 'mouse' })
-      expect(channels(layerOf(tonal))).toEqual(fill)
-      fireEvent.pointerOut(tonal, { pointerType: 'mouse' })
-      focusByKeyboard(tonal)
-      expect(channels(layerOf(tonal))).toEqual(fill)
-      fireEvent.pointerOver(first, { pointerType: 'mouse' })
-      expect(channels(layerOf(first))).toEqual(
-        channels(getComputedStyle(first).color),
-      )
+    it('draws every layer in the label colour, the tonal action too', () => {
+      render(card())
+      for (const button of screen.getAllByRole('button')) {
+        const label = channels(getComputedStyle(button).color)
+        fireEvent.pointerOver(button, { pointerType: 'mouse' })
+        expect(channels(layerOf(button))).toEqual(label)
+        fireEvent.pointerOut(button, { pointerType: 'mouse' })
+        focusByKeyboard(button)
+        expect(channels(layerOf(button))).toEqual(label)
+        act(() => {
+          button.blur()
+        })
+      }
     })
 
     it('drops a disabled or pending state handed to it, and still presses', async () => {

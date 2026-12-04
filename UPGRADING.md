@@ -600,6 +600,11 @@ so the Material Design overrides above still reach it.
 | Avatar's `tone="primary"`, `"secondary"`, `"tertiary"`, `"positive"`, `"negative"` | The `neutral` avatar, with a development warning                      | `tone="ink"` for the person signed in, `"neutral"` for anyone else, `"accent"` for the product |
 | Card's `variant="filled"`                                                          | A card on `surface-sunken` with no shadow, with a development warning | `variant="elevated"` or `"outlined"`                                                           |
 
+**New in 0.56.0, and nothing to change for:** InlineAlert is a short message
+beside what it is about, in a caution, positive, info or critical tone, and
+StatusMark is the small shape before a row's label that shows its type and its
+state. Neither replaces a component, so no call site changes for them.
+
 ### 0.57.0: Tag moves to Kanso, and Figure and SpotlightCard are new
 
 Tag takes Kanso's look, as the content family did in 0.56.0. Every name and prop
@@ -612,6 +617,13 @@ still compiles, but this changes what a call site draws:
   and `accent-soft`, `positive`, `caution`, `negative` and `critical`, each on
   its own soft container under its on-colour. A new `icon` draws a 16px icon
   before the words.
+
+**`defineProductTheme` refuses a tonal fill its label cannot be read on.** It
+now throws `ProductThemeError` for a palette whose `spotlightTonal` leaves
+`onSpotlight` below 4.5:1 under the hover or pressed layer, a palette it
+accepted before. Leave `spotlightTonal` out to have it worked out from
+`spotlight` and `onSpotlight`, or pick one that holds 4.5:1 under the pressed
+layer.
 
 Figure and SpotlightCard are new, and nothing they replace changes: Figure sets
 a number in Kanso's hero, display or inline figure, and SpotlightCard holds the
@@ -635,11 +647,6 @@ silently stops reaching Tag. Override the property on the right:
 | -------------------------- | ------------------------------------------------- | -------------------- |
 | Tag's `tone="primary"`     | The `accent-soft` tag, with a development warning | `tone="accent-soft"` |
 | Tag's `variant="outlined"` | The filled tag, with a development warning        | Leave `variant` out  |
-
-**New in 0.56.0, and nothing to change for:** InlineAlert is a short message
-beside what it is about, in a caution, positive, info or critical tone, and
-StatusMark is the small shape before a row's label that shows its type and its
-state. Neither replaces a component, so no call site changes for them.
 
 ### Changes that shipped without a breaking mark
 
