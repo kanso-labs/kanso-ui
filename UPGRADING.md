@@ -784,8 +784,10 @@ and prop still compiles, but this changes what a call site draws:
   400, never wider than the window less 32px, with the 28px corner on its inner
   corners, where it had 16, and 24px all round. The title row holds the title,
   in the voice face at 22/28 and weight 300, and Close, 8px apart; the parts sit
-  16px apart with no hairlines between them; and the actions share the row in
-  equal columns, so one main action spans it, with 24px below.
+  16px apart with no hairlines between them; and each action spans the row, so
+  Kanso's one main action does, with a second stacked 8px below it rather than
+  beside it and 24px under the last. Actions used to start at the leading edge
+  of a 72px bar over a hairline.
 - **Focus moves into a dialog or a sheet as it opens.** An alert dialog focuses
   Cancel, never a `critical` button; a dialog or a sheet focuses the first
   control in its body, then in its footer. A call site's own `autoFocus` still
