@@ -75,7 +75,7 @@ type Story = StoryObj<typeof meta>
 const Default: Story = {
   render: (args) => (
     <Tabs {...args}>
-      <Tabs.List>
+      <Tabs.List aria-label="Label">
         <Tabs.Tab id="first">First item</Tabs.Tab>
         <Tabs.Tab id="second">Second item</Tabs.Tab>
         <Tabs.Tab id="third">Third item</Tabs.Tab>
@@ -99,8 +99,9 @@ const Default: Story = {
   ),
 }
 
-// A primary bar whose tabs carry icons, which grows it to 64dp, with a badge
-// on one of them.
+// Tabs whose labels carry icons, at Kanso's 20px before the label, with a
+// badge after one of them. Kanso's tabs are a label alone; the icon is the
+// library's own.
 const WithIcons: Story = {
   render: (args) => (
     <Tabs {...args}>
@@ -124,11 +125,11 @@ const WithIcons: Story = {
   ),
 }
 
-// The strip under a primary bar.
-// A bar with more tabs than the room has sections for, opened on one the
-// bar has to scroll to.
+// A bar with more tabs than a phone's width holds, opened on one it has to
+// scroll to. Kanso's bar scrolls sideways and never wraps, and the edge with
+// tabs past it fades.
 const Scrollable: Story = {
-  args: { defaultSelectedKey: 'fifth', layout: 'scrollable' },
+  args: { defaultSelectedKey: 'fifth' },
   render: (args) => (
     <div {...stylex.props(styles.phone)}>
       <Tabs {...args}>
@@ -173,6 +174,8 @@ const Vertical: Story = {
   ),
 }
 
+// `variant="secondary"` is deprecated: Kanso has one tab bar, which it draws,
+// and a development build says so once.
 const Secondary: Story = {
   args: { variant: 'secondary' },
   render: (args) => (
@@ -239,9 +242,8 @@ const AnimatedPanels: Story = {
   ),
 }
 
-// A badge sits on a primary tab's icon, and 4dp after the label where none is
-// stacked over it, as here. It is hidden from assistive technology, so the tab
-// says what it says in its own name.
+// A badge sits 6px after the label. It is hidden from assistive technology, so
+// the tab says what it says in its own name.
 const BadgeAfterLabel: Story = {
   render: (args) => (
     <Tabs {...args}>
@@ -256,9 +258,11 @@ const BadgeAfterLabel: Story = {
   ),
 }
 
-// Disabling is a prop of one tab, which no other story sets. A disabled tab is
-// announced as disabled and cannot be activated, yet the arrow keys still reach
-// it: a tab you cannot reach is a tab you cannot find out is unavailable.
+// Disabling is a prop of one tab, which no other story sets. Kanso's page
+// would rather remove a tab with nothing behind it; a disabled tab keeps the
+// library's ink at 38%, is announced as disabled and cannot be activated, yet
+// the arrow keys still reach it: a tab you cannot reach is a tab you cannot
+// find out is unavailable.
 const DisabledTab: Story = {
   render: (args) => (
     <Tabs {...args}>
@@ -273,10 +277,13 @@ const DisabledTab: Story = {
   ),
 }
 
-// A label has its tab's equal share of the bar and no more: a longer word
-// breaks inside itself, hyphenated where its language allows, and several words
-// take two lines and then an ellipsis. A screen reader still reads it whole.
+// Under `layout="fixed"`, which is deprecated, a label has its tab's equal
+// share of the bar and no more: a longer word breaks inside itself,
+// hyphenated where its language allows, and several words take two lines and
+// then an ellipsis. A screen reader still reads it whole. Kanso's own bar
+// gives each label its width and scrolls instead — see Scrollable.
 const LongLabels: Story = {
+  args: { layout: 'fixed' },
   render: (args) => (
     <div {...stylex.props(styles.phone)}>
       <Tabs {...args}>

@@ -2019,7 +2019,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The active tab's label and the indicator under it take the primary role. The secondary strip keeps its active label on surface and runs a primary line across the tab, with each icon in its tab's own colour."
+            description="The selected tab's label and the 3px indicator under it are ink, the other labels ink-muted, over a divider hairline, so a scheme reaches the bar through ink, ink-muted and divider and never through the accent. Each icon takes its tab's own colour."
             title="Tabs"
           >
             <Tabs defaultSelectedKey="First item">
@@ -2038,8 +2038,8 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 </Tabs.Panel>
               ))}
             </Tabs>
-            <Tabs defaultSelectedKey="First item" variant="secondary">
-              <Tabs.List>
+            <Tabs defaultSelectedKey="First item">
+              <Tabs.List aria-label="Label">
                 {TABS.map((tab) => (
                   <Tabs.Tab icon={<CircleIcon />} id={tab} key={tab}>
                     {tab}
