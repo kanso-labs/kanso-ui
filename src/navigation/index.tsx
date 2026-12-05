@@ -18,12 +18,12 @@ import { useEnlargedText } from '../hooks/useEnlargedText'
 import { useRipple } from '../hooks/useRipple'
 import { focus } from '../styles/focus'
 import { mergeStatefulStyles } from '../styles/merge'
+import { stateLayers } from '../styles/state-layer'
 import { NavigationContext } from './context'
 import {
-  barItemStyles,
   collapsedItemStyles,
-  crampedBarItemStyles,
   expandedItemStyles,
+  kansoBarItemStyles,
   navigationItemStyles,
   navigationListStyles,
 } from './styles'
@@ -59,33 +59,74 @@ import {
 // the row or the column, and the link fills it, so the class, the ref and
 // `aria-current` stay on the link.
 
-const FORMS = {
-  bar: barItemStyles,
-  barCramped: {
-    ...collapsedItemStyles,
-    item: crampedBarItemStyles.item,
-    list: crampedBarItemStyles.list,
-    listItem: crampedBarItemStyles.listItem,
+// Every style a form gives its destination, by the part and the state it
+// applies to.
+type FormStyles = Record<
+  | 'badgeMark'
+  | 'disabled'
+  | 'indicator'
+  | 'indicatorCurrent'
+  | 'indicatorFocused'
+  | 'indicatorFocusedCurrent'
+  | 'indicatorHovered'
+  | 'indicatorHoveredCurrent'
+  | 'indicatorPressed'
+  | 'indicatorPressedCurrent'
+  | 'item'
+  | 'itemCurrent'
+  | 'itemFocused'
+  | 'itemFocusedCurrent'
+  | 'itemHovered'
+  | 'itemHoveredCurrent'
+  | 'itemPressed'
+  | 'itemPressedCurrent'
+  | 'label'
+  | 'labelCurrent'
+  | 'labelWhole'
+  | 'list'
+  | 'listItem',
+  stylex.StyleXStyles
+>
+
+// Kanso's bar lays the library's shared state layers on its pill, in the
+// pill's own content colour, so one layer serves the current pill and every
+// other; the destination around the pill draws none.
+const FORMS: Record<NavigationForm, FormStyles> = {
+  bar: {
+    ...kansoBarItemStyles,
+    indicatorFocused: stateLayers.focused,
+    indicatorFocusedCurrent: stateLayers.focused,
+    indicatorHovered: stateLayers.hovered,
+    indicatorHoveredCurrent: stateLayers.hovered,
+    indicatorPressed: stateLayers.pressed,
+    indicatorPressedCurrent: stateLayers.pressed,
+    itemFocused: null,
+    itemFocusedCurrent: null,
+    itemHovered: null,
+    itemHoveredCurrent: null,
+    itemPressed: null,
+    itemPressedCurrent: null,
   },
-  collapsed: collapsedItemStyles,
-  expanded: expandedItemStyles,
+  collapsed: {
+    ...collapsedItemStyles,
+    disabled: navigationItemStyles.itemDisabled,
+  },
+  expanded: {
+    ...expandedItemStyles,
+    disabled: navigationItemStyles.itemDisabled,
+  },
 }
 
-// The focus ring goes around the pill, wherever a form draws it: the
-// indicator in a vertical destination, the whole destination in a horizontal
-// one. The rail's two forms take the library's shared ring. The bar's pill
-// moves from one element to the other at the medium breakpoint, so its rings
-// are its own, each giving way at the width the other takes over. Each ring
-// takes `ringWeight` after it, which is what tells it from the current
-// destination's border under forced colours.
+// The focus ring. Kanso's bar draws its own around the whole destination,
+// 2px outside its 12px corners. The rail's two forms take the library's
+// shared ring around the pill: the indicator in a collapsed destination, the
+// whole destination in an expanded one, each with `ringWeight` after it,
+// which is what tells it from the current destination's border under forced
+// colours.
 const RINGS = {
   bar: {
-    indicator: [barItemStyles.indicatorRing, navigationItemStyles.ringWeight],
-    item: [barItemStyles.itemRing, navigationItemStyles.ringWeight],
-  },
-  barCramped: {
-    indicator: [focus.ringVisible, navigationItemStyles.ringWeight],
-    item: null,
+    indicator: null,
+    item: focus.kansoRingVisible,
   },
   collapsed: {
     indicator: [focus.ringVisible, navigationItemStyles.ringWeight],
@@ -96,6 +137,14 @@ const RINGS = {
     item: [focus.ringVisible, navigationItemStyles.ringWeight],
   },
 }
+
+// The ripple's opacity in each form: Kanso's 12% in the bar, Material
+// Design's in the rail.
+const RIPPLE_OPACITY = {
+  bar: 'kanso',
+  collapsed: 'standard',
+  expanded: 'standard',
+} as const
 
 // The ids a destination naming its badge gives its label and the badge's
 // words, which its link is labelled by.
@@ -120,11 +169,18 @@ type NavigationItemProps = {
   /** A function may compute the class from the destination's render state. */
   className?: RACLinkProps['className']
   /**
+   * The icon drawn while the destination is current, in place of `icon`:
+   * Kanso's filled form of the outlined icon at rest, so the current
+   * destination changes shape as well as colour. Left out, `icon` is drawn
+   * in both states.
+   */
+  currentIcon?: ReactNode
+  /**
    * Where the destination goes, and what the bar's or the rail's
    * `selectedRoute` is matched against.
    */
   href: string
-  /** The destination's icon, at the pages' 24dp. */
+  /** The destination's icon, at 24px, outlined where it has two forms. */
   icon: ReactNode
   /**
    * Whether this is the current destination, in place of matching its
@@ -156,7 +212,7 @@ function itemClasses(form: NavigationForm, isCurrent: boolean) {
       state.isPressed &&
         (isCurrent ? styles.itemPressedCurrent : styles.itemPressed),
       state.isFocusVisible && RINGS[form].item,
-      state.isDisabled && navigationItemStyles.itemDisabled,
+      state.isDisabled && styles.disabled,
     )
 }
 
@@ -211,7 +267,7 @@ function itemContent(
               ? styles.indicatorPressedCurrent
               : styles.indicatorPressed),
           state.isFocusVisible && RINGS[form].indicator,
-          state.isDisabled && navigationItemStyles.itemDisabled,
+          state.isDisabled && styles.disabled,
         )}
       >
         {ripple}
@@ -230,7 +286,7 @@ function itemContent(
           styles.label,
           isEnlarged && styles.labelWhole,
           isCurrent && styles.labelCurrent,
-          state.isDisabled && navigationItemStyles.itemDisabled,
+          state.isDisabled && styles.disabled,
         )}
       >
         {label}
@@ -247,6 +303,7 @@ function NavigationItem({
   badge,
   badgeLabel,
   children,
+  currentIcon,
   href,
   icon,
   isCurrent: isCurrentProp,
@@ -261,14 +318,20 @@ function NavigationItem({
   const { form, selectedRoute } = useContext(NavigationContext)
   const isEnlarged = useEnlargedText()
   // The call site's handlers run after the ripple's own.
-  const ripple = useRipple<FocusableElement>(props.isDisabled !== true, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple<FocusableElement>(
+    props.isDisabled !== true,
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    RIPPLE_OPACITY[form],
+  )
   const isCurrent =
     isCurrentProp ?? (selectedRoute !== undefined && href === selectedRoute)
   const labelId = useId()
@@ -298,7 +361,7 @@ function NavigationItem({
           form,
           isCurrent,
           badge,
-          icon,
+          isCurrent && currentIcon !== undefined ? currentIcon : icon,
           children,
           naming,
           ripple.surface,

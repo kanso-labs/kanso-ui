@@ -1528,7 +1528,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The current destination's pill is the secondary container a scheme sets, its label the secondary role; at this width each destination is a horizontal pill, and below 600px each turns vertical."
+            description="Kanso's bar on the surface a scheme sets, a divider hairline along its top: the current destination's pill is ink with its icon in on-ink and its label ink at 700, every other in ink-muted, and a badge's ring is the bar's own surface."
             title="NavigationBar"
           >
             <NavigationBar aria-label="First label" selectedRoute="#first">

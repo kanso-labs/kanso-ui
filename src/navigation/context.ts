@@ -13,10 +13,10 @@ type NavigationContextValue = {
 }
 
 /**
- * Which form a destination draws — see ./styles.ts. `barCramped` is the bar's
- * vertical form at every width, for a bar too narrow for its horizontal one.
+ * Which form a destination draws — see ./styles.ts. `bar` is Kanso's
+ * navigation bar; the other two are the rail's.
  */
-type NavigationForm = 'bar' | 'barCramped' | 'collapsed' | 'expanded'
+type NavigationForm = 'bar' | 'collapsed' | 'expanded'
 
 const NavigationContext = createContext<NavigationContextValue>({
   form: 'bar',
