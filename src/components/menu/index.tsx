@@ -294,16 +294,18 @@ const styles = stylex.create({
   separator: {
     marginBlock: spacing.kansoXs,
   },
-  // Kanso's shortcut: the keys in mono at 500 and 12/16, in `ink-muted` so
-  // the label stays the thing being read. On a disabled item it fades with
-  // the label, `GrayText` with it under forced colours — the rules the row's
-  // supporting line follows, through the same `supportingTone`.
+  // Kanso's shortcut: the keys in mono at 500 and `t-caption`'s 12/16, in
+  // `ink-muted` so the label stays the thing being read. On a disabled item
+  // it fades with the label, `GrayText` with it under forced colours — the
+  // rules the row's supporting line follows, through the same
+  // `supportingTone`.
   shortcut: {
     color: colors.inkMuted,
     fontFamily: typography.fontFamilyMono,
-    fontSize: '12px',
+    fontSize: typography.tCaptionSize,
     fontWeight: typography.weightMedium,
-    lineHeight: '16px',
+    letterSpacing: typography.tCaptionTracking,
+    lineHeight: typography.tCaptionLineHeight,
   },
 })
 

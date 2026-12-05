@@ -38,15 +38,15 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 // name it with `aria-label`.
 
 const styles = stylex.create({
-  // The section's heading.
+  // The section's heading: Kanso's 13/18 at 600, `t-label` set heavier.
   heading: {
     boxSizing: 'border-box',
     color: colors.inkMuted,
-    fontFamily: typography.tBodyFont,
-    fontSize: '13px',
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
     fontWeight: typography.weightSemibold,
-    letterSpacing: 0,
-    lineHeight: '18px',
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
     marginBlockEnd: '6px',
     marginBlockStart: spacing.kansoXl,
     marginInline: spacing.kansoLg,
