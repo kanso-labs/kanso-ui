@@ -48,28 +48,48 @@ import { KeycapToneContext } from '../../keycap/context'
 import { OverlayScope } from '../../overlay'
 import { RowContent } from '../../row'
 import { rowStyles, supportingTone } from '../../row/styles'
+import { focus } from '../../styles/focus'
+import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
+import { stateLayers } from '../../styles/state-layer'
 import {
   colors,
+  motion,
   radii,
+  shadows,
   sizing,
   spacing,
   typography,
 } from '../../tokens/design.tokens.stylex'
 import Separator from '../separator'
 
-// The menus page's menu: a surface between 112 and 280 wide with a 4dp
-// corner and 8dp above and below its items, holding rows of the row module's
-// menu variant — 48dp tall, a label-large label, tertiary container when
-// selected, with a check beside the label. The container alone sits as close
-// as 1.1:1 to the surface, so the check is what carries the selection for a
-// reader who cannot tell the two apart. The surface itself is the overlay module's, shared with Popover
-// and Sheet, with the two things the menus page decides differently applied
-// over it: the corner, which is the extra-small step rather than the
-// medium one every other overlay takes, and the container colour, which is
-// the Expressive column's surface container low rather than the baseline's
-// surface container.
+// Kanso's menu, from its Menu page and the `k-menu` classes: a short list
+// of actions floating over the page from a button. The surface is
+// `kanso-surface` with Kanso's 12px corner and `shadow-2`, at least 220px
+// wide and at most 280, with 4px above and below its items. It fades in and
+// out over 300ms and nothing slides; reduced motion turns the fade off.
+//
+// An item is 44px, 16px in at either end with 12px between its parts: a
+// 20px icon in `ink-muted`, the label in `t-body` and `ink`, and a shortcut
+// at the end in mono, `ink-muted`, 500 at 12/16. Hover, focus and press lay
+// Kanso's 8%, 10% and 12% layers of the item's colour over it, and the ring
+// is Kanso's 2px `focus-ring` — drawn inside the item rather than 2px
+// outside it, where the page puts it, since the item runs the surface's
+// whole width and the surface clips what scrolls. A separator is the
+// `divider` hairline with 4px either side. `isCritical` draws the
+// destructive item, label and icon, in `critical`; the page puts it last,
+// after a separator, and its verb says what it does, so the colour is never
+// the only cue.
+//
+// Kanso's menu has no chosen item and no disabled one. The library keeps
+// both: a chosen item carries the check in `ink` with its label at weight
+// 600, on no container, and a disabled item is `ink` at 38%.
+//
+// Escape closes the menu and returns focus to the trigger, Tab closes it and
+// moves on, the arrows move and wrap, Home and End go to the ends, and typing
+// jumps to the item whose label starts with what was typed — React Aria's
+// menu, unchanged.
 //
 // Six parts, because everything a menu holds takes arbitrary content:
 // `Menu.Content`, `Menu.Item`, `Menu.Section`, `Menu.Separator`,
@@ -91,6 +111,9 @@ import Separator from '../separator'
 // reader reads the label alone and announces the keystroke separately. Left
 // as plain content, the item's name is its whole text and the shortcut is
 // read as part of what the item does. The keycap itself is the library's.
+// Given `keyShortcuts` as well, the item says the keys through
+// `aria-keyshortcuts`, as Kanso's page asks, and the drawn shortcut is
+// hidden from a screen reader so they are not said twice.
 // The shortcut's colour follows the item's state as the supporting line's
 // does, through the same `supportingTone`, and a selected or disabled item
 // hands a keycap inside it the `inherit` tone, so the keycap follows too.
@@ -110,33 +133,58 @@ import Separator from '../separator'
 // **A separator needs no slot from the call site.** React Aria's menu
 // provides the separator context, which is what `Menu.Separator` picks up —
 // that is why Separator moved onto React Aria in Phase 0. What is added here
-// is the menus page's 8dp either side of the rule.
+// is Kanso's `divider` hairline and its 4px either side.
 
-const MENU_MIN = '112px'
+const MENU_MIN = '220px'
 const MENU_MAX = '280px'
 
+// Kanso's menu fades in and out; nothing slides or grows.
+const fadeIn = stylex.keyframes({
+  from: { opacity: 0 },
+  to: { opacity: 1 },
+})
+
+const fadeOut = stylex.keyframes({
+  from: { opacity: 1 },
+  to: { opacity: 0 },
+})
+
+// Windows High Contrast and the rest of the forced-colours modes. Spelled
+// here rather than imported, for the reason src/field/styles.ts records.
+const FORCED_COLORS = '@media (forced-colors: active)'
+
 const styles = stylex.create({
-  // The check on a selected item, at the menus page's 24dp icon size, in the
-  // colour the selected row gives its text.
+  // The check on a chosen item, at Kanso's 20px icon size, in the item's
+  // own colour.
   check: {
-    blockSize: '24px',
+    blockSize: sizing.kansoIconMd,
     boxSizing: 'border-box',
     flexShrink: 0,
-    inlineSize: '24px',
+    inlineSize: sizing.kansoIconMd,
   },
-  // The chevron on an item that opens a submenu. Mirrored under a
-  // right-to-left writing mode, since it points further in rather than right.
+  // The chevron on an item that opens a submenu, in `ink-muted` as an icon
+  // is. Mirrored under a right-to-left writing mode, since it points further
+  // in rather than right.
   chevron: {
-    blockSize: '20px',
-    inlineSize: '20px',
+    blockSize: sizing.kansoIconMd,
+    color: colors.inkMuted,
+    inlineSize: sizing.kansoIconMd,
     transform: { ':dir(rtl)': 'scaleX(-1)', default: 'none' },
   },
-  // The surface's own decisions, over the shared overlay's: the menus page's
-  // 4dp corner, the Expressive column's container colour, the page's 8dp
-  // above and below the items, and its width range.
+  // The surface's own decisions, over the shared overlay's: Kanso's surface,
+  // corner and shadow, 4px above and below the items, its width range, and
+  // the fade in place of the overlay's scale.
   content: {
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radii.xs,
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationMedium2,
+    },
+    animationName: fadeIn,
+    animationTimingFunction: motion.easingStandard,
+    backgroundColor: colors.kansoSurface,
+    borderRadius: radii.kansoMd,
+    boxShadow: shadows.kanso2,
+    color: colors.ink,
     maxInlineSize: MENU_MAX,
     minInlineSize: MENU_MIN,
     // The surface takes focus when it opens and nothing inside takes it
@@ -144,23 +192,69 @@ const styles = stylex.create({
     // items are where a keyboard goes next, and a menu with a search bar
     // above its items puts focus in the bar instead — see `SearchSlot`.
     outlineStyle: 'none',
-    paddingBlock: spacing.sm,
+    paddingBlock: spacing.kansoXs,
+  },
+  // A closing menu fades out over the same 300ms, which React Aria waits
+  // for before it unmounts the surface.
+  exiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationMedium2,
+    },
+    animationFillMode: 'forwards',
+    animationName: fadeOut,
   },
   // A section's heading, at the item's own inline padding so it lines up
-  // with the labels under it. The menus page names no subhead, so the type
-  // is the lists page's — title-small in on surface variant — and it takes
-  // more room above than below so it reads as belonging to what follows.
+  // with the labels under it. Kanso's page names no heading, so it is a
+  // field label's `t-label` in `ink-muted`, with more room above than below
+  // so it reads as belonging to what follows.
   header: {
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
-    fontFamily: typography.titleSmallFont,
-    fontSize: typography.titleSmallSize,
-    fontWeight: typography.titleSmallWeight,
-    letterSpacing: typography.titleSmallTracking,
-    lineHeight: typography.titleSmallLineHeight,
-    paddingBlockEnd: spacing.xxs,
-    paddingBlockStart: spacing.md,
-    paddingInline: spacing.md,
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.tLabelWeight,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
+    paddingBlockEnd: spacing.kansoXs,
+    paddingBlockStart: spacing.kansoMd,
+    paddingInline: spacing.kansoLg,
+  },
+  // A leading icon, at Kanso's 20px in `ink-muted`, or in `critical` on a
+  // destructive item.
+  icon: {
+    alignItems: 'center',
+    color: colors.inkMuted,
+    display: 'flex',
+    fontSize: sizing.kansoIconMd,
+  },
+  iconCritical: {
+    color: colors.critical,
+  },
+  // A disabled item's icon takes the slot's colour, which fades once.
+  iconDisabled: {
+    color: 'inherit',
+  },
+  // Kanso's item: 44px, 16px in at either end, 12px between its parts.
+  // Listed after the row's own styles, whose values it replaces.
+  item: {
+    color: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
+    cursor: 'pointer',
+    gap: spacing.kansoMd,
+    minBlockSize: '44px',
+    paddingBlock: spacing.kanso2xs,
+    paddingInline: spacing.kansoLg,
+  },
+  // The destructive item, label and icon in `critical`.
+  itemCritical: {
+    color: { default: colors.critical, [FORCED_COLORS]: 'CanvasText' },
+  },
+  // A chosen item keeps the surface, its check and its weight saying so.
+  // Under forced colours it is drawn as the platform draws a chosen option.
+  itemSelected: {
+    backgroundColor: { default: null, [FORCED_COLORS]: 'Highlight' },
+    color: { default: colors.ink, [FORCED_COLORS]: 'HighlightText' },
+    forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
   },
   // The row shown while more items are being fetched: the ring on its own,
   // centred, in a row the height of an item.
@@ -169,7 +263,7 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     justifyContent: 'center',
-    minBlockSize: sizing.rowXs,
+    minBlockSize: '44px',
   },
   // The element with the menu role inside the surface, and the focus ring it
   // shows when a keyboard puts focus on the menu itself rather than an item.
@@ -179,24 +273,36 @@ const styles = stylex.create({
     flexDirection: 'column',
     outlineStyle: 'none',
   },
-  // What sits above the items: a search bar, inset to the items' own inline
-  // padding so the two line up, with the page's 8dp under it.
+  // The ring of a chosen item under forced colours, where the item is
+  // `Highlight`: `HighlightText`, and 2px further in, so a band of the
+  // `Highlight` shows either side of it.
+  ringOnSelected: {
+    outlineColor: {
+      default: colors.focusRing,
+      [FORCED_COLORS]: 'HighlightText',
+    },
+    outlineOffset: { default: '-2px', [FORCED_COLORS]: '-4px' },
+  },
+  // What sits above the items: a search bar, inset 8px, with 8px under it.
   search: {
     boxSizing: 'border-box',
-    paddingBlockEnd: spacing.sm,
-    paddingInline: spacing.sm,
+    paddingBlockEnd: spacing.kansoSm,
+    paddingInline: spacing.kansoSm,
   },
-  // The menus page's divider: the rule with 8dp either side of it.
+  // Kanso's separator: the `divider` hairline with 4px either side of it.
   separator: {
-    marginBlock: spacing.sm,
+    marginBlock: spacing.kansoXs,
   },
-  // The shortcut, in the muted role so the label stays the thing being read.
-  // That role holds only on the surface: over a selected item's container it
-  // takes the container's own on-colour, and on a disabled item it fades
-  // with the label, `GrayText` with it under forced colours — the rules the
-  // row's supporting line follows, through the same `supportingTone`.
+  // Kanso's shortcut: the keys in mono at 500 and 12/16, in `ink-muted` so
+  // the label stays the thing being read. On a disabled item it fades with
+  // the label, `GrayText` with it under forced colours — the rules the row's
+  // supporting line follows, through the same `supportingTone`.
   shortcut: {
-    color: colors.onSurfaceVariant,
+    color: colors.inkMuted,
+    fontFamily: typography.fontFamilyMono,
+    fontSize: '12px',
+    fontWeight: typography.weightMedium,
+    lineHeight: '16px',
   },
 })
 
@@ -264,15 +370,29 @@ type MenuContentProps<T extends object = object> = {
 } & Omit<RACMenuProps<T>, 'className' | 'renderEmptyState' | 'style'>
 
 type MenuItemProps<T extends object = object> = {
-  /** The item's label — what it does. */
+  /** The item's label — what it does, starting with a verb. */
   children?: ReactNode
   /** A function may compute the class from the item's render state. */
   className?: RACMenuItemProps<T>['className']
-  /** Content before the label, usually an icon. */
+  /**
+   * Draws the destructive action, its label and icon, in `critical`. Put it
+   * last, after a `Menu.Separator`, and name what it does in its label, so
+   * the colour is never the only cue.
+   * @default false
+   */
+  isCritical?: boolean
+  /**
+   * The keys that run the item, as `aria-keyshortcuts` writes them —
+   * `Control+E`, say. Given, the item announces them through that attribute
+   * and the drawn `shortcut` is hidden from a screen reader, so the keys are
+   * not read twice.
+   */
+  keyShortcuts?: string
+  /** Content before the label, usually a 20px icon, drawn in `ink-muted`. */
   leading?: ReactNode
   /**
    * The keystroke that runs the item, at the end of the row. Pass a `Keycap`
-   * to draw it as one; a string is set as plain text in the muted role. Either
+   * to draw it as one; a string is set in mono in `ink-muted`. Either
    * goes through React Aria's keyboard slot, so a screen reader announces it
    * apart from the label rather than reading the two as one name. It takes
    * the item's colour while the item is selected or disabled, and so does a
@@ -373,6 +493,8 @@ function itemContent(
   shortcut: ReactNode,
   trailing: ReactNode,
   ripple: ReactNode,
+  isCritical: boolean,
+  keyShortcuts: string | undefined,
 ) {
   return (state: MenuItemRenderProps) => {
     const hasLeading = leading !== undefined && leading !== null
@@ -381,20 +503,32 @@ function itemContent(
     ) : hasLeading || state.selectionMode === 'none' ? undefined : (
       <span aria-hidden {...stylex.props(styles.check)} />
     )
+    const icon = hasLeading ? (
+      <span
+        {...stylex.props(
+          styles.icon,
+          isCritical && styles.iconCritical,
+          state.isDisabled && styles.iconDisabled,
+        )}
+      >
+        {leading}
+      </span>
+    ) : undefined
 
     return (
       <>
         <RowContent
           isDisabled={state.isDisabled}
           isSelected={state.isSelected}
-          leading={hasLeading ? (check ?? leading) : undefined}
+          leading={hasLeading ? (check ?? icon) : undefined}
           trailing={trailingOf(
             state,
             shortcut,
             trailing,
             hasLeading ? undefined : check,
+            keyShortcuts !== undefined,
           )}
-          variant="menu"
+          variant="kansoMenu"
         >
           <Text slot="label">{children}</Text>
         </RowContent>
@@ -406,28 +540,33 @@ function itemContent(
 
 // StyleX cannot target `[data-selected]` on the element it is styling, so an
 // item's state comes from the render state React Aria hands its className.
-// The order matters: `disabled` is applied last so its ground and colour
-// win over the selected container's. The state layers come from the render
-// state as well — see `focusVisible` in src/row/styles.ts — and React Aria
-// reports none of them on a disabled item, so nothing has to outrank them.
-// No overline, and so no three-line row: the menus page gives one item
-// height and one line of text. `List.Item` and `ListBox.Item` take the prop
-// because the lists page is what they draw, and this row is 48dp rather than
-// that page's 56. A label longer than the surface's 280dp still wraps, and
-// breaks inside a word that is wider than that, rather than running out of
-// the surface and under the shortcut — the shared row's rule, which nothing
-// here truncates.
-function itemStyles(state: MenuItemRenderProps) {
-  return stylex.props(
-    rowStyles.base,
-    rowStyles.menu,
-    state.isSelected && rowStyles.selectedMenu,
-    state.isHovered && rowStyles.hovered,
-    state.isFocusVisible && rowStyles.focusVisible,
-    state.isFocusVisible && state.isSelected && rowStyles.focusVisibleSelected,
-    state.isPressed && rowStyles.pressed,
-    state.isDisabled && rowStyles.disabled,
-  )
+// The order matters: one state layer is drawn, the furthest state winning —
+// pressed over focused over hovered — and `disabled` is applied last so its
+// colour wins over every other. React Aria reports no hover, focus or press
+// on a disabled item, so nothing has to outrank the layers. A label longer
+// than the surface's 280px still wraps, and breaks inside a word that is
+// wider than that, rather than running out of the surface and under the
+// shortcut — the shared row's rule, which nothing here truncates.
+function itemStyles(isCritical: boolean) {
+  return (state: MenuItemRenderProps) =>
+    stylex.props(
+      rowStyles.base,
+      styles.item,
+      focus.kansoRingInset,
+      state.isFocusVisible && focus.kansoRingInsetVisible,
+      state.isSelected && styles.itemSelected,
+      state.isFocusVisible && state.isSelected && styles.ringOnSelected,
+      isCritical && styles.itemCritical,
+      state.isPressed
+        ? stateLayers.pressed
+        : state.isFocusVisible
+          ? stateLayers.focused
+          : state.isHovered && stateLayers.hovered,
+      state.isDisabled && [
+        rowStyles.kansoDisabled,
+        kansoDisabled.colorContentGray,
+      ],
+    )
 }
 
 /**
@@ -525,6 +664,8 @@ const SEARCH_CONTROL = 'input, textarea, [contenteditable="true"]'
  */
 function MenuItem<T extends object = object>({
   children,
+  isCritical = false,
+  keyShortcuts,
   leading,
   onContextMenu,
   onPointerCancel,
@@ -536,7 +677,7 @@ function MenuItem<T extends object = object>({
   trailing,
   ...props
 }: MenuItemProps<T> & RefAttributes<HTMLDivElement>) {
-  // The press ripple List's rows draw — see ListItem there.
+  // The press ripple List's rows draw — see ListItem there — at Kanso's 12%.
   const ripple = useRipple<HTMLDivElement>(
     true,
     {
@@ -547,16 +688,27 @@ function MenuItem<T extends object = object>({
       onPointerUp,
     },
     true,
+    false,
+    'kanso',
   )
 
   return (
     <RACMenuItem
+      aria-keyshortcuts={keyShortcuts}
       textValue={textValue ?? textOf(children)}
       {...ripple.handlers}
       {...props}
-      {...mergeStatefulStyles(itemStyles, props)}
+      {...mergeStatefulStyles(itemStyles(isCritical), props)}
     >
-      {itemContent(children, leading, shortcut, trailing, ripple.surface)}
+      {itemContent(
+        children,
+        leading,
+        shortcut,
+        trailing,
+        ripple.surface,
+        isCritical,
+        keyShortcuts,
+      )}
     </RACMenuItem>
   )
 }
@@ -665,6 +817,7 @@ function surfaceStyles(state: PopoverRenderProps) {
     overlay.popup,
     styles.content,
     popupOrigin(state.placement),
+    state.isExiting && styles.exiting,
   )
 }
 
@@ -675,6 +828,7 @@ function trailingOf(
   shortcut: ReactNode,
   trailing: ReactNode,
   check: ReactNode,
+  announced: boolean,
 ) {
   if (state.hasSubmenu) {
     return (
@@ -690,13 +844,22 @@ function trailingOf(
   return (
     <>
       {trailing}
-      {shortcut === undefined ? null : (
-        <Keyboard
-          {...stylex.props(styles.shortcut, supportingTone('menu', state))}
+      {shortcut === undefined ? null : announced ? (
+        // `aria-keyshortcuts` on the item says the keys, so the drawn ones
+        // are hidden rather than read a second time.
+        <span
+          aria-hidden
+          {...stylex.props(styles.shortcut, supportingTone('kansoMenu', state))}
         >
-          <KeycapToneContext
-            value={state.isDisabled || state.isSelected ? 'inherit' : 'neutral'}
-          >
+          <KeycapToneContext value={state.isDisabled ? 'inherit' : 'neutral'}>
+            {shortcut}
+          </KeycapToneContext>
+        </span>
+      ) : (
+        <Keyboard
+          {...stylex.props(styles.shortcut, supportingTone('kansoMenu', state))}
+        >
+          <KeycapToneContext value={state.isDisabled ? 'inherit' : 'neutral'}>
             {shortcut}
           </KeycapToneContext>
         </Keyboard>

@@ -1461,7 +1461,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Items on a popover surface, with a rule between the ones that belong apart. The trigger is a button placed directly inside it."
+            description="Items in ink on the Kanso surface with its 12px corner and shadow, icons in ink-muted, a divider hairline between the ones that belong apart, and a critical item last. The trigger is a button placed directly inside it."
             title="Menu"
           >
             <div {...stylex.props(styles.row)}>
@@ -1471,7 +1471,9 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                   <Menu.Item id="first">First item</Menu.Item>
                   <Menu.Item id="second">Second item</Menu.Item>
                   <Menu.Separator />
-                  <Menu.Item id="third">Third item</Menu.Item>
+                  <Menu.Item id="third" isCritical>
+                    Third item
+                  </Menu.Item>
                 </Menu.Content>
               </Menu>
             </div>

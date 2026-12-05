@@ -400,6 +400,16 @@ const rowStyles = stylex.create({
   kansoMain: {
     gap: spacing.kanso2xs,
   },
+  // Kanso's menu item label, `t-body`: 15/20 in the plain face at its
+  // regular weight.
+  kansoMenuHeadline: {
+    fontFamily: typography.tBodyFont,
+    fontSize: typography.tBodySize,
+    fontWeight: typography.tBodyWeight,
+    letterSpacing: typography.tBodyTracking,
+    lineHeight: typography.tBodyLineHeight,
+    overflowWrap: 'anywhere',
+  },
   // The line under the title, and an overline above it: 13/18 in the plain
   // face at its regular weight, in `ink-muted`. Kanso's type scale has no
   // regular role at 13, so the size is `t-label`'s and the weight is set.
@@ -680,6 +690,10 @@ function supportingTone(
   }
   if (variant === 'kanso') {
     return rowStyles.supportingSelectedKanso
+  }
+  // A chosen menu item takes no container, so the muted role holds.
+  if (variant === 'kansoMenu') {
+    return null
   }
   return rowStyles.supportingSelectedList
 }
