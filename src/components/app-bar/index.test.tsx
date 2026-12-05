@@ -562,7 +562,7 @@ const KICKER_PARENT = <Link href="#parent">Parent</Link>
 
 describe('kicker', () => {
   it.each(['md', 'lg'] as const)(
-    'draws a kicker over the %s headline, in t-label on ink-muted',
+    'draws a kicker over the %s headline, in t-label tracked 0.2px on ink-muted',
     (size) => {
       const view = render(
         <AppBar headline="Headline" kicker="Kicker" size={size} />,
@@ -573,6 +573,7 @@ describe('kicker', () => {
 
       expect([style.fontSize, style.lineHeight]).toEqual(['13px', '18px'])
       expect(style.fontWeight).toBe('500')
+      expect(style.letterSpacing).toBe('0.2px')
       expect(style.color).toBe(colourOf('inkMuted'))
       expect(kicker.nextElementSibling).toBe(heading)
       expect(kicker.getBoundingClientRect().bottom).toBeLessThanOrEqual(

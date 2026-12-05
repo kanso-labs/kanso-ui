@@ -319,12 +319,14 @@ const type = stylex.create({
     lineHeight: typography.tHeadlineLineHeight,
   },
   // The date line: Kanso's `k-pagehead__date`, `t-label` at weight 500.
+  // That class tracks it 0.2px, where `t-label` itself is untracked, and the
+  // type scale has no token for the figure, so it is written here.
   kicker: {
     color: colors.inkMuted,
     fontFamily: typography.tLabelFont,
     fontSize: typography.tLabelSize,
     fontWeight: typography.weightMedium,
-    letterSpacing: typography.tLabelTracking,
+    letterSpacing: '0.2px',
     lineHeight: typography.tLabelLineHeight,
   },
   line: {
