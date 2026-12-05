@@ -586,6 +586,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'NavigationPane.Section',
   },
+  /* oxlint-disable typescript/no-deprecated -- deprecated, and checked here for as long as it ships */
   {
     element: <NavigationRail {...PROBE}>Label</NavigationRail>,
     name: 'NavigationRail',
@@ -627,6 +628,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'NavigationTree.Section',
   },
+  /* oxlint-enable typescript/no-deprecated */
   { element: <NumberField {...PROBE} label="Label" />, name: 'NumberField' },
   {
     element: (

@@ -681,9 +681,11 @@ describe('components barrel', () => {
       components.NavigationPaneSection,
       NavigationPaneSection,
     ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationRail: [components.NavigationRail, NavigationRailDefault],
     NavigationRailFab: [components.NavigationRailFab, NavigationRailFab],
     NavigationRailItem: [components.NavigationRailItem, NavigationRailItem],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationTree: [components.NavigationTree, NavigationTreeDefault],
     NavigationTreeItem: [components.NavigationTreeItem, NavigationTreeItem],
     NavigationTreeSection: [

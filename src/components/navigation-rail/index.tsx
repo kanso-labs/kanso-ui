@@ -229,6 +229,9 @@ type NavigationRailProps = RenderComponentProps<'nav'> & {
  * ```
  *
  * The call site's `className` and `style` land on the `<nav>`.
+ *
+ * @deprecated Use `NavigationPane`, which replaces this rail and
+ *   `NavigationTree`.
  */
 function NavigationRail({
   children,
@@ -344,7 +347,9 @@ function NavigationRailItem(
   return <NavigationItem {...props} />
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationRail.Fab = NavigationRailFab
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationRail.Item = NavigationRailItem
 
 export type {
@@ -355,4 +360,5 @@ export type {
 
 export { NavigationRailFab, NavigationRailItem }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 export default NavigationRail

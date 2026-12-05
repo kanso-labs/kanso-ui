@@ -147,6 +147,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   // Nested, because the chevron that turns is drawn for a row that opens
   // something and a leaf has none — a flat item passed this before it held a
   // child, which is the shape this whole file exists to catch.
+  /* oxlint-disable typescript/no-deprecated -- deprecated, and checked here for as long as it ships */
   {
     element: (
       <NavigationTree aria-label="Label">
@@ -157,6 +158,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'NavigationTree',
   },
+  /* oxlint-enable typescript/no-deprecated */
   { element: <NumberField label="Label" />, name: 'NumberField' },
   // The determinate ring, whose arcs move on a transition of their own. Its
   // indeterminate presentations are left out on purpose — see the case below.

@@ -458,6 +458,7 @@ describe('package entry point', () => {
       publicApi.NavigationPaneSection,
       ComponentsNavigationPaneSection,
     ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationRail: [publicApi.NavigationRail, ComponentsNavigationRail],
     NavigationRailFab: [
       publicApi.NavigationRailFab,
@@ -467,6 +468,7 @@ describe('package entry point', () => {
       publicApi.NavigationRailItem,
       ComponentsNavigationRailItem,
     ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationTree: [publicApi.NavigationTree, ComponentsNavigationTree],
     NavigationTreeItem: [
       publicApi.NavigationTreeItem,

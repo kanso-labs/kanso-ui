@@ -343,6 +343,9 @@ function itemStyles(state: NavigationTreeItemRenderProps) {
  *
  * The call site's `className` and `style` land on the container, which is
  * the element a layout positions.
+ *
+ * @deprecated Use `NavigationPane`, which replaces this tree and
+ *   `NavigationRail`.
  */
 function NavigationTree<T extends object>(
   props: NavigationTreeProps<T> & RefAttributes<HTMLDivElement>,
@@ -457,7 +460,9 @@ function textValueFor(textValue: string | undefined, label: ReactNode) {
   return typeof label === 'string' ? label : ''
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Item = NavigationTreeItem
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Section = NavigationTreeSection
 
 export type {
@@ -468,4 +473,5 @@ export type {
 
 export { NavigationTreeItem, NavigationTreeSection }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 export default NavigationTree

@@ -1578,6 +1578,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             </NavigationPane>
           </Section>
 
+          {/* oxlint-disable typescript/no-deprecated -- deprecated, and shown under each scheme for as long as it ships */}
           <Section
             description="The same destinations down the leading edge, collapsed and expanded, on the surface role a scheme sets."
             title="NavigationRail"
@@ -1631,6 +1632,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               </NavigationTree>
             </Card>
           </Section>
+          {/* oxlint-enable typescript/no-deprecated */}
 
           <Section
             description="Kanso's field around a value the field formats itself, in the tabular figures the type scale carries. The stacked steppers sit inside the box's end, under its corner radius; the side-by-side ones share the value's line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."

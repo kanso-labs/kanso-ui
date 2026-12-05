@@ -1057,8 +1057,9 @@ NavigationBar loses its wider form:
   with `NavigationPane.Item` and `NavigationPane.Section`. An item is 44px, its
   22px icon and its label in `ink-muted`, and a `trailing` figure in mono; the
   current item is lifted onto `kanso-surface` with `shadow-1` and an `accent`
-  selection bar, its label `ink` at weight 600. A section heads its items with
-  an `h2`. The pane has no motion.
+  selection bar, its label `ink` at weight 600. A count badge sits between the
+  icon and the label, and a label the reader has enlarged wraps, growing its
+  row. A section heads its items with an `h2`. The pane has no motion.
 - **Menu is Kanso's**: `kanso-surface` with a 12px corner and `shadow-2`, at
   least 220px wide and 4px above and below its items, where it was
   `surface-container-low` with a 4px corner, at least 112px and 8px. It fades in
@@ -1081,24 +1082,25 @@ NavigationBar loses its wider form:
 Material Design property still reaches every component that has not moved and
 silently stops reaching these. Override the property on the right:
 
-| No longer reaches a menu, a navigation bar or a pane                  | Override instead                                                               |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `--kui-color-surface-container-low` (Menu)                            | `--kui-color-kanso-surface`                                                    |
-| `--kui-color-surface-container` (NavigationBar)                       | `--kui-color-kanso-surface`, and `--kui-color-divider` for its hairline        |
-| `--kui-color-on-surface`                                              | `--kui-color-ink`                                                              |
-| `--kui-color-on-surface-variant`                                      | `--kui-color-ink-muted`                                                        |
-| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container` | nothing: a chosen menu item draws no container                                 |
-| `--kui-color-secondary-container` (NavigationBar)                     | `--kui-color-ink`, for the current pill                                        |
-| `--kui-color-on-secondary-container` (NavigationBar)                  | `--kui-color-on-ink`, for the current icon                                     |
-| `--kui-color-secondary` (NavigationBar)                               | `--kui-color-ink` for the current label, `--kui-color-focus-ring` for the ring |
-| `--kui-radius-xs` (Menu)                                              | `--kui-radius-kanso-md`                                                        |
-| `--kui-shadow-elevation-2` (Menu)                                     | `--kui-shadow-kanso-2`                                                         |
-| `--kui-typography-label-large-*` (Menu)                               | `--kui-typography-t-body-*`                                                    |
-| `--kui-typography-title-small-*` (a menu section's heading)           | `--kui-typography-t-label-*`                                                   |
-| `--kui-typography-label-medium-*` (NavigationBar)                     | `--kui-typography-t-caption-*`                                                 |
-| `--kui-state-layer-opacity-hover`, `-focus` and `-pressed`            | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`               |
-| `--kui-spacing-*` (Menu, NavigationBar)                               | `--kui-spacing-kanso-*`                                                        |
-| `--kui-motion-duration-short3` (Menu)                                 | `--kui-motion-duration-medium2`, for the fade                                  |
+| No longer reaches a menu, a navigation bar or a pane                  | Override instead                                                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-low` (Menu)                            | `--kui-color-kanso-surface`                                                                                                        |
+| `--kui-color-surface-container` (NavigationBar)                       | `--kui-color-kanso-surface`, and `--kui-color-divider` for its hairline                                                            |
+| `--kui-color-on-surface`                                              | `--kui-color-ink`                                                                                                                  |
+| `--kui-color-on-surface-variant`                                      | `--kui-color-ink-muted`                                                                                                            |
+| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container` | nothing: a chosen menu item draws no container                                                                                     |
+| `--kui-color-secondary-container` (NavigationBar)                     | `--kui-color-ink`, for the current pill                                                                                            |
+| `--kui-color-on-secondary-container` (NavigationBar)                  | `--kui-color-on-ink`, for the current icon                                                                                         |
+| `--kui-color-secondary` (NavigationBar)                               | `--kui-color-ink` for the current label, `--kui-color-focus-ring` for the ring                                                     |
+| `--kui-radius-xs` (Menu)                                              | `--kui-radius-kanso-md`                                                                                                            |
+| `--kui-radius-pill` (NavigationBar)                                   | nothing for the pill, whose 16px corners are its own; `--kui-radius-kanso-md` for the destination's corner, which the ring follows |
+| `--kui-shadow-elevation-2` (Menu)                                     | `--kui-shadow-kanso-2`                                                                                                             |
+| `--kui-typography-label-large-*` (Menu)                               | `--kui-typography-t-body-*`                                                                                                        |
+| `--kui-typography-title-small-*` (a menu section's heading)           | `--kui-typography-t-label-*`                                                                                                       |
+| `--kui-typography-label-medium-*` (NavigationBar)                     | `--kui-typography-t-caption-*`                                                                                                     |
+| `--kui-state-layer-opacity-hover`, `-focus` and `-pressed`            | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`                                                                   |
+| `--kui-spacing-*` (Menu, NavigationBar)                               | `--kui-spacing-kanso-*`                                                                                                            |
+| `--kui-motion-duration-short3` (Menu)                                 | `--kui-motion-duration-medium2`, for the fade                                                                                      |
 
 **Deprecated, and warning once in development:**
 
