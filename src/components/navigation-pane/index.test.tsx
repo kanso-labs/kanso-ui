@@ -398,36 +398,47 @@ describe('navigation pane', () => {
     })
   })
 
-  // A count's mark sits after the icon and before the label, clear of both:
-  // on the icon's corner it covered the 22px icon and ran into the label.
+  // A count's mark sits at the row's end, after the label and before a
+  // trailing figure, clear of both: on the icon's corner it covered the 22px
+  // icon and ran into the label, and between the two it pushed its row's
+  // label off the column every other label starts on.
   describe('badge', () => {
     it.each([
       [3, '3'],
       [5000, '999+'],
     ])(
-      'keeps a count of %s clear of the icon and the label',
+      "keeps a count of %s at the row's end, clear of the label and the figure",
       (count, drawn) => {
         const view = render(
           <NavigationPane aria-label="Main">
+            <NavigationPane.Item href="#first" icon={MEASURED_ICON}>
+              First item
+            </NavigationPane.Item>
             <NavigationPane.Item
               badge={count}
               badgeLabel="new"
-              href="#first"
+              href="#second"
               icon={MEASURED_ICON}
+              trailing="01"
             >
-              First item
+              Second item
             </NavigationPane.Item>
           </NavigationPane>,
         )
-        const link = view.getByRole('link')
+        const plain = view.getByRole('link', { name: 'First item' })
+        const link = view.getByRole('link', { name: /Second item/ })
         const mark = link.querySelector(`[data-count="${drawn}"]`)!
         const box = mark.getBoundingClientRect()
-        const icon = view.getByTestId('icon').getBoundingClientRect()
-        const label = labelOf(link, 'First item').getBoundingClientRect()
+        const label = labelOf(link, 'Second item').getBoundingClientRect()
+        const figure = within(link).getByText('01').getBoundingClientRect()
 
         expect(box.width).toBeGreaterThan(0)
-        expect(box.left).toBeGreaterThanOrEqual(icon.right)
-        expect(box.right).toBeLessThanOrEqual(label.left)
+        // The label starts where a row without a count starts its own.
+        expect(label.left).toBe(
+          labelOf(plain, 'First item').getBoundingClientRect().left,
+        )
+        expect(box.left).toBeGreaterThanOrEqual(label.right)
+        expect(box.right).toBeLessThanOrEqual(figure.left)
         // Inside the row, on its middle.
         const row = link.getBoundingClientRect()
         expect(box.top).toBeGreaterThanOrEqual(row.top)

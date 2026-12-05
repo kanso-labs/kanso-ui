@@ -276,7 +276,7 @@ const kansoBarItemStyles = stylex.create({
 // 12px at its end, holding a 22px icon — or a project's avatar — and its
 // label 12px after it, at 14/20 and weight 500, the two in `ink-muted` on
 // the pane's `paper`. A trailing figure sits at the row's end in mono, 13/18
-// at 500, in `ink`.
+// at 500, in `ink`, and a count's mark just before it.
 //
 // The current destination is lifted to `kanso-surface` with `shadow-1`,
 // carries the 3 by 18 `accent` selection bar 4px inside its start edge, and
@@ -296,19 +296,19 @@ const kansoBarItemStyles = stylex.create({
 // over, so the current row takes a 2px border in `Highlight`; its selection
 // bar keeps its own colour there, out of the mode's reach.
 const kansoPaneItemStyles = stylex.create({
-  // A count's mark in the flow after the icon, before the label, centred on
-  // the row. Placed on the icon's corner, as the bar's taller pill takes it,
-  // it covered most of the 22px icon and ran into the label's first letter:
-  // the 12px between the two is less than a count overhangs. In the flow it
-  // wears no ring, as a badge in a line of text does. The dot stays on the
-  // icon's corner, inside its box.
-  badgeMark: {
-    alignSelf: 'center',
-    boxShadow: 'none',
-    insetBlockStart: 0,
-    insetInlineStart: 0,
-    marginInlineStart: spacing.kansoSm,
-    position: 'relative',
+  // The pane draws a count at the row's end — see `count` — so nothing is
+  // asked of a mark on the icon, where only the dot is drawn.
+  badgeMark: {},
+  // A count at the row's end, after the label and before a trailing figure,
+  // where Kanso puts a row's figures. On the icon's corner, as the bar's
+  // taller pill takes it, it covered most of the 22px icon and ran into the
+  // label's first letter; between the two it pushed that row's label off the
+  // column every other label starts on. In the flow it wears no ring, as a
+  // badge in a line of text does.
+  count: {
+    alignItems: 'center',
+    display: 'flex',
+    flexShrink: 0,
   },
   disabled: {
     color: {

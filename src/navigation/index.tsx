@@ -64,6 +64,7 @@ import {
 // applies to.
 type FormStyles = Record<
   | 'badgeMark'
+  | 'count'
   | 'disabled'
   | 'icon'
   | 'indicator'
@@ -97,6 +98,7 @@ type FormStyles = Record<
 const FORMS: Record<NavigationForm, FormStyles> = {
   bar: {
     ...kansoBarItemStyles,
+    count: null,
     icon: null,
     indicatorFocused: stateLayers.focused,
     indicatorFocusedCurrent: stateLayers.focused,
@@ -114,12 +116,14 @@ const FORMS: Record<NavigationForm, FormStyles> = {
   },
   collapsed: {
     ...collapsedItemStyles,
+    count: null,
     disabled: navigationItemStyles.itemDisabled,
     icon: null,
     trailing: null,
   },
   expanded: {
     ...expandedItemStyles,
+    count: null,
     disabled: navigationItemStyles.itemDisabled,
     icon: null,
     trailing: null,
@@ -291,8 +295,11 @@ function itemContent(
 ) {
   const styles = FORMS[form]
   const fade = !STILL[form] && navigationItemStyles.fade
+  // A form with a `count` style draws a count at the row's end rather than on
+  // the icon; a dot stays on the icon's corner in every form.
+  const countAtEnd = styles.count !== null && typeof badge === 'number'
   const glyph =
-    badge === undefined || badge === false ? (
+    badge === undefined || badge === false || countAtEnd ? (
       icon
     ) : (
       <BadgeMarkContext value={styles.badgeMark}>
@@ -347,6 +354,11 @@ function itemContent(
       >
         {label}
       </NavigationLabel>
+      {countAtEnd && (
+        <span {...stylex.props(styles.count)}>
+          <Badge count={badge} />
+        </span>
+      )}
       {trailing === undefined || trailing === null ? null : (
         <span
           {...stylex.props(
