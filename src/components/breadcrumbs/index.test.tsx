@@ -1,10 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import Breadcrumbs from '.'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
-import { colors } from '../../tokens/design.tokens.stylex'
+import { colors, typography } from '../../tokens/design.tokens.stylex'
 
 const FORCED_COLORS = 'forced-colors: active'
 
@@ -14,8 +15,8 @@ const FORCED_COLORS = 'forced-colors: active'
 // depending on the browser having applied a rule these tests are the first
 // thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  current: { color: colors.onSurface },
-  muted: { color: colors.onSurfaceVariant },
+  current: { color: colors.ink, fontWeight: typography.weightSemibold },
+  muted: { color: colors.inkMuted },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -60,12 +61,55 @@ function setup(
 
 describe('breadcrumbs', () => {
   describe('semantics', () => {
-    it('is an ordered list named by its label', () => {
+    it('is an ordered list in a landmark named by its label', () => {
       const view = setup()
-      const list = view.getByRole('list', { name: 'Label' })
+      const landmark = view.getByRole('navigation', { name: 'Label' })
+      const list = view.getByRole('list')
 
+      expect(landmark.tagName).toBe('NAV')
+      expect(landmark).toContainElement(list)
       expect(list.tagName).toBe('OL')
+      expect(list.hasAttribute('aria-label')).toBe(false)
       expect(view.getAllByRole('listitem')).toHaveLength(3)
+    })
+
+    // Kanso's page names the landmark "Breadcrumbs", and React Aria's own
+    // table has the word in every locale it ships.
+    it('names the landmark Breadcrumbs when given no label', () => {
+      const view = setup({ 'aria-label': undefined })
+
+      expect(
+        view.getByRole('navigation', { name: 'Breadcrumbs' }),
+      ).toBeInTheDocument()
+    })
+
+    it('names the landmark by aria-labelledby where one is given', () => {
+      const view = render(
+        <>
+          <h2 id="trail">Trail</h2>
+          <Breadcrumbs aria-labelledby="trail">
+            <Breadcrumbs.Item href="#first">First item</Breadcrumbs.Item>
+            <Breadcrumbs.Item>Second item</Breadcrumbs.Item>
+          </Breadcrumbs>
+        </>,
+      )
+
+      expect(
+        view.getByRole('navigation', { name: 'Trail' }),
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the ref and the class on the list', () => {
+      let list: HTMLOListElement | null = null
+      const view = setup({
+        className: 'call-site',
+        ref: (element: HTMLOListElement | null) => {
+          list = element
+        },
+      })
+
+      expect(list).toBe(view.getByRole('list'))
+      expect(view.getByRole('list')).toHaveClass('call-site')
     })
 
     it('links every item but the last', () => {
@@ -224,16 +268,30 @@ describe('breadcrumbs', () => {
   })
 
   describe('appearance', () => {
-    // The row takes the top app bar's muted content role and the current item
-    // the full-strength one, so the page you are on is the most legible thing
-    // in the trail rather than the least.
-    it('draws the row muted and the current item at full strength', () => {
+    // Kanso: the row in `ink-muted`, and the current page in `ink` at weight
+    // 600, so the weight and the missing rule tell it from the links.
+    it('draws the row muted and the current item in ink at 600', () => {
       const view = setup()
 
       expect(hasClasses(view.getByRole('list'), CLASSES.muted)).toBe(true)
       expect(hasClasses(view.getByText('Third item'), CLASSES.current)).toBe(
         true,
       )
+      expect(getComputedStyle(view.getByText('Third item')).fontWeight).toBe(
+        '600',
+      )
+    })
+
+    it('sets the row at 14/20 and weight 500, 6px apart', () => {
+      const view = setup()
+      const style = getComputedStyle(view.getByRole('list'))
+      const item = getComputedStyle(view.getAllByRole('listitem')[0])
+
+      expect(style.fontSize).toBe('14px')
+      expect(style.lineHeight).toBe('20px')
+      expect(style.fontWeight).toBe('500')
+      expect(style.columnGap).toBe('6px')
+      expect(item.columnGap).toBe('6px')
     })
 
     it('gives the links the row colour rather than one of their own', () => {
@@ -242,6 +300,36 @@ describe('breadcrumbs', () => {
       const list = view.getByRole('list')
 
       expect(getComputedStyle(first).color).toBe(getComputedStyle(list).color)
+    })
+
+    // Kanso underlines a link in `outline` in every state, so the rule, not
+    // the colour, tells it from the current page.
+    it('underlines every link in outline, and the current page not at all', () => {
+      const view = setup()
+      const [first] = view.getAllByRole('link')
+      const outline = probeColor(colors.outline)
+
+      expect(getComputedStyle(first).textDecorationLine).toBe('underline')
+      expect(getComputedStyle(first).textDecorationColor).toBe(outline)
+      expect(
+        getComputedStyle(view.getByText('Third item')).textDecorationLine,
+      ).toBe('none')
+    })
+
+    it('makes every link at least 32px tall', () => {
+      const view = setup()
+
+      for (const link of view.getAllByRole('link')) {
+        expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(32)
+      }
+    })
+
+    it('draws the chevron at 18px', () => {
+      const view = setup()
+      const [chevron] = [...view.container.querySelectorAll('svg')]
+      const box = chevron.getBoundingClientRect()
+
+      expect([box.width, box.height]).toStrictEqual([18, 18])
     })
 
     // The trail wraps rather than scrolling or truncating, so a deep one in a
@@ -259,5 +347,31 @@ describe('breadcrumbs', () => {
       expect(style.paddingInlineStart).toBe('0px')
       expect(style.marginBlockStart).toBe('0px')
     })
+
+    // Kanso's ring: 2px of focus-ring, 2px outside, on the link a Tab
+    // reaches.
+    it('rings a link reached by Tab', async () => {
+      const view = setup()
+      const [first] = view.getAllByRole('link')
+
+      await userEvent.keyboard('{Tab}')
+      const style = getComputedStyle(first)
+
+      expect(document.activeElement).toBe(first)
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.outlineWidth).toBe('2px')
+      expect(style.outlineOffset).toBe('2px')
+      expect(style.outlineColor).toBe(probeColor(colors.focusRing))
+    })
   })
 })
+
+/** What the browser resolves a colour token to, read off a probe. */
+function probeColor(token: string) {
+  const probe = document.createElement('span')
+  probe.style.color = token
+  document.body.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+  return color
+}

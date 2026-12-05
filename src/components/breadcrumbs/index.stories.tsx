@@ -32,7 +32,6 @@ const TRAIL = (
 
 const meta = {
   args: {
-    'aria-label': 'Label',
     children: TRAIL,
   },
   component: Breadcrumbs,
@@ -84,9 +83,9 @@ const Disabled: Story = {
   args: { isDisabled: true },
 }
 
-// Its own story because it takes a deep trail and a column too narrow for it:
-// the row wraps rather than scrolling or truncating, so nothing runs off the
-// edge.
+// Its own story because it takes Kanso's deepest trail, four levels, and a
+// column too narrow for it: the row wraps rather than cutting a name short or
+// hiding a level behind an ellipsis.
 const LongTrail: Story = {
   render: () => (
     <div {...stylex.props(styles.narrow)}>
@@ -94,8 +93,7 @@ const LongTrail: Story = {
         <Breadcrumbs.Item href="#first">First item</Breadcrumbs.Item>
         <Breadcrumbs.Item href="#second">Second item</Breadcrumbs.Item>
         <Breadcrumbs.Item href="#third">Third item</Breadcrumbs.Item>
-        <Breadcrumbs.Item href="#fourth">Fourth item</Breadcrumbs.Item>
-        <Breadcrumbs.Item>Fifth item</Breadcrumbs.Item>
+        <Breadcrumbs.Item>Fourth item with a longer name</Breadcrumbs.Item>
       </Breadcrumbs>
     </div>
   ),

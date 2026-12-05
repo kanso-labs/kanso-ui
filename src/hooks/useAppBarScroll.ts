@@ -9,7 +9,7 @@ import { useRef, useState } from 'react'
  * to. AppBar draws its small height from this, so the hook's arithmetic and
  * the bar it measures cannot disagree.
  */
-const COLLAPSED_BLOCK_SIZE = 64
+const COLLAPSED_BLOCK_SIZE = 56
 
 type AppBarScroll = {
   /** For the bar's `collapsed`. */

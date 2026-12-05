@@ -939,6 +939,91 @@ hovered, focused and pressed, which brings the ground nearer the label.
   pressed. A scheme copied from either keeps the old value until it takes the
   new one.
 
+### 0.60.0
+
+0.60.0 moves the navigation family to Kanso.
+
+#### AppBar, Breadcrumbs and Tabs move to Kanso
+
+AppBar, Breadcrumbs and Tabs take Kanso's look, as the families before them did.
+Every name and prop still compiles, but this changes what a call site draws,
+Tabs' default layout among it:
+
+- **AppBar is Kanso's phone top bar by default**: 56px on `paper` with no
+  divider, where it was 64px on `surface`, its slots in `ink`. `md` and `lg` add
+  Kanso's page head under it — the kicker as the date line in `t-label` at
+  weight 500 and `ink-muted`, the headline in `t-headline` (`md`) or `t-display`
+  (`lg`), and the subtitle in `t-body-small` and `ink-muted`, 8px under the top
+  bar and 24px above the bar's foot. The bars are 128px and 140px, 150px and
+  162px with a subtitle, and a kicker adds 20. `sm` and a collapsed bar set the
+  headline in `t-section`, 22/28 in the voice face. Collapsing keeps its motion,
+  and `useAppBarScroll` counts on a 56px bar.
+- **AppBar's `scrolled` draws a `divider` hairline** under the bar, where it
+  filled the bar with `surface-container`. The fill no longer changes.
+- **AppBar has a `web` variant**, `variant="web"`: Kanso's 64px web app bar with
+  a `divider` below, one row at every `size`, its default inset 24px, with a new
+  `search` slot in a `<search>` landmark, the field filling up to 480px in the
+  middle of the bar. Narrower than Kanso's 840px, the search shrinks before the
+  headline does. The web bar's headline names the product and is plain text, not
+  a heading, since the page's title is the page's own `h1`: pass `headingLevel`
+  to make it one. A phone bar's headline is still its `h1`.
+- **Breadcrumbs sits in a `<nav>` landmark named "Breadcrumbs"**, in the
+  reader's language. An `aria-label` or `aria-labelledby` given to the trail
+  names the landmark rather than the list; `className`, `style` and `ref` stay
+  on the list. A test that found the trail by the `navigation` role and no name
+  now finds it by that name.
+- **The trail is 14/20 at weight 500 in `ink-muted`**, 6px between its parts,
+  its links underlined in `outline` and at least 32px tall, the current page in
+  `ink` at weight 600 with no underline, and each chevron 18px.
+- **Tabs' default `layout` is `scrollable`**, where it was `fixed`: each tab is
+  its label's width, 8px of room either side and 8px apart, so labels are 24px
+  apart, in a bar that scrolls sideways and never wraps. A bar that needs equal
+  sections passes `layout="fixed"`, which is deprecated.
+- **Tabs are Kanso's**: 48px, the label in `t-label-strong` at weight 500 in
+  `ink-muted`, and in `ink` at weight 600 when selected, over a `divider`
+  hairline, with a 3px `ink` indicator the label's width under it, which still
+  slides and stops under reduced motion. Hover, focus and press lay Kanso's 8%,
+  10% and 12% layers over a tab and draw its label in `ink`, and the ring is
+  Kanso's 2px of `focus-ring` 2px outside. An icon sits before the label at
+  20px, 6px from it, on every bar: a tab with an icon is 48px, where it stacked
+  the icon over the label at 64px. A badge sits 6px after the label, where it
+  sat on a stacked icon. The list is padded 4px for the ring and pulled back out
+  by a -4px margin.
+
+**`--kui-*` overrides aimed at these three need Kanso's names.** An override of
+a Material Design property still reaches every component that has not moved and
+silently stops reaching these. Override the property on the right:
+
+| No longer reaches an app bar, a trail or a tab bar                                  | Override instead                                                                    |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `--kui-color-surface` (AppBar)                                                      | `--kui-color-paper`                                                                 |
+| `--kui-color-surface-container`, for a scrolled bar                                 | `--kui-color-divider`, for the hairline a scrolled bar draws                        |
+| `--kui-color-on-surface`                                                            | `--kui-color-ink`                                                                   |
+| `--kui-color-on-surface-variant`                                                    | `--kui-color-ink-muted` for text; `--kui-color-ink` for an app bar's trailing icons |
+| `--kui-color-primary` (Tabs)                                                        | `--kui-color-ink`, for the selected label and the indicator                         |
+| `--kui-color-secondary` (Tabs)                                                      | nothing: the secondary bar draws as the one bar                                     |
+| `--kui-color-outline-variant` (Tabs)                                                | `--kui-color-divider`, for the hairline                                             |
+| `--kui-typography-title-large-*`, for `sm` and a collapsed bar                      | `--kui-typography-t-section-*`                                                      |
+| `--kui-typography-headline-medium-*`, `--kui-typography-display-small-*`            | `--kui-typography-t-headline-*` (`md`), `--kui-typography-t-display-*` (`lg`)       |
+| `--kui-typography-label-medium-*`, for a kicker                                     | `--kui-typography-t-label-*`                                                        |
+| `--kui-typography-title-medium-*`, `--kui-typography-label-large-*`, for a subtitle | `--kui-typography-t-body-small-*`                                                   |
+| `--kui-typography-label-large-*` (Breadcrumbs)                                      | `--kui-typography-t-body-small-*`                                                   |
+| `--kui-typography-title-small-*` (Tabs)                                             | `--kui-typography-t-label-strong-*`                                                 |
+| `--kui-state-layer-opacity-hover`, `-focus` and `-pressed` (Tabs)                   | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`                    |
+| `--kui-spacing-lg`, for an app bar's default inset                                  | `--kui-spacing-kanso-lg`, and `--kui-spacing-kanso-2xl` for the web bar             |
+| `--kui-spacing-xs`, between an app bar's slots and its text                         | `--kui-spacing-kanso-xs`                                                            |
+| `--kui-spacing-*` (Breadcrumbs, Tabs)                                               | `--kui-spacing-kanso-*`                                                             |
+| `--kui-radius-pill`, for the indicator's corners                                    | nothing: the indicator's 3px corners are its own                                    |
+
+**Deprecated, and warning once in development:**
+
+- **AppBar's `align="center"`.** Kanso's bars start their text at the start. It
+  still centres the text; leave `align` out.
+- **Tabs' `variant="secondary"`.** Kanso has one tab bar, which a secondary bar
+  now draws; leave `variant` out.
+- **Tabs' `layout="fixed"`.** It still divides the bar into equal sections;
+  leave `layout` out for Kanso's bar, which scrolls.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

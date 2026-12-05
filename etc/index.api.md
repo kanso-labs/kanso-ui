@@ -164,7 +164,7 @@ export function AppBar(input: AppBarProps): ReactElement<unknown, string | JSXEl
 // Warning: (ae-forgotten-export) The symbol "RenderComponentProps" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
+export type AppBarProps = {
     align?: 'center' | 'start';
     collapsed?: boolean;
     contentInset?: string;
@@ -175,10 +175,12 @@ export type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
     leading?: ReactNode;
     pinned?: boolean;
     scrolled?: boolean;
+    search?: ReactNode;
     size?: 'lg' | 'md' | 'sm';
     subtitle?: ReactNode;
     trailing?: ReactNode;
-};
+    variant?: 'phone' | 'web';
+} & Omit<RenderComponentProps<'header'>, 'children'>;
 
 // @public (undocumented)
 export type AppBarScroll = {

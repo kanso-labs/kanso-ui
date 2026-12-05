@@ -188,52 +188,61 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])(
   },
 )
 
-describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
-  it("sets a snackbar's message readable on ink", async () => {
-    const { strip } = await snackbarIn(scheme)
-    const ink = getComputedStyle(strip).backgroundColor
-    const words = [...strip.querySelectorAll('div')].find(
-      (element) => element.textContent === 'First item saved',
-    )!
+// The snackbar's message, its rings and its failure glyph in the demo
+// schemes too, for the same reason as its controls above: a demo scheme
+// moves `ink`, `on-ink` and `accent-on-ink`, and is seen in the showcase
+// alone.
+describe.each([...SCHEMES, ...DEMO_SCHEMES])(
+  "the snackbar's message in %s",
+  (_name, scheme) => {
+    it("sets a snackbar's message readable on ink", async () => {
+      const { strip } = await snackbarIn(scheme)
+      const ink = getComputedStyle(strip).backgroundColor
+      const words = [...strip.querySelectorAll('div')].find(
+        (element) => element.textContent === 'First item saved',
+      )!
 
-    expect(
-      contrastOf(getComputedStyle(words).color, ink),
-    ).toBeGreaterThanOrEqual(4.5)
-  })
-
-  // Tab reaches the strip, then Undo, then Close, and each draws its ring
-  // in accent-on-ink while it holds keyboard focus.
-  it("draws the strip's, Undo's and Close's rings at 3:1 on ink", async () => {
-    const { strip, view } = await snackbarIn(scheme)
-    const ink = getComputedStyle(strip).backgroundColor
-    act(() => {
-      view.getByRole('button', { name: 'Undo' }).blur()
+      expect(
+        contrastOf(getComputedStyle(words).color, ink),
+      ).toBeGreaterThanOrEqual(4.5)
     })
 
-    // Tab moves focus to `expected`, which then draws its ring.
-    async function ringAfterTab(expected: Element) {
-      await userEvent.keyboard('{Tab}')
-      expect(document.activeElement).toBe(expected)
-      const style = getComputedStyle(expected)
-      expect(style.outlineStyle).toBe('solid')
-      expect(contrastOf(style.outlineColor, ink)).toBeGreaterThanOrEqual(3)
-    }
+    // Tab reaches the strip, then Undo, then Close, and each draws its ring
+    // in accent-on-ink while it holds keyboard focus.
+    it("draws the strip's, Undo's and Close's rings at 3:1 on ink", async () => {
+      const { strip, view } = await snackbarIn(scheme)
+      const ink = getComputedStyle(strip).backgroundColor
+      act(() => {
+        view.getByRole('button', { name: 'Undo' }).blur()
+      })
 
-    await ringAfterTab(strip)
-    await ringAfterTab(view.getByRole('button', { name: 'Undo' }))
-    await ringAfterTab(view.getByRole('button', { name: 'Close' }))
-  })
+      // Tab moves focus to `expected`, which then draws its ring.
+      async function ringAfterTab(expected: Element) {
+        await userEvent.keyboard('{Tab}')
+        expect(document.activeElement).toBe(expected)
+        const style = getComputedStyle(expected)
+        expect(style.outlineStyle).toBe('solid')
+        expect(contrastOf(style.outlineColor, ink)).toBeGreaterThanOrEqual(3)
+      }
 
-  it("draws a failure's glyph at 3:1 on ink", async () => {
-    const { strip } = await snackbarIn(scheme, 'failure')
-    const ink = getComputedStyle(strip).backgroundColor
-    const glyph = strip.querySelector('svg')!
+      await ringAfterTab(strip)
+      await ringAfterTab(view.getByRole('button', { name: 'Undo' }))
+      await ringAfterTab(view.getByRole('button', { name: 'Close' }))
+    })
 
-    expect(
-      contrastOf(getComputedStyle(glyph).color, ink),
-    ).toBeGreaterThanOrEqual(3)
-  })
+    it("draws a failure's glyph at 3:1 on ink", async () => {
+      const { strip } = await snackbarIn(scheme, 'failure')
+      const ink = getComputedStyle(strip).backgroundColor
+      const glyph = strip.querySelector('svg')!
 
+      expect(
+        contrastOf(getComputedStyle(glyph).color, ink),
+      ).toBeGreaterThanOrEqual(3)
+    })
+  },
+)
+
+describe.each(SCHEMES)('the messages in %s', (_name, scheme) => {
   it('sets a tooltip readable on ink', () => {
     drawn(scheme, <Hosted>{named}</Hosted>, (root) => {
       const tooltip = root.querySelector<HTMLElement>('[role="tooltip"]')!

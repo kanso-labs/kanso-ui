@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import Tabs from '.'
 import { enlargeText, settle } from '../../hooks/useEnlargedText.testing'
@@ -8,12 +9,11 @@ import {
   expectScrollFade,
   scrollFadeMasks,
 } from '../../styles/scroll-fade.testing'
-import { reducedMotionOf } from '../../styles/stylesheet.testing'
 import {
-  colors,
-  stateLayerOpacity,
-  typography,
-} from '../../tokens/design.tokens.stylex'
+  declarationsHeld,
+  reducedMotionOf,
+} from '../../styles/stylesheet.testing'
+import { colors, typography } from '../../tokens/design.tokens.stylex'
 import { spacingPx } from '../../tokens/values'
 
 // StyleX hashes an atomic class from the property and value, so the same
@@ -22,28 +22,15 @@ import { spacingPx } from '../../tokens/values'
 // without depending on the browser having applied a rule these tests are the
 // first thing to use — see chip/index.test.tsx for the flake behind this.
 const probeStyles = stylex.create({
-  activeColor: { color: colors.primary },
-  disabledColor: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
-  },
-  divider: { boxShadow: `inset 0 -1px 0 0 ${colors.outlineVariant}` },
-  inactiveColor: { color: colors.onSurfaceVariant },
-  onSurfaceColor: { color: colors.onSurface },
-  onSurfaceFocus: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  // A phone's width: three equal sections of about 109px each, narrower than
-  // either long label below on one line.
+  divider: { backgroundColor: colors.divider },
+  focusRing: { backgroundColor: colors.focusRing },
+  ink: { backgroundColor: colors.ink },
+  inkColor: { color: colors.ink },
+  inkMutedColor: { color: colors.inkMuted },
+  // A phone's width, narrower than the six tabs below at their labels'
+  // widths.
   phone: { inlineSize: '360px' },
-  primary: { backgroundColor: colors.primary },
-  primaryFocus: {
-    backgroundColor: `color-mix(in srgb, ${colors.primary} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
-  },
-  secondaryHover: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.hover} * 100%), transparent)`,
-  },
-  titleSmall: { fontSize: typography.titleSmallSize },
-  transparent: { backgroundColor: 'transparent' },
+  semibold: { fontWeight: typography.weightSemibold },
 })
 
 function classesOf(props: { className?: string | undefined }) {
@@ -57,16 +44,9 @@ function classesOf(props: { className?: string | undefined }) {
 }
 
 const CLASSES = {
-  activeColor: classesOf(stylex.props(probeStyles.activeColor)),
-  disabledColor: classesOf(stylex.props(probeStyles.disabledColor)),
-  divider: classesOf(stylex.props(probeStyles.divider)),
-  inactiveColor: classesOf(stylex.props(probeStyles.inactiveColor)),
-  onSurfaceColor: classesOf(stylex.props(probeStyles.onSurfaceColor)),
-  onSurfaceFocus: classesOf(stylex.props(probeStyles.onSurfaceFocus)),
-  primaryFocus: classesOf(stylex.props(probeStyles.primaryFocus)),
-  secondaryHover: classesOf(stylex.props(probeStyles.secondaryHover)),
-  titleSmall: classesOf(stylex.props(probeStyles.titleSmall)),
-  transparent: classesOf(stylex.props(probeStyles.transparent)),
+  inkColor: classesOf(stylex.props(probeStyles.inkColor)),
+  inkMutedColor: classesOf(stylex.props(probeStyles.inkMutedColor)),
+  semibold: classesOf(stylex.props(probeStyles.semibold)),
 }
 
 // An icon as the README asks for one: hidden from assistive technology,
@@ -191,7 +171,7 @@ function isWhole(tab: HTMLElement) {
 function setupScrollable(selectedKey: string) {
   return render(
     <div {...stylex.props(probeStyles.phone)}>
-      <Tabs layout="scrollable" selectedKey={selectedKey}>
+      <Tabs selectedKey={selectedKey}>
         <Tabs.List>
           {MANY.map((key) => (
             <Tabs.Tab id={key} key={key}>
@@ -286,6 +266,23 @@ function indicatorStyleOf(tab: HTMLElement) {
     throw new Error('expected the tab to carry an indicator')
   }
   return getComputedStyle(indicator)
+}
+
+/**
+ * The alpha of the state layer a tab lays over itself — the first stop of
+ * its `background-image` gradient — or 0 when it lays none. Kanso's hover is
+ * 8%, focus 10% and pressed 12%; reading the alpha proves which one is drawn.
+ */
+function layerAlphaOf(element: Element) {
+  const image = getComputedStyle(element).backgroundImage
+  if (image === 'none') {
+    return 0
+  }
+  const stop = /(?:color\(srgb[^)]*\)|rgba?\([^)]*\))/u.exec(image)?.[0] ?? ''
+  const alpha =
+    /\/\s*([\d.]+)\)$/u.exec(stop)?.[1] ??
+    /rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/u.exec(stop)?.[1]
+  return alpha === undefined ? 1 : Number(alpha)
 }
 
 /**
@@ -397,6 +394,81 @@ describe('tabs', () => {
     })
   })
 
+  // Kanso's keyboard: Tab lands on the selected tab alone, and the arrows
+  // move to the previous or next tab and select it, wrapping at the ends,
+  // with Home and End going to the first and the last. Real key presses, so
+  // React Aria's roving focus runs through the browser's own focus handling.
+  describe('keyboard', () => {
+    it('lands Tab on the selected tab alone', async () => {
+      const view = render(
+        <>
+          <button type="button">Before</button>
+          <Tabs defaultSelectedKey="second">
+            <Tabs.List aria-label="Label">
+              <Tabs.Tab id="first">First</Tabs.Tab>
+              <Tabs.Tab id="second">Second</Tabs.Tab>
+              <Tabs.Tab id="third">Third</Tabs.Tab>
+            </Tabs.List>
+          </Tabs>
+        </>,
+      )
+      act(() => {
+        view.getByRole('button', { name: 'Before' }).focus()
+      })
+
+      await userEvent.keyboard('{Tab}')
+
+      expect(view.getByRole('tab', { name: 'Second' })).toHaveFocus()
+      expect(
+        view.getByRole('tab', { name: 'First' }).getAttribute('tabindex'),
+      ).toBe('-1')
+    })
+
+    it('moves and selects with the arrows, wrapping at the ends', async () => {
+      const view = setup()
+      act(() => {
+        view.first.focus()
+      })
+
+      await userEvent.keyboard('{ArrowRight}')
+      expect(view.second).toHaveFocus()
+      expect(view.second.getAttribute('aria-selected')).toBe('true')
+
+      await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+      const third = view.getByRole('tab', { name: 'Third' })
+      expect(third).toHaveFocus()
+      expect(third.getAttribute('aria-selected')).toBe('true')
+
+      await userEvent.keyboard('{ArrowRight}')
+      expect(view.first).toHaveFocus()
+    })
+
+    it('goes to the first and the last with Home and End', async () => {
+      const view = setup()
+      act(() => {
+        view.first.focus()
+      })
+
+      await userEvent.keyboard('{End}')
+      expect(view.getByRole('tab', { name: 'Third' })).toHaveFocus()
+
+      await userEvent.keyboard('{Home}')
+      expect(view.first).toHaveFocus()
+      expect(view.first.getAttribute('aria-selected')).toBe('true')
+    })
+
+    it('moves on from the selected tab into the panel with Tab', async () => {
+      const view = setup()
+      act(() => {
+        view.first.focus()
+      })
+
+      await userEvent.keyboard('{Tab}')
+
+      expect(view.getByRole('tabpanel')).toHaveFocus()
+    })
+  })
+
   describe('selection', () => {
     it('keeps its own selection when uncontrolled', () => {
       const { first, second } = setup()
@@ -440,33 +512,52 @@ describe('tabs', () => {
     })
   })
 
+  // Kanso's bar: 48px tabs, each its label's width and 8px of room either
+  // side, 8px apart, which is 24px from one label to the next, over a
+  // `divider` hairline; `ink-muted` at weight 500, and `ink` at weight 600
+  // with a 3px `ink` indicator when selected.
   describe('appearance', () => {
-    it('sets the active label in primary and an inactive one in on surface variant', () => {
+    it('sets a tab ink-muted at 500 and the selected one ink at 600', () => {
       const { first, second } = setup()
-      expect(hasClasses(first, CLASSES.activeColor)).toBe(true)
-      expect(hasClasses(first, CLASSES.titleSmall)).toBe(true)
-      expect(hasClasses(second, CLASSES.inactiveColor)).toBe(true)
-      expect(hasClasses(second, CLASSES.activeColor)).toBe(false)
+
+      expect(hasClasses(first, CLASSES.inkColor)).toBe(true)
+      expect(hasClasses(first, CLASSES.semibold)).toBe(true)
+      expect(hasClasses(second, CLASSES.inkMutedColor)).toBe(true)
+      expect(hasClasses(second, CLASSES.semibold)).toBe(false)
+      expect(getComputedStyle(first).fontWeight).toBe('600')
+      expect(getComputedStyle(second).fontWeight).toBe('500')
     })
 
-    it('leaves every tab transparent so the bar shows the surface it sits on', () => {
-      const { first, second } = setup()
-      expect(hasClasses(first, CLASSES.transparent)).toBe(true)
-      expect(hasClasses(second, CLASSES.transparent)).toBe(true)
+    it('sets the label at 15/20 in the plain face', () => {
+      const { first } = setup()
+      const style = getComputedStyle(first)
+
+      expect(style.fontSize).toBe('15px')
+      expect(style.lineHeight).toBe('20px')
     })
 
-    // The tabs page's indicator: 3dp, in primary, rounded along its top, and
-    // never shorter than 24dp. The colour is read against the active label's,
-    // which is the same role.
-    it('draws the indicator under the active label alone', () => {
+    it('leaves every tab transparent so the bar shows the page it sits on', () => {
       const { first, second } = setup()
-      const indicator = indicatorStyleOf(first)
 
-      expect(indicator.height).toBe('3px')
-      expect(indicator.minWidth).toBe('24px')
-      expect(indicator.backgroundColor).toBe(getComputedStyle(first).color)
-      expect(indicator.borderTopLeftRadius).not.toBe('0px')
-      expect(indicator.borderBottomLeftRadius).toBe('0px')
+      for (const tab of [first, second]) {
+        expect(getComputedStyle(tab).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+        expect(getComputedStyle(tab).backgroundImage).toBe('none')
+      }
+    })
+
+    it('draws a 3px ink indicator under the selected label alone', () => {
+      const { first, second } = setup()
+      const indicator = indicatorOf(first)!
+      const style = getComputedStyle(indicator)
+      const text = textBoxOf(first, 'First')
+      const box = indicator.getBoundingClientRect()
+
+      expect(style.height).toBe('3px')
+      expect(style.backgroundColor).toBe(probe(probeStyles.ink))
+      expect(style.borderTopLeftRadius).toBe('3px')
+      expect(style.borderBottomLeftRadius).toBe('0px')
+      expect(box.width).toBeCloseTo(text.width, 0)
+      expect(box.bottom).toBeCloseTo(first.getBoundingClientRect().bottom, 0)
       expect(indicatorOf(second)).toBeNull()
     })
 
@@ -475,14 +566,14 @@ describe('tabs', () => {
       fireEvent.click(second)
 
       expect(indicatorStyleOf(second).height).toBe('3px')
-      expect(hasClasses(second, CLASSES.activeColor)).toBe(true)
-      expect(hasClasses(first, CLASSES.inactiveColor)).toBe(true)
+      expect(hasClasses(second, CLASSES.inkColor)).toBe(true)
+      expect(hasClasses(first, CLASSES.inkMutedColor)).toBe(true)
     })
 
-    // What makes it a slide rather than a switch: for as long as it is
-    // moving, the tab it came from still holds an indicator, and only once
-    // the animation has finished is that one taken away. A switch would put
-    // one tab's indicator down and the next tab's up in the same frame.
+    // Kanso's page moves the indicator at once; the library keeps the
+    // expressive slide, which reduced motion turns off below. What makes it
+    // a slide rather than a switch: for as long as it is moving, the tab it
+    // came from still holds an indicator.
     it('slides from one tab to the next rather than switching', async () => {
       const view = setup()
       const [first, second] = view.getAllByRole('tab')
@@ -491,18 +582,12 @@ describe('tabs', () => {
 
       fireEvent.click(second)
 
-      // React Aria puts the new indicator where the old one was — an inline
-      // translate of the gap between them — and takes it off a frame later
-      // so the transition carries it home. That offset is the slide: a
-      // switch would draw it in its final place from the first frame.
       const arriving = indicatorOf(second)
       const offset = Number.parseFloat(arriving?.style.translate ?? '')
       // Finite first: an unset `translate` parses to NaN, and NaN is not 0,
       // so the plain inequality passes on an indicator that never moved.
       expect(Number.isFinite(offset)).toBe(true)
       expect(offset).not.toBe(0)
-
-      // And for as long as it is moving, the tab it came from keeps its own.
       expect(indicatorsIn(view)).toHaveLength(2)
 
       await waitFor(() => {
@@ -512,10 +597,8 @@ describe('tabs', () => {
       expect(indicatorOf(first)).toBeNull()
     })
 
-    // The line that makes it slide, and the one most easily lost: React
-    // Aria's shared element snapshots only the properties a transition
-    // names, and reads `none` as an element that does not animate. Without
-    // it the indicator still draws in the right place and never moves.
+    // React Aria's shared element snapshots only the properties a transition
+    // names, and reads `none` as an element that does not animate.
     it('names the properties it slides on, which is what animates it', () => {
       const { first } = setup()
       const indicator = indicatorStyleOf(first)
@@ -525,33 +608,90 @@ describe('tabs', () => {
       expect(indicator.transitionDuration).not.toBe('0s')
     })
 
-    // The page's bar: 48 tall with the divider inside it, divided into equal
-    // sections whatever the labels measure.
-    it('is a 48 bar of equal sections with the divider inside it', () => {
+    it('makes each tab 48px tall and its label 8px in from either side', () => {
       const view = setup()
-      const list = view.getByRole('tablist')
-      const [first, second, third] = view.getAllByRole('tab')
+      const [first, second] = view.getAllByRole('tab')
+      const text = textBoxOf(first, 'First')
+      const box = first.getBoundingClientRect()
 
-      expect(hasClasses(list, CLASSES.divider)).toBe(true)
-      expect(getComputedStyle(list).height).toBe('48px')
-      expect(getComputedStyle(first).height).toBe('48px')
-      expect(first.getBoundingClientRect().width).toBeCloseTo(
+      expect(box.height).toBe(48)
+      expect(text.left - box.left).toBeCloseTo(8, 0)
+      expect(box.right - text.right).toBeCloseTo(8, 0)
+      // 8px between the tabs, so 24px between one label and the next.
+      expect(textBoxOf(second, 'Second').left - text.right).toBeCloseTo(24, 0)
+    })
+
+    it("gives each tab its label's width rather than an equal share", () => {
+      const view = setup()
+      const [first, second] = view.getAllByRole('tab')
+
+      expect(first.getBoundingClientRect().width).not.toBeCloseTo(
         second.getBoundingClientRect().width,
         0,
       )
-      expect(second.getBoundingClientRect().width).toBeCloseTo(
-        third.getBoundingClientRect().width,
-        0,
+    })
+
+    // The hairline lies along the tabs' foot, where the indicator covers it.
+    it('draws a divider hairline along the bar, under the indicator', () => {
+      const view = setup()
+      const list = view.getByRole('tablist')
+      const style = getComputedStyle(list)
+      const tab = view.first.getBoundingClientRect()
+
+      expect(style.backgroundImage).toContain(probe(probeStyles.divider))
+      expect(style.backgroundSize).toMatch(/ 1px$/u)
+      expect(list.getBoundingClientRect().bottom - 4).toBeCloseTo(tab.bottom, 0)
+    })
+
+    // Kanso's ring: 2px of focus-ring, 2px outside the tab, which the bar's
+    // 4px of room keeps whole even where it scrolls.
+    it('rings a tab reached by the keyboard, 2px outside it', () => {
+      const view = setupWith({ keyboardActivation: 'manual' })
+      const [, second] = view.getAllByRole('tab')
+
+      focusByKeyboard(second)
+      const style = getComputedStyle(second)
+
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.outlineWidth).toBe('2px')
+      expect(style.outlineOffset).toBe('2px')
+      expect(style.outlineColor).toBe(probe(probeStyles.focusRing))
+      expect(
+        declarationsHeld(second, 'forced-colors: active').get('outline-color'),
+      ).toBe('highlight')
+    })
+
+    it('pads the bar by the ring and pulls it back out', () => {
+      const view = setup()
+      const style = getComputedStyle(view.getByRole('tablist'))
+
+      expect(style.paddingTop).toBe('4px')
+      expect(style.paddingLeft).toBe('4px')
+      expect(style.marginTop).toBe('-4px')
+      expect(style.marginLeft).toBe('-4px')
+    })
+
+    // The indicator is the only mark of the selected tab besides weight, and
+    // forced colours paint fills in Canvas, so it becomes a Highlight border.
+    it('draws the indicator as a Highlight border under forced colours', () => {
+      const { first } = setup()
+      const held = declarationsHeld(
+        indicatorOf(first)!,
+        'forced-colors: active',
       )
+
+      expect(held.get('border-top-color')).toBe('highlight')
+      expect(held.get('border-top-style')).toBe('solid')
+      expect(held.get('border-top-width')).toBe('3px')
     })
   })
 
   describe('disabled', () => {
     // React Aria marks a disabled tab with aria-disabled and data-disabled and
     // leaves the native `disabled` attribute off, so a `:disabled` rule never
-    // matches it — the first version of this component styled it that way and
-    // a disabled tab rendered identically to an enabled one.
-    it('dims a disabled tab', () => {
+    // matches it. Kanso has no disabled tab; it keeps the library's ink at
+    // 38%.
+    it('dims a disabled tab to ink at 38%', () => {
       const view = render(
         <Tabs defaultSelectedKey="first">
           <Tabs.List>
@@ -566,25 +706,15 @@ describe('tabs', () => {
       const enabled = view.getByRole('tab', { name: 'First' })
 
       expect(disabled.getAttribute('aria-disabled')).toBe('true')
-      expect(hasClasses(disabled, CLASSES.disabledColor)).toBe(true)
-      expect(hasClasses(disabled, CLASSES.inactiveColor)).toBe(false)
-      // The enabled neighbour must not share the dimming, or the assertion
-      // above would hold however the disabled tab was styled.
-      expect(hasClasses(enabled, CLASSES.disabledColor)).toBe(false)
+      expect(getComputedStyle(disabled).color).toMatch(/0\.38\)$/u)
+      expect(getComputedStyle(enabled).color).not.toMatch(/0\.38\)$/u)
     })
   })
 
-  // Arrow-key navigation is deliberately not tested here. React Aria's roving
-  // focus runs through the browser's own focus handling, which a synthetic
-  // keyDown does not drive — a test written against it reports on the test
-  // harness rather than on the component. It is verified in a real browser
-  // instead, and the result is recorded in the pull request.
-
-  // Three parts move: the indicator slides between tabs, the panel box
-  // resizes to the panel it holds, and a tab's colours change with its
-  // state. Each stops for a reader who asked for less motion, and each is
-  // pinned at rest too — a duration of `0s` in both is a transition nobody
-  // wrote, not a media query doing its job.
+  // Two parts move: the indicator slides between tabs, and the panel box
+  // resizes to the panel it holds. Each stops for a reader who asked for
+  // less motion, and each is pinned at rest too — a duration of `0s` in both
+  // is a transition nobody wrote, not a media query doing its job.
   describe('reduced motion', () => {
     const PARTS: ReadonlyArray<{ find: () => Element; name: string }> = [
       {
@@ -598,7 +728,6 @@ describe('tabs', () => {
         name: 'the indicator',
       },
       { find: () => withPanels().getByTestId('panels'), name: 'the panel box' },
-      { find: () => setup().first, name: 'a tab' },
     ]
 
     it.each(PARTS)('moves $name at all', ({ find }) => {
@@ -614,6 +743,14 @@ describe('tabs', () => {
         expect(transitionDurations(find()).reduced).toBe('0s')
       },
     )
+
+    it('scrolls the bar at once for a reader who asked for less motion', () => {
+      const view = setupScrollable('First item')
+
+      expect(
+        reducedMotionOf(view.getByRole('tablist'), 'scroll-behavior'),
+      ).toStrictEqual({ reduced: 'auto', resting: 'smooth' })
+    })
   })
 
   describe('the panel box', () => {
@@ -643,7 +780,8 @@ describe('tabs', () => {
 
     // A panel with nothing focusable inside it takes focus itself. Drawn
     // around the panel, its ring fell wholly outside the box above, which
-    // clips — a keyboard reaching the panel saw no ring at all.
+    // clips — a keyboard reaching the panel saw no ring at all. Kanso's
+    // ring, drawn inside.
     it("draws a focused panel's ring inside the panel", () => {
       const panel = withPanels().getByRole('tabpanel')
 
@@ -655,8 +793,9 @@ describe('tabs', () => {
 
       expect(panel.matches(':focus-visible')).toBe(true)
       expect(computed.outlineStyle).toBe('solid')
-      expect(computed.outlineWidth).toBe('3px')
-      expect(computed.outlineOffset).toBe('-3px')
+      expect(computed.outlineWidth).toBe('2px')
+      expect(computed.outlineOffset).toBe('-2px')
+      expect(computed.outlineColor).toBe(probe(probeStyles.focusRing))
     })
 
     // The line that makes it animate, and the one most easily lost: React
@@ -713,376 +852,111 @@ describe('tabs', () => {
     })
   })
 
-  // A label has only its tab's equal share of the bar. A single word longer
-  // than that — common in German, Finnish and Dutch — cannot break at a
-  // space, and a sentence wraps to as many lines as it takes; neither may
-  // leave the tab, run into a neighbour or spill out of the 48dp bar.
-  describe('a label longer than its section', () => {
-    const LONG_WORD = 'Unterstützungszeile'
-    const LONG_SENTENCE =
-      'A label long enough that it has nowhere left to go on one line'
-
-    function setupLong() {
-      const view = render(
-        <div {...stylex.props(probeStyles.phone)}>
-          <Tabs defaultSelectedKey="first">
-            <Tabs.List>
-              <Tabs.Tab id="first">{LONG_WORD}</Tabs.Tab>
-              <Tabs.Tab id="second">{LONG_SENTENCE}</Tabs.Tab>
-              <Tabs.Tab id="third">Third item</Tabs.Tab>
-            </Tabs.List>
-          </Tabs>
-        </div>,
-      )
-      return view
-    }
-
-    it.each([LONG_WORD, LONG_SENTENCE])('keeps "%s" inside its tab', (name) => {
-      const view = setupLong()
-      const tab = view.getByRole('tab', { name })
-      const box = tab.getBoundingClientRect()
-      const text = paintedTextOf(tab)
-
-      expect(text.left).toBeGreaterThanOrEqual(box.left)
-      expect(text.right).toBeLessThanOrEqual(box.right)
-      expect(text.top).toBeGreaterThanOrEqual(box.top)
-      expect(text.bottom).toBeLessThanOrEqual(box.bottom)
-    })
-
-    // Two lines at most, then an ellipsis, which is what MDC-Android's tab
-    // allows; the name a screen reader reads stays whole.
-    it('cuts a long sentence at two lines, keeping its whole name', () => {
-      const view = setupLong()
-      const tab = view.getByRole('tab', { name: LONG_SENTENCE })
-      const lineHeight = Number.parseFloat(getComputedStyle(tab).lineHeight)
-
-      expect(paintedTextOf(tab).height).toBeLessThanOrEqual(lineHeight * 2 + 1)
-      expect(tab.textContent).toBe(LONG_SENTENCE)
-    })
-
-    // Under a stacked icon the 64dp tab has room for one line.
-    it('cuts it at one line under an icon', () => {
-      const view = render(
-        <div {...stylex.props(probeStyles.phone)}>
-          <Tabs defaultSelectedKey="first">
-            <Tabs.List>
-              <Tabs.Tab icon={ICON} id="first">
-                {LONG_SENTENCE}
-              </Tabs.Tab>
-              <Tabs.Tab icon={ICON} id="second">
-                Second item
-              </Tabs.Tab>
-            </Tabs.List>
-          </Tabs>
-        </div>,
-      )
-      const tab = view.getByRole('tab', { name: LONG_SENTENCE })
-      const lineHeight = Number.parseFloat(getComputedStyle(tab).lineHeight)
-
-      expect(paintedTextOf(tab).height).toBeLessThanOrEqual(lineHeight + 1)
-      expect(tab.getBoundingClientRect().height).toBe(64)
-    })
-  })
-
-  // A reader's text-only zoom or minimum font size grows the text and none of
-  // the lengths around it, so a label that fit its section no longer does. At
-  // the size the label was set in a fixed tab keeps the two lines it is cut
-  // at, or one under a stacked icon; once enlarged its label takes as many as
-  // it needs, and the tab and the bar grow to hold them.
-  describe("with the reader's text enlarged", () => {
-    let restore: (() => void) | undefined
-
-    afterEach(() => {
-      restore?.()
-      restore = undefined
-    })
-
-    const LABELS = ['First item', 'Second item', 'Supporting line']
-
-    function setupThree(icon?: typeof ICON) {
-      return render(
-        <div {...stylex.props(probeStyles.phone)}>
-          <Tabs defaultSelectedKey="First item">
-            <Tabs.List>
-              {LABELS.map((label) => (
-                <Tabs.Tab icon={icon} id={label} key={label}>
-                  {label}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs>
-        </div>,
-      )
-    }
-
-    it('keeps the two lines a label is cut at, at the size it was set in', async () => {
-      const view = setupThree()
-      await settle()
-
-      for (const tab of view.getAllByRole('tab')) {
-        expect(getComputedStyle(textOf(tab)).webkitLineClamp).toBe('2')
-      }
-      expect(view.getByRole('tablist').getBoundingClientRect().height).toBe(48)
-    })
-
-    it.each([
-      ['', undefined],
-      [' under a stacked icon', ICON],
-    ])('shows every label whole%s, the bar growing to fit', async (_, icon) => {
-      const view = setupThree(icon)
-      const before = view.getByRole('tablist').getBoundingClientRect().height
-      restore = enlargeText()
-      await settle()
-
-      for (const tab of view.getAllByRole('tab')) {
-        expect(isWhole(tab)).toBe(true)
-      }
-      expect(
-        view.getByRole('tablist').getBoundingClientRect().height,
-      ).toBeGreaterThan(before)
-    })
-
-    // A theme setting its labels larger has set them at that size, which is
-    // not the reader enlarging them.
-    it("keeps a theme's larger labels to two lines", async () => {
-      const view = setupThree()
-      restore = enlargeText({ fontsOnly: true })
-      await settle()
-
-      for (const tab of view.getAllByRole('tab')) {
-        expect(getComputedStyle(textOf(tab)).webkitLineClamp).toBe('2')
-      }
-    })
-  })
-
-  // The page's tab with an icon: 24dp, stacked over the label on a primary
-  // tab, which is 64dp tall, and set before it on a secondary one, which
-  // stays 48.
-  describe('icons', () => {
-    it("stacks a primary tab's icon over its label, 2dp apart, at 64", () => {
-      const view = setupWith({}, { icon: ICON })
-      const tab = view.getByRole('tab', { name: 'First item' })
-      const icon = iconSlotOf(tab).getBoundingClientRect()
-      const text = textBoxOf(tab, 'First item')
-
-      expect(tab.getBoundingClientRect().height).toBe(64)
-      expect([icon.width, icon.height]).toEqual([24, 24])
-      expect(text.top - icon.bottom).toBeCloseTo(2, 0)
-      expect(centreOf(icon).x).toBeCloseTo(centreOf(text).x, 0)
-    })
-
-    // The list stretches every tab to the tallest, so one icon is enough to
-    // make the whole bar the page's 64.
-    it('grows the whole bar with one stacked tab', () => {
-      const view = render(
-        <Tabs defaultSelectedKey="first">
-          <Tabs.List>
-            <Tabs.Tab icon={ICON} id="first">
-              First item
-            </Tabs.Tab>
-            <Tabs.Tab id="second">Second item</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>,
-      )
-
-      expect(view.getByRole('tablist').getBoundingClientRect().height).toBe(64)
-      for (const tab of view.getAllByRole('tab')) {
-        expect(tab.getBoundingClientRect().height).toBe(64)
-      }
-    })
-
-    it("sets a secondary tab's icon before its label, 8dp from it, at 48", () => {
-      const view = setupWith({ variant: 'secondary' }, { icon: ICON })
-      const tab = view.getByRole('tab', { name: 'First item' })
-      const icon = iconSlotOf(tab).getBoundingClientRect()
-      const text = textBoxOf(tab, 'First item')
-
-      expect(tab.getBoundingClientRect().height).toBe(48)
-      expect(text.left - icon.right).toBeCloseTo(8, 0)
-      expect(centreOf(icon).y).toBeCloseTo(centreOf(text).y, 0)
-    })
-
-    // The page gives the icon the label's role in every state of both
-    // styles, so it takes the tab's own colour rather than one of its own.
-    it("draws the icon in the tab's own colour", () => {
-      const view = setupWith({}, { icon: ICON })
-      const [first, second] = view.getAllByRole('tab')
-
-      for (const tab of [first, second]) {
-        expect(getComputedStyle(iconSlotOf(tab)).color).toBe(
-          getComputedStyle(tab).color,
-        )
-      }
-    })
-  })
-
-  // The page moves an inactive tab's label and icon from on surface variant
-  // to on surface while it is hovered, focused or pressed, in both styles,
-  // and lays a focus layer under a keyboard's ring.
+  // Hover, focus and press lay the label's colour over the tab once, at
+  // Kanso's 8, 10 and 12%, the furthest state winning, and an unselected
+  // tab's label goes to ink while engaged.
   describe('hover, focus and press', () => {
-    const VARIANTS = ['primary', 'secondary'] as const
-
-    it.each(VARIANTS)(
-      'draws a hovered inactive %s label in on surface',
-      (variant) => {
-        const view = setupWith({ variant })
-        const [, second] = view.getAllByRole('tab')
-
-        fireEvent.pointerOver(second, { pointerType: 'mouse' })
-        expect(hasClasses(second, CLASSES.onSurfaceColor)).toBe(true)
-        expect(hasClasses(second, CLASSES.inactiveColor)).toBe(false)
-
-        fireEvent.pointerOut(second, {
-          pointerType: 'mouse',
-          relatedTarget: document.body,
-        })
-        expect(hasClasses(second, CLASSES.inactiveColor)).toBe(true)
-      },
-    )
-
-    // Manual activation, so focus can reach a tab without selecting it.
-    it.each(VARIANTS)(
-      'draws a focused inactive %s label in on surface, under its layer',
-      (variant) => {
-        const view = setupWith({ keyboardActivation: 'manual', variant })
-        const [, second] = view.getAllByRole('tab')
-
-        focusByKeyboard(second)
-
-        expect(second.getAttribute('aria-selected')).toBe('false')
-        expect(hasClasses(second, CLASSES.onSurfaceColor)).toBe(true)
-        expect(hasClasses(second, CLASSES.inactiveColor)).toBe(false)
-        expect(hasClasses(second, CLASSES.onSurfaceFocus)).toBe(true)
-      },
-    )
-
-    it.each(VARIANTS)(
-      'draws a pressed inactive %s label in on surface',
-      (variant) => {
-        const view = setupWith({ variant })
-        const [, second] = view.getAllByRole('tab')
-
-        touchDown(second)
-
-        expect(second.getAttribute('aria-selected')).toBe('false')
-        expect(hasClasses(second, CLASSES.onSurfaceColor)).toBe(true)
-        expect(hasClasses(second, CLASSES.inactiveColor)).toBe(false)
-      },
-    )
-
-    // The primary active tab's layers are primary, where a secondary one's
-    // are on surface like an inactive tab's.
-    it.each([
-      ['primary', CLASSES.primaryFocus],
-      ['secondary', CLASSES.onSurfaceFocus],
-    ] as const)(
-      'lays its focus layer over an active %s tab',
-      (variant, layer) => {
-        const view = setupWith({ variant })
-        const [first] = view.getAllByRole('tab')
-        expect(hasClasses(first, layer)).toBe(false)
-
-        focusByKeyboard(first)
-
-        expect(hasClasses(first, layer)).toBe(true)
-      },
-    )
-
-    it('leaves a tab at rest in the colour it had', () => {
-      const view = setupWith({ keyboardActivation: 'manual' })
-      const [first, second] = view.getAllByRole('tab')
-
-      expect(hasClasses(second, CLASSES.inactiveColor)).toBe(true)
-      expect(hasClasses(first, CLASSES.primaryFocus)).toBe(false)
-      expect(hasClasses(second, CLASSES.onSurfaceFocus)).toBe(false)
-    })
-  })
-
-  // The page's secondary tabs, for a strip under a primary one: the active
-  // label stays on surface, and the indicator is a 2dp line across the tab.
-  describe('secondary', () => {
-    it('draws the active label in on surface and an inactive one in on surface variant', () => {
-      const view = setupWith({ variant: 'secondary' })
-      const [first, second] = view.getAllByRole('tab')
-
-      expect(hasClasses(first, CLASSES.onSurfaceColor)).toBe(true)
-      expect(hasClasses(first, CLASSES.activeColor)).toBe(false)
-      expect(hasClasses(second, CLASSES.inactiveColor)).toBe(true)
-    })
-
-    it('draws a 2dp primary indicator across the whole tab', () => {
-      const view = setupWith({ variant: 'secondary' })
-      const [first, second] = view.getAllByRole('tab')
-      const indicator = indicatorOf(first)
-      if (indicator === null) {
-        throw new Error('expected the active tab to carry an indicator')
-      }
-      const style = getComputedStyle(indicator)
-
-      expect(style.height).toBe('2px')
-      expect(style.backgroundColor).toBe(probe(probeStyles.primary))
-      expect(style.borderTopLeftRadius).toBe('0px')
-      expect(indicator.getBoundingClientRect().width).toBe(
-        first.getBoundingClientRect().width,
-      )
-      expect(indicatorOf(second)).toBeNull()
-    })
-
-    it('slides on the properties the primary one does', () => {
-      const view = setupWith({ variant: 'secondary' })
-      const [first] = view.getAllByRole('tab')
-      const style = indicatorStyleOf(first)
-
-      expect(style.transitionProperty).toContain('translate')
-      expect(style.transitionDuration).not.toBe('0s')
-    })
-
-    // The page's secondary layers are on surface over an active tab and an
-    // inactive one alike, where a primary active tab's are primary.
-    it('lays the on-surface layer under a hovering pointer, active or not', () => {
-      const view = setupWith({ variant: 'secondary' })
+    it('lays the 8% layer under a hovering pointer, selected or not', () => {
+      const view = setupWith()
       const [first, second] = view.getAllByRole('tab')
 
       for (const tab of [first, second]) {
+        expect(layerAlphaOf(tab)).toBe(0)
         fireEvent.pointerOver(tab, { pointerType: 'mouse' })
-        expect(hasClasses(tab, CLASSES.secondaryHover)).toBe(true)
+        expect(layerAlphaOf(tab)).toBeCloseTo(0.08, 3)
         fireEvent.pointerOut(tab, {
           pointerType: 'mouse',
           relatedTarget: document.body,
         })
+        expect(layerAlphaOf(tab)).toBe(0)
       }
+    })
+
+    it('draws a hovered unselected label in ink', () => {
+      const view = setupWith()
+      const [, second] = view.getAllByRole('tab')
+
+      fireEvent.pointerOver(second, { pointerType: 'mouse' })
+      expect(hasClasses(second, CLASSES.inkColor)).toBe(true)
+      expect(hasClasses(second, CLASSES.inkMutedColor)).toBe(false)
+    })
+
+    // Manual activation, so focus can reach a tab without selecting it.
+    it('lays the 10% layer under a keyboard, the label in ink', () => {
+      const view = setupWith({ keyboardActivation: 'manual' })
+      const [, second] = view.getAllByRole('tab')
+
+      focusByKeyboard(second)
+
+      expect(second.getAttribute('aria-selected')).toBe('false')
+      expect(layerAlphaOf(second)).toBeCloseTo(0.1, 3)
+      expect(hasClasses(second, CLASSES.inkColor)).toBe(true)
+    })
+
+    it('lays the 12% layer while pressed, and only that one', () => {
+      const view = setupWith()
+      const [, second] = view.getAllByRole('tab')
+
+      fireEvent.pointerOver(second, { pointerType: 'touch' })
+      touchDown(second)
+
+      expect(second.getAttribute('aria-selected')).toBe('false')
+      expect(layerAlphaOf(second)).toBeCloseTo(0.12, 3)
+      // One gradient, not one per state stacked.
+      expect(
+        getComputedStyle(second).backgroundImage.split('linear-gradient'),
+      ).toHaveLength(2)
+      expect(hasClasses(second, CLASSES.inkColor)).toBe(true)
+    })
+
+    it('lays the layer in the label colour', () => {
+      const view = setupWith()
+      const [, second] = view.getAllByRole('tab')
+
+      fireEvent.pointerOver(second, { pointerType: 'mouse' })
+
+      // The computed value resolves `currentcolor`, so the layer's channels
+      // are read against the label's own.
+      const layer = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/u.exec(
+        getComputedStyle(second).backgroundImage,
+      )
+      const label = /rgb\((\d+), (\d+), (\d+)/u.exec(
+        getComputedStyle(second).color,
+      )
+
+      expect(layer).not.toBeNull()
+      expect(label).not.toBeNull()
+      expect(
+        layer!.slice(1).map((channel) => Math.round(Number(channel) * 255)),
+      ).toEqual(label!.slice(1).map(Number))
+    })
+
+    it('drops the layer under forced colours', () => {
+      const view = setupWith()
+      const [, second] = view.getAllByRole('tab')
+
+      fireEvent.pointerOver(second, { pointerType: 'mouse' })
+
+      expect(
+        declarationsHeld(second, 'forced-colors: active').get(
+          'background-image',
+        ),
+      ).toBe('none')
+    })
+
+    it('lays no layer over a disabled tab', () => {
+      const view = setupWith({}, { isDisabled: true })
+      const [, second] = view.getAllByRole('tab')
+
+      fireEvent.pointerOver(second, { pointerType: 'mouse' })
+
+      expect(layerAlphaOf(second)).toBe(0)
     })
   })
 
-  // The page's scrollable tabs, which a bar takes only when asked: each tab
-  // its label's width, within MDC-Android's 72dp and 264dp, in a bar that
-  // scrolls without a scrollbar and keeps its selected tab in view.
-  describe('scrollable', () => {
-    it("gives each tab its label's width rather than an equal share", () => {
-      const view = setupScrollable('First item')
-      const tab = view.getByRole('tab', { name: 'First item' })
-      const text = textBoxOf(tab, 'First item')
-
-      expect(tab.getBoundingClientRect().width).toBeCloseTo(text.width + 32, 0)
-    })
-
-    it('holds a tab between 72dp and 264dp', () => {
-      const view = render(
-        <Tabs defaultSelectedKey="short" layout="scrollable">
-          <Tabs.List>
-            <Tabs.Tab id="short">A</Tabs.Tab>
-            <Tabs.Tab id="long">
-              A label long enough that it has nowhere left to go on one line
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs>,
-      )
-      const [short, long] = view.getAllByRole('tab')
-
-      expect(short.getBoundingClientRect().width).toBe(72)
-      expect(long.getBoundingClientRect().width).toBe(264)
-    })
-
+  // Kanso's bar: each tab its label's width, in a bar that scrolls sideways
+  // without a scrollbar and keeps its selected tab in view. It never wraps.
+  describe('scrolling', () => {
     it('scrolls the bar rather than squeezing it, with no scrollbar', () => {
       const view = setupScrollable('First item')
       const list = view.getByRole('tablist')
@@ -1090,6 +964,32 @@ describe('tabs', () => {
       expect(list.scrollWidth).toBeGreaterThan(list.clientWidth)
       expect(getComputedStyle(list).overflowX).toBe('auto')
       expect(getComputedStyle(list).scrollbarWidth).toBe('none')
+    })
+
+    it('never wraps a label', () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.phone)}>
+          <Tabs defaultSelectedKey="first">
+            <Tabs.List>
+              <Tabs.Tab id="first">
+                A label long enough that it has nowhere left to go on one line
+              </Tabs.Tab>
+            </Tabs.List>
+          </Tabs>
+        </div>,
+      )
+      const tab = view.getByRole('tab')
+      const label = textOf(tab)
+      const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight)
+      // The label's own text, rather than the tab's contents, which hold the
+      // indicator's span as tall as the tab.
+      const range = document.createRange()
+      range.selectNodeContents(label)
+
+      expect(range.getBoundingClientRect().height).toBeLessThanOrEqual(
+        lineHeight + 1,
+      )
+      expect(tab.getBoundingClientRect().height).toBe(48)
     })
 
     it('opens on its selected tab, scrolled into view', () => {
@@ -1103,9 +1003,6 @@ describe('tabs', () => {
       )
     })
 
-    // A tab with tabs past it on both sides, scrolled only just into view,
-    // came to rest inside the fade at the bar's edge, its last letters and
-    // its indicator fading out with the tabs beyond it.
     it('opens on its selected tab clear of the fade at either edge', () => {
       const view = setupScrollable('Fourth item')
       const list = view.getByRole('tablist').getBoundingClientRect()
@@ -1124,7 +1021,7 @@ describe('tabs', () => {
 
       view.rerender(
         <div {...stylex.props(probeStyles.phone)}>
-          <Tabs layout="scrollable" selectedKey="Sixth item">
+          <Tabs selectedKey="Sixth item">
             <Tabs.List>
               {MANY.map((key) => (
                 <Tabs.Tab id={key} key={key}>
@@ -1145,9 +1042,195 @@ describe('tabs', () => {
     })
   })
 
-  // The page draws no vertical tabs, so a vertical bar is the horizontal
-  // one on its side: the tabs stack beside the panels, and the divider and
-  // the indicator move to the bar's inline end.
+  // `layout="fixed"` and `variant="secondary"` keep working, and say once in
+  // development that they are deprecated.
+  describe('deprecated forms', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('draws a secondary bar as the one bar, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = setupWith({ variant: 'secondary' })
+      const [first, second] = view.getAllByRole('tab')
+
+      expect(hasClasses(first, CLASSES.inkColor)).toBe(true)
+      expect(hasClasses(second, CLASSES.inkMutedColor)).toBe(true)
+      expect(indicatorStyleOf(first).height).toBe('3px')
+      expect(
+        warn.mock.calls.some(([message]) =>
+          String(message).includes('variant="secondary" is deprecated'),
+        ),
+      ).toBe(true)
+    })
+
+    it('divides a fixed bar into equal sections, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = setup({ layout: 'fixed' })
+      const [first, second, third] = view.getAllByRole('tab')
+
+      expect(first.getBoundingClientRect().width).toBeCloseTo(
+        second.getBoundingClientRect().width,
+        0,
+      )
+      expect(second.getBoundingClientRect().width).toBeCloseTo(
+        third.getBoundingClientRect().width,
+        0,
+      )
+      expect(
+        warn.mock.calls.some(([message]) =>
+          String(message).includes('layout="fixed" is deprecated'),
+        ),
+      ).toBe(true)
+    })
+
+    it('warns about nothing for a bar that leaves both out', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      setup()
+
+      expect(
+        warn.mock.calls.some(([message]) => String(message).includes('Tabs')),
+      ).toBe(false)
+    })
+  })
+
+  // A fixed bar's label has only its tab's equal share of the bar. A single
+  // word longer than that — common in German, Finnish and Dutch — cannot
+  // break at a space; neither it nor a sentence may leave the tab.
+  describe("a label longer than a fixed bar's section", () => {
+    const LONG_WORD = 'Unterstützungszeile'
+    const LONG_SENTENCE =
+      'A label long enough that it has nowhere left to go on one line'
+
+    function setupLong() {
+      return render(
+        <div {...stylex.props(probeStyles.phone)}>
+          <Tabs defaultSelectedKey="first" layout="fixed">
+            <Tabs.List>
+              <Tabs.Tab id="first">{LONG_WORD}</Tabs.Tab>
+              <Tabs.Tab id="second">{LONG_SENTENCE}</Tabs.Tab>
+              <Tabs.Tab id="third">Third item</Tabs.Tab>
+            </Tabs.List>
+          </Tabs>
+        </div>,
+      )
+    }
+
+    it.each([LONG_WORD, LONG_SENTENCE])('keeps "%s" inside its tab', (name) => {
+      const view = setupLong()
+      const tab = view.getByRole('tab', { name })
+      const box = tab.getBoundingClientRect()
+      const text = paintedTextOf(tab)
+
+      expect(text.left).toBeGreaterThanOrEqual(box.left)
+      expect(text.right).toBeLessThanOrEqual(box.right)
+      expect(text.top).toBeGreaterThanOrEqual(box.top)
+      expect(text.bottom).toBeLessThanOrEqual(box.bottom)
+    })
+
+    it('cuts a long sentence at two lines, keeping its whole name', () => {
+      const view = setupLong()
+      const tab = view.getByRole('tab', { name: LONG_SENTENCE })
+      const lineHeight = Number.parseFloat(getComputedStyle(tab).lineHeight)
+
+      expect(paintedTextOf(tab).height).toBeLessThanOrEqual(lineHeight * 2 + 1)
+      expect(tab.textContent).toBe(LONG_SENTENCE)
+    })
+  })
+
+  // A reader's text-only zoom grows the text and none of the lengths around
+  // it, so a label that fit a fixed bar's section no longer does: once
+  // enlarged it takes as many lines as it needs.
+  describe("with the reader's text enlarged", () => {
+    let restore: (() => void) | undefined
+
+    afterEach(() => {
+      restore?.()
+      restore = undefined
+    })
+
+    const LABELS = ['First item', 'Second item', 'Supporting line']
+
+    function setupThree() {
+      return render(
+        <div {...stylex.props(probeStyles.phone)}>
+          <Tabs defaultSelectedKey="First item" layout="fixed">
+            <Tabs.List>
+              {LABELS.map((label) => (
+                <Tabs.Tab id={label} key={label}>
+                  {label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs>
+        </div>,
+      )
+    }
+
+    it('keeps the two lines a label is cut at, at the size it was set in', async () => {
+      const view = setupThree()
+      await settle()
+
+      for (const tab of view.getAllByRole('tab')) {
+        expect(getComputedStyle(textOf(tab)).webkitLineClamp).toBe('2')
+      }
+    })
+
+    it('shows every label whole, the bar growing to fit', async () => {
+      const view = setupThree()
+      const before = view.getByRole('tablist').getBoundingClientRect().height
+      restore = enlargeText()
+      await settle()
+
+      for (const tab of view.getAllByRole('tab')) {
+        expect(isWhole(tab)).toBe(true)
+      }
+      expect(
+        view.getByRole('tablist').getBoundingClientRect().height,
+      ).toBeGreaterThan(before)
+    })
+
+    it("keeps a theme's larger labels to two lines", async () => {
+      const view = setupThree()
+      restore = enlargeText({ fontsOnly: true })
+      await settle()
+
+      for (const tab of view.getAllByRole('tab')) {
+        expect(getComputedStyle(textOf(tab)).webkitLineClamp).toBe('2')
+      }
+    })
+  })
+
+  // An icon is the library's own: before the label at Kanso's 20px, 6px
+  // from it, in the tab's own colour, and the tab stays 48.
+  describe('icons', () => {
+    it('sets the icon before the label, 6px from it, at 48', () => {
+      const view = setupWith({}, { icon: ICON })
+      const tab = view.getByRole('tab', { name: 'First item' })
+      const icon = iconSlotOf(tab).getBoundingClientRect()
+      const text = textBoxOf(tab, 'First item')
+
+      expect(tab.getBoundingClientRect().height).toBe(48)
+      expect([icon.width, icon.height]).toEqual([20, 20])
+      expect(text.left - icon.right).toBeCloseTo(6, 0)
+      expect(centreOf(icon).y).toBeCloseTo(centreOf(text).y, 0)
+    })
+
+    it("draws the icon in the tab's own colour", () => {
+      const view = setupWith({}, { icon: ICON })
+      const [first, second] = view.getAllByRole('tab')
+
+      for (const tab of [first, second]) {
+        expect(getComputedStyle(iconSlotOf(tab)).color).toBe(
+          getComputedStyle(tab).color,
+        )
+      }
+    })
+  })
+
+  // A vertical bar is the horizontal one on its side: the tabs stack beside
+  // the panels, and the hairline and the indicator move to the bar's inline
+  // end.
   describe('vertical', () => {
     it('stacks its tabs down the bar, beside the panel', () => {
       const view = setupVertical()
@@ -1158,32 +1241,32 @@ describe('tabs', () => {
         first.getBoundingClientRect().bottom,
         0,
       )
-      // The panel is 200px tall, and the tabs stay the 48dp they are rather
-      // than sharing the bar's height between them.
       expect(first.getBoundingClientRect().height).toBe(48)
       expect(second.getBoundingClientRect().height).toBe(48)
+      // The bar's 4px of ring room is pulled back out, so the panel starts
+      // where the bar's own edge is drawn.
       expect(view.getByTestId('panel').getBoundingClientRect().left).toBe(
-        list.right,
+        list.right - 4,
       )
       expect(
         textBoxOf(first, 'First item').left -
           first.getBoundingClientRect().left,
-      ).toBe(16)
+      ).toBe(8)
     })
 
-    // Matched from the space before the offset, since `-1px 0px…` holds
-    // `1px 0px…` whole.
     it.each([
-      ['ltr', / -1px 0px 0px 0px inset/],
-      ['rtl', / 1px 0px 0px 0px inset/],
+      ['ltr', 'right'],
+      ['rtl', 'left'],
     ] as const)(
-      'runs the divider down the inline end under %s',
-      (dir, shadow) => {
+      'runs the hairline down the inline end under %s',
+      (dir, edge) => {
         const view = setupVertical({}, dir)
+        const style = getComputedStyle(view.getByRole('tablist'))
 
-        expect(getComputedStyle(view.getByRole('tablist')).boxShadow).toMatch(
-          shadow,
+        expect(style.backgroundPositionX).toContain(
+          edge === 'right' ? '100%' : '4px',
         )
+        expect(style.backgroundSize).toMatch(/^1px /u)
       },
     )
 
@@ -1191,43 +1274,25 @@ describe('tabs', () => {
       ['ltr', 'right'],
       ['rtl', 'left'],
     ] as const)(
-      'lays a 3dp indicator along the inline end under %s, rounded toward the tab',
+      'lays a 3px indicator along the inline end under %s, rounded toward the tab',
       (dir, edge) => {
         const view = setupVertical({}, dir)
         const [first] = view.getAllByRole('tab')
-        const indicator = indicatorOf(first)
-        if (indicator === null) {
-          throw new Error('expected the active tab to carry an indicator')
-        }
+        const indicator = indicatorOf(first)!
         const box = indicator.getBoundingClientRect()
         const tab = first.getBoundingClientRect()
 
         expect(box.width).toBe(3)
-        expect(box.height).toBeCloseTo(tab.height - 4, 0)
+        expect(box.height).toBeCloseTo(tab.height, 0)
         expect(box[edge]).toBe(tab[edge])
-        expect(getComputedStyle(indicator).borderStartStartRadius).not.toBe(
-          '0px',
+        expect(getComputedStyle(indicator).backgroundColor).toBe(
+          probe(probeStyles.ink),
         )
+        expect(getComputedStyle(indicator).borderStartStartRadius).toBe('3px')
         expect(getComputedStyle(indicator).borderStartEndRadius).toBe('0px')
       },
     )
 
-    it('lays a secondary bar its 2dp square indicator along the whole tab', () => {
-      const view = setupVertical({ variant: 'secondary' })
-      const [first] = view.getAllByRole('tab')
-      const indicator = indicatorOf(first)
-      if (indicator === null) {
-        throw new Error('expected the active tab to carry an indicator')
-      }
-      const box = indicator.getBoundingClientRect()
-
-      expect(box.width).toBe(2)
-      expect(box.height).toBe(first.getBoundingClientRect().height)
-      expect(getComputedStyle(indicator).borderTopLeftRadius).toBe('0px')
-    })
-
-    // React Aria moves between a vertical bar's tabs with the up and down
-    // arrows, which it can only do when it is told the bar is vertical.
     it('moves between the tabs with the up and down arrows', () => {
       const view = setupVertical()
       const [first, second] = view.getAllByRole('tab')
@@ -1241,42 +1306,30 @@ describe('tabs', () => {
     })
   })
 
-  // The page's badge: on a stacked icon where there is one, and 4dp after
-  // the label anywhere else. Hidden from assistive technology, so the tab's
-  // name is its label alone.
+  // A badge after the label, 6px from it, hidden from assistive technology,
+  // so the tab's name is its label alone.
   describe('badges', () => {
-    it('puts a badge on a stacked icon', () => {
-      const view = setupWith({}, { badge: 3, icon: ICON })
-      const tab = view.getByRole('tab', { name: 'First item' })
-      const mark = markIn(tab)
-      const anchor = tab.querySelector('[data-testid="icon"]')?.parentElement
-
-      // The count is the mark's generated content, not its text.
-      expect(getComputedStyle(mark, '::before').content).toBe('"3"')
-      expect(anchor?.contains(mark)).toBe(true)
-      expect(iconSlotOf(tab).contains(mark)).toBe(true)
-    })
-
-    it('puts a badge 4dp after a label with no icon over it', () => {
+    it('puts a badge 6px after the label', () => {
       const view = setupWith({}, { badge: true })
       const tab = view.getByRole('tab', { name: 'First item' })
       const mark = markIn(tab).getBoundingClientRect()
       const text = textBoxOf(tab, 'First item')
 
       expect([mark.width, mark.height]).toEqual([6, 6])
-      expect(mark.left - text.right).toBeCloseTo(4, 0)
+      expect(mark.left - text.right).toBeCloseTo(6, 0)
       expect(centreOf(mark).y).toBeCloseTo(centreOf(text).y, 0)
     })
 
-    it("puts it after a secondary tab's label, past its icon", () => {
-      const view = setupWith({ variant: 'secondary' }, { badge: 3, icon: ICON })
+    it('puts it after the label, past an icon', () => {
+      const view = setupWith({}, { badge: 3, icon: ICON })
       const tab = view.getByRole('tab', { name: 'First item' })
       const mark = markIn(tab)
 
+      expect(getComputedStyle(mark, '::before').content).toBe('"3"')
       expect(iconSlotOf(tab).contains(mark)).toBe(false)
       expect(
         mark.getBoundingClientRect().left - textBoxOf(tab, 'First item').right,
-      ).toBeCloseTo(4, 0)
+      ).toBeCloseTo(6, 0)
     })
 
     it('draws none for false', () => {
@@ -1291,7 +1344,7 @@ describe('tabs', () => {
 function setupOverflowing(dir: 'ltr' | 'rtl') {
   const view = render(
     <div dir={dir} {...stylex.props(probeStyles.phone)}>
-      <Tabs defaultSelectedKey={MANY[0]} layout="scrollable">
+      <Tabs defaultSelectedKey={MANY[0]}>
         <Tabs.List>
           {MANY.map((key) => (
             <Tabs.Tab id={key} key={key}>
@@ -1334,7 +1387,7 @@ describe('the edges of a scrollable bar', () => {
 
   it('fades neither edge of a bar whose tabs fit', () => {
     const view = render(
-      <Tabs defaultSelectedKey="first" layout="scrollable">
+      <Tabs defaultSelectedKey="first">
         <Tabs.List>
           <Tabs.Tab id="first">First item</Tabs.Tab>
           <Tabs.Tab id="second">Second item</Tabs.Tab>
