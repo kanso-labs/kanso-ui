@@ -7,6 +7,7 @@ import { createElement, useEffect, useLayoutEffect, useRef } from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { warnDeprecated } from '../../deprecation'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
 import { hasContent } from '../../render/content'
 import { useRender } from '../../render/useRender'
@@ -20,73 +21,42 @@ import {
   typography,
 } from '../../tokens/design.tokens.stylex'
 import { motionDurationMs, motionEasing } from '../../tokens/values'
-import Text from '../text'
 
-// Material Design's app bar, in the three sizes the spec recommends.
+// Kanso's app bar, from its AppBar page and the `k-appbar`, `k-topbar` and
+// `k-pagehead` classes, keeping Material Design's flexible bars' collapse.
 //
-// `md` and `lg` are Material Design's medium and large *flexible* bars, the
-// newer of the two sets the spec gives and the one it recommends, which is why
-// those two steps are theirs: their heights, their two rows, and their type
-// roles, which HEADLINE_VARIANT and SUBTITLE_VARIANT name.
+// Two variants. `phone`, the default, is Kanso's top bar: a 56px row on
+// `paper` with no divider, the leading slot (an avatar, or Back on a page
+// below a destination) at the start and the trailing actions at the end.
+// `web` is Kanso's web app bar: a 64px row on `paper` with a `divider` below
+// it, the product or the page's name at the start, a `search` slot centred
+// between the two ends, and the actions at the end. It is one row at every
+// `size`, the bar Kanso puts at the top of every web window 840px and wider.
 //
-// Material Design also merged the old center-aligned variant into small as a
-// configuration rather than a variant, which is why alignment is a prop here
-// and applies to every size.
+// On a phone, `size` adds Kanso's page head under the top bar. `sm` is the
+// top bar alone; `md` and `lg` run a second row across the whole measure
+// holding the date line (`kicker`) in `t-label` and `ink-muted`, the
+// headline in `t-headline` (`md`) or `t-display` (`lg`), and a subtitle in
+// `t-body-small`, 8px under the top bar and 24px above the bar's foot, 2px
+// apart. The heights are minimums rather than fixed, so a headline long
+// enough to wrap makes its bar taller.
 //
-// Heights are Material Design's, and they are minimums rather than fixed. The
-// spec says the flexible bars "hug the text contents" and gives them multi-line
-// support and text wrapping, so a headline long enough to wrap has to be able
-// to make its bar taller. Fixing the height would truncate exactly the case
-// the variant was redesigned for.
+// `collapsed` is Material Design's flexible bars' and the library keeps it:
+// the page head's text moves up into the top bar, set in `t-section`, and
+// the bar shrinks to 56px with the expressive motion below, which reduced
+// motion turns off. The slots never move.
 //
-// The small bar is one row: the leading slot, the text and the trailing slot
-// side by side in a 64px strip. The flexible bars are two, as Material Design
-// lays them out. The first is that same strip holding the slots alone, and the
-// second runs the text under it across the whole measure, so a long headline
-// wraps against the bar's width rather than against what the slots leave.
-// Collapsing moves the text up into the strip, which is the small bar exactly,
-// and the slots never move: they are in the strip in both states.
+// Kanso's bars have no fill change on scroll; `scrolled` draws the web bar's
+// `divider` under a phone bar instead, and both draw a `CanvasText` edge
+// under forced colours, where the hairline is a background.
 //
-// Centred text is centred on the bar, not in the room the slots leave, which
-// is how Material Design places it: with a leading icon and no actions, the
-// room between the two is off the bar's middle by half the icon. So a centred
-// strip's side columns share what the text leaves equally, whatever is in
-// them, and the text moves off the middle only where a wide slot needs the
-// room — see `centredColumns`.
+// `align="center"` is deprecated: Kanso's bars start their text at the
+// start. It keeps working, centred on the bar, and says so once in
+// development.
 //
-// A centred bar's text takes one line beside its slots, cut short with an
-// ellipsis, as Material Design gives the centre-aligned bar one line of
-// headline. Everywhere else the text wraps and the bar grows with it, but
-// centred lines wrapping between a back button and three actions at a phone's
-// width made a ragged column four or five lines tall in the middle of the bar. The
-// flexible bars' second row runs under the slots across the whole width, so
-// it keeps wrapping when centred; collapsed, they are the small bar, and cut
-// their lines as it does. The headline is still the heading's whole text, so
-// it stays the bar's accessible name.
-//
-// A flexible bar can carry a kicker over its headline: a line in label
-// medium on on surface variant naming where the screen sits, such as the
-// parent a detail screen opened from, which may be a link back to it.
-// Material Design's flexible bars draw a subtitle under the headline and
-// nothing over it, so the kicker is the library's own, drawn as the subtitle
-// is: the bar grows by its line. It goes as the bar collapses, so the
-// collapsed bar holds the headline, and the subtitle where there is one, and
-// it fades back in as the bar expands. It stays outside the heading, so the
-// headline is still the bar's name. The small bar draws none.
-//
-// A link in it is pressed on its own line, 16dp tall, short of the 44dp the
-// design gives a parent link. The link is the call site's element, and
-// nothing here can draw a larger target around it: the bar's styles reach the
-// kicker's line and not what it holds. React Native's bar, which can, gives
-// the link 16dp more above and below and stacks the slots over it, so the
-// icon buttons keep their targets where the two meet. A focused link goes
-// with the kicker as the bar collapses, and focus with it.
-//
-// The slots set the colours the page gives their icons: on surface for the
-// leading one and on surface variant for the trailing ones. The second is a
-// standard icon button's own colour, and the first is not, so the leading
-// slot also sets the property a standard icon button reads its colour from —
-// see `standard` in src/components/icon-button/index.tsx.
+// Every slot is `ink`, the colour Kanso's icon buttons draw in. The headline
+// is the page's `<h1>` unless `headingLevel` says otherwise, and the
+// kicker's link, where it holds one, is the call site's element.
 
 // The geometry Material Design lays a bar's icon buttons out on. Its tokens
 // give a 4dp leading and trailing space between the bar's edge and the first
@@ -108,20 +78,29 @@ const ICON_SIZE = '24px'
 // puts a leading glyph, rather than the edge of its target, at the inset.
 const GLYPH_INSET = `(${ICON_BUTTON_TARGET} - ${ICON_SIZE}) / 2`
 
+// The phone bar's minimum heights: the 56px top bar, then the page head's
+// 8px, its headline's line (40 in `t-headline`, 52 in `t-display`) and 24px,
+// and a subtitle's 2px and 20px line. A kicker adds its 18px line and 2px.
 const HEIGHTS = {
-  lg: { plain: '120px', withSubtitle: '152px' },
-  md: { plain: '112px', withSubtitle: '136px' },
+  lg: { plain: '140px', withSubtitle: '162px' },
+  md: { plain: '128px', withSubtitle: '150px' },
   sm: {
     plain: `${COLLAPSED_BLOCK_SIZE}px`,
     withSubtitle: `${COLLAPSED_BLOCK_SIZE}px`,
   },
 } as const
 
-// What a flexible bar collapses to, which is the small bar exactly. Material
-// Design does not describe the collapsed large bar as a state of its own — it
-// describes it as becoming the small bar, which is why this reads off the same
-// table rather than being a fourth height.
+// What a phone bar with a page head collapses to, which is the top bar
+// exactly, so this reads off the same table rather than being a fourth
+// height.
 const COLLAPSED_HEIGHT = HEIGHTS.sm.plain
+
+// Kanso's web app bar, one row at every size.
+const WEB_HEIGHT = '64px'
+
+// The `divider` hairline along a bar's foot, drawn as a background so it
+// takes no height from the bar.
+const HAIRLINE = `linear-gradient(${colors.divider}, ${colors.divider})`
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -134,10 +113,10 @@ const styles = stylex.create({
   // its own side. A margin rather than a gap on the grid, which would open
   // beside an empty column as well and push the headline off its inset.
   //
-  // Its colour and the icon button's are on surface — see the header.
+  // Its colour and the icon button's are ink — see the header.
   leading: {
-    '--icon-button-standard-color': colors.onSurface,
-    color: colors.onSurface,
+    '--icon-button-standard-color': colors.ink,
+    color: colors.ink,
     gridArea: 'leading',
     justifySelf: 'start',
     marginInlineEnd: spacing.xs,
@@ -157,8 +136,12 @@ const styles = stylex.create({
     // Stretched rather than centred, so the row is as tall as the bar and
     // its strip is at the bar's top edge.
     alignItems: 'stretch',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.paper,
+    backgroundPosition: 'left bottom',
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: '100% 1px',
     boxSizing: 'border-box',
+    color: colors.ink,
     display: 'flex',
     // The bar paints edge to edge and its contents sit in a measured row
     // inside it, so a full-bleed bar can still line its contents up with the
@@ -171,7 +154,7 @@ const styles = stylex.create({
     // that has finished settling while the bar is still shrinking reads as
     // two things happening rather than one.
     transitionDuration: motion.durationMedium1,
-    transitionProperty: 'background-color',
+    transitionProperty: 'background-image',
     transitionTimingFunction: motion.easingEmphasized,
   },
   // The strip every bar has, and the whole of the small one: three columns,
@@ -188,17 +171,25 @@ const styles = stylex.create({
     inlineSize: '100%',
     marginInline: 'auto',
   },
-  // Material Design replaced the drop shadow it once gave a scrolled bar with
-  // a colour fill, so a bar over scrolled content separates by sitting on a
-  // different surface rather than by casting anything.
-  //
-  // Forced colours paints that fill in the page's own `Canvas`, so the bar
-  // and the content under it ran together; there it draws an edge instead.
-  scrolled: {
-    backgroundColor: colors.surfaceContainer,
+  // The `divider` hairline under a web bar, and under a phone bar over
+  // scrolled content. Forced colours drops a gradient, so there it draws an
+  // edge instead.
+  ruled: {
+    backgroundImage: { default: HAIRLINE, [FORCED_COLORS]: 'none' },
     borderBlockEndColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderBlockEndStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderBlockEndWidth: { default: null, [FORCED_COLORS]: '1px' },
+  },
+  // The web bar's search, centred between the start and the end. The
+  // landmark is the slot's, so the field inside it is the call site's own.
+  search: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    boxSizing: 'border-box',
+    display: 'flex',
+    gridArea: 'search',
+    marginInline: spacing.kansoLg,
+    minInlineSize: 0,
   },
   // Slots hold their own size rather than being squeezed by a long headline,
   // and draw their icon buttons on the targets the spec spaces them by — see
@@ -208,8 +199,8 @@ const styles = stylex.create({
     alignSelf: 'center',
     boxSizing: 'border-box',
     display: 'flex',
-    gap: `calc(${ICON_BUTTON_TARGET} - ${sizing.controlSm})`,
-    paddingInline: `calc((${ICON_BUTTON_TARGET} - ${sizing.controlSm}) / 2)`,
+    gap: `calc(${ICON_BUTTON_TARGET} - ${sizing.kansoControlMd})`,
+    paddingInline: `calc((${ICON_BUTTON_TARGET} - ${sizing.kansoControlMd}) / 2)`,
   },
   // The text block takes the space the slots leave, and wraps inside it —
   // inside a word too, where a word is wider than the room. A line breaks
@@ -222,19 +213,21 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
+    gap: spacing.kanso2xs,
     gridArea: 'text',
     hyphens: 'auto',
     minInlineSize: 0,
     overflowWrap: 'anywhere',
-    paddingBlock: spacing.sm,
-  },
-  // In the second row the text sits on its baseline rather than in the
-  // middle — see `twoRows` — and needs no padding of its own above or below:
-  // the strip is above it, and the baseline's distance from the bar's edge
-  // is below.
-  textBelow: {
-    alignSelf: 'last baseline',
+    // None in a one-row bar, where a headline in `t-section` and a subtitle
+    // come to 50px and fit the 56px top bar whole.
     paddingBlock: 0,
+  },
+  // Kanso's page head: at the second row's foot, 8px under the top bar and
+  // 24px above the bar's own foot.
+  textBelow: {
+    alignSelf: 'end',
+    paddingBlockEnd: spacing.kanso2xl,
+    paddingBlockStart: spacing.kansoSm,
   },
   textCenter: {
     textAlign: 'center',
@@ -249,73 +242,87 @@ const styles = stylex.create({
   // The slot that comes after the text, mirroring `leading`, in the colour a
   // standard icon button already draws in.
   trailing: {
-    color: colors.onSurfaceVariant,
+    '--icon-button-standard-color': colors.ink,
+    color: colors.ink,
     gridArea: 'trailing',
     justifySelf: 'end',
     marginInlineStart: spacing.xs,
   },
 })
 
-// The flexible bars' two rows: the strip with the slots at either end, and the
-// text under it across all three columns. The second row takes whatever height
-// the bar has beyond the strip, and the text sits at its bottom.
-//
-// Material Design places that text by its last baseline, 28px above the large
-// bar's bottom edge and 24px above the medium one's, and that is the reading
-// that makes the heights above come out, together with the reach textStyles
-// gives the text: the same figures as padding under the line box would make a
-// plain large bar 64 + 44 + 28 = 136px rather than 120px. CSS gives a box no
-// margin below its baseline, so the strut does it.
-// An empty box in the same grid area, aligned on its last baseline with the
-// text, has its baseline at its own bottom edge and the margin under that, so
-// the pair is held that far off the row's end. Literals rather than tokens,
-// like HEIGHTS: they are measurements the spec gives this component, not steps
-// of the spacing scale, which has no 28.
+// The phone bar's two rows: the top bar with the slots at either end, and
+// the page head under it across all three columns, at the second row's foot.
 const twoRows = stylex.create({
-  lg: {
-    '::after': {
-      alignSelf: 'last baseline',
-      blockSize: 0,
-      boxSizing: 'border-box',
-      content: '""',
-      gridArea: 'text',
-      marginBlockEnd: '28px',
-    },
-    gridTemplateAreas: '"leading . trailing" "text text text"',
-  },
-  md: {
-    '::after': {
-      alignSelf: 'last baseline',
-      blockSize: 0,
-      boxSizing: 'border-box',
-      content: '""',
-      gridArea: 'text',
-      marginBlockEnd: '24px',
-    },
+  areas: {
     gridTemplateAreas: '"leading . trailing" "text text text"',
   },
 })
 
-// One entry per size, and each names a type role rather than a figure.
-// Material Design's own tokens are `md.comp.app-bar.<size>.title.font`,
-// aliases onto the type scale rather than sizes of their own, so this maps to
-// the scale the same way and lets Text apply it. The roles are the flexible
-// bars': headlineMedium on medium and displaySmall on large, which is a step
-// up from what the spec's other medium and large bars take, and the small
-// bar's titleLarge.
-const HEADLINE_VARIANT = {
-  lg: 'displaySmall',
-  md: 'headlineMedium',
-  sm: 'titleLarge',
-} as const
+// The web bar's row with its search: the text at the start, the search in a
+// column of its own up to 480px, and an empty column the text's width on its
+// far side, so the search sits in the middle of what the slots leave.
+const webRow = stylex.create({
+  areas: {
+    gridTemplateAreas: '"leading text search . trailing"',
+  },
+})
 
-// The subtitle's role, by the same tokens' `subtitle.font`. Material Design
-// gives each size its own rather than one role at every size, and a collapsed
-// bar takes the small bar's, as it takes its headline's.
-const SUBTITLE_VARIANT = {
-  lg: 'titleMedium',
-  md: 'labelLarge',
-  sm: 'labelMedium',
+const WEB_SEARCH_COLUMNS =
+  'auto minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr) auto'
+
+// Each line's Kanso type role. The headline is `t-section` in a one-row
+// bar, which is the phone's top bar, a collapsed one and the web bar, and
+// the page head's `t-headline` or `t-display` under a phone's `md` or `lg`.
+const type = stylex.create({
+  display: {
+    fontFamily: typography.tDisplayFont,
+    fontSize: typography.tDisplaySize,
+    fontWeight: typography.tDisplayWeight,
+    letterSpacing: typography.tDisplayTracking,
+    lineHeight: typography.tDisplayLineHeight,
+  },
+  headline: {
+    fontFamily: typography.tHeadlineFont,
+    fontSize: typography.tHeadlineSize,
+    fontWeight: typography.tHeadlineWeight,
+    letterSpacing: typography.tHeadlineTracking,
+    lineHeight: typography.tHeadlineLineHeight,
+  },
+  // The date line: Kanso's `k-pagehead__date`, `t-label` at weight 500.
+  kicker: {
+    color: colors.inkMuted,
+    fontFamily: typography.tLabelFont,
+    fontSize: typography.tLabelSize,
+    fontWeight: typography.weightMedium,
+    letterSpacing: '0.2px',
+    lineHeight: typography.tLabelLineHeight,
+  },
+  line: {
+    boxSizing: 'border-box',
+    color: colors.ink,
+    margin: 0,
+    overflowWrap: 'break-word',
+  },
+  section: {
+    fontFamily: typography.tSectionFont,
+    fontSize: typography.tSectionSize,
+    fontWeight: typography.tSectionWeight,
+    letterSpacing: typography.tSectionTracking,
+    lineHeight: typography.tSectionLineHeight,
+  },
+  subtitle: {
+    color: colors.inkMuted,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
+  },
+})
+
+const HEADLINE_TYPE = {
+  lg: type.display,
+  md: type.headline,
+  sm: type.section,
 } as const
 
 // The headline is the page's title in Material Design's model, so it is the
@@ -341,15 +348,12 @@ const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
 function heading(level: number) {
   const known = Number.isInteger(level) && level >= 1 && level <= 6
-  return createElement(known ? HEADINGS[level - 1] : HEADINGS[0])
+  return known ? HEADINGS[level - 1] : HEADINGS[0]
 }
-
-const PARAGRAPH = <p />
 
 // The kicker is a `<div>` rather than a paragraph, so the collapse motion,
 // which finds the subtitle as the text's paragraph, never takes it for one
 // — see LINES.
-const KICKER = <div />
 
 // Height is the one value the call site does not choose, and it depends on two
 // props at once, so it is a function style rather than one key per
@@ -399,30 +403,18 @@ const START_COLUMNS = 'auto minmax(0, 1fr) auto'
 // it puts back what the row's padding held off an edge for a slot's glyph, and
 // the headline starts on the inset again. A function style for the reason the
 // row's padding is one.
-//
-// It also reaches up into the strip, by the band under the slots' targets,
-// and Material Design's heights depend on that. A large bar's 36/44 headline
-// with its baseline 28px above a 120px bar's edge has the top of its line box
-// inside the strip, and so does the medium bar's 28/36 one: measured, the two
-// bars came out 126px and 115px tall without it. What reaches in is the line's
-// leading and the room above its capitals rather than any glyph, and it stops
-// where the targets do, so nothing a reader can press is under it. A function
-// style because the strip's height is the hook's constant — see rowStyles.
 const textStyles = stylex.create({
   inset: (start: string, end: string) => ({
     paddingInlineEnd: end,
     paddingInlineStart: start,
   }),
-  reach: (marginBlockStart: string) => ({ marginBlockStart }),
 })
 
-// How far the strip runs on below the slots' targets, which are centred in it.
-const UNDER_TARGETS = `calc((${COLLAPSED_HEIGHT} - ${ICON_BUTTON_TARGET}) / 2)`
-
-type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
+type AppBarProps = {
   /**
-   * Which of Material Design's alignments the text takes. `center` is the
-   * configuration that replaced the old center-aligned variant, and centres
+   * Where the text sits. `center` is deprecated — Kanso's bars start their
+   * text at the start — and keeps working, saying so once in development. It
+   * centres
    * the text on the bar rather than between the slots, so a bar with a
    * leading icon and no actions still has its headline in the middle. The
    * text moves off the middle only as far as a slot wider than the other
@@ -433,19 +425,18 @@ type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
    */
   align?: 'center' | 'start'
   /**
-   * Collapses a flexible bar to the height and headline of the small one, for
-   * a bar `pinned` over content that has been scrolled. Material Design
-   * specifies it for the flexible sizes, and without it a pinned `lg` costs
-   * 152px of the viewport for as long as the page is open.
+   * Collapses a phone bar's page head into its top bar, for a bar `pinned`
+   * over content that has been scrolled: the headline moves up beside the
+   * slots in `t-section` and the bar shrinks to 56px. Without it a pinned
+   * `lg` costs 162px of the viewport for as long as the page is open.
    *
    * Controlled, and for the same reason `scrolled` is: only the app knows
    * which element scrolls, and how far into it the bar should have finished
    * collapsing. `useAppBarScroll` derives both from that element's scroll,
    * and is the way to set them unless the app needs a rule of its own.
    *
-   * Ignored on `sm`, which is already the height this collapses to. The
-   * headline and the subtitle move up into the row the slots sit in and take
-   * the small bar's type roles, which fit both lines in its 64px, and the
+   * Ignored on `sm` and on the web bar, which are already one row. The
+   * headline and the subtitle move up into the row the slots sit in, and the
    * slots never leave that row: they stay where they are while the bar
    * shrinks under them. A kicker goes, and fades back in on expanding.
    *
@@ -474,16 +465,15 @@ type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
    * the headline after the icon button's target. The trailing edge is the
    * same mirrored. Any length works, `0` included, for a bar drawn flush.
    *
-   * The default is Material Design's own margin for a top app bar, the
-   * spacing scale's `lg` step, which is also the margin it gives body
-   * content, so a bar and the page beneath line up without either being told
+   * The default is Kanso's page margin, 16px on a phone and 24px on the web
+   * bar, so a bar and the page beneath line up without either being told
    * about the other. Set it to the page's gutter where that differs.
-   * @default spacing.lg
+   * @default 16px, or 24px when `variant` is `web`
    */
   contentInset?: string
   /**
    * How wide the bar's contents may run before they stop growing, with the
-   * row centred in whatever is left. The bar's own surface still paints edge
+   * row centred in whatever is left. The bar's own paper still paints edge
    * to edge.
    *
    * This is what lines a full-bleed bar up with a page whose content sits in
@@ -506,17 +496,17 @@ type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
    */
   headline?: ReactNode
   /**
-   * A line over the headline in `md` and `lg`, in label medium on on surface
-   * variant, naming where the screen sits — the parent a detail screen opened
-   * from, say, which it may hold as a link back there. Makes the bar taller
-   * by its line, and goes as the bar collapses, leaving the headline and any
-   * subtitle. `sm` draws none.
+   * Kanso's date line over the headline in a phone's `md` and `lg`, in
+   * `t-label` and `ink-muted`: the date, or where the screen sits — the
+   * parent a detail screen opened from, say, which it may hold as a link back
+   * there. Makes the bar taller by its line, and goes as the bar collapses,
+   * leaving the headline and any subtitle. `sm` and the web bar draw none.
    */
   kicker?: ReactNode
   /**
-   * Usually a back or menu icon button. Sits before the text, and a standard
-   * icon button here draws its icon in on surface, the colour the page gives
-   * a bar's leading icon, rather than its own on surface variant.
+   * On a phone, the signed-in person's avatar in an icon button, or Back on a
+   * page below a destination; on the web, usually nothing, with the product
+   * named in `headline`. Sits before the text, in `ink`.
    */
   leading?: ReactNode
   /**
@@ -529,9 +519,8 @@ type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
    */
   pinned?: boolean
   /**
-   * Whether the content beneath has been scrolled. Material Design separates
-   * a bar from scrolled content with a fill colour rather than a shadow, and
-   * this is what applies it.
+   * Whether the content beneath has been scrolled, which draws the web bar's
+   * `divider` hairline under a phone bar. The web bar always has it.
    *
    * Controlled, with no listener of its own: only the app knows which element
    * scrolls, and a bar that watched the window would be wrong inside every
@@ -540,18 +529,34 @@ type AppBarProps = Omit<RenderComponentProps<'header'>, 'children'> & {
    */
   scrolled?: boolean
   /**
-   * Height and headline size, as steps of the library's size scale. `sm` is
-   * Material Design's small bar, a fixed 64px row; `md` and `lg` are its
-   * medium and large flexible bars, which put the text in a row of its own
-   * under the slots and hug it. A kicker adds its line to `md` and `lg`.
+   * A web bar's search, usually a SearchField, centred between the start and
+   * the end in a `search` landmark. Kanso's phone bar has a Search icon
+   * button among its actions instead, so a phone bar draws none.
+   */
+  search?: ReactNode
+  /**
+   * A phone bar's page head, as steps of the library's size scale. `sm` is
+   * Kanso's 56px top bar alone; `md` and `lg` add the page head under it,
+   * the headline in `t-headline` and `t-display`, which hugs its text. A
+   * kicker adds its line to `md` and `lg`. The web bar is one row at every
+   * size.
    * @default 'sm'
    */
   size?: 'lg' | 'md' | 'sm'
-  /** A second line under the headline. Makes `md` and `lg` taller. */
+  /** A second line under the headline, in `t-body-small` and `ink-muted`. */
   subtitle?: ReactNode
-  /** Actions, at the far end. Usually icon buttons. */
+  /**
+   * Actions, at the far end: icon buttons, and on the web Kanso's one Add
+   * button before them.
+   */
   trailing?: ReactNode
-}
+  /**
+   * Kanso's phone top bar, 56px with no divider, or its web app bar, 64px
+   * with a `divider` below and a `search` slot in the middle.
+   * @default 'phone'
+   */
+  variant?: 'phone' | 'web'
+} & Omit<RenderComponentProps<'header'>, 'children'>
 
 // The text block's two lines the collapse moves: the headline, and the
 // subtitle beside it. Each is drawn as one kind of element, and the kicker
@@ -576,28 +581,29 @@ type Geometry = { height: number; lines: (Line | null)[] }
 type Line = { size: number; x: number; y: number }
 
 /**
- * Material Design's app bar: the container at the top of a page carrying its
- * title, one or two actions, and the way back out.
+ * Kanso's app bar: the strip at the top of every screen. On a phone it is the
+ * top bar, with the page head under it; on the web it holds the product,
+ * search and the actions.
  *
  * ```tsx
- * <AppBar headline="Headline" leading={back} size="md" trailing={actions} />
+ * <AppBar headline="Headline" kicker="Supporting line" leading={back} size="md" trailing={actions} />
+ * <AppBar headline="Headline" search={<SearchField label="Search" />} trailing={actions} variant="web" />
  * ```
  *
- * Three sizes. `sm` is a fixed 64px bar for a page whose title is a label;
- * `md` and `lg` are the flexible bars, which give the headline a larger
- * type role in a row of its own under the slots, with a kicker over it where
- * one is given, and grow to fit a kicker, a subtitle or a headline that
- * wraps.
+ * On a phone, `sm` is the 56px top bar alone, and `md` and `lg` add Kanso's
+ * page head under it: the date line, the headline in `t-headline` or
+ * `t-display`, and a subtitle, growing to fit a headline that wraps. The web
+ * bar is one 64px row with a divider below it.
  *
- * It paints its own surface, unlike the layout components, because separating
- * itself from the content beneath is the job — which is also why `scrolled`
- * and `collapsed` exist. Neither watches the page: only the app knows which
- * element scrolls, so both are set from its own scroll handler.
+ * It paints its own `paper`, unlike the layout components, because
+ * separating itself from the content beneath is the job — which is also why
+ * `scrolled` and `collapsed` exist. Neither watches the page: only the app
+ * knows which element scrolls, so both are set from its own scroll handler.
  */
 function AppBar({
   align = 'start',
   collapsed = false,
-  contentInset = spacing.lg,
+  contentInset: insetProp,
   contentMaxInlineSize = 'none',
   headingLevel = 1,
   headline,
@@ -606,13 +612,28 @@ function AppBar({
   pinned = false,
   render,
   scrolled = false,
-  size = 'sm',
+  search,
+  size: sizeProp = 'sm',
   subtitle,
   trailing,
+  variant = 'phone',
   ...props
 }: AppBarProps) {
-  // `sm` is already what the flexible bars collapse to, so collapsing it is
-  // a no-op rather than an error. A bar whose size is chosen at the call site
+  if (align === 'center') {
+    warnDeprecated(
+      'AppBar',
+      'align="center"',
+      "leave `align` out: Kanso's bars start their text at the start",
+    )
+  }
+  const web = variant === 'web'
+  // The web bar is one row at every size.
+  const size = web ? 'sm' : sizeProp
+  const contentInset = insetProp ?? (web ? spacing.kanso2xl : spacing.kansoLg)
+  const strip = web ? WEB_HEIGHT : COLLAPSED_HEIGHT
+  const searches = web && hasContent(search)
+  // `sm` is already what a page head collapses to, so collapsing it is a
+  // no-op rather than an error. A bar whose size is chosen at the call site
   // from a breakpoint would otherwise have to guard the prop as well.
   const collapse = collapsed && size !== 'sm'
   // The flexible bars at their full height are the only state with a second
@@ -625,9 +646,9 @@ function AppBar({
     ? HEIGHTS[size].withSubtitle
     : HEIGHTS[size].plain
   const expandedHeight = showsKicker
-    ? `calc(${textHeight} + ${typography.labelMediumLineHeight})`
+    ? `calc(${textHeight} + ${typography.tLabelLineHeight} + ${spacing.kanso2xs})`
     : textHeight
-  const height = collapse ? COLLAPSED_HEIGHT : expandedHeight
+  const height = web ? WEB_HEIGHT : collapse ? COLLAPSED_HEIGHT : expandedHeight
   const hasLeading = hasContent(leading)
   const hasTrailing = hasContent(trailing)
   // A centred bar pads both edges as one holding a slot would, so the row
@@ -638,7 +659,7 @@ function AppBar({
   const padsForEnd = centred ? hasSlot : hasTrailing
   // Each line of a centred bar's text takes one beside the slots — see the
   // header.
-  const line = stylex.props(centred && !below && styles.textOneLine)
+  const oneLine = (centred && !below) || web
   const textRef = useCollapseMotion(collapse, align)
 
   return useRender({
@@ -655,15 +676,18 @@ function AppBar({
               contentMaxInlineSize,
             ),
             rowStyles.tracks(
-              centred
-                ? centredColumns(contentInset, hasLeading, hasTrailing)
-                : START_COLUMNS,
+              searches
+                ? WEB_SEARCH_COLUMNS
+                : centred
+                  ? centredColumns(contentInset, hasLeading, hasTrailing)
+                  : START_COLUMNS,
               below
                 ? `minmax(${COLLAPSED_HEIGHT}, auto) 1fr`
-                : `minmax(${COLLAPSED_HEIGHT}, auto)`,
+                : `minmax(${strip}, auto)`,
             ),
             heightStyles.root(height),
-            below && twoRows[size],
+            below && twoRows.areas,
+            searches && webRow.areas,
           )}
         >
           {!hasLeading ? null : (
@@ -678,40 +702,39 @@ function AppBar({
                   glyphRoom(contentInset, padsForStart),
                   glyphRoom(contentInset, padsForEnd),
                 ),
-              below && textStyles.reach(`calc(-1 * ${UNDER_TARGETS})`),
               align === 'center' && styles.textCenter,
             )}
             ref={textRef}
           >
             {!showsKicker ? null : (
-              <Text render={KICKER} tone="muted" variant="labelMedium">
-                {kicker}
-              </Text>
+              <div {...stylex.props(type.line, type.kicker)}>{kicker}</div>
             )}
-            {!hasContent(headline) ? null : (
-              <Text
-                {...line}
-                render={heading(headingLevel)}
-                variant={
-                  collapse ? HEADLINE_VARIANT.sm : HEADLINE_VARIANT[size]
-                }
-              >
-                {headline}
-              </Text>
-            )}
+            {!hasContent(headline)
+              ? null
+              : createElement(
+                  heading(headingLevel),
+                  stylex.props(
+                    type.line,
+                    HEADLINE_TYPE[collapse ? 'sm' : size],
+                    oneLine && styles.textOneLine,
+                  ),
+                  headline,
+                )}
             {!hasContent(subtitle) ? null : (
-              <Text
-                {...line}
-                render={PARAGRAPH}
-                tone="muted"
-                variant={
-                  collapse ? SUBTITLE_VARIANT.sm : SUBTITLE_VARIANT[size]
-                }
+              <p
+                {...stylex.props(
+                  type.line,
+                  type.subtitle,
+                  oneLine && styles.textOneLine,
+                )}
               >
                 {subtitle}
-              </Text>
+              </p>
             )}
           </div>
+          {!searches ? null : (
+            <search {...stylex.props(styles.search)}>{search}</search>
+          )}
           {!hasTrailing ? null : (
             <div {...stylex.props(styles.slot, styles.trailing)}>
               {trailing}
@@ -723,7 +746,7 @@ function AppBar({
         stylex.props(
           styles.root,
           heightStyles.root(height),
-          scrolled && styles.scrolled,
+          (web || scrolled) && styles.ruled,
           pinned && styles.pinned,
         ),
         props,
@@ -916,7 +939,7 @@ function prefersReducedMotion() {
  * are drawn at that moment, read off the running animations, so reversing
  * mid-way turns round rather than jumping to the end first.
  *
- * Its timing is the root's `background-color` transition's, the `medium1`
+ * Its timing is the root's `background-image` transition's, the `medium1`
  * duration and the emphasized curve, so the fill and the height move as one.
  * Those come from tokens/values rather than the theme, since `animate()`
  * throws on a var(), and the motion is skipped under reduced motion, as the

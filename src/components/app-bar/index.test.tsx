@@ -3,50 +3,51 @@ import type { CSSProperties } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { act, render } from '@testing-library/react'
 import { createPortal } from 'react-dom'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type { AppBarProps } from '.'
 
 import AppBar from '.'
 import { useAppBarScroll } from '../../hooks/useAppBarScroll'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import { motionDurationMs } from '../../tokens/values'
 import IconButton from '../icon-button'
 import Link from '../link'
 
-// Material Design's documented heights for the three sizes this ships, and
-// the second column is the whole point of the flexible bars: they grow for a
-// subtitle rather than fitting it into a fixed box.
+// Kanso's heights: the 56px top bar, and under `md` and `lg` the page head's
+// 8px, its headline's line and 24px, with a subtitle's 2px and 20px. The
+// bars grow for a subtitle rather than fitting it into a fixed box.
 const HEIGHTS = {
-  lg: { plain: 120, withSubtitle: 152 },
-  md: { plain: 112, withSubtitle: 136 },
-  sm: { plain: 64, withSubtitle: 64 },
+  lg: { plain: 140, withSubtitle: 162 },
+  md: { plain: 128, withSubtitle: 150 },
+  sm: { plain: 56, withSubtitle: 56 },
 } as const
 
 const SIZES = ['sm', 'md', 'lg'] as const
 
-// The strip the slots sit in, which is the small bar's height and the first of
-// the flexible bars' two rows.
-const STRIP = 64
+// The top bar the slots sit in, which is the small bar's height and the
+// first of a page head's two rows.
+const STRIP = 56
 
 // The target an icon button in the strip is pressed on, centred in it.
 const TARGET = 48
 
-// Material Design's type roles for the flexible bars, in font size and line
-// height, and the small bar's, which a collapsed bar takes.
+// Kanso's type roles, in font size and line height: `t-display` and
+// `t-headline` for the page head, `t-section` in one row, which a collapsed
+// bar takes, and `t-body-small` for every subtitle.
 const ROLES = {
-  lg: { headline: ['36px', '44px'], subtitle: ['16px', '24px'] },
-  md: { headline: ['28px', '36px'], subtitle: ['14px', '20px'] },
-  sm: { headline: ['22px', '28px'], subtitle: ['12px', '16px'] },
+  lg: { headline: ['44px', '52px'], subtitle: ['14px', '20px'] },
+  md: { headline: ['34px', '40px'], subtitle: ['14px', '20px'] },
+  sm: { headline: ['22px', '28px'], subtitle: ['14px', '20px'] },
 } as const
 
-// How far above its bottom edge each flexible bar sets its text's last
-// baseline, as Material Design measures it.
-const BASELINE_FROM_END = { lg: 28, md: 24 } as const
+// The page head's room under its last line, above the bar's foot.
+const HEAD_END = 24
 
-// A scheme that widens the spacing scale's `lg` step, which the default inset
-// is drawn from.
-const wideSpacing = stylex.createTheme(spacing, { lg: '20px' })
+// A scheme that widens Kanso's `lg` spacing step, which the default inset is
+// drawn from.
+const wideSpacing = stylex.createTheme(spacing, { kansoLg: '20px' })
 
 const NARROW = { inlineSize: '280px' }
 
@@ -66,6 +67,8 @@ const LONG_WORD = 'Unterstützungszeilenüberschrift'
 const LONG_HEADLINE = 'A headline long enough to need more than one line'
 
 const LEADING = <button type="button">Back</button>
+
+const SEARCH = <input aria-label="Search" type="search" />
 
 // A glyph at the 24dp the app bar's tokens give an icon.
 const GLYPH = (
@@ -117,19 +120,6 @@ function barInWrapper(container: HTMLElement) {
     throw new Error('expected the sample to render a wrapper')
   }
   return barIn(wrapper)
-}
-
-/**
- * Where an element's last line sits: the bottom of an empty inline-block
- * appended to it, which is that line's baseline.
- */
-function baselineOf(element: HTMLElement) {
-  const probe = document.createElement('span')
-  probe.style.display = 'inline-block'
-  element.append(probe)
-  const baseline = probe.getBoundingClientRect().bottom
-  probe.remove()
-  return baseline
 }
 
 /**
@@ -267,7 +257,7 @@ const pinnedStyles = stylex.create({
 })
 
 describe('size', () => {
-  it('takes Material Design’s height for each size', () => {
+  it('takes Kanso’s height for each size', () => {
     for (const size of SIZES) {
       const view = render(<AppBar headline="Headline" size={size} />)
 
@@ -276,8 +266,8 @@ describe('size', () => {
     }
   })
 
-  // The flexible bars "hug the text contents" in Material Design's words, so a
-  // subtitle makes them taller rather than being squeezed in.
+  // A page head hugs its text, so a subtitle makes the bar taller rather than
+  // being squeezed in.
   it('grows the flexible sizes for a subtitle', () => {
     for (const size of ['md', 'lg'] as const) {
       const view = render(
@@ -291,10 +281,8 @@ describe('size', () => {
     }
   })
 
-  // Material Design publishes a second height for each flexible bar and none
-  // for small, so small keeps its 64px. A headline and a subtitle at their type
-  // roles come to exactly that, which is presumably why the spec needed no
-  // second figure.
+  // The top bar keeps its 56px: a headline in `t-section` and a subtitle
+  // under it come to 50px.
   it('leaves the small bar at its height with a subtitle', () => {
     const view = render(
       <AppBar headline="Headline" size="sm" subtitle="Supporting line" />,
@@ -329,9 +317,9 @@ describe('size', () => {
     expect(bar.getBoundingClientRect().height).toBeGreaterThan(HEIGHTS.lg.plain)
   })
 
-  // Material Design's flexible bars are two rows: the small bar's strip with
-  // the slots at either end, and the text under it, starting on the inset
-  // the leading glyph sits on rather than after the glyph's target.
+  // A phone's page head is two rows: the top bar with the slots at either
+  // end, and the text under it, starting on the inset the leading glyph sits
+  // on rather than after the glyph's target.
   it.each(['md', 'lg'] as const)(
     'lays the %s bar out as a strip of slots with the text under it',
     (size) => {
@@ -350,20 +338,19 @@ describe('size', () => {
         const { top } = placeIn(bar, button)
         expect(top + button.getBoundingClientRect().height / 2).toBe(STRIP / 2)
       }
-      // The line's leading may run up into the strip, as Material Design's
-      // heights need it to, but no further than the bottom of the targets.
+      // 8px under the top bar.
       const heading = placeIn(bar, view.getByRole('heading', { level: 1 }))
+      expect(heading.top).toBe(STRIP + 8)
       expect(heading.top).toBeGreaterThanOrEqual((STRIP + TARGET) / 2)
       expect(heading.left).toBe(16)
       expect(offsetsOf(view).glyph).toBe(16)
     },
   )
 
-  // Measured to the baseline, as Material Design measures it, rather than to
-  // the bottom of the line box — which is what keeps the bars at their
-  // heights. The same figures as padding would make a plain large bar 128px.
+  // Kanso's `k-pagehead` padding: 24px under its last line, 2px between its
+  // lines.
   it.each(['md', 'lg'] as const)(
-    'sets the %s bar’s last baseline its distance above the bottom edge',
+    'sets the %s bar’s last line 24px above the bottom edge',
     (size) => {
       for (const subtitle of [undefined, 'Supporting line']) {
         const view = render(
@@ -376,7 +363,9 @@ describe('size', () => {
             : view.getByText(subtitle)
         const frame = bar.getBoundingClientRect()
 
-        expect(frame.bottom - baselineOf(last)).toBe(BASELINE_FROM_END[size])
+        expect(frame.bottom - last.getBoundingClientRect().bottom).toBe(
+          HEAD_END,
+        )
         expect(frame.height).toBe(
           subtitle === undefined
             ? HEIGHTS[size].plain
@@ -424,10 +413,8 @@ describe('size', () => {
 })
 
 describe('headline', () => {
-  // Material Design's own tokens alias the type scale, and the flexible bars
-  // take a step up from its other medium and large bars: headlineMedium and
-  // displaySmall rather than headlineSmall and headlineMedium. The subtitle
-  // has a role per size too, rather than one at every size.
+  // Kanso's `t-display` and `t-headline` for a phone's page head, and
+  // `t-section` in the top bar; the subtitle is `t-body-small` throughout.
   it.each(SIZES)('sets the %s bar in its type roles', (size) => {
     const view = render(
       <AppBar headline="Headline" size={size} subtitle="Supporting line" />,
@@ -540,7 +527,7 @@ const KICKER_PARENT = <Link href="#parent">Parent</Link>
 
 describe('kicker', () => {
   it.each(['md', 'lg'] as const)(
-    'draws a kicker over the %s headline, in label medium on on surface variant',
+    'draws a kicker over the %s headline, in t-label on ink-muted',
     (size) => {
       const view = render(
         <AppBar headline="Headline" kicker="Kicker" size={size} />,
@@ -549,8 +536,9 @@ describe('kicker', () => {
       const heading = view.getByRole('heading', { level: 1 })
       const style = getComputedStyle(kicker)
 
-      expect([style.fontSize, style.lineHeight]).toEqual(['12px', '16px'])
-      expect(style.color).toBe(colourOf('onSurfaceVariant'))
+      expect([style.fontSize, style.lineHeight]).toEqual(['13px', '18px'])
+      expect(style.fontWeight).toBe('500')
+      expect(style.color).toBe(colourOf('inkMuted'))
       expect(kicker.nextElementSibling).toBe(heading)
       expect(kicker.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         heading.getBoundingClientRect().top,
@@ -558,8 +546,8 @@ describe('kicker', () => {
     },
   )
 
-  // The flexible bars hug their text, so the kicker's 16px line is added to
-  // either of their heights.
+  // A page head hugs its text, so the kicker's 18px line and the 2px under
+  // it are added to either of its heights.
   it.each(['md', 'lg'] as const)(
     'makes the %s bar taller by its line',
     (size) => {
@@ -576,7 +564,7 @@ describe('kicker', () => {
         const expected =
           (subtitle === undefined
             ? HEIGHTS[size].plain
-            : HEIGHTS[size].withSubtitle) + 16
+            : HEIGHTS[size].withSubtitle) + 20
 
         expect(minHeightOf(bar)).toBe(expected)
         expect(bar.getBoundingClientRect().height).toBe(expected)
@@ -585,10 +573,10 @@ describe('kicker', () => {
     },
   )
 
-  // The headline keeps its baseline above the bar's edge, and the kicker
-  // sits clear of the strip's icon button targets.
+  // The headline keeps its 24px above the bar's edge, and the kicker sits
+  // clear of the top bar's icon button targets.
   it.each(['md', 'lg'] as const)(
-    'keeps the %s headline on its baseline and the kicker under the targets',
+    'keeps the %s headline 24px up and the kicker under the targets',
     (size) => {
       const view = render(
         <AppBar
@@ -602,7 +590,8 @@ describe('kicker', () => {
       const kicker = view.getByText('Kicker').getBoundingClientRect()
       const heading = view.getByRole('heading', { level: 1 })
 
-      expect(bar.bottom - baselineOf(heading)).toBe(BASELINE_FROM_END[size])
+      expect(bar.bottom - heading.getBoundingClientRect().bottom).toBe(HEAD_END)
+      expect(kicker.top - bar.top).toBe(STRIP + 8)
       expect(kicker.top - bar.top).toBeGreaterThanOrEqual((STRIP + TARGET) / 2)
     },
   )
@@ -717,27 +706,29 @@ describe('kicker', () => {
 })
 
 describe('scrolled', () => {
-  // Material Design replaced the drop shadow it once gave a scrolled bar with
-  // a colour fill, so the separation is a different surface rather than an
-  // elevation.
-  it('changes the surface rather than casting a shadow', () => {
+  // Kanso's phone bar sits on paper with no divider, and draws the web bar's
+  // divider over scrolled content; it never changes fill or casts a shadow.
+  it('draws a divider rather than changing the fill', () => {
     const resting = render(<AppBar headline="Headline" />)
     const restingStyle = getComputedStyle(barIn(resting.container))
-    const restingColor = restingStyle.backgroundColor
+    expect(restingStyle.backgroundColor).toBe(colourOf('paper'))
+    expect(restingStyle.backgroundImage).toBe('none')
     expect(restingStyle.boxShadow).toBe('none')
     resting.unmount()
 
     const scrolled = render(<AppBar headline="Headline" scrolled />)
     const scrolledStyle = getComputedStyle(barIn(scrolled.container))
 
-    expect(scrolledStyle.backgroundColor).not.toBe(restingColor)
+    expect(scrolledStyle.backgroundColor).toBe(colourOf('paper'))
+    expect(scrolledStyle.backgroundImage).toContain(colourOf('divider'))
+    expect(scrolledStyle.backgroundSize).toBe('100% 1px')
     expect(scrolledStyle.boxShadow).toBe('none')
   })
 })
 
-// A pinned large bar over a page of 40px lines in a 320px panel, wired the
-// way the docs wire it. The bar is 152px expanded and gives back 88, so a
-// page of `lines` overflows by 152 + 40 × lines − 320.
+// A pinned large bar over a page of 40px lines in a 312px panel, wired the
+// way the docs wire it. The bar is 162px expanded and gives back 106, so a
+// page of `lines` overflows by 162 + 40 × lines − 312.
 function ScrollPage({ lines }: { lines: number }) {
   const { collapsed, onScroll, ref, scrolled } = useAppBarScroll({
     collapseAfter: COLLAPSE_AFTER,
@@ -765,7 +756,7 @@ function ScrollPage({ lines }: { lines: number }) {
 
 const COLLAPSE_AFTER = 24
 const PANEL = {
-  blockSize: '320px',
+  blockSize: '312px',
   overflowAnchor: 'none',
   overflowY: 'auto',
 } satisfies CSSProperties
@@ -831,7 +822,7 @@ async function nextFrame() {
 }
 
 describe('useAppBarScroll', () => {
-  // The reported loop: 32px of range, under the 24 + 88 a collapse needs to
+  // The reported loop: 50px of range, under the 24 + 106 a collapse needs to
   // keep the page scrolled past the threshold. Collapsing clamped the offset
   // back under it, the bar expanded, and the two alternated on every step.
   it('keeps the bar steady on a page too short to stay collapsed', async () => {
@@ -839,17 +830,17 @@ describe('useAppBarScroll', () => {
     const heights = await heightsWhileScrolling(view, 6)
 
     expect(changesIn(heights)).toBe(0)
-    expect(new Set(heights)).toEqual(new Set([152]))
+    expect(new Set(heights)).toEqual(new Set([162]))
   })
 
-  // 112px of range is exactly the threshold plus what the bar gives back,
+  // 130px of range is exactly the threshold plus what the bar gives back,
   // which a collapsed page could only reach by sitting on the threshold
   // itself, where the bar expands.
   it('leaves the bar expanded at the boundary', async () => {
     const view = render(<ScrollPage lines={7} />)
 
     expect(new Set(await heightsWhileScrolling(view, 6))).toEqual(
-      new Set([152]),
+      new Set([162]),
     )
   })
 
@@ -858,7 +849,7 @@ describe('useAppBarScroll', () => {
     const heights = await heightsWhileScrolling(view, 6)
 
     expect(changesIn(heights)).toBe(1)
-    expect(heights.at(-1)).toBe(64)
+    expect(heights.at(-1)).toBe(56)
   })
 
   it('expands again at the threshold', async () => {
@@ -870,12 +861,12 @@ describe('useAppBarScroll', () => {
       throw new Error('expected the bar to sit in its scroll container')
     }
 
-    expect(await heightAt(bar, scroller, COLLAPSE_AFTER)).toBe(152)
+    expect(await heightAt(bar, scroller, COLLAPSE_AFTER)).toBe(162)
   })
 })
 
 describe('collapsed', () => {
-  // The whole point: a pinned large bar costs 152px of the viewport for as
+  // The whole point: a pinned large bar costs 162px of the viewport for as
   // long as the page is open unless it can give the space back.
   it('takes the small bar’s height on the flexible sizes', () => {
     for (const size of ['md', 'lg'] as const) {
@@ -893,9 +884,8 @@ describe('collapsed', () => {
     }
   })
 
-  // Material Design does not describe a collapsed large bar as a state of its
-  // own. It describes it as becoming the small bar, so the headline takes the
-  // small bar's type role along with its height.
+  // A collapsed page head becomes the top bar, so the headline takes the
+  // top bar's `t-section` along with its height.
   it('takes the small bar’s headline too', () => {
     const small = render(<AppBar headline="Headline" />)
     const smallSize = getComputedStyle(
@@ -910,8 +900,8 @@ describe('collapsed', () => {
     ).toBe(smallSize)
   })
 
-  // Material Design keeps the subtitle in the collapsed bar, in the small
-  // bar's own role, and the two lines fit its 64px as they fit the small bar.
+  // The subtitle stays in the collapsed bar, and the two lines fit its 56px
+  // as they fit the top bar.
   it.each(['md', 'lg'] as const)(
     'keeps the %s bar’s subtitle when collapsed',
     (size) => {
@@ -1321,7 +1311,7 @@ describe('content measure', () => {
     expect(last.left - first.left).toBe(48)
   })
 
-  it('takes Material Design’s own margin as the default inset', () => {
+  it('takes Kanso’s 16px page margin as the default inset', () => {
     const view = render(<AppBar headline="Headline" />)
 
     expect(offsetsOf(view).headline).toBe(16)
@@ -1346,11 +1336,12 @@ describe('content measure', () => {
 
 // The colours the page gives a bar's icons, read off probes drawn in them.
 const roleStyles = stylex.create({
+  divider: { color: colors.divider },
   // A standard IconButton's own colour, Kanso's ink, which the trailing
   // slot leaves it in.
   ink: { color: colors.ink },
-  onSurface: { color: colors.onSurface },
-  onSurfaceVariant: { color: colors.onSurfaceVariant },
+  inkMuted: { color: colors.inkMuted },
+  paper: { color: colors.paper },
 })
 
 function colourOf(role: keyof typeof roleStyles) {
@@ -1390,8 +1381,7 @@ describe('align', () => {
     expect(getComputedStyle(text).textAlign).toBe('start')
   })
 
-  // Material Design folded the old center-aligned variant into a configuration,
-  // so this is available at every size rather than only on small.
+  // Deprecated, and still drawn at every size — see 'deprecated' below.
   it('centres the text at every size when asked', () => {
     for (const size of SIZES) {
       const view = render(
@@ -1635,7 +1625,7 @@ describe('align', () => {
 // The page gives a bar's leading icon on surface, and its trailing icons the
 // on surface variant a standard icon button draws in anyway.
 describe('slot colours', () => {
-  it("draws the leading icon on surface and the trailing in IconButton's ink", () => {
+  it('draws the leading and the trailing icons in ink', () => {
     const view = render(
       <AppBar
         headline="Headline"
@@ -1645,10 +1635,8 @@ describe('slot colours', () => {
     )
     const [back, edit, more] = view.getAllByRole('button')
 
-    expect(getComputedStyle(back).color).toBe(colourOf('onSurface'))
-    expect(getComputedStyle(back.parentElement!).color).toBe(
-      colourOf('onSurface'),
-    )
+    expect(getComputedStyle(back).color).toBe(colourOf('ink'))
+    expect(getComputedStyle(back.parentElement!).color).toBe(colourOf('ink'))
     for (const button of [edit, more]) {
       expect(getComputedStyle(button).color).toBe(colourOf('ink'))
     }
@@ -1732,6 +1720,125 @@ describe('pinned', () => {
         document.elementFromPoint(box.left + box.width / 2, box.bottom - 4),
       ),
     ).toBe(true)
+  })
+})
+
+// Kanso's web app bar: one 64px row on paper with a divider below, the
+// search centred between the start and the end in a `search` landmark.
+describe('web', () => {
+  it('is one 64px row at every size, ruled below', () => {
+    for (const size of SIZES) {
+      const view = render(
+        <AppBar
+          headline="Headline"
+          kicker="Kicker"
+          size={size}
+          variant="web"
+        />,
+      )
+      const bar = barIn(view.container)
+      const style = getComputedStyle(bar)
+
+      expect(bar.getBoundingClientRect().height).toBe(64)
+      expect(style.backgroundColor).toBe(colourOf('paper'))
+      expect(style.backgroundImage).toContain(colourOf('divider'))
+      expect(view.queryByText('Kicker')).toBeNull()
+      expect(
+        getComputedStyle(view.getByRole('heading', { level: 1 })).fontSize,
+      ).toBe(ROLES.sm.headline[0])
+      view.unmount()
+    }
+  })
+
+  it('takes a 24px inset by default', () => {
+    const view = render(<AppBar headline="Headline" variant="web" />)
+
+    expect(offsetsOf(view).headline).toBe(24)
+  })
+
+  it('puts the search in a search landmark, in the middle of the bar', () => {
+    const view = render(
+      <div style={WIDE}>
+        <AppBar
+          headline="Headline"
+          search={SEARCH}
+          trailing={ICON_TRAILING}
+          variant="web"
+        />
+      </div>,
+    )
+    const bar = barInWrapper(view.container).getBoundingClientRect()
+    // A `<search>` element, whose landmark role is implicit; Testing
+    // Library's role table predates it, so it is found by its tag.
+    const landmark = view.container.querySelector('search')!
+    const box = landmark.getBoundingClientRect()
+
+    expect(landmark.contains(view.getByRole('searchbox'))).toBe(true)
+    expect(box.width).toBeLessThanOrEqual(480)
+    // Centred in what the two ends leave, so near the bar's own middle.
+    expect(
+      Math.abs((box.left + box.right) / 2 - (bar.left + bar.right) / 2),
+    ).toBeLessThan(64)
+    expect(
+      view.getByRole('heading', { level: 1 }).getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(box.left)
+  })
+
+  it('draws no search on a phone bar', () => {
+    const view = render(<AppBar headline="Headline" search={SEARCH} />)
+
+    expect(view.container.querySelector('search')).toBeNull()
+  })
+
+  it('keeps the bar to one line of headline', () => {
+    const view = render(
+      <div style={NARROW}>
+        <AppBar headline={LONG_HEADLINE} variant="web" />
+      </div>,
+    )
+    const heading = view.getByRole('heading', { level: 1 })
+
+    expect(getComputedStyle(heading).whiteSpace).toBe('nowrap')
+    expect(barInWrapper(view.container).getBoundingClientRect().height).toBe(64)
+  })
+
+  it('draws an edge in place of the hairline under forced colours', () => {
+    const view = render(<AppBar headline="Headline" variant="web" />)
+    const held = declarationsHeld(
+      barIn(view.container),
+      'forced-colors: active',
+    )
+
+    expect(held.get('background-image')).toBe('none')
+    expect(held.get('border-bottom-color')).toBe('canvastext')
+    expect(held.get('border-bottom-style')).toBe('solid')
+  })
+})
+
+describe('deprecated', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('still centres the text under align="center", and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const view = render(<AppBar align="center" headline="Headline" />)
+
+    expect(getComputedStyle(textBlockOf(barIn(view.container))).textAlign).toBe(
+      'center',
+    )
+    expect(
+      warn.mock.calls.some(([message]) =>
+        String(message).includes('align="center" is deprecated'),
+      ),
+    ).toBe(true)
+  })
+
+  it('warns about nothing for a bar that leaves it out', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    render(<AppBar headline="Headline" size="lg" variant="web" />)
+
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 

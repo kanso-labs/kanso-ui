@@ -14,12 +14,12 @@ import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Container from '../container'
 import IconButton from '../icon-button'
 import Link from '../link'
+import SearchField from '../search-field'
 import Text from '../text'
 
 // The measure the page under the bar runs at, and the gutter Container pads
 // it with from a medium window up. Both are the call site's, which is the
-// whole point: the bar is told them rather than assuming Material Design's
-// own. The gutter is the spacing token itself rather than its default figure,
+// whole point: the bar is told them rather than assuming Kanso's 16px. The gutter is the spacing token itself rather than its default figure,
 // so a scheme that changes the scale moves the bar and the page together.
 const PAGE_MEASURE = '520px'
 const PAGE_GUTTER = spacing.xl
@@ -27,8 +27,7 @@ const PAGE_GUTTER = spacing.xl
 const PARAGRAPH = <p />
 
 // Glyphs drawn inline: IconButton takes whatever the call site hands it.
-// At the 24dp the app bar's tokens give an icon, which is the size the bar's
-// layout centres in each button's target.
+// At 24px, which the bar's layout centres in each button's target.
 // The back arrow points the way the reader came, so a right-to-left locale
 // turns it over along with the bar's layout.
 const glyph = stylex.create({
@@ -119,7 +118,7 @@ const TRAILING = (
 )
 
 // As many actions as a bar usually carries, which is what used to leave a
-// flexible bar's headline a third of a narrow window.
+// page head's headline a third of a narrow window.
 const ACTIONS = (
   <>
     <IconButton aria-label="Edit">
@@ -149,8 +148,8 @@ const styles = stylex.create({
   measured: {
     paddingBlock: spacing.lg,
   },
-  // Narrow enough to force the headline to wrap, which is what the flexible
-  // bars were redesigned to handle.
+  // Narrow enough to force the headline to wrap, which a page head grows
+  // to hold.
   narrow: {
     inlineSize: '320px',
   },
@@ -170,7 +169,7 @@ const styles = stylex.create({
   scroller: {
     blockSize: '320px',
     // What keeps the collapse from flickering, and the one thing a pinned
-    // flexible bar asks of the container it scrolls in. Without it the
+    // page head asks of the container it scrolls in. Without it the
     // browser answers the bar giving its height back by moving the scroll
     // offset the same distance, which is the offset `collapsed` was derived
     // from — so it lands back under the threshold and the two take turns.
@@ -191,7 +190,7 @@ const styles = stylex.create({
 const COLLAPSE_AFTER = 24
 
 // How many paragraphs each scrolling page holds. The short one overflows its
-// 320px panel by less than COLLAPSE_AFTER plus the 88px a large bar with a
+// 320px panel by less than COLLAPSE_AFTER plus the 106px a large bar with a
 // subtitle gives back, which is the page the bar used to flicker on.
 const LONG_PAGE = 12
 const SHORT_PAGE = 6
@@ -287,19 +286,32 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
-// Its own story because the flexible sizes are the ones with behaviour a
-// snapshot of the default never reaches — a taller bar and a larger headline.
+// Kanso's page head under the phone's top bar, which a snapshot of the
+// default never reaches: the date line, the headline in `t-display` and a
+// subtitle.
 const Large: Story = {
   args: {
+    kicker: 'Supporting line',
     size: 'lg',
     subtitle: 'Supporting line',
   },
 }
 
-// The three sizes, each with a subtitle. The small bar keeps its 64px and
-// stacks the two lines between its slots; the medium and large bars run them
-// in a row of their own under the slots, and grow to 136px and 152px to hold
-// them.
+// Kanso's web app bar: one 64px row on paper with a divider below, the name
+// at the start, the search centred between the ends, and the actions at the
+// end. Every size draws this one row.
+const Web: Story = {
+  args: {
+    leading: undefined,
+    search: <SearchField label="Search" placeholder="Search" />,
+    variant: 'web',
+  },
+}
+
+// The three sizes, each with a subtitle. `sm` is the 56px top bar and stacks
+// the two lines between its slots; `md` and `lg` add Kanso's page head under
+// the slots, in `t-headline` and `t-display`, and grow to 150px and 162px to
+// hold them.
 const Sizes: Story = {
   render: () => (
     <div {...stylex.props(styles.stack)}>
@@ -336,9 +348,9 @@ const Sizes: Story = {
   ),
 }
 
-// A line over the headline in the flexible sizes, as text and as a link back
-// to the parent screen, each bar growing by its line, and a collapsed bar,
-// which drops it and keeps the headline alone.
+// Kanso's date line over the headline in a page head, as text and as a link
+// back to the parent screen, each bar growing by its line, and a collapsed
+// bar, which drops it and keeps the headline alone.
 const Kicker: Story = {
   render: () => (
     <div {...stylex.props(styles.stack)}>
@@ -375,17 +387,6 @@ const Kicker: Story = {
       </section>
       <section>
         <Sample
-          align="center"
-          headline="Headline"
-          kicker={PARENT}
-          label="md, centred, a kicker holding a link"
-          leading={LEADING}
-          size="md"
-          trailing={TRAILING}
-        />
-      </section>
-      <section>
-        <Sample
           collapsed
           headline="Headline"
           kicker="Kicker"
@@ -399,10 +400,9 @@ const Kicker: Story = {
   ),
 }
 
-// The fill a bar takes once content has scrolled beneath it, held still: the
-// surface container in place of the surface, rather than a shadow, which is
-// how Material Design separates a bar from what scrolls under it. Collapsing
-// reaches it by scrolling.
+// A phone bar once content has scrolled beneath it, held still: the web
+// bar's divider drawn under it, with no change of fill and no shadow.
+// Collapsing reaches it by scrolling.
 const Scrolled: Story = {
   args: {
     scrolled: true,
@@ -424,8 +424,9 @@ const HeadingLevel: Story = {
   },
 }
 
-// Its own story because centred text is centred on the bar rather than in the
-// room the slots leave, which the Default story's two equal slots cannot
+// `align="center"` is deprecated — Kanso's bars start their text at the
+// start — and a development build says so once. It still centres the text
+// on the bar rather than in the room the slots leave, which the Default story's two equal slots cannot
 // show: the two only part when the sides differ. A leading slot alone, a back
 // button against three actions, and a headline too long for the middle,
 // which moves off it as far as the wider side needs rather than running
@@ -472,10 +473,10 @@ const CenterAligned: Story = {
   ),
 }
 
-// The state a flexible bar collapses into, held still and with nothing
-// scrolled under it: the small bar's height, with the headline and the
-// subtitle both kept, in the small bar's type roles. Collapsing reaches the
-// same height by scrolling its page, which fills the bar as well.
+// The state a page head collapses into, held still and with nothing
+// scrolled under it: the top bar's 56px, with the headline in `t-section`
+// and the subtitle both kept. Collapsing reaches the same height by
+// scrolling its page, which draws the divider as well.
 const Collapsed: Story = {
   args: {
     collapsed: true,
@@ -487,7 +488,7 @@ const Collapsed: Story = {
 // The one story that has to be driven rather than described: both props are
 // controlled, so what a reader needs to see is the wiring, not the states.
 // The play scrolls the panel past the threshold and checks the bar has
-// collapsed to the small bar's height and taken the scrolled fill, so the
+// collapsed to the top bar's height and drawn its divider, so the
 // story opens collapsed and its snapshot is of a scrolled page.
 const Collapsing: Story = {
   play: async ({ canvas }) => {
@@ -501,7 +502,7 @@ const Collapsing: Story = {
     // reported — three frames on still read the expanded bar — so the bar is
     // asked again until it has collapsed, with whatever it is animating run
     // to its end each time.
-    const { backgroundColor } = getComputedStyle(bar)
+    const { backgroundImage } = getComputedStyle(bar)
     scroller.scrollTop = 200
     await waitFor(async () => {
       for (const animation of bar.getAnimations()) {
@@ -510,8 +511,8 @@ const Collapsing: Story = {
       await expect(bar.getBoundingClientRect().height).toBe(
         COLLAPSED_BLOCK_SIZE,
       )
-      await expect(getComputedStyle(bar).backgroundColor).not.toBe(
-        backgroundColor,
+      await expect(getComputedStyle(bar).backgroundImage).not.toBe(
+        backgroundImage,
       )
     })
   },
@@ -546,8 +547,7 @@ const ShortPage: Story = {
 
 // Its own story because the heights are minimums rather than fixed: in a window
 // too narrow for the headline the bar grows to a second line instead of cutting
-// it off, which Material Design gives the flexible bars as multi-line support.
-// The flexible bars wrap it against their whole width, in the row under the
+// it off. A page head wraps it against its whole width, in the row under the
 // slots, so a bar carrying three actions gives its headline as much room as
 // one carrying none. A word wider than the room breaks too, hyphenated in the
 // language the page is in, rather than running under the trailing slot.
@@ -586,7 +586,7 @@ const LongHeadline: Story = {
 
 // Its own story because the comparison is with the page beneath the bar. Given
 // the page's measure and gutter, the headline starts where the page's text does
-// and a leading slot puts the icon there instead, as Material Design arranges.
+// and a leading slot puts the icon there instead.
 const PageAlignment: Story = {
   render: () => (
     // A section rather than a div: a bar is a header, and one outside
@@ -616,8 +616,8 @@ const PageAlignment: Story = {
           maxInlineSize={PAGE_MEASURE}
         >
           <Text render={PARAGRAPH} tone="muted">
-            Supporting line. The same page under a bar left at Material Design's
-            own margin, which is where the two come apart.
+            Supporting line. The same page under a bar left at Kanso's own 16px
+            margin, which is where the two come apart.
           </Text>
         </Container>
       </div>
@@ -656,6 +656,7 @@ export {
   Scrolled,
   ShortPage,
   Sizes,
+  Web,
 }
 
 export default meta
