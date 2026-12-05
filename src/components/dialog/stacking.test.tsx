@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { useCallback, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -316,15 +317,36 @@ describe('a dialog hosting other overlays', () => {
       await view.findByRole('menu')
       settle()
       // The menu fades out over Kanso's 300ms before React Aria removes it,
-      // and FocusScope hands focus back once it has.
+      // and FocusScope hands focus back a frame after it has. The transition
+      // ends in the task that removes the menu — a mutation observer's
+      // callback runs before that task ends — so it lands in the frame with
+      // focus on the body, which is the frame the race needs.
+      //
+      // Focus is read again in that same frame, after the transition's end:
+      // whatever its end runs must leave focus where it is, for FocusScope's
+      // hand-back a frame later to take it to the trigger.
+      const menu = view.getByRole('menu')
+      const ended = new Promise<{
+        after: Element | null
+        before: Element | null
+      }>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!menu.isConnected) {
+            observer.disconnect()
+            const before = document.activeElement
+            transition('transitionend')
+            resolve({ after: document.activeElement, before })
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      })
       act(() => {
         pressEscape()
       })
-      await waitFor(() => {
-        expect(view.queryByRole('menu')).toBeNull()
-      })
+      const { after, before } = await ended
+      expect(before).toBe(document.body)
+      expect(after).toBe(document.body)
 
-      transition('transitionend')
       await waitFor(() => {
         expect(document.activeElement).toBe(menuTrigger)
       })
@@ -516,4 +538,91 @@ describe('a panel opened from inside a dialog', () => {
       )
     })
   })
+})
+
+/**
+ * A menu whose second item opens an alert dialog, as Kanso's Menu page asks
+ * of a destructive item: confirm it in a dialog. The dialog is controlled,
+ * since the item that raises it is no trigger of its own.
+ */
+function MenuOpeningDialog() {
+  const [isOpen, setOpen] = useState(false)
+  const open = useCallback(() => {
+    setOpen(true)
+  }, [])
+  return (
+    <>
+      <Menu>
+        <Button>Open menu</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.Item id="second" isCritical onAction={open}>
+            Second item
+          </Menu.Item>
+        </Menu.Content>
+      </Menu>
+      <Dialog.Content isOpen={isOpen} onOpenChange={setOpen} role="alertdialog">
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body>Supporting line</Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="filled">
+            Confirm
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </>
+  )
+}
+
+// The menu fades out over Kanso's 300ms and keeps its focus scope mounted
+// while it does, so a dialog an item opens arrives while the menu is still
+// on the page. Neither the closing scope restoring focus to its trigger nor
+// the dialog's own placement may win the other's turn: focus is in the
+// dialog once the fade is over, and back on the menu's trigger once the
+// dialog closes.
+describe('a dialog a menu item opens', () => {
+  it.each(['pointer', 'keyboard'] as const)(
+    'takes focus from the closing menu, and gives it back to its trigger, by %s',
+    async (input) => {
+      const view = render(<MenuOpeningDialog />)
+      const trigger = view.getByRole('button', { name: 'Open menu' })
+      await pressAt(trigger)
+      await view.findByRole('menu')
+      settle()
+
+      const item = view.getByRole('menuitem', { name: 'Second item' })
+      if (input === 'pointer') {
+        await pressAt(item)
+      } else {
+        act(() => {
+          item.focus()
+        })
+        fireEvent.keyDown(item, { key: 'Enter' })
+        fireEvent.keyUp(item, { key: 'Enter' })
+      }
+      const dialog = await view.findByRole('alertdialog', {
+        name: 'Headline',
+      })
+
+      // The fade, on real time, and on past React Aria's half-second
+      // refocus of a dialog.
+      await waitFor(() => {
+        expect(view.queryByRole('menu')).toBeNull()
+      })
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(dialog.contains(document.activeElement)).toBe(true)
+
+      settle()
+      pressEscape()
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+        expect(document.activeElement).toBe(trigger)
+      })
+    },
+  )
 })

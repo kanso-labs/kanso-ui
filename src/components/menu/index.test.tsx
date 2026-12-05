@@ -1462,6 +1462,35 @@ describe("Kanso's menu", () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
+  // Kanso's trigger keys: Down opens the menu on its first item, and Up on
+  // its last.
+  it.each([
+    ['ArrowDown', 'First item'],
+    ['ArrowUp', 'Third item'],
+  ])('opens on %s with focus on the %s', async (key, name) => {
+    const view = render(
+      <Menu>
+        <Button>Open</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.Item id="second">Second item</Menu.Item>
+          <Menu.Item id="third">Third item</Menu.Item>
+        </Menu.Content>
+      </Menu>,
+    )
+    const trigger = view.getByRole('button', { name: 'Open' })
+    act(() => {
+      trigger.focus()
+    })
+
+    await userEvent.keyboard(`{${key}}`)
+
+    await waitFor(() => {
+      expect(view.getByRole('menuitem', { name })).toHaveFocus()
+    })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('returns focus to its trigger once an item runs', async () => {
     const view = render(
       <Menu>
@@ -1497,6 +1526,32 @@ describe("Kanso's menu", () => {
 
     const { reduced, resting } = reducedMotionOf(surface, 'animation-duration')
 
+    expect(getComputedStyle(surface).animationName).not.toBe('none')
+    expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
+    // It fades to begin with, so the zero is the query's doing.
+    expect(resting).toBeDefined()
+    expect(resting).not.toBe('0s')
+    expect(reduced).toBe('0s')
+  })
+
+  // The closing fade, read off a surface React Aria is holding on the page
+  // while it plays.
+  it('fades out over 300ms, and at once for a reader who asked for less motion', async () => {
+    const view = setup()
+    const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
+    const opening = getComputedStyle(surface).animationName
+
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      })
+    })
+    await waitFor(() => {
+      expect(surface.hasAttribute('data-exiting')).toBe(true)
+    })
+    const { reduced, resting } = reducedMotionOf(surface, 'animation-duration')
+
+    expect(getComputedStyle(surface).animationName).not.toBe(opening)
     expect(getComputedStyle(surface).animationName).not.toBe('none')
     expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
     // It fades to begin with, so the zero is the query's doing.

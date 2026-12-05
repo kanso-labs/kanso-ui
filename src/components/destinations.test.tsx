@@ -122,15 +122,17 @@ function layerOf(element: Element) {
 }
 
 /**
- * The lowest ratio `painted`'s own colour reaches on its ground: at rest,
- * and under the hover, focus and pressed layers it draws while `control`
- * is in each state. `groundOf` reads the ground beneath the layer, which
- * is the element's own fill where it has one.
+ * The lowest ratio `text`'s colour reaches on its ground: at rest, and under
+ * the hover, focus and pressed layers `painted` draws while `control` is in
+ * each state. `groundOf` reads the ground beneath the layer, which is the
+ * element's own fill where it has one. `text` is `painted` itself unless a
+ * part inside it is read instead — a menu item's shortcut, say.
  */
 async function lowest(
   control: HTMLElement,
   painted: HTMLElement,
   groundOf: () => string,
+  text: HTMLElement = painted,
 ) {
   const under = (alpha: number) => {
     const layer = layerOf(painted)
@@ -138,9 +140,9 @@ async function lowest(
     // The layer the state draws, told apart by its opacity, so a reading
     // never lands on the wrong one or on none.
     expect(alphaOf(layer!)).toBeCloseTo(alpha, 3)
-    return contrastOf(settle(painted).color, composite(layer!, groundOf()))
+    return contrastOf(settle(text).color, composite(layer!, groundOf()))
   }
-  const rest = contrastOf(settle(painted).color, groundOf())
+  const rest = contrastOf(settle(text).color, groundOf())
 
   await userEvent.hover(control)
   const hovered = under(0.08)
@@ -380,19 +382,22 @@ describe.each(ALL)('the menu in %s', (_name, scheme) => {
     },
   )
 
-  it('sets a shortcut readable, and an icon at 3:1, on the surface', async () => {
+  // The shortcut is `ink-muted` under its item's layers too, the lowest text
+  // pair the menu draws: 5.26:1 and 5.85:1 under the pressed layer.
+  it('sets a shortcut readable under its layers, and an icon at 3:1, on the surface', async () => {
     await onBody(scheme, async () => {
-      const { surface, view } = await openMenu()
+      const { items, surface, view } = await openMenu()
       const ground = settle(surface).backgroundColor
       const shortcut = view.getByText('⌘1')
-      const icon = view.getAllByRole('menuitem')[0].querySelector('svg')!
+      const icon = items[0].querySelector('svg')!
 
-      expect(
-        contrastOf(getComputedStyle(shortcut).color, ground),
-      ).toBeGreaterThanOrEqual(4.5)
       expect(
         contrastOf(getComputedStyle(icon).color, ground),
       ).toBeGreaterThanOrEqual(3)
+      // Last, since the press runs the item.
+      expect(
+        await lowest(items[0], items[0], () => ground, shortcut),
+      ).toBeGreaterThanOrEqual(4.5)
       view.unmount()
     })
   })
