@@ -4,7 +4,7 @@ import { createContext } from 'react'
 // keeps fast refresh working for it — the same arrangement `src/row` uses.
 
 /**
- * What NavigationBar and NavigationRail hand their destinations: the form to
+ * What NavigationBar, NavigationPane and NavigationRail hand their destinations: the form to
  * draw, and the route of the current one.
  */
 type NavigationContextValue = {
@@ -13,10 +13,10 @@ type NavigationContextValue = {
 }
 
 /**
- * Which form a destination draws — see ./styles.ts. `bar` is Kanso's
- * navigation bar; the other two are the rail's.
+ * Which form a destination draws — see ./styles.ts. `bar` and `pane` are
+ * Kanso's navigation bar and pane; the other two are the rail's.
  */
-type NavigationForm = 'bar' | 'collapsed' | 'expanded'
+type NavigationForm = 'bar' | 'collapsed' | 'expanded' | 'pane'
 
 const NavigationContext = createContext<NavigationContextValue>({
   form: 'bar',

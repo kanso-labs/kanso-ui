@@ -211,6 +211,13 @@ export type {
 export { default as NavigationBar } from './navigation-bar'
 export { NavigationBarItem } from './navigation-bar'
 export type {
+  NavigationPaneItemProps,
+  NavigationPaneProps,
+  NavigationPaneSectionProps,
+} from './navigation-pane'
+export { default as NavigationPane } from './navigation-pane'
+export { NavigationPaneItem, NavigationPaneSection } from './navigation-pane'
+export type {
   NavigationRailFabProps,
   NavigationRailItemProps,
   NavigationRailProps,

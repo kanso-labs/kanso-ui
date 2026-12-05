@@ -81,6 +81,7 @@ import LoadingIndicator from '../components/loading-indicator'
 import Menu from '../components/menu'
 import Meter from '../components/meter'
 import NavigationBar from '../components/navigation-bar'
+import NavigationPane from '../components/navigation-pane'
 import NavigationRail from '../components/navigation-rail'
 import NavigationTree from '../components/navigation-tree'
 import NumberField from '../components/number-field'
@@ -1547,6 +1548,34 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 Third item
               </NavigationBar.Item>
             </NavigationBar>
+          </Section>
+
+          <Section
+            description="Kanso's pane on the paper a scheme sets: the current row lifted onto the surface with its shadow and the accent selection bar, its label ink at 600, every other row in ink-muted, and a section headed in ink-muted."
+            title="NavigationPane"
+          >
+            <NavigationPane aria-label="Fourth label" selectedRoute="#first">
+              <NavigationPane.Item href="#first" icon={<MenuIcon />}>
+                First item
+              </NavigationPane.Item>
+              <NavigationPane.Item
+                badge={3}
+                badgeLabel="3 new"
+                href="#second"
+                icon={<MoreIcon />}
+              >
+                Second item
+              </NavigationPane.Item>
+              <NavigationPane.Section title="Headline">
+                <NavigationPane.Item
+                  href="#third"
+                  icon={<PlusIcon />}
+                  trailing="+01"
+                >
+                  Third item
+                </NavigationPane.Item>
+              </NavigationPane.Section>
+            </NavigationPane>
           </Section>
 
           <Section

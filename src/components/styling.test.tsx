@@ -56,6 +56,7 @@ import {
   Menu,
   Meter,
   NavigationBar,
+  NavigationPane,
   NavigationRail,
   NavigationTree,
   NumberField,
@@ -558,6 +559,32 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   {
     element: <NavigationBar {...PROBE}>Label</NavigationBar>,
     name: 'NavigationBar',
+  },
+  {
+    element: <NavigationPane {...PROBE}>Label</NavigationPane>,
+    name: 'NavigationPane',
+  },
+  {
+    element: (
+      <NavigationPane aria-label="Label">
+        <NavigationPane.Item {...PROBE} href="#first" icon={null}>
+          First item
+        </NavigationPane.Item>
+      </NavigationPane>
+    ),
+    name: 'NavigationPane.Item',
+  },
+  {
+    element: (
+      <NavigationPane aria-label="Label">
+        <NavigationPane.Section {...PROBE} title="Headline">
+          <NavigationPane.Item href="#first" icon={null}>
+            First item
+          </NavigationPane.Item>
+        </NavigationPane.Section>
+      </NavigationPane>
+    ),
+    name: 'NavigationPane.Section',
   },
   {
     element: <NavigationRail {...PROBE}>Label</NavigationRail>,

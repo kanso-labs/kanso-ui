@@ -83,6 +83,9 @@ import {
   Meter as ComponentsMeter,
   NavigationBar as ComponentsNavigationBar,
   NavigationBarItem as ComponentsNavigationBarItem,
+  NavigationPane as ComponentsNavigationPane,
+  NavigationPaneItem as ComponentsNavigationPaneItem,
+  NavigationPaneSection as ComponentsNavigationPaneSection,
   NavigationRail as ComponentsNavigationRail,
   NavigationRailFab as ComponentsNavigationRailFab,
   NavigationRailItem as ComponentsNavigationRailItem,
@@ -246,6 +249,9 @@ describe('package entry point', () => {
       'Meter',
       'NavigationBar',
       'NavigationBarItem',
+      'NavigationPane',
+      'NavigationPaneItem',
+      'NavigationPaneSection',
       'NavigationRail',
       'NavigationRailFab',
       'NavigationRailItem',
@@ -442,6 +448,15 @@ describe('package entry point', () => {
     NavigationBarItem: [
       publicApi.NavigationBarItem,
       ComponentsNavigationBarItem,
+    ],
+    NavigationPane: [publicApi.NavigationPane, ComponentsNavigationPane],
+    NavigationPaneItem: [
+      publicApi.NavigationPaneItem,
+      ComponentsNavigationPaneItem,
+    ],
+    NavigationPaneSection: [
+      publicApi.NavigationPaneSection,
+      ComponentsNavigationPaneSection,
     ],
     NavigationRail: [publicApi.NavigationRail, ComponentsNavigationRail],
     NavigationRailFab: [

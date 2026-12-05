@@ -3,12 +3,13 @@
 import type { ReactNode, RefAttributes } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { use, useMemo } from 'react'
+import { use, useEffect, useMemo } from 'react'
 
 import type { NavigationItemProps } from '../../navigation'
 import type { RenderComponentProps } from '../../render/useRender'
 import type { FabProps } from '../fab'
 
+import { warnOnce } from '../../deprecation'
 import { NavigationItem, NavigationList } from '../../navigation'
 import { NavigationContext } from '../../navigation/context'
 import { hasContent } from '../../render/content'
@@ -206,6 +207,11 @@ type NavigationRailProps = RenderComponentProps<'nav'> & {
 }
 
 /**
+ * Deprecated: Kanso draws the same destinations in a `NavigationPane`, which
+ * replaces this rail and `NavigationTree`. The rail keeps working, drawn as
+ * before, and a development build warns once; it will be removed in a later
+ * breaking release.
+ *
  * The column of top-level destinations a medium or wider window keeps at its
  * leading edge, collapsed or, with `isExpanded`, expanded. Each destination
  * is a link, so it routes through React Aria's `RouterProvider` when the app
@@ -233,6 +239,12 @@ function NavigationRail({
   selectedRoute,
   ...props
 }: NavigationRailProps) {
+  useEffect(() => {
+    warnOnce(
+      'NavigationRail',
+      'NavigationRail is deprecated. Use NavigationPane, with the same destinations as NavigationPane.Item; it will be removed in a later breaking release.',
+    )
+  }, [])
   const context = useMemo(
     () => ({
       form: isExpanded ? ('expanded' as const) : ('collapsed' as const),

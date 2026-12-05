@@ -24,6 +24,7 @@ import {
   collapsedItemStyles,
   expandedItemStyles,
   kansoBarItemStyles,
+  kansoPaneItemStyles,
   navigationItemStyles,
   navigationListStyles,
 } from './styles'
@@ -64,6 +65,7 @@ import {
 type FormStyles = Record<
   | 'badgeMark'
   | 'disabled'
+  | 'icon'
   | 'indicator'
   | 'indicatorCurrent'
   | 'indicatorFocused'
@@ -84,7 +86,8 @@ type FormStyles = Record<
   | 'labelCurrent'
   | 'labelWhole'
   | 'list'
-  | 'listItem',
+  | 'listItem'
+  | 'trailing',
   stylex.StyleXStyles
 >
 
@@ -94,6 +97,7 @@ type FormStyles = Record<
 const FORMS: Record<NavigationForm, FormStyles> = {
   bar: {
     ...kansoBarItemStyles,
+    icon: null,
     indicatorFocused: stateLayers.focused,
     indicatorFocusedCurrent: stateLayers.focused,
     indicatorHovered: stateLayers.hovered,
@@ -106,14 +110,35 @@ const FORMS: Record<NavigationForm, FormStyles> = {
     itemHoveredCurrent: null,
     itemPressed: null,
     itemPressedCurrent: null,
+    trailing: null,
   },
   collapsed: {
     ...collapsedItemStyles,
     disabled: navigationItemStyles.itemDisabled,
+    icon: null,
+    trailing: null,
   },
   expanded: {
     ...expandedItemStyles,
     disabled: navigationItemStyles.itemDisabled,
+    icon: null,
+    trailing: null,
+  },
+  // Kanso's pane lays the layers on the whole row, in the row's own colour.
+  pane: {
+    ...kansoPaneItemStyles,
+    indicatorFocused: null,
+    indicatorFocusedCurrent: null,
+    indicatorHovered: null,
+    indicatorHoveredCurrent: null,
+    indicatorPressed: null,
+    indicatorPressedCurrent: null,
+    itemFocused: [kansoPaneItemStyles.itemFocused, stateLayers.focused],
+    itemFocusedCurrent: stateLayers.focused,
+    itemHovered: [kansoPaneItemStyles.itemHovered, stateLayers.hovered],
+    itemHoveredCurrent: stateLayers.hovered,
+    itemPressed: [kansoPaneItemStyles.itemPressed, stateLayers.pressed],
+    itemPressedCurrent: stateLayers.pressed,
   },
 }
 
@@ -136,6 +161,10 @@ const RINGS = {
     indicator: null,
     item: [focus.ringVisible, navigationItemStyles.ringWeight],
   },
+  pane: {
+    indicator: null,
+    item: focus.kansoRingVisible,
+  },
 }
 
 // The ripple's opacity in each form: Kanso's 12% in the bar, Material
@@ -144,7 +173,16 @@ const RIPPLE_OPACITY = {
   bar: 'kanso',
   collapsed: 'standard',
   expanded: 'standard',
+  pane: 'kanso',
 } as const
+
+// Kanso's pane has no motion: no fade between states and no ripple.
+const STILL: Record<NavigationForm, boolean> = {
+  bar: false,
+  collapsed: false,
+  expanded: false,
+  pane: true,
+}
 
 // The ids a destination naming its badge gives its label and the badge's
 // words, which its link is labelled by.
@@ -202,7 +240,7 @@ function itemClasses(form: NavigationForm, isCurrent: boolean) {
   return (state: LinkRenderProps) =>
     stylex.props(
       navigationItemStyles.link,
-      navigationItemStyles.fade,
+      !STILL[form] && navigationItemStyles.fade,
       styles.item,
       isCurrent && styles.itemCurrent,
       state.isHovered &&
@@ -235,8 +273,10 @@ function itemContent(
   naming: Naming | undefined,
   ripple: ReactNode,
   isEnlarged: boolean,
+  trailing: ReactNode,
 ) {
   const styles = FORMS[form]
+  const fade = !STILL[form] && navigationItemStyles.fade
   const glyph =
     badge === undefined || badge === false ? (
       icon
@@ -251,7 +291,7 @@ function itemContent(
       <span
         {...stylex.props(
           navigationItemStyles.pill,
-          navigationItemStyles.fade,
+          fade,
           styles.indicator,
           isCurrent && styles.indicatorCurrent,
           state.isHovered &&
@@ -271,7 +311,9 @@ function itemContent(
         )}
       >
         {ripple}
-        <span {...stylex.props(navigationItemStyles.icon)}>{glyph}</span>
+        <span {...stylex.props(navigationItemStyles.icon, styles.icon)}>
+          {glyph}
+        </span>
         {naming && (
           <span hidden id={naming.badgeId}>
             {naming.badgeLabel}
@@ -282,7 +324,7 @@ function itemContent(
         id={naming?.labelId}
         styling={stylex.props(
           navigationItemStyles.label,
-          navigationItemStyles.fade,
+          fade,
           styles.label,
           isEnlarged && styles.labelWhole,
           isCurrent && styles.labelCurrent,
@@ -291,13 +333,24 @@ function itemContent(
       >
         {label}
       </NavigationLabel>
+      {trailing === undefined || trailing === null ? null : (
+        <span
+          {...stylex.props(
+            styles.trailing,
+            state.isDisabled && styles.disabled,
+          )}
+        >
+          {trailing}
+        </span>
+      )}
     </>
   )
 }
 
 /**
- * One destination in a navigation bar or rail: an icon, a label and, when
- * it is the current one, the active indicator behind them.
+ * One destination in a navigation bar, pane or rail: an icon, a label and,
+ * when it is the current one, the form's mark of it. `trailing` is the
+ * pane's alone, a figure at the row's end.
  */
 function NavigationItem({
   badge,
@@ -313,13 +366,15 @@ function NavigationItem({
   onPointerDown,
   onPointerLeave,
   onPointerUp,
+  trailing,
   ...props
-}: NavigationItemProps & RefAttributes<HTMLAnchorElement>) {
+}: NavigationItemProps &
+  RefAttributes<HTMLAnchorElement> & { trailing?: ReactNode }) {
   const { form, selectedRoute } = useContext(NavigationContext)
   const isEnlarged = useEnlargedText()
   // The call site's handlers run after the ripple's own.
   const ripple = useRipple<FocusableElement>(
-    props.isDisabled !== true,
+    props.isDisabled !== true && !STILL[form],
     {
       onClick,
       onContextMenu,
@@ -366,6 +421,7 @@ function NavigationItem({
           naming,
           ripple.surface,
           isEnlarged,
+          trailing,
         )}
       </RACLink>
     </li>
@@ -395,21 +451,24 @@ function NavigationLabel({
 }
 
 /**
- * The list a bar or a rail holds its destinations in, laid out as `layout`
- * says, the bar's row or the rail's column, with the space between them its
- * form's.
+ * The list a bar, a pane or a rail holds its destinations in, laid out as
+ * `layout` says, with the space between them its form's. A pane's section
+ * names its own list by its heading, through `labelledBy`.
  */
 function NavigationList({
   children,
+  labelledBy,
   layout,
 }: {
   children: ReactNode
+  labelledBy?: string
   layout: stylex.StyleXStyles
 }) {
   const { form } = useContext(NavigationContext)
 
   return (
     <ul
+      aria-labelledby={labelledBy}
       // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari's VoiceOver drops the role once the markers are cleared
       role="list"
       {...stylex.props(navigationListStyles.list, layout, FORMS[form].list)}

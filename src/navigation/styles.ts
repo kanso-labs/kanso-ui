@@ -4,6 +4,7 @@ import {
   colors,
   motion,
   radii,
+  shadows,
   spacing,
   stateLayerOpacity,
   typography,
@@ -270,6 +271,137 @@ const kansoBarItemStyles = stylex.create({
   },
 })
 
+// Kanso's navigation pane destination, from its NavigationPane page and the
+// `k-pane` classes: a 44px row with 12px corners, 16px in at its start and
+// 12px at its end, holding a 22px icon — or a project's avatar — and its
+// label 12px after it, at 14/20 and weight 500, the two in `ink-muted` on
+// the pane's `paper`. A trailing figure sits at the row's end in mono, 13/18
+// at 500, in `ink`.
+//
+// The current destination is lifted to `kanso-surface` with `shadow-1`,
+// carries the 3 by 18 `accent` selection bar 4px inside its start edge, and
+// sets its label in `ink` at weight 600 — with its `currentIcon`, four cues,
+// never colour alone. The bar is the pane's one use of `accent`.
+//
+// Hover, focus and press lay Kanso's 8%, 10% and 12% layers over the row in
+// `ink`, the label taking `ink` with them, one at a time, the furthest state
+// winning. The page fills a hovered row with `surface-sunken` instead; the
+// library draws Kanso's shared layer there, as every family moved to Kanso
+// does, which lands on nearly the same grey and reaches a focused and a
+// pressed row too. The ring is Kanso's 2px `focus-ring`, 2px outside the
+// row. The pane has no motion: no fade between states and no ripple, since
+// the current row changes with the page.
+//
+// Under forced colours the mode drops the shadow and paints the surface
+// over, so the current row takes a 2px border in `Highlight`; its selection
+// bar keeps its own colour there, out of the mode's reach.
+const kansoPaneItemStyles = stylex.create({
+  // The icon's row has room beside it, so the badge places its own mark.
+  badgeMark: {},
+  disabled: {
+    color: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+    cursor: 'default',
+  },
+  icon: {
+    fontSize: '22px',
+  },
+  // The icon's box, which places a badge's mark, in the row's colour.
+  indicator: {
+    alignItems: 'center',
+    color: 'inherit',
+    display: 'flex',
+    flexShrink: 0,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  indicatorCurrent: {},
+  item: {
+    blockSize: '44px',
+    borderRadius: radii.kansoMd,
+    color: colors.inkMuted,
+    flexDirection: 'row',
+    flexGrow: 1,
+    gap: spacing.kansoMd,
+    minInlineSize: 0,
+    paddingInlineEnd: spacing.kansoMd,
+    paddingInlineStart: spacing.kansoLg,
+  },
+  // The selection bar is drawn before the row's content, 13px down its
+  // 44px so it centres on the label.
+  itemCurrent: {
+    '--kui-color-ring': colors.kansoSurface,
+    '::before': {
+      backgroundColor: colors.accent,
+      blockSize: '18px',
+      borderRadius: '2px',
+      content: '""',
+      forcedColorAdjust: 'none',
+      inlineSize: '3px',
+      insetBlockStart: '13px',
+      insetInlineStart: spacing.kansoXs,
+      position: 'absolute',
+    },
+    backgroundColor: colors.kansoSurface,
+    borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
+    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderWidth: { default: null, [FORCED_COLORS]: '2px' },
+    boxShadow: shadows.kanso1,
+    color: colors.ink,
+  },
+  itemFocused: {
+    color: colors.ink,
+  },
+  itemFocusedCurrent: {},
+  itemHovered: {
+    color: colors.ink,
+  },
+  itemHoveredCurrent: {},
+  itemPressed: {
+    color: colors.ink,
+  },
+  itemPressedCurrent: {},
+  label: {
+    color: 'inherit',
+    flexGrow: 1,
+    fontFamily: typography.tBodyFont,
+    fontSize: '14px',
+    fontWeight: typography.weightMedium,
+    letterSpacing: 0,
+    lineHeight: '20px',
+    minInlineSize: 0,
+  },
+  labelCurrent: {
+    fontWeight: typography.weightSemibold,
+  },
+  // A row is 44px and its label one line, so enlarged text widens nothing:
+  // a label longer than the pane is cut short with its full text on hover.
+  labelWhole: {},
+  // The destinations 4px apart, as the page stacks them.
+  list: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacing.kansoXs,
+  },
+  listItem: {
+    flexDirection: 'column',
+    minInlineSize: 0,
+  },
+  // The trailing figure, which a call site colours by wrapping it.
+  trailing: {
+    color: colors.ink,
+    flexShrink: 0,
+    fontFamily: typography.fontFamilyMono,
+    fontSize: '13px',
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.weightMedium,
+    lineHeight: '18px',
+    marginInlineStart: 'auto',
+  },
+})
+
 // The collapsed rail's destination: always vertical, the pitch from one to
 // the next the rail's 4dp gap.
 const collapsedItemStyles = stylex.create({
@@ -464,6 +596,7 @@ export {
   collapsedItemStyles,
   expandedItemStyles,
   kansoBarItemStyles,
+  kansoPaneItemStyles,
   navigationItemStyles,
   navigationListStyles,
 }
