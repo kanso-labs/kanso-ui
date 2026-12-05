@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.60.0](https://github.com/kanso-labs/kanso-ui/compare/v0.59.0...v0.60.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* Menu and NavigationBar draw Kanso's look, and NavigationBar keeps its phone form at every width: the horizontal form it drew from 600px is gone, so render a NavigationPane with the same destinations from 840px. NavigationBar's bottom padding now replaces its 12px rather than adding to it, so pass `calc(12px + env(safe-area-inset-bottom))` rather than `env(safe-area-inset-bottom)`. A menu item is 44px and `collectionSizes.menuRow` is 44, where it was 48. Overrides of Material Design `--kui-*` properties no longer reach the two: override `--kui-color-kanso-surface` for `--kui-color-surface-container-low` and `--kui-color-surface-container`, `--kui-color-ink` for `--kui-color-on-surface` and `--kui-color-secondary-container`, `--kui-color-ink-muted` for `--kui-color-on-surface-variant`, `--kui-color-on-ink` for `--kui-color-on-secondary-container`, `--kui-radius-kanso-md` for `--kui-radius-xs` and, for NavigationBar's `--kui-radius-pill`, the destination's corner alone, since the pill's 16px corners are fixed, `--kui-shadow-kanso-2` for `--kui-shadow-elevation-2`, and the `--kui-typography-t-*`, `--kui-spacing-kanso-*` and `--kui-state-layer-opacity-kanso-*` properties for their Material Design counterparts, as UPGRADING.md lists. NavigationRail and NavigationTree are deprecated in favour of NavigationPane.
+* AppBar, Breadcrumbs and Tabs draw Kanso's look: AppBar is a 56px bar on `paper` with a page head at `md` and `lg` and a `divider` hairline when `scrolled`, Breadcrumbs sits in a `<nav>` landmark named "Breadcrumbs" (an `aria-label` names the landmark), and Tabs is a 48px row whose default `layout` is now `scrollable` (pass `layout="fixed"`, now deprecated, to keep equal sections). Overrides of Material Design `--kui-*` properties no longer reach these three: override `--kui-color-paper` for `--kui-color-surface`, `--kui-color-ink` for `--kui-color-on-surface` and `--kui-color-primary`, `--kui-color-ink-muted` for `--kui-color-on-surface-variant`, `--kui-color-divider` for `--kui-color-outline-variant` and `--kui-color-surface-container`, and the `--kui-typography-t-*`, `--kui-spacing-kanso-*` and `--kui-state-layer-opacity-kanso-*` properties for their Material Design counterparts, as UPGRADING.md lists. AppBar's `align="center"`, Tabs' `variant="secondary"` and `layout="fixed"` are deprecated.
+
+### Features
+
+* move AppBar, Breadcrumbs and Tabs to Kanso ([#2462](https://github.com/kanso-labs/kanso-ui/issues/2462)) ([c7f31a4](https://github.com/kanso-labs/kanso-ui/commit/c7f31a403a7b212ef2ca5c7cc000d8b04f3b1eec))
+* move Menu and NavigationBar to Kanso, and add NavigationPane ([#2463](https://github.com/kanso-labs/kanso-ui/issues/2463)) ([c84fc21](https://github.com/kanso-labs/kanso-ui/commit/c84fc2144b5fc579ebbd270b50046b69dae4dff8))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.90 ([#2458](https://github.com/kanso-labs/kanso-ui/issues/2458)) ([2ca3d3f](https://github.com/kanso-labs/kanso-ui/commit/2ca3d3f122574d2b48fd10317a86da008ef41ced))
+
 ## [0.59.0](https://github.com/kanso-labs/kanso-ui/compare/v0.58.0...v0.59.0) (2026-12-04)
 
 
