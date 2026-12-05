@@ -19,8 +19,9 @@ import Text from '../text'
 
 // The measure the page under the bar runs at, and the gutter Container pads
 // it with from a medium window up. Both are the call site's, which is the
-// whole point: the bar is told them rather than assuming Kanso's 16px. The gutter is the spacing token itself rather than its default figure,
-// so a scheme that changes the scale moves the bar and the page together.
+// whole point: the bar is told them rather than assuming Kanso's 16px. The
+// gutter is the spacing token itself rather than its default figure, so a
+// scheme that changes the scale moves the bar and the page together.
 const PAGE_MEASURE = '520px'
 const PAGE_GUTTER = spacing.xl
 
@@ -299,7 +300,8 @@ const Large: Story = {
 
 // Kanso's web app bar: one 64px row on paper with a divider below, the name
 // at the start, the search centred between the ends, and the actions at the
-// end. Every size draws this one row.
+// end. Every size draws this one row. The name is plain text rather than a
+// heading, since the page's title is the page's own `h1`.
 const Web: Story = {
   args: {
     leading: undefined,
@@ -426,8 +428,9 @@ const HeadingLevel: Story = {
 
 // `align="center"` is deprecated — Kanso's bars start their text at the
 // start — and a development build says so once. It still centres the text
-// on the bar rather than in the room the slots leave, which the Default story's two equal slots cannot
-// show: the two only part when the sides differ. A leading slot alone, a back
+// on the bar rather than in the room the slots leave, which the Default
+// story's two equal slots cannot show: the two only part when the sides
+// differ. A leading slot alone, a back
 // button against three actions, and a headline too long for the middle,
 // which moves off it as far as the wider side needs rather than running
 // under a slot, and takes one line cut short with an ellipsis rather than

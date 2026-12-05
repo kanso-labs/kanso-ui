@@ -160,13 +160,18 @@ type BreadcrumbsProps<T extends object = object> = Omit<
  * The call site's `className`, `style` and `ref` land on the list inside the
  * landmark.
  */
-function Breadcrumbs<T extends object = object>({
-  'aria-describedby': ariaDescribedby,
-  'aria-details': ariaDetails,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledby,
-  ...props
-}: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>) {
+function Breadcrumbs<T extends object = object>(
+  props: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>,
+) {
+  // Split here rather than in the signature, which would rename the
+  // parameter in the published declaration.
+  const {
+    'aria-describedby': ariaDescribedby,
+    'aria-details': ariaDetails,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    ...rest
+  } = props
   // The landmark takes the trail's name, and React Aria's "Breadcrumbs" in
   // the reader's language when the call site gives none.
   const { navProps } = useBreadcrumbs({
@@ -178,9 +183,9 @@ function Breadcrumbs<T extends object = object>({
   return (
     <nav {...navProps} {...stylex.props(styles.nav)}>
       <RACBreadcrumbs<T>
-        {...props}
-        {...mergeStyles(stylex.props(styles.root), props)}
-        render={unnamedList(props.render)}
+        {...rest}
+        {...mergeStyles(stylex.props(styles.root), rest)}
+        render={unnamedList(rest.render)}
       />
     </nav>
   )

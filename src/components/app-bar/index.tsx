@@ -119,7 +119,7 @@ const styles = stylex.create({
     color: colors.ink,
     gridArea: 'leading',
     justifySelf: 'start',
-    marginInlineEnd: spacing.xs,
+    marginInlineEnd: spacing.kansoXs,
   },
   // Held at the top of the scroll container as the content scrolls beneath
   // it, and painted over that content — see `bar` in
@@ -180,14 +180,18 @@ const styles = stylex.create({
     borderBlockEndStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderBlockEndWidth: { default: null, [FORCED_COLORS]: '1px' },
   },
-  // The web bar's search, centred between the start and the end. The
-  // landmark is the slot's, so the field inside it is the call site's own.
+  // The web bar's search, in the middle column — see `webRow`. The landmark
+  // is the slot's and the field inside it the call site's own, which fills
+  // the column: Kanso's pill spans the room between the two ends, and a field
+  // left at its own width sat at the column's start, off the bar's middle.
   search: {
     alignItems: 'center',
     alignSelf: 'center',
     boxSizing: 'border-box',
-    display: 'flex',
+    display: 'grid',
     gridArea: 'search',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    justifyItems: 'stretch',
     marginInline: spacing.kansoLg,
     minInlineSize: 0,
   },
@@ -246,7 +250,7 @@ const styles = stylex.create({
     color: colors.ink,
     gridArea: 'trailing',
     justifySelf: 'end',
-    marginInlineStart: spacing.xs,
+    marginInlineStart: spacing.kansoXs,
   },
 })
 
@@ -258,17 +262,43 @@ const twoRows = stylex.create({
   },
 })
 
-// The web bar's row with its search: the text at the start, the search in a
-// column of its own up to 480px, and an empty column the text's width on its
-// far side, so the search sits in the middle of what the slots leave.
+// The web bar's row with its search: three columns, the leading slot and
+// the text together at the start, the search up to 480px in the middle, and
+// the actions at the end. The two ends share what the search leaves equally,
+// so the search sits in the bar's middle whatever either end holds, as
+// Kanso's page asks.
+//
+// Each end keeps a floor, two fifths of the row up to 144px, and the search
+// gives way first: in a narrow window, a split view or at 200% zoom the
+// headline keeps that much rather than the search taking the whole row and
+// the headline's ellipsis hiding it whole. The end never shrinks below its
+// actions, so where they are wider than the floor the search moves off the
+// middle rather than under them. Kanso draws this bar from 840px, which
+// leaves each end more than the floor, so there the search is centred.
 const webRow = stylex.create({
   areas: {
-    gridTemplateAreas: '"leading text search . trailing"',
+    gridTemplateAreas: '"start search trailing"',
   },
+  // The leading slot and the text, side by side in the first column. It
+  // claims no width of its own, so its column's floor is the row's alone and
+  // the headline is cut short inside it.
+  start: {
+    alignItems: 'center',
+    boxSizing: 'border-box',
+    display: 'flex',
+    gridArea: 'start',
+    minInlineSize: 0,
+  },
+  // What the row's padding at the start held back for a slot there is not,
+  // when the bar has actions alone — see `padsForStart` in AppBar.
+  startInset: (inset: string) => ({
+    paddingInlineStart: inset,
+  }),
 })
 
-const WEB_SEARCH_COLUMNS =
-  'auto minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr) auto'
+const WEB_END_FLOOR = 'min(40%, 144px)'
+
+const WEB_SEARCH_COLUMNS = `minmax(${WEB_END_FLOOR}, 1fr) minmax(0, 480px) minmax(max-content, 1fr)`
 
 // Each line's Kanso type role. The headline is `t-section` in a one-row
 // bar, which is the phone's top bar, a collapsed one and the web bar, and
@@ -294,7 +324,7 @@ const type = stylex.create({
     fontFamily: typography.tLabelFont,
     fontSize: typography.tLabelSize,
     fontWeight: typography.weightMedium,
-    letterSpacing: '0.2px',
+    letterSpacing: typography.tLabelTracking,
     lineHeight: typography.tLabelLineHeight,
   },
   line: {
@@ -486,7 +516,12 @@ type AppBarProps = {
    * levels. A screen reader moves between headings, so a bar drawn beside
    * another bar, or under a page heading of its own, should lower it. A value
    * outside the six that reaches it untyped falls back to 1.
-   * @default 1
+   *
+   * A phone bar's headline is the page's title, and its `h1` by default. A
+   * web bar's names the product rather than the page, whose title is the
+   * page's own `h1` in Kanso's page head, so there the headline is plain text
+   * unless a level is given.
+   * @default 1 on a phone, none on the web
    */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
   /**
@@ -553,6 +588,8 @@ type AppBarProps = {
   /**
    * Kanso's phone top bar, 56px with no divider, or its web app bar, 64px
    * with a `divider` below and a `search` slot in the middle.
+   * Kanso draws the web bar from 840px; narrower, in a split view or zoomed
+   * in, its search shrinks before the headline does.
    * @default 'phone'
    */
   variant?: 'phone' | 'web'
@@ -605,7 +642,7 @@ function AppBar({
   collapsed = false,
   contentInset: insetProp,
   contentMaxInlineSize = 'none',
-  headingLevel = 1,
+  headingLevel,
   headline,
   kicker,
   leading,
@@ -655,8 +692,11 @@ function AppBar({
   // is the same either side of the middle — see `centredColumns`.
   const centred = align === 'center'
   const hasSlot = hasLeading || hasTrailing
-  const padsForStart = centred ? hasSlot : hasLeading
-  const padsForEnd = centred ? hasSlot : hasTrailing
+  // A search row pads both edges alike too, so its two ends are measured
+  // from the same place and the search is centred on the bar; the start
+  // group puts back what that held off for a slot it does not have.
+  const padsForStart = centred || searches ? hasSlot : hasLeading
+  const padsForEnd = centred || searches ? hasSlot : hasTrailing
   // Each line of a centred bar's text takes one beside the slots — see the
   // header.
   const oneLine = (centred && !below) || web
@@ -690,50 +730,65 @@ function AppBar({
             searches && webRow.areas,
           )}
         >
-          {!hasLeading ? null : (
-            <div {...stylex.props(styles.slot, styles.leading)}>{leading}</div>
-          )}
-          <div
-            {...stylex.props(
-              styles.text,
-              below && styles.textBelow,
-              below &&
-                textStyles.inset(
-                  glyphRoom(contentInset, padsForStart),
-                  glyphRoom(contentInset, padsForEnd),
-                ),
-              align === 'center' && styles.textCenter,
-            )}
-            ref={textRef}
-          >
-            {!showsKicker ? null : (
-              <div {...stylex.props(type.line, type.kicker)}>{kicker}</div>
-            )}
-            {!hasContent(headline)
-              ? null
-              : createElement(
-                  heading(headingLevel),
-                  stylex.props(
-                    type.line,
-                    HEADLINE_TYPE[collapse ? 'sm' : size],
-                    oneLine && styles.textOneLine,
-                  ),
-                  headline,
-                )}
-            {!hasContent(subtitle) ? null : (
-              <p
+          {withStart(
+            searches,
+            glyphRoom(contentInset, hasSlot && !hasLeading),
+            <>
+              {!hasLeading ? null : (
+                <div {...stylex.props(styles.slot, styles.leading)}>
+                  {leading}
+                </div>
+              )}
+              <div
                 {...stylex.props(
-                  type.line,
-                  type.subtitle,
-                  oneLine && styles.textOneLine,
+                  styles.text,
+                  below && styles.textBelow,
+                  below &&
+                    textStyles.inset(
+                      glyphRoom(contentInset, padsForStart),
+                      glyphRoom(contentInset, padsForEnd),
+                    ),
+                  align === 'center' && styles.textCenter,
                 )}
+                ref={textRef}
               >
-                {subtitle}
-              </p>
-            )}
-          </div>
+                {!showsKicker ? null : (
+                  <div {...stylex.props(type.line, type.kicker)}>{kicker}</div>
+                )}
+                {!hasContent(headline)
+                  ? null
+                  : createElement(
+                      headingLevel === undefined && web
+                        ? 'p'
+                        : heading(headingLevel ?? 1),
+                      stylex.props(
+                        type.line,
+                        HEADLINE_TYPE[collapse ? 'sm' : size],
+                        oneLine && styles.textOneLine,
+                      ),
+                      headline,
+                    )}
+                {!hasContent(subtitle) ? null : (
+                  <p
+                    {...stylex.props(
+                      type.line,
+                      type.subtitle,
+                      oneLine && styles.textOneLine,
+                    )}
+                  >
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+            </>,
+          )}
           {!searches ? null : (
-            <search {...stylex.props(styles.search)}>{search}</search>
+            // The role spelled out as well as implied by the element, which
+            // browsers before Safari 17 and Firefox 118 do not map.
+            // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+            <search role="search" {...stylex.props(styles.search)}>
+              {search}
+            </search>
           )}
           {!hasTrailing ? null : (
             <div {...stylex.props(styles.slot, styles.trailing)}>
@@ -1065,6 +1120,25 @@ function useCollapseMotion(collapse: boolean, align: 'center' | 'start') {
   }, [align])
 
   return textRef
+}
+
+/**
+ * The web bar's leading slot and text, held together in the first of its
+ * three columns when it draws a search — see `webRow`. Every other bar lays
+ * them out as columns of their own, and draws them as they are.
+ */
+function withStart(
+  searches: boolean,
+  inset: string,
+  children: ReactNode,
+): ReactNode {
+  return !searches ? (
+    children
+  ) : (
+    <div {...stylex.props(webRow.start, webRow.startInset(inset))}>
+      {children}
+    </div>
+  )
 }
 
 /**

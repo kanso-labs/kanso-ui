@@ -236,7 +236,7 @@ export type BadgeProps = RenderComponentProps<'span'> & {
 };
 
 // @public
-export function Breadcrumbs<T extends object = object>(input: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>): JSX;
+export function Breadcrumbs<T extends object = object>(props: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>): JSX;
 
 // @public (undocumented)
 export namespace Breadcrumbs {

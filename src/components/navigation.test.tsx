@@ -150,6 +150,25 @@ describe.each(ALL)('the breadcrumbs in %s', (_name, scheme) => {
     })
   })
 
+  // The underline is half of what tells a link from the current page, beside
+  // the weight, so it is a boundary held to 3:1. It is the lowest pair the
+  // trail draws: `outline` on `paper`, 3.31:1 in the light schemes.
+  it("draws each link's underline at 3:1 on paper", () => {
+    drawn(scheme, TRAIL, (root, probes) => {
+      const links = [...root.querySelectorAll('a')]
+
+      expect(links).toHaveLength(2)
+      for (const link of links) {
+        const style = getComputedStyle(link)
+
+        expect(style.textDecorationLine).toBe('underline')
+        expect(
+          contrastOf(style.textDecorationColor, probes.paper),
+        ).toBeGreaterThanOrEqual(3)
+      }
+    })
+  })
+
   it('draws the chevrons at 3:1 on paper', () => {
     drawn(scheme, TRAIL, (root, probes) => {
       const chevrons = [...root.querySelectorAll('svg')]

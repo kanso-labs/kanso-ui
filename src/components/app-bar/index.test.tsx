@@ -14,6 +14,7 @@ import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import { motionDurationMs } from '../../tokens/values'
 import IconButton from '../icon-button'
 import Link from '../link'
+import SearchField from '../search-field'
 
 // Kanso's heights: the 56px top bar, and under `md` and `lg` the page head's
 // 8px, its headline's line and 24px, with a subtitle's 2px and 20px. The
@@ -59,6 +60,9 @@ const PHONE = { inlineSize: '360px' }
 // limit rather than the room it was given.
 const WIDE = { inlineSize: '1000px' }
 
+// A phone's width, narrower than Kanso draws the web bar.
+const PHONE_WIDE = { inlineSize: '390px' }
+
 // One word with no space to break at, wider than a narrow bar's headline.
 const LONG_WORD = 'Unterstützungszeilenüberschrift'
 
@@ -69,6 +73,7 @@ const LONG_HEADLINE = 'A headline long enough to need more than one line'
 const LEADING = <button type="button">Back</button>
 
 const SEARCH = <input aria-label="Search" type="search" />
+const SEARCH_FIELD = <SearchField label="Search" />
 
 // A glyph at the 24dp the app bar's tokens give an icon.
 const GLYPH = (
@@ -96,6 +101,7 @@ const ICON_TRAILING = (
   </>
 )
 const TRAILING = <button type="button">More</button>
+const ONE_ACTION = <IconButton aria-label="More">{GLYPH}</IconButton>
 
 const THREE_ACTIONS = (
   <>
@@ -1776,45 +1782,111 @@ describe('web', () => {
       expect(style.backgroundColor).toBe(colourOf('paper'))
       expect(style.backgroundImage).toContain(colourOf('divider'))
       expect(view.queryByText('Kicker')).toBeNull()
-      expect(
-        getComputedStyle(view.getByRole('heading', { level: 1 })).fontSize,
-      ).toBe(ROLES.sm.headline[0])
+      expect(getComputedStyle(view.getByText('Headline')).fontSize).toBe(
+        ROLES.sm.headline[0],
+      )
       view.unmount()
     }
   })
 
   it('takes a 24px inset by default', () => {
     const view = render(<AppBar headline="Headline" variant="web" />)
+    const barLeft = barIn(view.container).getBoundingClientRect().left
 
-    expect(offsetsOf(view).headline).toBe(24)
+    expect(
+      view.getByText('Headline').getBoundingClientRect().left - barLeft,
+    ).toBe(24)
   })
 
-  it('puts the search in a search landmark, in the middle of the bar', () => {
+  // The web bar's headline names the product, and the page's title is the
+  // page's own `h1` — so the bar adds no heading unless it is given a level.
+  it('draws its headline as plain text, and as a heading only at a level given', () => {
+    const plain = render(<AppBar headline="Headline" variant="web" />)
+
+    expect(plain.queryByRole('heading')).toBeNull()
+    expect(plain.getByText('Headline').tagName).toBe('P')
+    plain.unmount()
+
+    const given = render(
+      <AppBar headingLevel={2} headline="Headline" variant="web" />,
+    )
+
+    expect(given.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Headline',
+    )
+    expect(given.queryByRole('heading', { level: 1 })).toBeNull()
+    given.unmount()
+
+    // A phone bar's headline is the page's title, and its `h1`.
+    const phone = render(<AppBar headline="Headline" />)
+
+    expect(phone.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Headline',
+    )
+  })
+
+  // Measured on the field rather than on the landmark: the landmark is the
+  // whole middle column, so it is centred whether or not the field in it is.
+  it('centres the search field in the bar, in a search landmark', () => {
+    for (const trailing of [ICON_TRAILING, THREE_ACTIONS]) {
+      const view = render(
+        <div style={WIDE}>
+          <AppBar
+            headline="Headline"
+            search={SEARCH_FIELD}
+            trailing={trailing}
+            variant="web"
+          />
+        </div>,
+      )
+      const bar = barInWrapper(view.container).getBoundingClientRect()
+      const landmark = view.container.querySelector('search')!
+      const field = landmark.firstElementChild!.getBoundingClientRect()
+
+      expect(landmark.contains(view.getByRole('searchbox'))).toBe(true)
+      // The field spans the column, up to Kanso's 480px less its margins.
+      expect(field.width).toBeGreaterThan(400)
+      expect(field.width).toBeLessThanOrEqual(480)
+      expect(
+        Math.abs((field.left + field.right) / 2 - (bar.left + bar.right) / 2),
+      ).toBeLessThan(1)
+      expect(
+        view.getByText('Headline').getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(field.left)
+      expect(landmark.getAttribute('role')).toBe('search')
+      view.unmount()
+    }
+  })
+
+  // Narrower than Kanso draws the web bar — a split view, or 200% zoom — the
+  // search gives way before the headline does.
+  it('keeps its headline beside the search at a phone’s width', () => {
     const view = render(
-      <div style={WIDE}>
+      <div style={PHONE_WIDE}>
         <AppBar
           headline="Headline"
-          search={SEARCH}
-          trailing={ICON_TRAILING}
+          search={SEARCH_FIELD}
+          trailing={ONE_ACTION}
           variant="web"
         />
       </div>,
     )
     const bar = barInWrapper(view.container).getBoundingClientRect()
-    // A `<search>` element, whose landmark role is implicit; Testing
-    // Library's role table predates it, so it is found by its tag.
-    const landmark = view.container.querySelector('search')!
-    const box = landmark.getBoundingClientRect()
+    const headline = view.getByText('Headline')
+    const box = headline.getBoundingClientRect()
+    const field = view.container
+      .querySelector('search')!
+      .firstElementChild!.getBoundingClientRect()
 
-    expect(landmark.contains(view.getByRole('searchbox'))).toBe(true)
-    expect(box.width).toBeLessThanOrEqual(480)
-    // Centred in what the two ends leave, so near the bar's own middle.
-    expect(
-      Math.abs((box.left + box.right) / 2 - (bar.left + bar.right) / 2),
-    ).toBeLessThan(64)
-    expect(
-      view.getByRole('heading', { level: 1 }).getBoundingClientRect().right,
-    ).toBeLessThanOrEqual(box.left)
+    // The whole word, not an ellipsis: wide as it is when nothing squeezes it.
+    expect(box.width).toBeGreaterThan(0)
+    expect(headline.scrollWidth).toBeLessThanOrEqual(Math.ceil(box.width))
+    expect(box.right).toBeLessThanOrEqual(field.left)
+    expect(field.width).toBeGreaterThan(0)
+    expect(field.right).toBeLessThanOrEqual(
+      view.getByRole('button', { name: 'More' }).getBoundingClientRect().left,
+    )
+    expect(bar.height).toBe(64)
   })
 
   it('draws no search on a phone bar', () => {
@@ -1829,7 +1901,7 @@ describe('web', () => {
         <AppBar headline={LONG_HEADLINE} variant="web" />
       </div>,
     )
-    const heading = view.getByRole('heading', { level: 1 })
+    const heading = view.getByText(LONG_HEADLINE)
 
     expect(getComputedStyle(heading).whiteSpace).toBe('nowrap')
     expect(barInWrapper(view.container).getBoundingClientRect().height).toBe(64)

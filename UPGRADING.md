@@ -962,7 +962,11 @@ Tabs' default layout among it:
   filled the bar with `surface-container`. The fill no longer changes.
 - **AppBar has a `web` variant**, `variant="web"`: Kanso's 64px web app bar with
   a `divider` below, one row at every `size`, its default inset 24px, with a new
-  `search` slot centred between the ends in a `<search>` landmark.
+  `search` slot in a `<search>` landmark, the field filling up to 480px in the
+  middle of the bar. Narrower than Kanso's 840px, the search shrinks before the
+  headline does. The web bar's headline names the product and is plain text, not
+  a heading, since the page's title is the page's own `h1`: pass `headingLevel`
+  to make it one. A phone bar's headline is still its `h1`.
 - **Breadcrumbs sits in a `<nav>` landmark named "Breadcrumbs"**, in the
   reader's language. An `aria-label` or `aria-labelledby` given to the trail
   names the landmark rather than the list; `className`, `style` and `ref` stay
@@ -1007,6 +1011,7 @@ silently stops reaching these. Override the property on the right:
 | `--kui-typography-title-small-*` (Tabs)                                             | `--kui-typography-t-label-strong-*`                                                 |
 | `--kui-state-layer-opacity-hover`, `-focus` and `-pressed` (Tabs)                   | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`                    |
 | `--kui-spacing-lg`, for an app bar's default inset                                  | `--kui-spacing-kanso-lg`, and `--kui-spacing-kanso-2xl` for the web bar             |
+| `--kui-spacing-xs`, between an app bar's slots and its text                         | `--kui-spacing-kanso-xs`                                                            |
 | `--kui-spacing-*` (Breadcrumbs, Tabs)                                               | `--kui-spacing-kanso-*`                                                             |
 | `--kui-radius-pill`, for the indicator's corners                                    | nothing: the indicator's 3px corners are its own                                    |
 
