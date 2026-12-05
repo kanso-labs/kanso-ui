@@ -8,6 +8,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useBreadcrumbs } from 'react-aria'
 import {
   Breadcrumb as RACBreadcrumb,
   Breadcrumbs as RACBreadcrumbs,
@@ -16,37 +17,40 @@ import {
 import { ChevronEndGlyph } from '../../glyphs'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
-import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
+import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 import Link from '../link'
 
-// A trail of links back up a hierarchy, ending at the page you are on. The
-// design system carries no breadcrumbs page, so the two nearest ones stand
-// in: the row takes the top app bar's muted content role, and each link the
-// text button's label-large type. Both are written down here rather than
-// guessed at each call site.
+// Kanso's breadcrumbs, from its Breadcrumbs page and the `k-crumbs` classes:
+// where a web page sits below a destination, with a link back up to each
+// level, such as First item › Second item › Third item.
 //
-// React Aria decides which item is current — the last one — and marks it
-// `aria-current="page"`. The trail is an ordered list, which is what a screen
-// reader reads it as, and `Breadcrumbs.Item` is one entry in it.
+// The trail is an ordered list inside a `<nav>` landmark, which is what a
+// screen reader announces as the trail and counts the levels of. The
+// landmark is named "Breadcrumbs" by default, in the reader's language from
+// React Aria's own table (`useBreadcrumbs`), and an `aria-label` or
+// `aria-labelledby` given to the trail names it instead. The call site's
+// `className`, `style` and `ref` stay on the list, as they were before the
+// landmark was drawn around it.
 //
-// Three things are this component's own.
-//
-// **The current item is text, not a link.** React Aria's own answer is a
-// disabled link, and a disabled link takes the library's disabled treatment
-// — the content role at 38%, which fades the one item the trail exists to
-// name. Here it is a span carrying `aria-current="page"` instead, in the
-// full-strength content role, so the page you are on is the most legible
-// thing in the row rather than the least.
+// The row is 14px in the plain face at weight 500, in `ink-muted`, with 6px
+// between its parts, and it wraps rather than cutting a name short. Each link
+// is the library's Link in the row's colour, underlined in `outline` in every
+// state and at least 32px tall, the web's smallest target. Its focus ring is
+// Kanso's, 2px of `focus-ring` 2px outside. React Aria decides which item is
+// current — the last one — and it is drawn as text, not a link, in `ink` at
+// weight 600 with `aria-current="page"`: the weight and the missing rule tell
+// it from the links, so colour is never the only cue. Kanso's breadcrumbs
+// have no motion.
 //
 // **The chevron belongs to the item before it.** Each item that is not the
-// current one draws one after its link, which puts a separator between every
-// pair and none at the end. It says "further in" rather than "to the right",
-// so it mirrors under a right-to-left writing mode.
+// current one draws Kanso's `chevron_right` after its link, at 18px in
+// `ink-muted` and hidden from a screen reader, which puts a separator between
+// every pair and none at the end. It says "further in" rather than "to the
+// right", so it mirrors under a right-to-left writing mode.
 //
-// **A link is drawn as a link in a place already understood to be links.**
-// `tone="inherit"` takes the row's muted colour and `underline="hover"`
-// leaves the rule for a pointer, which is what Link's own documentation
-// names this case for. The row's position is what announces them.
+// A disabled trail is a state Kanso's page does not draw, and it keeps the
+// library's disabled treatment: ink at its 38% disabled content opacity, from
+// src/styles/kanso-disabled.ts, and `GrayText` under forced colours.
 //
 // `onAction` is React Aria's and is not wrapped: give each item an `id` and
 // the trail reports which one was pressed, for a page that navigates without
@@ -54,45 +58,49 @@ import Link from '../link'
 
 const styles = stylex.create({
   // Points further in, so it mirrors under a right-to-left writing mode.
-  //
-  // 18dp, a step under the 20dp the menus page gives the same glyph, since
-  // there is no breadcrumbs page to take a size from. A submenu's chevron is
-  // the trailing element of an icon slot, where it is the only thing in its
-  // column; this one is a separator inside a row of label-large links, and at
-  // 20 it sat heavier than the words either side of it. The glyph is already
-  // drawn at 24 in Disclosure, Select, Tree and NavigationTree and at 20 in
-  // Menu, so it takes the size of the thing it sits in rather than one size
-  // everywhere.
+  // Kanso's 18px, in the row's `ink-muted`.
   chevron: {
     blockSize: '18px',
+    color: colors.inkMuted,
     flexShrink: 0,
     inlineSize: '18px',
     transform: { ':dir(rtl)': 'scaleX(-1)', default: 'none' },
   },
-  // The item you are on: the same type as the links, in the full-strength
-  // content role rather than the muted one, so it reads as the end of the
-  // trail.
+  // The item you are on: `ink` at weight 600, with no link and no rule.
   current: {
-    color: colors.onSurface,
+    color: colors.ink,
+    fontWeight: typography.weightSemibold,
   },
   item: {
     alignItems: 'center',
     boxSizing: 'border-box',
     display: 'flex',
-    gap: spacing.xs,
+    gap: '6px',
+  },
+  // A link at least 32px tall, the web's smallest target, with its words
+  // centred in it.
+  link: {
+    alignItems: 'center',
+    display: 'inline-flex',
+    minBlockSize: sizing.kansoControlSm,
+  },
+  // The landmark around the list. It draws nothing of its own.
+  nav: {
+    boxSizing: 'border-box',
   },
   root: {
+    '--link-rule-color': colors.outline,
     alignItems: 'center',
     boxSizing: 'border-box',
-    color: colors.onSurfaceVariant,
+    color: colors.inkMuted,
     display: 'flex',
     flexWrap: 'wrap',
-    fontFamily: typography.labelLargeFont,
-    fontSize: typography.labelLargeSize,
-    fontWeight: typography.labelLargeWeight,
-    gap: spacing.xs,
-    letterSpacing: typography.labelLargeTracking,
-    lineHeight: typography.labelLargeLineHeight,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.weightMedium,
+    gap: '6px',
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
     listStyle: 'none',
     margin: 0,
     padding: 0,
@@ -129,33 +137,51 @@ type BreadcrumbsProps<T extends object = object> = Omit<
 }
 
 /**
- * A trail of links back up a hierarchy, ending at the page you are on.
- * React Aria makes the last item the current one and marks it
- * `aria-current="page"`; everything before it is a link.
+ * Kanso's breadcrumbs: where a web page sits below a destination, with a
+ * link back up to each level. React Aria makes the last item the current one
+ * and marks it `aria-current="page"`; everything before it is a link. Use it
+ * two or more levels below a destination, at most four levels deep, right
+ * above the page's title; on phones, a back button in the top bar leads up a
+ * level instead.
  *
  * ```tsx
- * <Breadcrumbs aria-label="Label">
+ * <Breadcrumbs>
  *   <Breadcrumbs.Item href="#first">First item</Breadcrumbs.Item>
  *   <Breadcrumbs.Item href="#second">Second item</Breadcrumbs.Item>
  *   <Breadcrumbs.Item>Third item</Breadcrumbs.Item>
  * </Breadcrumbs>
  * ```
  *
- * Name it with `aria-label` or `aria-labelledby`. A page that navigates
- * without an `href` gives each item an `id` and the trail an `onAction`,
- * which is React Aria's and reports the key that was pressed.
+ * The trail is a `<nav>` landmark named "Breadcrumbs" in the reader's
+ * language; `aria-label` or `aria-labelledby` names it otherwise. A page
+ * that navigates without an `href` gives each item an `id` and the trail an
+ * `onAction`, which is React Aria's and reports the key that was pressed.
  *
- * The call site's `className` and `style` land on the list, which is the
- * element a layout positions.
+ * The call site's `className`, `style` and `ref` land on the list inside the
+ * landmark.
  */
-function Breadcrumbs<T extends object = object>(
-  props: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>,
-) {
+function Breadcrumbs<T extends object = object>({
+  'aria-describedby': ariaDescribedby,
+  'aria-details': ariaDetails,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledby,
+  ...props
+}: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>) {
+  // The landmark takes the trail's name, and React Aria's "Breadcrumbs" in
+  // the reader's language when the call site gives none.
+  const { navProps } = useBreadcrumbs({
+    'aria-describedby': ariaDescribedby,
+    'aria-details': ariaDetails,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+  })
   return (
-    <RACBreadcrumbs<T>
-      {...props}
-      {...mergeStyles(stylex.props(styles.root), props)}
-    />
+    <nav {...navProps} {...stylex.props(styles.nav)}>
+      <RACBreadcrumbs<T>
+        {...props}
+        {...mergeStyles(stylex.props(styles.root), props)}
+      />
+    </nav>
   )
 }
 
@@ -206,7 +232,7 @@ function itemContent(
           rel={rel}
           target={target}
           tone="inherit"
-          underline="hover"
+          {...stylex.props(styles.link)}
         >
           {children}
         </Link>

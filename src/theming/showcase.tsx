@@ -753,7 +753,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The trail leans on the muted role, with the page you are on at full strength."
+            description="The trail is ink-muted with its links underlined in the outline role, and the page you are on is ink at weight 600, so a scheme that moves ink, ink-muted or outline moves the trail."
             title="Breadcrumbs"
           >
             <Breadcrumbs aria-label="Label">

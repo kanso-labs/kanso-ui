@@ -60,7 +60,10 @@ const styles = stylex.create({
     // also lowers the link's min-content width, so a link that is a flex
     // item — a footer's row of links — gives way as well.
     overflowWrap: 'anywhere',
-    textDecorationColor: 'currentColor',
+    // The link's own colour, unless a component it sits in names the rule's
+    // colour: Breadcrumbs draws its links' rules in `outline`, as Kanso's
+    // Breadcrumbs page asks.
+    textDecorationColor: 'var(--link-rule-color, currentColor)',
     textDecorationThickness: '1px',
     textUnderlineOffset: '3px',
   },
