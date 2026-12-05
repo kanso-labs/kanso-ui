@@ -19,7 +19,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
 import {
   AutocompleteStateContext,
   Header,
@@ -46,6 +46,7 @@ import { CheckGlyph, ChevronEndGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { KeycapToneContext } from '../../keycap/context'
 import { OverlayScope } from '../../overlay'
+import { mergeRefs } from '../../render/ref'
 import { RowContent } from '../../row'
 import { rowStyles, supportingTone } from '../../row/styles'
 import { focus } from '../../styles/focus'
@@ -691,14 +692,34 @@ function MenuItem<T extends object = object>({
     false,
     'kanso',
   )
+  // React Aria's item passes no `aria-keyshortcuts` on, so the attribute is
+  // set on the element it renders, beside the call site's own ref. Read off
+  // `props` rather than destructured, so the compiler sees a prop holding
+  // still rather than a ref read during render.
+  const announce = useMemo(
+    () =>
+      keyShortcuts === undefined
+        ? undefined
+        : (node: HTMLDivElement | null) => {
+            node?.setAttribute('aria-keyshortcuts', keyShortcuts)
+            return () => {
+              node?.removeAttribute('aria-keyshortcuts')
+            }
+          },
+    [keyShortcuts],
+  )
+  const ref = useMemo(
+    () => mergeRefs(announce, props.ref ?? undefined),
+    [announce, props.ref],
+  )
 
   return (
     <RACMenuItem
-      aria-keyshortcuts={keyShortcuts}
       textValue={textValue ?? textOf(children)}
       {...ripple.handlers}
       {...props}
       {...mergeStatefulStyles(itemStyles(isCritical), props)}
+      ref={ref}
     >
       {itemContent(
         children,

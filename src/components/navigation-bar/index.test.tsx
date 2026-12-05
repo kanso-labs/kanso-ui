@@ -927,7 +927,9 @@ describe('navigation bar', () => {
       )
 
       expect(rules.get('background-image')).toBe('none')
-      expect(rules.get('border-block-start-color')).toBe('canvastext')
+      expect(
+        rules.get('border-block-start-color') ?? rules.get('border-top-color'),
+      ).toBe('canvastext')
     })
 
     // That ring is what marks the current destination there, and a ripple

@@ -51,8 +51,8 @@ const collectionSizes = {
   listRowCompact: 44,
   /** A `List` row with a title and the line under it, the same 60px. */
   listRowTwoLine: 60,
-  /** A `Menu` item, which the menus page gives a shorter floor than a list's. */
-  menuRow: 48,
+  /** A `Menu` item, Kanso's 44px. */
+  menuRow: 44,
   /** A `List.Section` or `Tree.Section` heading. */
   sectionHeading: 38,
   /** A `Table` header row. */

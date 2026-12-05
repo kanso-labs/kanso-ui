@@ -315,14 +315,14 @@ describe('a dialog hosting other overlays', () => {
       await pressAt(menuTrigger)
       await view.findByRole('menu')
       settle()
-      // Escape, and the check, in one task: React removes the menu within the
-      // key's handler, and FocusScope hands focus back in the next frame, so
-      // an await between the two could let that frame pass.
+      // The menu fades out over Kanso's 300ms before React Aria removes it,
+      // and FocusScope hands focus back once it has.
       act(() => {
         pressEscape()
       })
-      expect(view.queryByRole('menu')).toBeNull()
-      expect(document.activeElement).toBe(document.body)
+      await waitFor(() => {
+        expect(view.queryByRole('menu')).toBeNull()
+      })
 
       transition('transitionend')
       await waitFor(() => {

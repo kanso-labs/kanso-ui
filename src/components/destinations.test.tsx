@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
@@ -103,6 +103,18 @@ function html(element: Element | null) {
   return element
 }
 
+/**
+ * Focuses `element` as a keyboard would. A Tab keydown puts React Aria in
+ * keyboard modality, which is what draws the focus layer and the ring; a
+ * modifier alone, such as Shift, is one it ignores.
+ */
+function keyboardFocus(element: HTMLElement) {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  act(() => {
+    element.focus()
+  })
+}
+
 /** The colour a state layer lays over `element`, as its first gradient. */
 function layerOf(element: Element) {
   const image = settle(element).backgroundImage
@@ -134,12 +146,7 @@ async function lowest(
   const hovered = under(0.08)
   await userEvent.unhover(control)
 
-  // A key that moves nothing puts React Aria in keyboard modality, which is
-  // what draws the focus layer.
-  act(() => {
-    control.focus()
-  })
-  await userEvent.keyboard('{Shift}')
+  keyboardFocus(control)
   const focused = under(0.1)
 
   // Enter rather than Space, which presses a menu item and a link alike.
@@ -190,11 +197,8 @@ function pillOf(link: Element) {
 }
 
 /** The ring `element` draws once the keyboard reaches it, on `ground`. */
-async function ringOn(element: HTMLElement, ground: string) {
-  act(() => {
-    element.focus()
-  })
-  await userEvent.keyboard('{Shift}')
+function ringOn(element: HTMLElement, ground: string) {
+  keyboardFocus(element)
   const style = settle(element)
   expect(style.outlineStyle).toBe('solid')
   return contrastOf(style.outlineColor, ground)
@@ -275,15 +279,15 @@ describe.each(ALL)('the navigation bar in %s', (_name, scheme) => {
     })
   })
 
-  it("draws a destination's ring at 3:1 on the bar", async () => {
-    await drawnAsync(scheme, BAR, async (root) => {
+  it("draws a destination's ring at 3:1 on the bar", () => {
+    drawn(scheme, BAR, (root) => {
       const surface = getComputedStyle(
         root.querySelector('nav')!,
       ).backgroundColor
 
-      expect(
-        await ringOn(root.querySelector('a')!, surface),
-      ).toBeGreaterThanOrEqual(3)
+      expect(ringOn(root.querySelector('a')!, surface)).toBeGreaterThanOrEqual(
+        3,
+      )
     })
   })
 })
@@ -348,13 +352,11 @@ describe.each(ALL)('the navigation pane in %s', (_name, scheme) => {
     })
   })
 
-  it("draws a row's ring at 3:1 on paper", async () => {
-    await drawnAsync(scheme, PANE, async (root) => {
+  it("draws a row's ring at 3:1 on paper", () => {
+    drawn(scheme, PANE, (root) => {
       const paper = getComputedStyle(root.querySelector('nav')!).backgroundColor
 
-      expect(
-        await ringOn(root.querySelector('a')!, paper),
-      ).toBeGreaterThanOrEqual(3)
+      expect(ringOn(root.querySelector('a')!, paper)).toBeGreaterThanOrEqual(3)
     })
   })
 })
@@ -400,7 +402,7 @@ describe.each(ALL)('the menu in %s', (_name, scheme) => {
       const { items, surface, view } = await openMenu()
       const ground = settle(surface).backgroundColor
 
-      expect(await ringOn(items[0], ground)).toBeGreaterThanOrEqual(3)
+      expect(ringOn(items[0], ground)).toBeGreaterThanOrEqual(3)
       view.unmount()
     })
   })

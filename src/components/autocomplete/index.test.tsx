@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Autocomplete from '.'
 import { rowStyles } from '../../row/styles'
+import { stateLayers } from '../../styles/state-layer'
 import Button from '../button'
 import ListBox from '../list-box'
 import Menu from '../menu'
@@ -349,7 +350,7 @@ describe('autocomplete', () => {
 
       expect(document.activeElement).toBe(input)
       expect(
-        layerClasses(rowStyles.focusVisible).every((name) =>
+        layerClasses(stateLayers.focused).every((name) =>
           active.classList.contains(name),
         ),
       ).toBe(true)

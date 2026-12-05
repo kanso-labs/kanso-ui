@@ -1069,6 +1069,8 @@ NavigationBar loses its wider form:
   Hover, focus and press lay Kanso's 8%, 10% and 12% layers, and the ring is
   Kanso's 2px of `focus-ring`, drawn inside the item. A separator has 4px either
   side, and a section's heading is `t-label` in `ink-muted`.
+- **`collectionSizes.menuRow` is 44**, where it was 48, since a menu item is
+  Kanso's 44px. A virtualized menu laid out on the constant follows it.
 - **A chosen menu item keeps the surface**, its check and its label at weight
   600 saying so, where it filled with `tertiary-container`.
 - **A menu item takes `isCritical`**, which draws a destructive action's label

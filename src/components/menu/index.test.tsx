@@ -1495,11 +1495,14 @@ describe("Kanso's menu", () => {
     const view = setup()
     const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
 
+    const { reduced, resting } = reducedMotionOf(surface, 'animation-duration')
+
     expect(getComputedStyle(surface).animationName).not.toBe('none')
-    expect(reducedMotionOf(surface, 'animation-duration')).toStrictEqual({
-      reduced: '0s',
-      resting: '0.3s',
-    })
+    expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
+    // It fades to begin with, so the zero is the query's doing.
+    expect(resting).toBeDefined()
+    expect(resting).not.toBe('0s')
+    expect(reduced).toBe('0s')
   })
 
   it('separates a group with a divider hairline, 4px either side', () => {
