@@ -296,8 +296,20 @@ const kansoBarItemStyles = stylex.create({
 // over, so the current row takes a 2px border in `Highlight`; its selection
 // bar keeps its own colour there, out of the mode's reach.
 const kansoPaneItemStyles = stylex.create({
-  // The icon's row has room beside it, so the badge places its own mark.
-  badgeMark: {},
+  // A count's mark in the flow after the icon, before the label, centred on
+  // the row. Placed on the icon's corner, as the bar's taller pill takes it,
+  // it covered most of the 22px icon and ran into the label's first letter:
+  // the 12px between the two is less than a count overhangs. In the flow it
+  // wears no ring, as a badge in a line of text does. The dot stays on the
+  // icon's corner, inside its box.
+  badgeMark: {
+    alignSelf: 'center',
+    boxShadow: 'none',
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    marginInlineStart: spacing.kansoSm,
+    position: 'relative',
+  },
   disabled: {
     color: {
       default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
@@ -329,8 +341,9 @@ const kansoPaneItemStyles = stylex.create({
     paddingInlineEnd: spacing.kansoMd,
     paddingInlineStart: spacing.kansoLg,
   },
-  // The selection bar is drawn before the row's content, 13px down its
-  // 44px so it centres on the label.
+  // The selection bar is drawn before the row's content, centred on the
+  // label: 13px down a 44px row, and halfway down one an enlarged label has
+  // made taller.
   itemCurrent: {
     '--kui-color-ring': colors.kansoSurface,
     '::before': {
@@ -340,7 +353,7 @@ const kansoPaneItemStyles = stylex.create({
       content: '""',
       forcedColorAdjust: 'none',
       inlineSize: '3px',
-      insetBlockStart: '13px',
+      insetBlockStart: 'calc(50% - 9px)',
       insetInlineStart: spacing.kansoXs,
       position: 'absolute',
     },
@@ -350,6 +363,13 @@ const kansoPaneItemStyles = stylex.create({
     borderWidth: { default: null, [FORCED_COLORS]: '2px' },
     boxShadow: shadows.kanso1,
     color: colors.ink,
+  },
+  // Under enlarged text the row is 44px at least and grows with a label on
+  // more than one line, as the bar's destination does — see `labelWhole`.
+  itemEnlarged: {
+    blockSize: 'auto',
+    minBlockSize: '44px',
+    paddingBlock: spacing.kansoSm,
   },
   itemFocused: {
     color: colors.ink,
@@ -363,6 +383,9 @@ const kansoPaneItemStyles = stylex.create({
     color: colors.ink,
   },
   itemPressedCurrent: {},
+  // Kanso's 14/20 at 500, which is none of its type roles — `t-body` is
+  // 15/20 and `t-label` 13/18 — so the figures are the page's own, written
+  // here, and a scheme's role overrides do not reach them.
   label: {
     color: 'inherit',
     flexGrow: 1,
@@ -376,9 +399,15 @@ const kansoPaneItemStyles = stylex.create({
   labelCurrent: {
     fontWeight: typography.weightSemibold,
   },
-  // A row is 44px and its label one line, so enlarged text widens nothing:
-  // a label longer than the pane is cut short with its full text on hover.
-  labelWhole: {},
+  // A label the reader has enlarged past the pane: on as many lines as it
+  // needs rather than cut short, a word longer than the row broken inside
+  // itself, hyphenated where the page's language allows. The row grows with
+  // it — see `itemEnlarged`.
+  labelWhole: {
+    hyphens: 'auto',
+    overflowWrap: 'anywhere',
+    whiteSpace: 'normal',
+  },
   // The destinations 4px apart, as the page stacks them.
   list: {
     display: 'flex',
@@ -389,15 +418,17 @@ const kansoPaneItemStyles = stylex.create({
     flexDirection: 'column',
     minInlineSize: 0,
   },
-  // The trailing figure, which a call site colours by wrapping it.
+  // The trailing figure, which a call site colours by wrapping it: mono at
+  // 500 in `t-label`'s 13/18.
   trailing: {
     color: colors.ink,
     flexShrink: 0,
     fontFamily: typography.fontFamilyMono,
-    fontSize: '13px',
+    fontSize: typography.tLabelSize,
     fontVariantNumeric: 'tabular-nums',
     fontWeight: typography.weightMedium,
-    lineHeight: '18px',
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
     marginInlineStart: 'auto',
   },
 })

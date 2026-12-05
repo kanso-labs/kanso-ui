@@ -4,7 +4,6 @@ import * as stylex from '@stylexjs/stylex'
 
 import NavigationPane from '.'
 import Avatar from '../avatar'
-import Currency from '../currency'
 
 const styles = stylex.create({
   icon: {
@@ -47,8 +46,10 @@ const TRIANGLE = <Shape path={TRIANGLE_PATH} />
 const TRIANGLE_FILLED = <Shape filled path={TRIANGLE_PATH} />
 const FIRST_LEAD = <Avatar decorative group name="First project" size="sm" />
 const SECOND_LEAD = <Avatar decorative group name="Second project" size="sm" />
-const FIRST_FIGURE = <Currency sign="always" value={241.86} />
-const SECOND_FIGURE = <Currency sign="always" tone="inherit" value={-18.4} />
+// Plain signed figures, as Kanso's page draws a row's: the pane sets them in
+// mono and tabular figures, so nothing more is needed to line them up.
+const FIRST_FIGURE = '+241.86'
+const SECOND_FIGURE = '−18.40'
 
 const DESTINATIONS = (
   <>

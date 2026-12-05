@@ -232,9 +232,22 @@ type NavigationItemProps = {
   style?: RACLinkProps['style']
 } & Omit<RACLinkProps, 'children' | 'className' | 'href' | 'style'>
 
+// What a destination takes once the reader has enlarged their text. The pane
+// grows its fixed row; the other forms already grow with their labels.
+const ENLARGED: Record<NavigationForm, stylex.StyleXStyles> = {
+  bar: null,
+  collapsed: null,
+  expanded: null,
+  pane: kansoPaneItemStyles.itemEnlarged,
+}
+
 // A destination's own classes, from React Aria's render state: the pill in a
 // horizontal form, and the layers over it.
-function itemClasses(form: NavigationForm, isCurrent: boolean) {
+function itemClasses(
+  form: NavigationForm,
+  isCurrent: boolean,
+  isEnlarged: boolean,
+) {
   const styles = FORMS[form]
 
   return (state: LinkRenderProps) =>
@@ -242,6 +255,7 @@ function itemClasses(form: NavigationForm, isCurrent: boolean) {
       navigationItemStyles.link,
       !STILL[form] && navigationItemStyles.fade,
       styles.item,
+      isEnlarged && ENLARGED[form],
       isCurrent && styles.itemCurrent,
       state.isHovered &&
         (isCurrent ? styles.itemHoveredCurrent : styles.itemHovered),
@@ -410,7 +424,10 @@ function NavigationItem({
         href={href}
         {...ripple.handlers}
         {...props}
-        {...mergeStatefulStyles(itemClasses(form, isCurrent), props)}
+        {...mergeStatefulStyles(
+          itemClasses(form, isCurrent, isEnlarged),
+          props,
+        )}
       >
         {itemContent(
           form,

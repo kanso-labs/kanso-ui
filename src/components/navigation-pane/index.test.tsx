@@ -1,8 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import NavigationPane from '.'
+import { enlargeText, settle } from '../../hooks/useEnlargedText.testing'
 import { hasRipple } from '../../hooks/useRipple.testing'
 import { declarationsHeld, transitionOf } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
@@ -64,6 +65,31 @@ const ICON = <Icon />
 const FILLED = <span data-testid="filled" />
 const OUTLINED = <span data-testid="outlined" />
 const FIGURE = <span data-testid="figure">+241.86</span>
+const MEASURED_ICON = (
+  <svg
+    aria-hidden="true"
+    data-testid="icon"
+    height="1em"
+    viewBox="0 0 24 24"
+    width="1em"
+  />
+)
+
+// Longer than the pane's 248px leaves a label at the size it was set in.
+const LONG_LABEL = 'A destination named at greater length than the pane'
+
+function LongPane() {
+  return (
+    <NavigationPane aria-label="Main">
+      <NavigationPane.Item href="#first" icon={ICON}>
+        First item
+      </NavigationPane.Item>
+      <NavigationPane.Item href="#long" icon={ICON}>
+        {LONG_LABEL}
+      </NavigationPane.Item>
+    </NavigationPane>
+  )
+}
 
 function Pane(props: Partial<Parameters<typeof NavigationPane>[0]>) {
   return (
@@ -342,13 +368,117 @@ describe('navigation pane', () => {
       })
     })
 
-    // Kanso's pane has no motion: the current row changes with the page.
+    // Kanso's pane has no motion: the current row changes with the page. The
+    // row, its icon's box and its label each move in no time at all, which
+    // rules out every duration rather than the one the bar's fade takes.
     it('neither fades nor ripples', () => {
       const view = render(<Pane />)
       const link = view.getByRole('link', { name: 'First item' })
+      const parts = [link, link.firstElementChild!, labelOf(link, 'First item')]
 
-      expect(transitionOf(link).durations).not.toContain('0.15s')
+      for (const part of parts) {
+        const { durations } = transitionOf(part)
+
+        expect(durations.length).toBeGreaterThan(0)
+        for (const duration of durations) {
+          expect(duration).toBe('0s')
+        }
+      }
+      fireEvent.pointerDown(link, {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      })
       expect(hasRipple(link)).toBe(false)
+      fireEvent.pointerUp(link, {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      })
+    })
+  })
+
+  // A count's mark sits after the icon and before the label, clear of both:
+  // on the icon's corner it covered the 22px icon and ran into the label.
+  describe('badge', () => {
+    it.each([
+      [3, '3'],
+      [5000, '999+'],
+    ])(
+      'keeps a count of %s clear of the icon and the label',
+      (count, drawn) => {
+        const view = render(
+          <NavigationPane aria-label="Main">
+            <NavigationPane.Item
+              badge={count}
+              badgeLabel="new"
+              href="#first"
+              icon={MEASURED_ICON}
+            >
+              First item
+            </NavigationPane.Item>
+          </NavigationPane>,
+        )
+        const link = view.getByRole('link')
+        const mark = link.querySelector(`[data-count="${drawn}"]`)!
+        const box = mark.getBoundingClientRect()
+        const icon = view.getByTestId('icon').getBoundingClientRect()
+        const label = labelOf(link, 'First item').getBoundingClientRect()
+
+        expect(box.width).toBeGreaterThan(0)
+        expect(box.left).toBeGreaterThanOrEqual(icon.right)
+        expect(box.right).toBeLessThanOrEqual(label.left)
+        // Inside the row, on its middle.
+        const row = link.getBoundingClientRect()
+        expect(box.top).toBeGreaterThanOrEqual(row.top)
+        expect(box.bottom).toBeLessThanOrEqual(row.bottom)
+        expect(
+          Math.abs((box.top + box.bottom) / 2 - (row.top + row.bottom) / 2),
+        ).toBeLessThan(1)
+      },
+    )
+  })
+
+  // WCAG 1.4.4: once the reader has enlarged their text, a label longer than
+  // the pane takes further lines and the row grows to hold them, rather than
+  // being cut short with its full text in a hover title alone.
+  describe('under enlarged text', () => {
+    let restore: (() => void) | undefined
+
+    afterEach(() => {
+      restore?.()
+      restore = undefined
+    })
+
+    it('wraps a long label and grows its row', async () => {
+      const view = render(<LongPane />)
+      restore = enlargeText()
+      await settle()
+      const link = view.getByRole('link', { name: LONG_LABEL })
+      const label = labelOf(link, LONG_LABEL)
+
+      expect(getComputedStyle(label).whiteSpace).toBe('normal')
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
+      expect(label.getBoundingClientRect().height).toBeGreaterThan(20)
+      expect(link.getBoundingClientRect().height).toBeGreaterThan(44)
+      expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        link.getBoundingClientRect().bottom,
+      )
+      // A short label's row keeps the pane's 44px.
+      expect(
+        view.getByRole('link', { name: 'First item' }).getBoundingClientRect()
+          .height,
+      ).toBe(44)
+    })
+
+    it('keeps the label to one 44px row at the size it was set in', () => {
+      const view = render(<LongPane />)
+      const link = view.getByRole('link', { name: LONG_LABEL })
+
+      expect(getComputedStyle(labelOf(link, LONG_LABEL)).whiteSpace).toBe(
+        'nowrap',
+      )
+      expect(link.getBoundingClientRect().height).toBe(44)
     })
   })
 
@@ -369,6 +499,7 @@ describe('navigation pane', () => {
 // The pane replaces both, which keep working and say so once in a
 // development build. Rendered here, the first time either is rendered in
 // this file, since each warns once per page.
+/* oxlint-disable typescript/no-deprecated -- the deprecated components, rendered to check that they warn */
 describe('the components it replaces', () => {
   it('warns once that NavigationRail is deprecated, pointing at NavigationPane', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -417,3 +548,4 @@ describe('the components it replaces', () => {
     }
   })
 })
+/* oxlint-enable typescript/no-deprecated */
