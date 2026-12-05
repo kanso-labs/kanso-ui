@@ -1100,6 +1100,7 @@ const SELECTED_ROWS: ReadonlyArray<{ name: string; row: () => Element }> = [
       return item
     },
   },
+  /* oxlint-disable typescript/no-deprecated -- deprecated, and checked here for as long as it ships */
   {
     name: "a NavigationTree's current row",
     row: () => {
@@ -1118,6 +1119,7 @@ const SELECTED_ROWS: ReadonlyArray<{ name: string; row: () => Element }> = [
       return row
     },
   },
+  /* oxlint-enable typescript/no-deprecated */
 ]
 
 /**
@@ -1240,6 +1242,7 @@ const SELECTED_SLOTS: ReadonlyArray<{ name: string; slot: () => Element }> = [
       return check
     },
   },
+  /* oxlint-disable typescript/no-deprecated -- deprecated, and checked here for as long as it ships */
   {
     name: "a NavigationTree's current row's leading content",
     slot: () => {
@@ -1257,6 +1260,7 @@ const SELECTED_SLOTS: ReadonlyArray<{ name: string; slot: () => Element }> = [
       return screen.getByText('Leading')
     },
   },
+  /* oxlint-enable typescript/no-deprecated */
 ]
 
 const SELECTED_TEXT: ReadonlyArray<{ name: string; text: () => Element }> = [

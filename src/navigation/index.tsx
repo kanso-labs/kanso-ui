@@ -18,12 +18,13 @@ import { useEnlargedText } from '../hooks/useEnlargedText'
 import { useRipple } from '../hooks/useRipple'
 import { focus } from '../styles/focus'
 import { mergeStatefulStyles } from '../styles/merge'
+import { stateLayers } from '../styles/state-layer'
 import { NavigationContext } from './context'
 import {
-  barItemStyles,
   collapsedItemStyles,
-  crampedBarItemStyles,
   expandedItemStyles,
+  kansoBarItemStyles,
+  kansoPaneItemStyles,
   navigationItemStyles,
   navigationListStyles,
 } from './styles'
@@ -59,33 +60,102 @@ import {
 // the row or the column, and the link fills it, so the class, the ref and
 // `aria-current` stay on the link.
 
-const FORMS = {
-  bar: barItemStyles,
-  barCramped: {
-    ...collapsedItemStyles,
-    item: crampedBarItemStyles.item,
-    list: crampedBarItemStyles.list,
-    listItem: crampedBarItemStyles.listItem,
+// Every style a form gives its destination, by the part and the state it
+// applies to.
+type FormStyles = Record<
+  | 'badgeMark'
+  | 'count'
+  | 'disabled'
+  | 'icon'
+  | 'indicator'
+  | 'indicatorCurrent'
+  | 'indicatorFocused'
+  | 'indicatorFocusedCurrent'
+  | 'indicatorHovered'
+  | 'indicatorHoveredCurrent'
+  | 'indicatorPressed'
+  | 'indicatorPressedCurrent'
+  | 'item'
+  | 'itemCurrent'
+  | 'itemFocused'
+  | 'itemFocusedCurrent'
+  | 'itemHovered'
+  | 'itemHoveredCurrent'
+  | 'itemPressed'
+  | 'itemPressedCurrent'
+  | 'label'
+  | 'labelCurrent'
+  | 'labelWhole'
+  | 'list'
+  | 'listItem'
+  | 'trailing',
+  stylex.StyleXStyles
+>
+
+// Kanso's bar lays the library's shared state layers on its pill, in the
+// pill's own content colour, so one layer serves the current pill and every
+// other; the destination around the pill draws none.
+const FORMS: Record<NavigationForm, FormStyles> = {
+  bar: {
+    ...kansoBarItemStyles,
+    count: null,
+    icon: null,
+    indicatorFocused: stateLayers.focused,
+    indicatorFocusedCurrent: stateLayers.focused,
+    indicatorHovered: stateLayers.hovered,
+    indicatorHoveredCurrent: stateLayers.hovered,
+    indicatorPressed: stateLayers.pressed,
+    indicatorPressedCurrent: stateLayers.pressed,
+    itemFocused: null,
+    itemFocusedCurrent: null,
+    itemHovered: null,
+    itemHoveredCurrent: null,
+    itemPressed: null,
+    itemPressedCurrent: null,
+    trailing: null,
   },
-  collapsed: collapsedItemStyles,
-  expanded: expandedItemStyles,
+  collapsed: {
+    ...collapsedItemStyles,
+    count: null,
+    disabled: navigationItemStyles.itemDisabled,
+    icon: null,
+    trailing: null,
+  },
+  expanded: {
+    ...expandedItemStyles,
+    count: null,
+    disabled: navigationItemStyles.itemDisabled,
+    icon: null,
+    trailing: null,
+  },
+  // Kanso's pane lays the layers on the whole row, in the row's own colour.
+  pane: {
+    ...kansoPaneItemStyles,
+    indicatorFocused: null,
+    indicatorFocusedCurrent: null,
+    indicatorHovered: null,
+    indicatorHoveredCurrent: null,
+    indicatorPressed: null,
+    indicatorPressedCurrent: null,
+    itemFocused: [kansoPaneItemStyles.itemFocused, stateLayers.focused],
+    itemFocusedCurrent: stateLayers.focused,
+    itemHovered: [kansoPaneItemStyles.itemHovered, stateLayers.hovered],
+    itemHoveredCurrent: stateLayers.hovered,
+    itemPressed: [kansoPaneItemStyles.itemPressed, stateLayers.pressed],
+    itemPressedCurrent: stateLayers.pressed,
+  },
 }
 
-// The focus ring goes around the pill, wherever a form draws it: the
-// indicator in a vertical destination, the whole destination in a horizontal
-// one. The rail's two forms take the library's shared ring. The bar's pill
-// moves from one element to the other at the medium breakpoint, so its rings
-// are its own, each giving way at the width the other takes over. Each ring
-// takes `ringWeight` after it, which is what tells it from the current
-// destination's border under forced colours.
+// The focus ring. Kanso's bar draws its own around the whole destination,
+// 2px outside its 12px corners. The rail's two forms take the library's
+// shared ring around the pill: the indicator in a collapsed destination, the
+// whole destination in an expanded one, each with `ringWeight` after it,
+// which is what tells it from the current destination's border under forced
+// colours.
 const RINGS = {
   bar: {
-    indicator: [barItemStyles.indicatorRing, navigationItemStyles.ringWeight],
-    item: [barItemStyles.itemRing, navigationItemStyles.ringWeight],
-  },
-  barCramped: {
-    indicator: [focus.ringVisible, navigationItemStyles.ringWeight],
-    item: null,
+    indicator: null,
+    item: focus.kansoRingVisible,
   },
   collapsed: {
     indicator: [focus.ringVisible, navigationItemStyles.ringWeight],
@@ -95,6 +165,27 @@ const RINGS = {
     indicator: null,
     item: [focus.ringVisible, navigationItemStyles.ringWeight],
   },
+  pane: {
+    indicator: null,
+    item: focus.kansoRingVisible,
+  },
+}
+
+// The ripple's opacity in each form: Kanso's 12% in the bar, Material
+// Design's in the rail.
+const RIPPLE_OPACITY = {
+  bar: 'kanso',
+  collapsed: 'standard',
+  expanded: 'standard',
+  pane: 'kanso',
+} as const
+
+// Kanso's pane has no motion: no fade between states and no ripple.
+const STILL: Record<NavigationForm, boolean> = {
+  bar: false,
+  collapsed: false,
+  expanded: false,
+  pane: true,
 }
 
 // The ids a destination naming its badge gives its label and the badge's
@@ -120,11 +211,18 @@ type NavigationItemProps = {
   /** A function may compute the class from the destination's render state. */
   className?: RACLinkProps['className']
   /**
+   * The icon drawn while the destination is current, in place of `icon`:
+   * Kanso's filled form of the outlined icon at rest, so the current
+   * destination changes shape as well as colour. Left out, `icon` is drawn
+   * in both states.
+   */
+  currentIcon?: ReactNode
+  /**
    * Where the destination goes, and what the bar's or the rail's
    * `selectedRoute` is matched against.
    */
   href: string
-  /** The destination's icon, at the pages' 24dp. */
+  /** The destination's icon, at 24px, outlined where it has two forms. */
   icon: ReactNode
   /**
    * Whether this is the current destination, in place of matching its
@@ -138,16 +236,30 @@ type NavigationItemProps = {
   style?: RACLinkProps['style']
 } & Omit<RACLinkProps, 'children' | 'className' | 'href' | 'style'>
 
+// What a destination takes once the reader has enlarged their text. The pane
+// grows its fixed row; the other forms already grow with their labels.
+const ENLARGED: Record<NavigationForm, stylex.StyleXStyles> = {
+  bar: null,
+  collapsed: null,
+  expanded: null,
+  pane: kansoPaneItemStyles.itemEnlarged,
+}
+
 // A destination's own classes, from React Aria's render state: the pill in a
 // horizontal form, and the layers over it.
-function itemClasses(form: NavigationForm, isCurrent: boolean) {
+function itemClasses(
+  form: NavigationForm,
+  isCurrent: boolean,
+  isEnlarged: boolean,
+) {
   const styles = FORMS[form]
 
   return (state: LinkRenderProps) =>
     stylex.props(
       navigationItemStyles.link,
-      navigationItemStyles.fade,
+      !STILL[form] && navigationItemStyles.fade,
       styles.item,
+      isEnlarged && ENLARGED[form],
       isCurrent && styles.itemCurrent,
       state.isHovered &&
         (isCurrent ? styles.itemHoveredCurrent : styles.itemHovered),
@@ -156,7 +268,7 @@ function itemClasses(form: NavigationForm, isCurrent: boolean) {
       state.isPressed &&
         (isCurrent ? styles.itemPressedCurrent : styles.itemPressed),
       state.isFocusVisible && RINGS[form].item,
-      state.isDisabled && navigationItemStyles.itemDisabled,
+      state.isDisabled && styles.disabled,
     )
 }
 
@@ -179,10 +291,15 @@ function itemContent(
   naming: Naming | undefined,
   ripple: ReactNode,
   isEnlarged: boolean,
+  trailing: ReactNode,
 ) {
   const styles = FORMS[form]
+  const fade = !STILL[form] && navigationItemStyles.fade
+  // A form with a `count` style draws a count at the row's end rather than on
+  // the icon; a dot stays on the icon's corner in every form.
+  const countAtEnd = styles.count !== null && typeof badge === 'number'
   const glyph =
-    badge === undefined || badge === false ? (
+    badge === undefined || badge === false || countAtEnd ? (
       icon
     ) : (
       <BadgeMarkContext value={styles.badgeMark}>
@@ -195,7 +312,7 @@ function itemContent(
       <span
         {...stylex.props(
           navigationItemStyles.pill,
-          navigationItemStyles.fade,
+          fade,
           styles.indicator,
           isCurrent && styles.indicatorCurrent,
           state.isHovered &&
@@ -211,11 +328,13 @@ function itemContent(
               ? styles.indicatorPressedCurrent
               : styles.indicatorPressed),
           state.isFocusVisible && RINGS[form].indicator,
-          state.isDisabled && navigationItemStyles.itemDisabled,
+          state.isDisabled && styles.disabled,
         )}
       >
         {ripple}
-        <span {...stylex.props(navigationItemStyles.icon)}>{glyph}</span>
+        <span {...stylex.props(navigationItemStyles.icon, styles.icon)}>
+          {glyph}
+        </span>
         {naming && (
           <span hidden id={naming.badgeId}>
             {naming.badgeLabel}
@@ -226,27 +345,44 @@ function itemContent(
         id={naming?.labelId}
         styling={stylex.props(
           navigationItemStyles.label,
-          navigationItemStyles.fade,
+          fade,
           styles.label,
           isEnlarged && styles.labelWhole,
           isCurrent && styles.labelCurrent,
-          state.isDisabled && navigationItemStyles.itemDisabled,
+          state.isDisabled && styles.disabled,
         )}
       >
         {label}
       </NavigationLabel>
+      {countAtEnd && (
+        <span {...stylex.props(styles.count)}>
+          <Badge count={badge} />
+        </span>
+      )}
+      {trailing === undefined || trailing === null ? null : (
+        <span
+          {...stylex.props(
+            styles.trailing,
+            state.isDisabled && styles.disabled,
+          )}
+        >
+          {trailing}
+        </span>
+      )}
     </>
   )
 }
 
 /**
- * One destination in a navigation bar or rail: an icon, a label and, when
- * it is the current one, the active indicator behind them.
+ * One destination in a navigation bar, pane or rail: an icon, a label and,
+ * when it is the current one, the form's mark of it. `trailing` is the
+ * pane's alone, a figure at the row's end.
  */
 function NavigationItem({
   badge,
   badgeLabel,
   children,
+  currentIcon,
   href,
   icon,
   isCurrent: isCurrentProp,
@@ -256,19 +392,27 @@ function NavigationItem({
   onPointerDown,
   onPointerLeave,
   onPointerUp,
+  trailing,
   ...props
-}: NavigationItemProps & RefAttributes<HTMLAnchorElement>) {
+}: NavigationItemProps &
+  RefAttributes<HTMLAnchorElement> & { trailing?: ReactNode }) {
   const { form, selectedRoute } = useContext(NavigationContext)
   const isEnlarged = useEnlargedText()
   // The call site's handlers run after the ripple's own.
-  const ripple = useRipple<FocusableElement>(props.isDisabled !== true, {
-    onClick,
-    onContextMenu,
-    onPointerCancel,
-    onPointerDown,
-    onPointerLeave,
-    onPointerUp,
-  })
+  const ripple = useRipple<FocusableElement>(
+    props.isDisabled !== true && !STILL[form],
+    {
+      onClick,
+      onContextMenu,
+      onPointerCancel,
+      onPointerDown,
+      onPointerLeave,
+      onPointerUp,
+    },
+    false,
+    false,
+    RIPPLE_OPACITY[form],
+  )
   const isCurrent =
     isCurrentProp ?? (selectedRoute !== undefined && href === selectedRoute)
   const labelId = useId()
@@ -292,17 +436,21 @@ function NavigationItem({
         href={href}
         {...ripple.handlers}
         {...props}
-        {...mergeStatefulStyles(itemClasses(form, isCurrent), props)}
+        {...mergeStatefulStyles(
+          itemClasses(form, isCurrent, isEnlarged),
+          props,
+        )}
       >
         {itemContent(
           form,
           isCurrent,
           badge,
-          icon,
+          isCurrent && currentIcon !== undefined ? currentIcon : icon,
           children,
           naming,
           ripple.surface,
           isEnlarged,
+          trailing,
         )}
       </RACLink>
     </li>
@@ -332,21 +480,24 @@ function NavigationLabel({
 }
 
 /**
- * The list a bar or a rail holds its destinations in, laid out as `layout`
- * says, the bar's row or the rail's column, with the space between them its
- * form's.
+ * The list a bar, a pane or a rail holds its destinations in, laid out as
+ * `layout` says, with the space between them its form's. A pane's section
+ * names its own list by its heading, through `labelledBy`.
  */
 function NavigationList({
   children,
+  labelledBy,
   layout,
 }: {
   children: ReactNode
+  labelledBy?: string
   layout: stylex.StyleXStyles
 }) {
   const { form } = useContext(NavigationContext)
 
   return (
     <ul
+      aria-labelledby={labelledBy}
       // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari's VoiceOver drops the role once the markers are cleared
       role="list"
       {...stylex.props(navigationListStyles.list, layout, FORMS[form].list)}

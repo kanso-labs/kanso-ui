@@ -562,7 +562,7 @@ const KICKER_PARENT = <Link href="#parent">Parent</Link>
 
 describe('kicker', () => {
   it.each(['md', 'lg'] as const)(
-    'draws a kicker over the %s headline, in t-label on ink-muted',
+    'draws a kicker over the %s headline, in t-label tracked 0.2px on ink-muted',
     (size) => {
       const view = render(
         <AppBar headline="Headline" kicker="Kicker" size={size} />,
@@ -573,6 +573,7 @@ describe('kicker', () => {
 
       expect([style.fontSize, style.lineHeight]).toEqual(['13px', '18px'])
       expect(style.fontWeight).toBe('500')
+      expect(style.letterSpacing).toBe('0.2px')
       expect(style.color).toBe(colourOf('inkMuted'))
       expect(kicker.nextElementSibling).toBe(heading)
       expect(kicker.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -1827,12 +1828,18 @@ describe('web', () => {
 
   // Measured on the field rather than on the landmark: the landmark is the
   // whole middle column, so it is centred whether or not the field in it is.
+  // A headline longer than its column is cut with an ellipsis rather than
+  // pushing the field off centre.
   it('centres the search field in the bar, in a search landmark', () => {
-    for (const trailing of [ICON_TRAILING, THREE_ACTIONS]) {
+    for (const [headline, trailing, cut] of [
+      ['Headline', ICON_TRAILING, false],
+      ['Headline', THREE_ACTIONS, false],
+      [LONG_HEADLINE, THREE_ACTIONS, true],
+    ] as const) {
       const view = render(
         <div style={WIDE}>
           <AppBar
-            headline="Headline"
+            headline={headline}
             search={SEARCH_FIELD}
             trailing={trailing}
             variant="web"
@@ -1842,6 +1849,7 @@ describe('web', () => {
       const bar = barInWrapper(view.container).getBoundingClientRect()
       const landmark = view.container.querySelector('search')!
       const field = landmark.firstElementChild!.getBoundingClientRect()
+      const title = view.getByText(headline)
 
       expect(landmark.contains(view.getByRole('searchbox'))).toBe(true)
       // The field spans the column, up to Kanso's 480px less its margins.
@@ -1850,9 +1858,11 @@ describe('web', () => {
       expect(
         Math.abs((field.left + field.right) / 2 - (bar.left + bar.right) / 2),
       ).toBeLessThan(1)
-      expect(
-        view.getByText('Headline').getBoundingClientRect().right,
-      ).toBeLessThanOrEqual(field.left)
+      expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(
+        field.left,
+      )
+      expect(getComputedStyle(title).textOverflow).toBe('ellipsis')
+      expect(title.scrollWidth > title.clientWidth).toBe(cut)
       expect(landmark.getAttribute('role')).toBe('search')
       view.unmount()
     }

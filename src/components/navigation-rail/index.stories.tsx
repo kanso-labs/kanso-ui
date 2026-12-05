@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- NavigationRail is deprecated, and this file documents and tests it for as long as it ships. */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 

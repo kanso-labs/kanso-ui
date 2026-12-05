@@ -6,6 +6,7 @@ import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import type { MenuSubmenuProps } from '.'
 
@@ -21,7 +22,11 @@ import {
   opacityWithin,
 } from '../../styles/opacity.testing'
 import { pinnedScheme } from '../../styles/scheme'
-import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
+import {
+  reducedMotionOf,
+  rulesReaching,
+  valueIn,
+} from '../../styles/stylesheet.testing'
 import {
   colors,
   stateLayerOpacity,
@@ -40,13 +45,13 @@ import SearchField from '../search-field'
 // Hoisted so the key list is not a new array on every render.
 const FIRST = ['first']
 
-// A leading icon at the menus page's 24dp, which is the box a selected
-// item's check takes in its place.
+// A leading icon at Kanso's 20px, which is the box a chosen item's check
+// takes in its place.
 const iconStyles = stylex.create({
   icon: {
-    blockSize: '24px',
+    blockSize: '20px',
     display: 'inline-block',
-    inlineSize: '24px',
+    inlineSize: '20px',
   },
 })
 
@@ -58,14 +63,15 @@ const SECOND_ICON = (
 )
 
 const probeStyles = stylex.create({
+  critical: { color: colors.critical },
   disabled: {
-    color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
+    color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  muted: { color: colors.onSurfaceVariant },
-  onSurface: { color: colors.onSurface },
+  ink: { color: colors.ink },
+  muted: { color: colors.inkMuted },
   outline: { color: colors.outline },
-  selected: { color: colors.onTertiaryContainer },
-  surface: { backgroundColor: colors.surfaceContainerLow },
+  semibold: { fontWeight: 600 },
+  surface: { backgroundColor: colors.kansoSurface },
 })
 
 /** The colour an element given `style` computes to. */
@@ -123,7 +129,6 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   disabled: classesOf(stylex.props(probeStyles.disabled)),
-  selected: classesOf(stylex.props(probeStyles.selected)),
   surface: classesOf(stylex.props(probeStyles.surface)),
 }
 
@@ -638,9 +643,9 @@ describe('menu', () => {
   })
 
   describe('keyboard', () => {
-    // Under forced colours a selected item is `Highlight`, and its ring in
+    // Under forced colours a chosen item is `Highlight`, and its ring in
     // `HighlightText` has to sit inside that rather than along its edge —
-    // see `focusVisibleSelected` in src/row/styles.ts.
+    // see `ringOnSelected`.
     it('insets the ring of a focused selected item under forced colours', () => {
       const view = setup({
         defaultSelectedKeys: SECOND,
@@ -661,7 +666,7 @@ describe('menu', () => {
           rulesReaching(second, { holding: 'forced-colors: active' }),
           'outline-offset',
         ),
-      ).toBe('-5px')
+      ).toBe('-4px')
     })
 
     it('moves through the items with the arrow keys', () => {
@@ -797,14 +802,13 @@ describe('menu', () => {
       expect(getComputedStyle(view.getByText('⌘C')).color).toBe(
         colorOf(probeStyles.muted),
       )
-      expect(keycap.color).toBe(colorOf(probeStyles.onSurface))
+      expect(keycap.color).toBe(colorOf(probeStyles.ink))
       expect(keycap.borderTopColor).toBe(colorOf(probeStyles.outline))
     })
 
-    // The muted role is a second colour family over the selected
-    // container, and fails AA on some schemes; the container's own
-    // on-colour is the one drawn for it.
-    it('draws a selected item in the on-colour, its keycap included', () => {
+    // Kanso's chosen item takes no container, so its label stays `ink`,
+    // its shortcut `ink-muted`, and a keycap keeps its own colours.
+    it("keeps a chosen item's colours, its keycap included", () => {
       const view = setup(
         { defaultSelectedKeys: ['first', 'second'], selectionMode: 'multiple' },
         <>
@@ -818,13 +822,16 @@ describe('menu', () => {
       )
       const [first, second] = view.getAllByRole('menuitemcheckbox')
       const keycap = getComputedStyle(view.getByText('⌘X'))
-      const onColor = colorOf(probeStyles.selected)
+      const ink = colorOf(probeStyles.ink)
 
-      expect(getComputedStyle(first).color).toBe(onColor)
-      expect(getComputedStyle(second).color).toBe(onColor)
-      expect(getComputedStyle(view.getByText('⌘C')).color).toBe(onColor)
-      expect(keycap.color).toBe(onColor)
-      expect(keycap.borderTopColor).toBe(onColor)
+      expect(getComputedStyle(first).color).toBe(ink)
+      expect(getComputedStyle(second).color).toBe(ink)
+      expect(getComputedStyle(first).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(getComputedStyle(view.getByText('⌘C')).color).toBe(
+        colorOf(probeStyles.muted),
+      )
+      expect(keycap.color).toBe(ink)
+      expect(keycap.borderTopColor).toBe(colorOf(probeStyles.outline))
     })
 
     // A shortcut at full strength beside a faded label is the one thing on
@@ -848,12 +855,12 @@ describe('menu', () => {
       const first = view.getByRole('menuitem', { name: 'First item' })
       const second = view.getByRole('menuitem', { name: 'Second item' })
       const keycap = getComputedStyle(view.getByText('⌘X'))
-      const onSurface = colorOf(probeStyles.onSurface)
+      const ink = colorOf(probeStyles.ink)
 
       expect(getComputedStyle(first).color).toBe(colorOf(probeStyles.disabled))
-      expect(getComputedStyle(view.getByText('⌘C')).color).toBe(onSurface)
-      expect(keycap.color).toBe(onSurface)
-      expect(keycap.borderTopColor).toBe(onSurface)
+      expect(getComputedStyle(view.getByText('⌘C')).color).toBe(ink)
+      expect(keycap.color).toBe(ink)
+      expect(keycap.borderTopColor).toBe(ink)
       expect(opacityWithin(first, view.getByText('⌘C'))).toBeCloseTo(
         disabledContentOpacity(),
       )
@@ -874,15 +881,16 @@ describe('menu', () => {
       const keycap = getComputedStyle(view.getByText('⌘X'))
 
       expect(item.getAttribute('aria-checked')).toBe('true')
-      expect(keycap.color).toBe(colorOf(probeStyles.onSurface))
-      expect(keycap.borderTopColor).toBe(colorOf(probeStyles.onSurface))
+      expect(keycap.color).toBe(colorOf(probeStyles.ink))
+      expect(keycap.borderTopColor).toBe(colorOf(probeStyles.ink))
       expect(opacityWithin(item, view.getByText('⌘X'))).toBeCloseTo(
         disabledContentOpacity(),
       )
     })
 
-    // Measured before the fix: Neon at 4.33 and Marquee at 3.97, both
-    // below AA, in the muted role over the selected container.
+    // Measured before Kanso: Neon at 4.33 and Marquee at 3.97, both below
+    // AA, in the muted role over the selected container. A chosen item now
+    // sits on the surface, which is what the shortcut is read against.
     it.each(SCHEMES)(
       'keeps a selected shortcut at AA or better under %s',
       (_name, scope, theme) => {
@@ -901,11 +909,13 @@ describe('menu', () => {
               First item
             </Menu.Item>,
           )
-          const item = getComputedStyle(view.getByRole('menuitemradio'))
+          const surface = getComputedStyle(
+            surfaceOf(view.getByRole('menu', { name: 'Open' })),
+          )
           const shortcut = getComputedStyle(view.getByText('⌘C'))
 
           expect(
-            contrastOf(shortcut.color, item.backgroundColor),
+            contrastOf(shortcut.color, surface.backgroundColor),
           ).toBeGreaterThanOrEqual(4.5)
           view.unmount()
         } finally {
@@ -1029,18 +1039,19 @@ describe('menu', () => {
   })
 
   describe('appearance', () => {
-    // The menus page's surface: the Expressive column's container colour, a
-    // 4dp corner, 8dp above and below the items, and 112 to 280 wide.
+    // Kanso's surface: `kanso-surface`, a 12px corner and `shadow-2`, 4px
+    // above and below the items, and 220 to 280 wide.
     it('draws the page surface', () => {
       const view = setup()
       const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
       const style = getComputedStyle(surface)
 
       expect(hasClasses(surface, CLASSES.surface)).toBe(true)
-      expect(style.borderTopLeftRadius).toBe('4px')
-      expect(style.paddingTop).toBe('8px')
-      expect(style.paddingBottom).toBe('8px')
-      expect(style.minInlineSize).toBe('112px')
+      expect(style.borderTopLeftRadius).toBe('12px')
+      expect(style.boxShadow).not.toBe('none')
+      expect(style.paddingTop).toBe('4px')
+      expect(style.paddingBottom).toBe('4px')
+      expect(style.minInlineSize).toBe('220px')
       expect(style.maxInlineSize).toBe('280px')
     })
 
@@ -1079,18 +1090,26 @@ describe('menu', () => {
       expect(className.mock.calls.at(-1)?.[0]).toHaveProperty('placement')
     })
 
-    // The menus page's item: 48dp tall, in the row module's menu variant.
-    it('draws the page item height', () => {
+    // Kanso's item: 44px, its label `ink` in `t-body`, 15/20 at 400.
+    it('draws the page item height and label', () => {
       const view = setup()
       const [first] = view.getAllByRole('menuitem')
-      expect(getComputedStyle(first).minBlockSize).toBe('48px')
+      const label = getComputedStyle(view.getByText('First item'))
+
+      expect(first.getBoundingClientRect().height).toBe(44)
+      expect(getComputedStyle(first).color).toBe(colorOf(probeStyles.ink))
+      expect([label.fontSize, label.lineHeight, label.fontWeight]).toEqual([
+        '15px',
+        '20px',
+        '400',
+      ])
     })
 
-    // The menus page's 12dp, where the lists page's row gives 16: from the
-    // surface's edge to the leading icon, and from the icon to the label.
-    // Mirrored right to left, where the start edge is the right one.
+    // Kanso's 16px from the surface's edge to the leading icon, and 12px
+    // from the icon to the label. Mirrored right to left, where the start
+    // edge is the right one.
     it.each(['en-US', 'ar-EG'])(
-      'insets the leading icon and the label by 12 under %s',
+      'insets the leading icon by 16 and the label by 12 more under %s',
       (locale) => {
         const view = render(
           <I18nProvider locale={locale}>
@@ -1110,15 +1129,15 @@ describe('menu', () => {
         const label = view.getByText('First item').getBoundingClientRect()
         const rtl = locale.startsWith('ar')
 
-        expect(rtl ? item.right - icon.right : icon.left - item.left).toBe(12)
+        expect(rtl ? item.right - icon.right : icon.left - item.left).toBe(16)
         expect(rtl ? icon.left - label.right : label.left - icon.right).toBe(12)
       },
     )
 
-    // With nothing leading it, the label starts at the same 12, the
-    // shortcut ends 12 short of the other edge, and a section's heading
+    // With nothing leading it, the label starts at the same 16, the
+    // shortcut ends 16 short of the other edge, and a section's heading
     // starts where the labels under it do.
-    it('insets a label, a shortcut and a heading by 12', () => {
+    it('insets a label, a shortcut and a heading by 16', () => {
       const view = setup(
         {},
         <Menu.Section header="Headline">
@@ -1136,23 +1155,30 @@ describe('menu', () => {
         throw new Error('expected the item to draw its shortcut')
       }
 
-      expect(label.left - item.left).toBe(12)
-      expect(item.right - shortcut.getBoundingClientRect().right).toBe(12)
+      expect(label.left - item.left).toBe(16)
+      expect(item.right - shortcut.getBoundingClientRect().right).toBe(16)
       expect(
         heading.getBoundingClientRect().left +
           Number.parseFloat(getComputedStyle(heading).paddingLeft),
       ).toBe(label.left)
     })
 
-    it('draws a selected item on tertiary container', () => {
+    // No container: the check and the label's weight 600 say which.
+    it('draws a chosen item at weight 600 on the surface', () => {
       const view = setup({
         defaultSelectedKeys: SECOND,
         selectionMode: 'single',
       })
       const [first, second] = view.getAllByRole('menuitemradio')
 
-      expect(hasClasses(second, CLASSES.selected)).toBe(true)
-      expect(hasClasses(first, CLASSES.selected)).toBe(false)
+      expect(getComputedStyle(second).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(getComputedStyle(view.getByText('Second item')).fontWeight).toBe(
+        '600',
+      )
+      expect(getComputedStyle(view.getByText('First item')).fontWeight).toBe(
+        '400',
+      )
+      expect(first.getAttribute('aria-checked')).toBe('false')
     })
 
     it('draws a disabled item in the disabled role', () => {
@@ -1183,7 +1209,7 @@ describe('menu', () => {
       const item = view.getByRole('menuitem')
       const icon = view.getByTestId('icon-1')
 
-      expect(getComputedStyle(icon).color).toBe(colorOf(probeStyles.onSurface))
+      expect(getComputedStyle(icon).color).toBe(colorOf(probeStyles.ink))
       expect(opacityWithin(item, icon)).toBeCloseTo(disabledContentOpacity())
     })
   })
@@ -1232,6 +1258,23 @@ describe('menu', () => {
   })
 })
 
+// The bar is there to be typed into, so it takes focus as the menu opens.
+// React Aria's popover took focus itself when a pointer opened the menu,
+// so typing went nowhere; and the Autocomplete outlives the popover, so a
+// reopened menu came back still filtered.
+/** The alpha of the state layer `element` lays over itself, 0 for none. */
+function layerAlphaOf(element: Element) {
+  const image = getComputedStyle(element).backgroundImage
+  const color = /color\(srgb[^)]*\)|rgba?\([^)]*\)/u.exec(image)?.[0]
+  if (color === undefined) {
+    return 0
+  }
+  const alpha =
+    /\/\s*([\d.]+)\)$/u.exec(color)?.[1] ??
+    /rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/u.exec(color)?.[1]
+  return alpha === undefined ? 1 : Number(alpha)
+}
+
 // A menu with a search bar above its items, filtered by an Autocomplete
 // around the whole part, as the `search` prop's docs wire it.
 function searchable(props: { defaultOpen?: boolean } = {}) {
@@ -1249,10 +1292,291 @@ function searchable(props: { defaultOpen?: boolean } = {}) {
   )
 }
 
-// The bar is there to be typed into, so it takes focus as the menu opens.
-// React Aria's popover took focus itself when a pointer opened the menu,
-// so typing went nowhere; and the Autocomplete outlives the popover, so a
-// reopened menu came back still filtered.
+// Kanso's menu: the destructive item, the keys said through
+// `aria-keyshortcuts`, Kanso's state layers and ring, the keyboard its page
+// lists, focus back on the trigger, and the fade.
+describe("Kanso's menu", () => {
+  it('draws a critical item, its label and icon, in critical', () => {
+    const view = setup(
+      {},
+      <>
+        <Menu.Item id="first">First item</Menu.Item>
+        <Menu.Separator />
+        <Menu.Item id="second" isCritical leading={SECOND_ICON}>
+          Second item
+        </Menu.Item>
+      </>,
+    )
+    const critical = colorOf(probeStyles.critical)
+
+    expect(
+      getComputedStyle(view.getByRole('menuitem', { name: 'Second item' }))
+        .color,
+    ).toBe(critical)
+    expect(getComputedStyle(view.getByTestId('icon-2')).color).toBe(critical)
+    expect(
+      getComputedStyle(view.getByRole('menuitem', { name: 'First item' }))
+        .color,
+    ).toBe(colorOf(probeStyles.ink))
+  })
+
+  it('draws a leading icon in ink-muted at 20px', () => {
+    const view = setup(
+      {},
+      <Menu.Item id="first" leading={FIRST_ICON}>
+        First item
+      </Menu.Item>,
+    )
+    const slot = view.getByTestId('icon-1').parentElement!
+
+    expect(getComputedStyle(slot).color).toBe(colorOf(probeStyles.muted))
+    expect(getComputedStyle(slot).fontSize).toBe('20px')
+  })
+
+  it('sets a shortcut in mono, 500 at 12/16', () => {
+    const view = setup(
+      {},
+      <Menu.Item id="first" shortcut="⌘C">
+        First item
+      </Menu.Item>,
+    )
+    const style = getComputedStyle(view.getByText('⌘C'))
+
+    expect(style.fontFamily).toMatch(/mono/iu)
+    expect([style.fontSize, style.lineHeight, style.fontWeight]).toEqual([
+      '12px',
+      '16px',
+      '500',
+    ])
+  })
+
+  it('says the keys through aria-keyshortcuts, and hides the drawn ones', () => {
+    const view = setup(
+      {},
+      <Menu.Item id="first" keyShortcuts="Control+C" shortcut="⌘C">
+        First item
+      </Menu.Item>,
+    )
+    const item = view.getByRole('menuitem', { name: 'First item' })
+
+    expect(item.getAttribute('aria-keyshortcuts')).toBe('Control+C')
+    expect(view.getByText('⌘C').closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(item.getAttribute('aria-describedby')).toBeNull()
+  })
+
+  it('lays the 8% layer under a hovering pointer', async () => {
+    const view = setup()
+    const [first] = view.getAllByRole('menuitem')
+
+    expect(layerAlphaOf(first)).toBe(0)
+    await userEvent.hover(first)
+    expect(layerAlphaOf(first)).toBeCloseTo(0.08, 3)
+  })
+
+  it('lays the 10% layer and rings an item the keyboard reaches', async () => {
+    const view = setup()
+    const [first, second] = view.getAllByRole('menuitem')
+    act(() => {
+      first.focus()
+    })
+
+    await userEvent.keyboard('{ArrowDown}')
+    const style = getComputedStyle(second)
+
+    expect(second).toHaveFocus()
+    expect(layerAlphaOf(second)).toBeCloseTo(0.1, 3)
+    expect(style.outlineStyle).toBe('solid')
+    expect(style.outlineWidth).toBe('2px')
+    expect(style.outlineOffset).toBe('-2px')
+  })
+
+  it('lays the 12% layer while pressed, and only one', async () => {
+    const view = setup()
+    const [first] = view.getAllByRole('menuitem')
+    act(() => {
+      first.focus()
+    })
+
+    await userEvent.keyboard('{Shift}{ >}')
+    const image = getComputedStyle(first).backgroundImage
+
+    expect(layerAlphaOf(first)).toBeCloseTo(0.12, 3)
+    expect(image.split('linear-gradient')).toHaveLength(2)
+    await userEvent.keyboard('{/ }')
+  })
+
+  it('moves and wraps with the arrows, and goes to the ends with Home and End', async () => {
+    const view = setup()
+    const [first, , third] = view.getAllByRole('menuitem')
+    act(() => {
+      first.focus()
+    })
+
+    await userEvent.keyboard('{ArrowUp}')
+    expect(third).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(first).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    expect(third).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    expect(first).toHaveFocus()
+  })
+
+  it('jumps to the item whose label starts with what is typed', async () => {
+    const view = setup()
+    const [first, , third] = view.getAllByRole('menuitem')
+    act(() => {
+      first.focus()
+    })
+
+    await userEvent.keyboard('t')
+
+    expect(third).toHaveFocus()
+  })
+
+  it('returns focus to its trigger when Escape closes it', async () => {
+    const view = render(
+      <Menu>
+        <Button>Open</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.Item id="second">Second item</Menu.Item>
+        </Menu.Content>
+      </Menu>,
+    )
+    const trigger = view.getByRole('button', { name: 'Open' })
+    act(() => {
+      trigger.focus()
+    })
+
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(view.getAllByRole('menuitem')[0]).toHaveFocus()
+    })
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull()
+    })
+    expect(trigger).toHaveFocus()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  // Kanso's trigger keys: Down opens the menu on its first item, and Up on
+  // its last.
+  it.each([
+    ['ArrowDown', 'First item'],
+    ['ArrowUp', 'Third item'],
+  ])('opens on %s with focus on the %s', async (key, name) => {
+    const view = render(
+      <Menu>
+        <Button>Open</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.Item id="second">Second item</Menu.Item>
+          <Menu.Item id="third">Third item</Menu.Item>
+        </Menu.Content>
+      </Menu>,
+    )
+    const trigger = view.getByRole('button', { name: 'Open' })
+    act(() => {
+      trigger.focus()
+    })
+
+    await userEvent.keyboard(`{${key}}`)
+
+    await waitFor(() => {
+      expect(view.getByRole('menuitem', { name })).toHaveFocus()
+    })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('returns focus to its trigger once an item runs', async () => {
+    const view = render(
+      <Menu>
+        <Button>Open</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+        </Menu.Content>
+      </Menu>,
+    )
+    const trigger = view.getByRole('button', { name: 'Open' })
+    act(() => {
+      trigger.focus()
+    })
+
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(view.getByRole('menuitem')).toHaveFocus()
+    })
+    await userEvent.keyboard('{Enter}')
+
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull()
+    })
+    expect(trigger).toHaveFocus()
+  })
+
+  // Kanso's menu fades over 300ms and nothing slides; reduced motion stops
+  // the fade. Pinned at rest too, so a 0s in both is not mistaken for a
+  // media query doing its job.
+  it('fades in over 300ms, and at once for a reader who asked for less motion', () => {
+    const view = setup()
+    const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
+
+    const { reduced, resting } = reducedMotionOf(surface, 'animation-duration')
+
+    expect(getComputedStyle(surface).animationName).not.toBe('none')
+    expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
+    // It fades to begin with, so the zero is the query's doing.
+    expect(resting).toBeDefined()
+    expect(resting).not.toBe('0s')
+    expect(reduced).toBe('0s')
+  })
+
+  // The closing fade, read off a surface React Aria is holding on the page
+  // while it plays.
+  it('fades out over 300ms, and at once for a reader who asked for less motion', async () => {
+    const view = setup()
+    const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
+    const opening = getComputedStyle(surface).animationName
+
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      })
+    })
+    await waitFor(() => {
+      expect(surface.hasAttribute('data-exiting')).toBe(true)
+    })
+    const { reduced, resting } = reducedMotionOf(surface, 'animation-duration')
+
+    expect(getComputedStyle(surface).animationName).not.toBe(opening)
+    expect(getComputedStyle(surface).animationName).not.toBe('none')
+    expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
+    // It fades to begin with, so the zero is the query's doing.
+    expect(resting).toBeDefined()
+    expect(resting).not.toBe('0s')
+    expect(reduced).toBe('0s')
+  })
+
+  it('separates a group with a divider hairline, 4px either side', () => {
+    const view = setup(
+      {},
+      <>
+        <Menu.Item id="first">First item</Menu.Item>
+        <Menu.Separator />
+        <Menu.Item id="second">Second item</Menu.Item>
+      </>,
+    )
+    const style = getComputedStyle(view.getByRole('separator'))
+
+    expect(style.marginTop).toBe('4px')
+    expect(style.marginBottom).toBe('4px')
+    expect(view.getByRole('separator').getBoundingClientRect().height).toBe(1)
+  })
+})
+
 describe('the search bar', () => {
   it('takes focus when a pointer opens the menu', async () => {
     const view = searchable()

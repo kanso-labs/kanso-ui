@@ -56,6 +56,7 @@ import {
   Menu,
   Meter,
   NavigationBar,
+  NavigationPane,
   NavigationRail,
   NavigationTree,
   NumberField,
@@ -560,6 +561,33 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     name: 'NavigationBar',
   },
   {
+    element: <NavigationPane {...PROBE}>Label</NavigationPane>,
+    name: 'NavigationPane',
+  },
+  {
+    element: (
+      <NavigationPane aria-label="Label">
+        <NavigationPane.Item {...PROBE} href="#first" icon={null}>
+          First item
+        </NavigationPane.Item>
+      </NavigationPane>
+    ),
+    name: 'NavigationPane.Item',
+  },
+  {
+    element: (
+      <NavigationPane aria-label="Label">
+        <NavigationPane.Section {...PROBE} title="Headline">
+          <NavigationPane.Item href="#first" icon={null}>
+            First item
+          </NavigationPane.Item>
+        </NavigationPane.Section>
+      </NavigationPane>
+    ),
+    name: 'NavigationPane.Section',
+  },
+  /* oxlint-disable typescript/no-deprecated -- deprecated, and checked here for as long as it ships */
+  {
     element: <NavigationRail {...PROBE}>Label</NavigationRail>,
     name: 'NavigationRail',
   },
@@ -600,6 +628,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'NavigationTree.Section',
   },
+  /* oxlint-enable typescript/no-deprecated */
   { element: <NumberField {...PROBE} label="Label" />, name: 'NumberField' },
   {
     element: (

@@ -8,6 +8,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useEffect } from 'react'
 import {
   Button as RACButton,
   Link as RACLink,
@@ -19,6 +20,7 @@ import {
 } from 'react-aria-components'
 
 import { collectionStyles } from '../../collection/styles'
+import { warnOnce } from '../../deprecation'
 import { ChevronEndGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { RowContent } from '../../row'
@@ -316,6 +318,11 @@ function itemStyles(state: NavigationTreeItemRenderProps) {
 }
 
 /**
+ * Deprecated: Kanso's NavigationPane replaces this tree and
+ * `NavigationRail`, and nests nothing — deeper pages take Breadcrumbs. The
+ * tree keeps working, drawn as before, and a development build warns once;
+ * it will be removed in a later breaking release.
+ *
  * A nested set of links, with the current one marked. Which row is current
  * is React Aria's: give the tree a `selectedRoute` and each row an `href`,
  * and the row whose `href` matches is the current one — its ancestors are
@@ -336,10 +343,20 @@ function itemStyles(state: NavigationTreeItemRenderProps) {
  *
  * The call site's `className` and `style` land on the container, which is
  * the element a layout positions.
+ *
+ * @deprecated Use `NavigationPane`, which replaces this tree and
+ *   `NavigationRail`.
  */
 function NavigationTree<T extends object>(
   props: NavigationTreeProps<T> & RefAttributes<HTMLDivElement>,
 ) {
+  useEffect(() => {
+    warnOnce(
+      'NavigationTree',
+      'NavigationTree is deprecated. Use NavigationPane, with a NavigationPane.Section for a group and Breadcrumbs for deeper pages; it will be removed in a later breaking release.',
+    )
+  }, [])
+
   return (
     <RACNavigationTree<T>
       {...props}
@@ -443,7 +460,9 @@ function textValueFor(textValue: string | undefined, label: ReactNode) {
   return typeof label === 'string' ? label : ''
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Item = NavigationTreeItem
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Section = NavigationTreeSection
 
 export type {
@@ -454,4 +473,5 @@ export type {
 
 export { NavigationTreeItem, NavigationTreeSection }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 export default NavigationTree

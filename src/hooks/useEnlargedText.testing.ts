@@ -19,6 +19,8 @@ function enlargeText({ fontsOnly = false } = {}) {
       --kui-typography-label-large-size: 28px;
       --kui-typography-label-medium-line-height: 32px;
       --kui-typography-label-medium-size: 24px;
+      --kui-typography-t-caption-line-height: 32px;
+      --kui-typography-t-caption-size: 24px;
       --kui-typography-t-label-strong-line-height: 40px;
       --kui-typography-t-label-strong-size: 30px;
       --kui-typography-title-small-line-height: 40px;

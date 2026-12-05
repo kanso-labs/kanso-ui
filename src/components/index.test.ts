@@ -186,6 +186,11 @@ import type {
 } from './loading-indicator'
 import type { NavigationBarProps } from './navigation-bar'
 import type {
+  NavigationPaneItemProps,
+  NavigationPaneProps,
+  NavigationPaneSectionProps,
+} from './navigation-pane'
+import type {
   NavigationRailFabProps,
   NavigationRailProps,
 } from './navigation-rail'
@@ -291,6 +296,10 @@ import MenuDefault, {
 } from './menu'
 import MeterDefault from './meter'
 import NavigationBarDefault, { NavigationBarItem } from './navigation-bar'
+import NavigationPaneDefault, {
+  NavigationPaneItem,
+  NavigationPaneSection,
+} from './navigation-pane'
 import NavigationRailDefault, {
   NavigationRailFab,
   NavigationRailItem,
@@ -499,6 +508,9 @@ describe('components barrel', () => {
       'Meter',
       'NavigationBar',
       'NavigationBarItem',
+      'NavigationPane',
+      'NavigationPaneItem',
+      'NavigationPaneSection',
       'NavigationRail',
       'NavigationRailFab',
       'NavigationRailItem',
@@ -663,9 +675,17 @@ describe('components barrel', () => {
     Meter: [components.Meter, MeterDefault],
     NavigationBar: [components.NavigationBar, NavigationBarDefault],
     NavigationBarItem: [components.NavigationBarItem, NavigationBarItem],
+    NavigationPane: [components.NavigationPane, NavigationPaneDefault],
+    NavigationPaneItem: [components.NavigationPaneItem, NavigationPaneItem],
+    NavigationPaneSection: [
+      components.NavigationPaneSection,
+      NavigationPaneSection,
+    ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationRail: [components.NavigationRail, NavigationRailDefault],
     NavigationRailFab: [components.NavigationRailFab, NavigationRailFab],
     NavigationRailItem: [components.NavigationRailItem, NavigationRailItem],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationTree: [components.NavigationTree, NavigationTreeDefault],
     NavigationTreeItem: [components.NavigationTreeItem, NavigationTreeItem],
     NavigationTreeSection: [
@@ -1775,6 +1795,26 @@ describe('components barrel', () => {
 
   it('re-exports the SpotlightCardProps type', () => {
     const props: SpotlightCardProps = { title: 'test' }
+    expect(props.title).toBe('test')
+  })
+
+  it('re-exports the NavigationPaneProps type', () => {
+    const props: NavigationPaneProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the NavigationPaneItemProps type', () => {
+    const props: NavigationPaneItemProps = {
+      children: 'test',
+      href: '#test',
+      icon: null,
+      trailing: '+1',
+    }
+    expect(props.trailing).toBe('+1')
+  })
+
+  it('re-exports the NavigationPaneSectionProps type', () => {
+    const props: NavigationPaneSectionProps = { title: 'test' }
     expect(props.title).toBe('test')
   })
 

@@ -469,7 +469,7 @@ export const collectionSizes: {
     readonly listRow: 60;
     readonly listRowCompact: 44;
     readonly listRowTwoLine: 60;
-    readonly menuRow: 48;
+    readonly menuRow: 44;
     readonly sectionHeading: 38;
     readonly tableHeaderRow: 40;
     readonly tableRow: 44;
@@ -1641,6 +1641,8 @@ export function MenuItem<T extends object = object>(input: MenuItemProps<T> & Re
 export type MenuItemProps<T extends object = object> = {
     children?: ReactNode;
     className?: MenuItemProps_2<T>['className'];
+    isCritical?: boolean;
+    keyShortcuts?: string;
     leading?: ReactNode;
     shortcut?: ReactNode;
     style?: MenuItemProps_2<T>['style'];
@@ -1735,6 +1737,7 @@ type NavigationItemProps = {
     badgeLabel?: string;
     children: ReactNode;
     className?: LinkProps_2['className'];
+    currentIcon?: ReactNode;
     href: string;
     icon: ReactNode;
     isCurrent?: boolean;
@@ -1744,6 +1747,39 @@ export { NavigationItemProps as NavigationBarItemProps }
 export { NavigationItemProps as NavigationRailItemProps }
 
 // @public
+export function NavigationPane(input: NavigationPaneProps): JSX;
+
+// @public (undocumented)
+export namespace NavigationPane {
+    var // (undocumented)
+    Item: typeof NavigationPaneItem;
+    var // (undocumented)
+    Section: typeof NavigationPaneSection;
+}
+
+// @public
+export function NavigationPaneItem(props: NavigationPaneItemProps & RefAttributes<HTMLAnchorElement>): JSX;
+
+// @public (undocumented)
+export type NavigationPaneItemProps = {
+    trailing?: ReactNode;
+} & NavigationItemProps;
+
+// @public (undocumented)
+export type NavigationPaneProps = RenderComponentProps<'nav'> & {
+    selectedRoute?: string;
+};
+
+// @public
+export function NavigationPaneSection(input: NavigationPaneSectionProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+
+// @public (undocumented)
+export type NavigationPaneSectionProps = RenderComponentProps<'li'> & {
+    children?: ReactNode;
+    title: ReactNode;
+};
+
+// @public @deprecated
 export function NavigationRail(input: NavigationRailProps): JSX;
 
 // @public (undocumented)
@@ -1774,7 +1810,7 @@ export type NavigationRailProps = RenderComponentProps<'nav'> & {
     selectedRoute?: string;
 };
 
-// @public
+// @public @deprecated
 export function NavigationTree<T extends object>(props: NavigationTreeProps<T> & RefAttributes<HTMLDivElement>): JSX;
 
 // @public (undocumented)

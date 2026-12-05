@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- NavigationRail is deprecated, and this file documents and tests it for as long as it ships. */
 import type { RenderResult } from '@testing-library/react'
 
 import * as stylex from '@stylexjs/stylex'

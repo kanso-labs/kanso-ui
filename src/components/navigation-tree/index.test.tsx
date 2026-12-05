@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- NavigationTree is deprecated, and this file documents and tests it for as long as it ships. */
 // A row's slots take nodes, so passing JSX to them is this component's API
 // rather than a misuse of it. react-perf guards against a fresh element
 // identity defeating memoization, which the React Compiler this repo builds

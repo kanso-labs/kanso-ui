@@ -2,52 +2,51 @@ import * as stylex from '@stylexjs/stylex'
 
 import {
   colors,
-  media,
   motion,
   radii,
+  shadows,
   spacing,
   stateLayerOpacity,
   typography,
 } from '../tokens/design.tokens.stylex'
 
-// The destinations NavigationBar and NavigationRail both draw, in the three
-// forms the two pages give them. Apart from either component so the two
-// cannot drift, and outside `src/components` for the reason src/row gives.
+// The destinations NavigationBar and NavigationRail both draw: Kanso's bar
+// destination — see `kansoBarItemStyles` — and the rail's two Material
+// Design forms. Apart from either component so the two cannot drift, and
+// outside `src/components` for the reason src/row gives.
 //
-// A vertical destination puts its icon in the page's 56dp by 32dp active
-// indicator with the label 4dp under it, in label medium: the navigation bar
-// below the medium breakpoint, and the collapsed rail. A horizontal one is a
-// pill holding the icon and the label side by side, 16dp in at either end:
-// the bar at and above the medium breakpoint at 40dp with 4dp between the
-// two, and the expanded rail at 56dp with 8dp between them, in label large.
+// The rail's collapsed destination puts its icon in the page's 56dp by 32dp
+// active indicator with the label 4dp under it, in label medium. Its
+// expanded one is a 56dp pill holding the icon and the label side by side,
+// 16dp in at either end with 8dp between them, in label large.
 //
-// The current destination's pill is the secondary container, with its icon
-// in on secondary container and, under the pill, its label in secondary;
-// every other is on surface variant. A label set inside the pill, as a
-// horizontal destination sets it, takes on secondary container instead — the
+// The rail's current destination's pill is the secondary container, with
+// its icon in on secondary container and, under the pill, its label in
+// secondary; every other is on surface variant. A label set inside the pill,
+// as the expanded rail sets it, takes on secondary container instead — the
 // library's own call. Secondary over secondary container is not a pair a
 // scheme is held to, and the Poster scheme's came to 4:1, short of the 4.5:1
 // text needs; on secondary container is the pair every scheme guarantees.
 //
-// The hover, focus and pressed layers are the on secondary container role
-// over whatever the pill is, at the pages' 8%, 10% and 10%, drawn on the
-// pill — the indicator in a vertical destination, the whole destination in a
-// horizontal one. They are applied in that order, so where two hold the
+// The rail's hover, focus and pressed layers are the on secondary container
+// role over whatever the pill is, at the pages' 8%, 10% and 10%, drawn on
+// the pill — the indicator in a collapsed destination, the whole destination
+// in an expanded one. They are applied in that order, so where two hold the
 // later wins, as the pages draw one layer at a time. A focused destination's
 // ring goes around the same pill; ./index.tsx says whose ring it is.
 //
-// A change from one of those states to another fades, over the pages' short
-// duration on the standard curve, rather than landing in one frame. A press
-// also draws the library's ripple over the pressed layer, clipped to the
-// pill: inside the indicator in a vertical destination, which positions it,
-// and across the whole destination in a horizontal one, whose indicator is
-// left unpositioned so the ripple fills the link and takes the indicator's
-// pill corner.
+// A change from one of those states to another fades, over the short
+// duration on the standard curve, rather than landing in one frame, in
+// every form. A press also draws the library's ripple over the pressed
+// layer, clipped to the pill: inside the indicator where the indicator is
+// the pill, which positions it, and across the whole destination in an
+// expanded one, whose indicator is left unpositioned so the ripple fills
+// the link and takes the indicator's pill corner.
 //
-// Under forced colours the mode paints the secondary container over in its
-// background, which left the current destination looking like every other.
-// The pill takes a 2px border in `Highlight` there, which the mode keeps,
-// and a focused destination's ring doubles its weight, so the two marks
+// Under forced colours the mode paints the pill over in its background,
+// which left the current destination looking like every other. The pill
+// takes a 2px border in `Highlight` there, which the mode keeps, and in the
+// rail a focused destination's ring doubles its weight, so the two marks
 // differ in shape and not in colour alone — see `ringWeight`.
 
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
@@ -170,250 +169,267 @@ const navigationListStyles = stylex.create({
   },
 })
 
-// The pages' least touch target, which a horizontal bar destination's 40dp
-// pill falls short of.
-const TARGET_SIZE = '48px'
-
-// The navigation bar page's 64dp row, and the 40dp pill a horizontal
-// destination draws inside it.
-const BAR_ROW = '64px'
-const PILL = '40px'
-
-// The navigation bar's destination: vertical below the medium breakpoint and
-// horizontal at it and above, so every value that differs is a pair.
-const barItemStyles = stylex.create({
-  // A count badge's mark, placed by the badge itself against the icon's
-  // top trailing corner. Beside the label, at the medium breakpoint and
-  // above, it overhangs the icon on the label's side by 8px at one digit
-  // and about 24px at "999+", against the 4dp between icon and label: a
-  // count of 99 covered the label's first letter. There the mark joins the flow
-  // instead, 12dp back over the icon and 2dp above it, which is where the
-  // badge's own placement puts it, so the label starts after it. Below the
-  // breakpoint the label is under the icon and the badge places itself.
-  // In the flow it wears no ring, as a badge in a line of text does.
-  badgeMark: {
-    alignSelf: { default: null, [media.medium]: 'flex-start' },
-    boxShadow: { default: null, [media.medium]: 'none' },
-    insetInlineStart: { default: 'calc(100% - 12px)', [media.medium]: 0 },
-    marginInlineStart: { default: null, [media.medium]: '-12px' },
-    position: { default: 'absolute', [media.medium]: 'relative' },
+// Kanso's navigation bar destination, from its NavigationBar page and the
+// `k-navbar` classes: a 56 by 32 pill holding the 24px icon, and the label
+// 4px under it at 12/16, weight 500, the two in `ink-muted`. The current
+// destination's pill is `ink` with its icon in `on-ink`, and its label is
+// `ink` at weight 700, so fill, weight and colour all change and the state
+// never rests on colour alone.
+//
+// Hover, focus and press lay Kanso's 8%, 10% and 12% layers on the pill, in
+// the pill's own content colour — `ink-muted` at rest, `on-ink` over the
+// current pill — one at a time, the furthest state winning. The page fills
+// a hovered pill with `surface-sunken` instead; the library draws Kanso's
+// shared layer there, as every family moved to Kanso does, which lands on
+// nearly the same grey and reaches a focused and a pressed pill too. The
+// focus ring is Kanso's 2px `focus-ring`, 2px outside the destination and
+// following its 12px corners.
+//
+// Under forced colours the mode paints the pill over in its background, so
+// the current one takes a 2px border in `Highlight`, which the mode keeps.
+// The ring goes around the whole destination, label and all, so the two
+// marks differ in shape and not in colour alone.
+const kansoBarItemStyles = stylex.create({
+  // The label is under the icon, so the badge places its own mark.
+  badgeMark: {},
+  disabled: {
+    color: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+    cursor: 'default',
   },
-  // The pill below the medium breakpoint, which places the ripple. Above it
-  // the pill is the whole destination, and the ripple is placed against
-  // that.
+  // The pill, which places the ripple and clips it to its corners.
   indicator: {
     alignItems: 'center',
-    blockSize: { default: '32px', [media.medium]: 'auto' },
-    borderRadius: radii.pill,
+    blockSize: '32px',
+    borderRadius: '16px',
     boxSizing: 'border-box',
+    color: colors.inkMuted,
     display: 'flex',
     flexShrink: 0,
-    inlineSize: { default: '56px', [media.medium]: 'auto' },
+    inlineSize: '56px',
     justifyContent: 'center',
-    position: { default: 'relative', [media.medium]: 'static' },
+    position: 'relative',
   },
   indicatorCurrent: {
-    backgroundColor: {
-      default: colors.secondaryContainer,
-      [media.medium]: 'transparent',
-    },
+    backgroundColor: colors.ink,
     borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
-    borderStyle: {
-      default: null,
-      [FORCED_COLORS]: { default: 'solid', [media.medium]: 'none' },
-    },
+    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '2px' },
-    color: colors.onSecondaryContainer,
+    color: colors.onInk,
   },
-  indicatorFocused: {
-    backgroundColor: {
-      default: FOCUSED_OVER_NOTHING,
-      [media.medium]: 'transparent',
-    },
-  },
-  indicatorFocusedCurrent: {
-    backgroundColor: {
-      default: FOCUSED_OVER_CURRENT,
-      [media.medium]: 'transparent',
-    },
-  },
-  indicatorHovered: {
-    backgroundColor: {
-      default: HOVERED_OVER_NOTHING,
-      [media.medium]: 'transparent',
-    },
-  },
-  indicatorHoveredCurrent: {
-    backgroundColor: {
-      default: HOVERED_OVER_CURRENT,
-      [media.medium]: 'transparent',
-    },
-  },
-  indicatorPressed: {
-    backgroundColor: {
-      default: PRESSED_OVER_NOTHING,
-      [media.medium]: 'transparent',
-    },
-  },
-  indicatorPressedCurrent: {
-    backgroundColor: {
-      default: PRESSED_OVER_CURRENT,
-      [media.medium]: 'transparent',
-    },
-  },
-  // The ring around the indicator, which is the pill only below the medium
-  // breakpoint. The library's shared ring is solid wherever it is applied,
-  // and this one has to give way at a width, so it is spelled out here.
-  indicatorRing: {
-    outlineColor: colors.secondary,
-    outlineOffset: '2px',
-    outlineStyle: { default: 'solid', [media.medium]: 'none' },
-    outlineWidth: '3px',
-  },
-  // Each vertical destination shares the bar's width with the others; a
-  // horizontal one is as wide as its pill, the group centred in the bar.
-  //
-  // Each draws the bar's 64dp row itself rather than filling the bar: a
-  // vertical destination is at least the row, and taller where its label's
-  // line is, under a reader's wider text spacing; a horizontal one is the
-  // pill with half of what the row has over it above and below. The bar is
-  // then as tall as its destinations and whatever padding the call site
-  // gives it. Sized as a share of the bar instead, a destination was what
-  // that padding left of 64dp: 34dp under the bar for a phone's home
-  // indicator brought it to 30, with its indicator pushed out of the top.
-  //
-  // The horizontal pill is the page's 40dp, and the press reaches past it to
-  // the pages' 48dp target through a box drawn above and below it: a box
-  // taking the press because a pseudo-element is part of the element it
-  // belongs to, and moving nothing because it is out of flow. The vertical
-  // destination is the row's full height already, so it draws none.
-  //
-  // A vertical destination's label is held 4dp in from either side of its
-  // share, as the collapsed rail's is. Cut short at the very edge of it, five
-  // long labels read as one strip, each ellipsis touching the next label and
-  // the first and last touching the bar's ends. The 56dp indicator still
-  // fits inside that padding at a 64dp share, which is what five
-  // destinations get across a 320dp window, and is centred over a narrower
-  // one.
+  // A destination fills its column of the bar and is at least the 52px the
+  // bar's padding leaves of its 72, and taller where its label's line is,
+  // under a reader's wider text spacing. The label is held 4px in from
+  // either side of the column, so a label cut short never touches the next.
   item: {
-    '::after': {
-      content: { default: null, [media.medium]: '""' },
-      insetBlock: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
-      insetInline: 0,
-      position: 'absolute',
-    },
-    blockSize: { default: null, [media.medium]: PILL },
-    borderRadius: radii.pill,
-    flexBasis: { default: 0, [media.medium]: 'auto' },
-    flexDirection: { default: 'column', [media.medium]: 'row' },
-    flexGrow: { default: 1, [media.medium]: 0 },
-    gap: spacing.xs,
+    borderRadius: radii.kansoMd,
+    color: colors.inkMuted,
+    flexDirection: 'column',
+    flexGrow: 1,
+    gap: spacing.kansoXs,
     justifyContent: 'center',
-    marginBlock: {
-      default: 0,
-      [media.medium]: `calc((${BAR_ROW} - ${PILL}) / 2)`,
-    },
-    minBlockSize: { default: BAR_ROW, [media.medium]: 0 },
+    minBlockSize: '52px',
     minInlineSize: 0,
-    paddingBlock: { default: spacing.xsPlus, [media.medium]: 0 },
-    paddingInline: { default: spacing.xs, [media.medium]: spacing.lg },
+    paddingInline: spacing.kansoXs,
   },
   itemCurrent: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: colors.secondaryContainer,
-    },
-    borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
-    borderStyle: {
-      default: null,
-      [FORCED_COLORS]: { default: 'none', [media.medium]: 'solid' },
-    },
-    borderWidth: { default: null, [FORCED_COLORS]: '2px' },
-  },
-  itemFocused: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: FOCUSED_OVER_NOTHING,
-    },
-  },
-  itemFocusedCurrent: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: FOCUSED_OVER_CURRENT,
-    },
-  },
-  itemHovered: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: HOVERED_OVER_NOTHING,
-    },
-  },
-  itemHoveredCurrent: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: HOVERED_OVER_CURRENT,
-    },
-  },
-  itemPressed: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: PRESSED_OVER_NOTHING,
-    },
-  },
-  itemPressedCurrent: {
-    backgroundColor: {
-      default: 'transparent',
-      [media.medium]: PRESSED_OVER_CURRENT,
-    },
-  },
-  // The ring around the whole destination, the pill at the medium breakpoint
-  // and above.
-  itemRing: {
-    outlineColor: colors.secondary,
-    outlineOffset: '2px',
-    outlineStyle: { default: 'none', [media.medium]: 'solid' },
-    outlineWidth: '3px',
+    color: colors.ink,
   },
   label: {
-    fontFamily: typography.labelMediumFont,
-    fontSize: typography.labelMediumSize,
-    fontWeight: typography.labelMediumWeight,
-    letterSpacing: typography.labelMediumTracking,
-    lineHeight: typography.labelMediumLineHeight,
+    color: colors.inkMuted,
+    fontFamily: typography.tCaptionFont,
+    fontSize: typography.tCaptionSize,
+    fontWeight: typography.weightMedium,
+    letterSpacing: typography.tCaptionTracking,
+    lineHeight: typography.tCaptionLineHeight,
     maxInlineSize: '100%',
   },
   labelCurrent: {
-    color: {
-      default: colors.secondary,
-      [media.medium]: colors.onSecondaryContainer,
-    },
+    color: colors.ink,
+    fontWeight: typography.weightBold,
   },
-  // Below the medium breakpoint, a label the reader has enlarged past its
-  // share of the bar: on as many lines as it needs, centred under the icon,
-  // a word longer than the share broken inside itself — hyphenated where the
-  // page's language allows. The destination is at least the 64dp row and
-  // grows with it, and the bar with the destination. At the breakpoint and
-  // above the destination is a pill as wide as its label, which keeps it to
-  // one line, and the bar turns vertical where five of them do not fit —
-  // see NavigationBar.
+  // A label the reader has enlarged past its column: on as many lines as it
+  // needs, centred under the icon, a word longer than the column broken
+  // inside itself — hyphenated where the page's language allows. The
+  // destination grows with it, and the bar with the destination.
   labelWhole: {
-    hyphens: { default: 'auto', [media.medium]: null },
-    overflowWrap: { default: 'anywhere', [media.medium]: null },
-    textAlign: { default: 'center', [media.medium]: null },
-    whiteSpace: { default: 'normal', [media.medium]: 'nowrap' },
+    hyphens: 'auto',
+    overflowWrap: 'anywhere',
+    textAlign: 'center',
+    whiteSpace: 'normal',
   },
-  // Vertical destinations meet, and horizontal ones are 8dp apart — see
-  // NavigationBar.
+  // The destinations share the bar's width equally, and meet.
   list: {
-    gap: { default: 0, [media.medium]: spacing.sm },
+    display: 'grid',
+    gridAutoColumns: 'minmax(0, 1fr)',
+    gridAutoFlow: 'column',
   },
-  // A vertical destination's equal share of the bar, and a horizontal one's
-  // pill. Either may shrink below what it holds, which is what cuts a label
-  // short for the bar to measure — see NavigationBar.
   listItem: {
-    flexBasis: { default: 0, [media.medium]: 'auto' },
-    flexGrow: { default: 1, [media.medium]: 0 },
     minInlineSize: 0,
+  },
+})
+
+// Kanso's navigation pane destination, from its NavigationPane page and the
+// `k-pane` classes: a 44px row with 12px corners, 16px in at its start and
+// 12px at its end, holding a 22px icon — or a project's avatar — and its
+// label 12px after it, at 14/20 and weight 500, the two in `ink-muted` on
+// the pane's `paper`. A trailing figure sits at the row's end in mono, 13/18
+// at 500, in `ink`, and a count's mark just before it.
+//
+// The current destination is lifted to `kanso-surface` with `shadow-1`,
+// carries the 3 by 18 `accent` selection bar 4px inside its start edge, and
+// sets its label in `ink` at weight 600 — with its `currentIcon`, four cues,
+// never colour alone. The bar is the pane's one use of `accent`.
+//
+// Hover, focus and press lay Kanso's 8%, 10% and 12% layers over the row in
+// `ink`, the label taking `ink` with them, one at a time, the furthest state
+// winning. The page fills a hovered row with `surface-sunken` instead; the
+// library draws Kanso's shared layer there, as every family moved to Kanso
+// does, which lands on nearly the same grey and reaches a focused and a
+// pressed row too. The ring is Kanso's 2px `focus-ring`, 2px outside the
+// row. The pane has no motion: no fade between states and no ripple, since
+// the current row changes with the page.
+//
+// Under forced colours the mode drops the shadow and paints the surface
+// over, so the current row takes a 2px border in `Highlight`; its selection
+// bar keeps its own colour there, out of the mode's reach.
+const kansoPaneItemStyles = stylex.create({
+  // The pane draws a count at the row's end — see `count` — so nothing is
+  // asked of a mark on the icon, where only the dot is drawn.
+  badgeMark: {},
+  // A count at the row's end, after the label and before a trailing figure,
+  // where Kanso puts a row's figures. On the icon's corner, as the bar's
+  // taller pill takes it, it covered most of the 22px icon and ran into the
+  // label's first letter; between the two it pushed that row's label off the
+  // column every other label starts on. In the flow it wears no ring, as a
+  // badge in a line of text does.
+  count: {
+    alignItems: 'center',
+    display: 'flex',
+    flexShrink: 0,
+  },
+  disabled: {
+    color: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
+      [FORCED_COLORS]: 'GrayText',
+    },
+    cursor: 'default',
+  },
+  icon: {
+    fontSize: '22px',
+  },
+  // The icon's box, which places a badge's mark, in the row's colour.
+  indicator: {
+    alignItems: 'center',
+    color: 'inherit',
+    display: 'flex',
+    flexShrink: 0,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  indicatorCurrent: {},
+  item: {
+    blockSize: '44px',
+    borderRadius: radii.kansoMd,
+    color: colors.inkMuted,
+    flexDirection: 'row',
+    flexGrow: 1,
+    gap: spacing.kansoMd,
+    minInlineSize: 0,
+    paddingInlineEnd: spacing.kansoMd,
+    paddingInlineStart: spacing.kansoLg,
+  },
+  // The selection bar is drawn before the row's content, centred on the
+  // label: 13px down a 44px row, and halfway down one an enlarged label has
+  // made taller.
+  itemCurrent: {
+    '--kui-color-ring': colors.kansoSurface,
+    '::before': {
+      backgroundColor: colors.accent,
+      blockSize: '18px',
+      borderRadius: '2px',
+      content: '""',
+      forcedColorAdjust: 'none',
+      inlineSize: '3px',
+      insetBlockStart: 'calc(50% - 9px)',
+      insetInlineStart: spacing.kansoXs,
+      position: 'absolute',
+    },
+    backgroundColor: colors.kansoSurface,
+    borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
+    borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderWidth: { default: null, [FORCED_COLORS]: '2px' },
+    boxShadow: shadows.kanso1,
+    color: colors.ink,
+  },
+  // Under enlarged text the row is 44px at least and grows with a label on
+  // more than one line, as the bar's destination does — see `labelWhole`.
+  itemEnlarged: {
+    blockSize: 'auto',
+    minBlockSize: '44px',
+    paddingBlock: spacing.kansoSm,
+  },
+  itemFocused: {
+    color: colors.ink,
+  },
+  itemFocusedCurrent: {},
+  itemHovered: {
+    color: colors.ink,
+  },
+  itemHoveredCurrent: {},
+  itemPressed: {
+    color: colors.ink,
+  },
+  itemPressedCurrent: {},
+  // Kanso's 14/20 at 500, which is none of its type roles — `t-body` is
+  // 15/20 and `t-label` 13/18 — so the figures are the page's own, written
+  // here, and a scheme's role overrides do not reach them.
+  label: {
+    color: 'inherit',
+    flexGrow: 1,
+    fontFamily: typography.tBodyFont,
+    fontSize: '14px',
+    fontWeight: typography.weightMedium,
+    letterSpacing: 0,
+    lineHeight: '20px',
+    minInlineSize: 0,
+  },
+  labelCurrent: {
+    fontWeight: typography.weightSemibold,
+  },
+  // A label the reader has enlarged past the pane: on as many lines as it
+  // needs rather than cut short, a word longer than the row broken inside
+  // itself, hyphenated where the page's language allows. The row grows with
+  // it — see `itemEnlarged`.
+  labelWhole: {
+    hyphens: 'auto',
+    overflowWrap: 'anywhere',
+    whiteSpace: 'normal',
+  },
+  // The destinations 4px apart, as the page stacks them.
+  list: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacing.kansoXs,
+  },
+  listItem: {
+    flexDirection: 'column',
+    minInlineSize: 0,
+  },
+  // The trailing figure, which a call site colours by wrapping it: mono at
+  // 500 in `t-label`'s 13/18.
+  trailing: {
+    color: colors.ink,
+    flexShrink: 0,
+    fontFamily: typography.fontFamilyMono,
+    fontSize: typography.tLabelSize,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: typography.weightMedium,
+    letterSpacing: typography.tLabelTracking,
+    lineHeight: typography.tLabelLineHeight,
+    marginInlineStart: 'auto',
   },
 })
 
@@ -607,38 +623,11 @@ const expandedItemStyles = stylex.create({
   },
 })
 
-// The bar's destination when the bar is too narrow for its horizontal form
-// at a width that would otherwise draw it — see NavigationBar. Vertical at
-// every width: the bar's own vertical item, with the collapsed rail's
-// indicator, label and badge placement, which are the bar's vertical ones.
-const crampedBarItemStyles = stylex.create({
-  item: {
-    blockSize: '100%',
-    borderRadius: radii.pill,
-    flexBasis: 0,
-    flexDirection: 'column',
-    flexGrow: 1,
-    gap: spacing.xs,
-    justifyContent: 'center',
-    minInlineSize: 0,
-    paddingBlock: spacing.xsPlus,
-    paddingInline: 0,
-  },
-  list: {
-    gap: 0,
-  },
-  listItem: {
-    flexBasis: 0,
-    flexGrow: 1,
-    minInlineSize: 0,
-  },
-})
-
 export {
-  barItemStyles,
   collapsedItemStyles,
-  crampedBarItemStyles,
   expandedItemStyles,
+  kansoBarItemStyles,
+  kansoPaneItemStyles,
   navigationItemStyles,
   navigationListStyles,
 }

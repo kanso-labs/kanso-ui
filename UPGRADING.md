@@ -1024,6 +1024,93 @@ silently stops reaching these. Override the property on the right:
 - **Tabs' `layout="fixed"`.** It still divides the bar into equal sections;
   leave `layout` out for Kanso's bar, which scrolls.
 
+#### Menu, NavigationBar and NavigationPane move to Kanso
+
+Menu and NavigationBar take Kanso's look, and NavigationPane is new. Every name
+and prop still compiles, but this changes what a call site draws, and
+NavigationBar loses its wider form:
+
+- **NavigationBar has one form at every width.** From 600px it drew each
+  destination as a horizontal pill, icon beside label, centred in the bar; it
+  now keeps the phone form everywhere — icon over label in equal columns. Kanso
+  puts the same destinations in a `NavigationPane` from 840px, so render the bar
+  below that width and the pane from it. No prop selected the wider form, so
+  there is nothing to keep it with.
+- **NavigationBar is Kanso's**: 72px on `kanso-surface` with a `divider`
+  hairline along its top, 8px above the destinations, 12px below and 4px at the
+  ends, where it was 64px on `surface-container` with no padding. Each
+  destination is a 56 by 32 pill holding the 24px icon, and its label in
+  `t-caption` at weight 500, 4px under it, both in `ink-muted`. The current pill
+  is `ink` with its icon in `on-ink`, and its label `ink` at weight 700. Hover,
+  focus and press lay Kanso's 8%, 10% and 12% layers on the pill, the ring is
+  Kanso's 2px of `focus-ring` 2px outside the destination, and the pill still
+  fades over 150ms, at once under reduced motion.
+- **NavigationBar's bottom padding replaces its 12px**, where a call site's
+  padding added to the 64px row. A bar clearing a phone's home indicator passes
+  `calc(12px + env(safe-area-inset-bottom))` rather than
+  `env(safe-area-inset-bottom)` alone.
+- **A destination takes `currentIcon`**, Kanso's filled form of its icon, drawn
+  while it is current, in the bar, the pane and the rail alike.
+- **NavigationBar sets `--kui-color-ring` to its surface**, so a badge's ring
+  reads as a gap in the bar and as a cut in the current destination's ink pill.
+- **NavigationPane is new**: Kanso's 248px column of destinations on `paper`,
+  with `NavigationPane.Item` and `NavigationPane.Section`. An item is 44px, its
+  22px icon and its label in `ink-muted`, and a `trailing` figure in mono; the
+  current item is lifted onto `kanso-surface` with `shadow-1` and an `accent`
+  selection bar, its label `ink` at weight 600. A count badge sits between the
+  icon and the label, and a label the reader has enlarged wraps, growing its
+  row. A section heads its items with an `h2`. The pane has no motion.
+- **Menu is Kanso's**: `kanso-surface` with a 12px corner and `shadow-2`, at
+  least 220px wide and 4px above and below its items, where it was
+  `surface-container-low` with a 4px corner, at least 112px and 8px. It fades in
+  and out over 300ms, at once under reduced motion, where it grew from its
+  corner. An item is 44px, where it was 48px, 16px in at either end with 12px
+  between its parts, its label in `t-body` and `ink`, its icon 20px in
+  `ink-muted`, and its shortcut in mono at 12/16 and weight 500 in `ink-muted`.
+  Hover, focus and press lay Kanso's 8%, 10% and 12% layers, and the ring is
+  Kanso's 2px of `focus-ring`, drawn inside the item. A separator has 4px either
+  side, and a section's heading is `t-label` in `ink-muted`.
+- **`collectionSizes.menuRow` is 44**, where it was 48, since a menu item is
+  Kanso's 44px. A virtualized menu laid out on the constant follows it.
+- **A chosen menu item keeps the surface**, its check and its label at weight
+  600 saying so, where it filled with `tertiary-container`.
+- **A menu item takes `isCritical`**, which draws a destructive action's label
+  and icon in `critical`, and `keyShortcuts`, which says the keys through
+  `aria-keyshortcuts` and hides the drawn shortcut from a screen reader.
+
+**`--kui-*` overrides aimed at these need Kanso's names.** An override of a
+Material Design property still reaches every component that has not moved and
+silently stops reaching these. Override the property on the right:
+
+| No longer reaches a menu, a navigation bar or a pane                  | Override instead                                                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-low` (Menu)                            | `--kui-color-kanso-surface`                                                                                                        |
+| `--kui-color-surface-container` (NavigationBar)                       | `--kui-color-kanso-surface`, and `--kui-color-divider` for its hairline                                                            |
+| `--kui-color-on-surface`                                              | `--kui-color-ink`                                                                                                                  |
+| `--kui-color-on-surface-variant`                                      | `--kui-color-ink-muted`                                                                                                            |
+| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container` | nothing: a chosen menu item draws no container                                                                                     |
+| `--kui-color-secondary-container` (NavigationBar)                     | `--kui-color-ink`, for the current pill                                                                                            |
+| `--kui-color-on-secondary-container` (NavigationBar)                  | `--kui-color-on-ink`, for the current icon                                                                                         |
+| `--kui-color-secondary` (NavigationBar)                               | `--kui-color-ink` for the current label, `--kui-color-focus-ring` for the ring                                                     |
+| `--kui-radius-xs` (Menu)                                              | `--kui-radius-kanso-md`                                                                                                            |
+| `--kui-radius-pill` (NavigationBar)                                   | nothing for the pill, whose 16px corners are its own; `--kui-radius-kanso-md` for the destination's corner, which the ring follows |
+| `--kui-shadow-elevation-2` (Menu)                                     | `--kui-shadow-kanso-2`                                                                                                             |
+| `--kui-typography-label-large-*` (Menu)                               | `--kui-typography-t-body-*`                                                                                                        |
+| `--kui-typography-title-small-*` (a menu section's heading)           | `--kui-typography-t-label-*`                                                                                                       |
+| `--kui-typography-label-medium-*` (NavigationBar)                     | `--kui-typography-t-caption-*`                                                                                                     |
+| `--kui-state-layer-opacity-hover`, `-focus` and `-pressed`            | `--kui-state-layer-opacity-kanso-hover`, `-focus` and `-pressed`                                                                   |
+| `--kui-spacing-*` (Menu, NavigationBar)                               | `--kui-spacing-kanso-*`                                                                                                            |
+| `--kui-motion-duration-short3` (Menu)                                 | `--kui-motion-duration-medium2`, for the fade                                                                                      |
+
+**Deprecated, and warning once in development:**
+
+- **NavigationRail.** Kanso's NavigationPane replaces it. It still draws as
+  before; render a `NavigationPane` with the same destinations as
+  `NavigationPane.Item`s.
+- **NavigationTree.** NavigationPane replaces it too, and nests nothing: a group
+  of destinations goes in a `NavigationPane.Section`, and deeper pages take
+  `Breadcrumbs`. It still draws as before.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

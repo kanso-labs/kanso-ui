@@ -8,12 +8,12 @@ import Button from '../button'
 import Keycap from '../keycap'
 
 const styles = stylex.create({
-  // An item's icon, at the menus page's 24dp. A row sets no icon size of its
-  // own, so the size is the story's to give.
+  // An item's icon, `1em` square, which the item's icon slot sets at
+  // Kanso's 20px.
   glyph: {
-    blockSize: '24px',
+    blockSize: '1em',
     display: 'block',
-    inlineSize: '24px',
+    inlineSize: '1em',
   },
 })
 
@@ -158,8 +158,7 @@ const Loading: Story = {
 }
 
 // Any number chosen at once, each marked by the check at the end of its row
-// as well as the container — the check is what carries the choice where the
-// container is hard to tell from the surface.
+// and its label's weight 600, on no container.
 const MultipleSelection: Story = {
   parameters: { docs: { story: { height: '360px', inline: false } } },
   render: (args) => (
@@ -177,9 +176,10 @@ const MultipleSelection: Story = {
   ),
 }
 
-// A shortcut follows its item. On the chosen item it takes the selected
-// container's on-colour, the keycap's rule included, and on a disabled item
-// it fades with the label rather than staying the darkest thing on the row.
+// A shortcut follows its item, in mono and `ink-muted`. The chosen item
+// keeps the surface, its check and weight saying so, and a disabled item
+// fades its shortcut with the label rather than leaving it the darkest
+// thing on the row.
 const Shortcuts: Story = {
   parameters: { docs: { story: { height: '360px', inline: false } } },
   render: (args) => (
@@ -246,7 +246,7 @@ const WithIcons: Story = {
   ),
 }
 
-// A label longer than the menu is wide wraps inside the surface's 280dp, and
+// A label longer than the menu is wide wraps inside the surface's 280px, and
 // the row grows to hold it rather than running under its shortcut.
 const LongLabel: Story = {
   parameters: { docs: { story: { height: '360px', inline: false } } },
@@ -268,7 +268,37 @@ const LongLabel: Story = {
   ),
 }
 
+// Kanso's menu as its page draws it: actions with icons, shortcuts in mono
+// said through `aria-keyshortcuts`, and the destructive action last, after
+// a separator, in `critical`.
+const Critical: Story = {
+  parameters: { docs: { story: { height: '320px', inline: false } } },
+  render: (args) => (
+    <Menu {...args} defaultOpen>
+      <Button variant="outlined">Label</Button>
+      <Menu.Content>
+        <Menu.Item
+          id="first"
+          keyShortcuts="Control+E"
+          leading={SQUARE}
+          shortcut="⌘E"
+        >
+          First item
+        </Menu.Item>
+        <Menu.Item id="second" leading={CIRCLE}>
+          Second item
+        </Menu.Item>
+        <Menu.Separator />
+        <Menu.Item id="third" isCritical leading={TRIANGLE}>
+          Third item
+        </Menu.Item>
+      </Menu.Content>
+    </Menu>
+  ),
+}
+
 export {
+  Critical,
   Default,
   Loading,
   LongLabel,

@@ -59,7 +59,8 @@ interface RowContentProps {
    * Which spec page's row this is. A list item's headline is body-large; a
    * menu item's label and a navigation drawer row's are label-large; Kanso's
    * row, which ListItem and List draw, sets its title at 16/22 and weight
-   * 500 and its trail in mono. The element around the content applies the
+   * 500 and its trail in mono; Kanso's menu item, which Menu draws, sets its
+   * label at 15/20 in `t-body`. The element around the content applies the
    * matching `rowStyles.list`, `rowStyles.menu`, `rowStyles.drawer` or
    * `rowStyles.kanso` beside `rowStyles.base`.
    * @default 'list'
@@ -67,7 +68,7 @@ interface RowContentProps {
   variant?: RowVariant
 }
 
-type RowVariant = 'drawer' | 'kanso' | 'list' | 'menu'
+type RowVariant = 'drawer' | 'kanso' | 'kansoMenu' | 'list' | 'menu'
 
 /**
  * The inside of a row: the leading slot, the headline with its supporting
@@ -97,7 +98,8 @@ function RowContent({
   // what they do not share is the container a selected row brings, which is
   // why the tone below still asks which variant this is.
   const label = variant === 'drawer' || variant === 'menu'
-  const kanso = variant === 'kanso'
+  const kansoMenu = variant === 'kansoMenu'
+  const kanso = variant === 'kanso' || kansoMenu
   const onValueLine = useContext(RowOnValueLineContext)
   const tone = supportingTone(variant, { isDisabled, isSelected })
   const faded =
@@ -107,7 +109,10 @@ function RowContent({
       : rowStyles.slotDisabled)
   const meta = kanso ? rowStyles.kansoMeta : null
   const headline = kanso
-    ? [rowStyles.kansoHeadline, isSelected && rowStyles.kansoHeadlineSelected]
+    ? [
+        kansoMenu ? rowStyles.kansoMenuHeadline : rowStyles.kansoHeadline,
+        isSelected && rowStyles.kansoHeadlineSelected,
+      ]
     : label
       ? rowStyles.headlineMenu
       : rowStyles.headlineList
@@ -165,7 +170,7 @@ function RowContent({
         <span
           {...stylex.props(
             rowStyles.slot,
-            kanso && rowStyles.kansoTrail,
+            kanso && !kansoMenu && rowStyles.kansoTrail,
             faded,
           )}
         >

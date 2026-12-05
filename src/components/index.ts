@@ -211,10 +211,18 @@ export type {
 export { default as NavigationBar } from './navigation-bar'
 export { NavigationBarItem } from './navigation-bar'
 export type {
+  NavigationPaneItemProps,
+  NavigationPaneProps,
+  NavigationPaneSectionProps,
+} from './navigation-pane'
+export { default as NavigationPane } from './navigation-pane'
+export { NavigationPaneItem, NavigationPaneSection } from './navigation-pane'
+export type {
   NavigationRailFabProps,
   NavigationRailItemProps,
   NavigationRailProps,
 } from './navigation-rail'
+// oxlint-disable-next-line typescript/no-deprecated -- exported until a breaking release removes it
 export { default as NavigationRail } from './navigation-rail'
 export { NavigationRailFab, NavigationRailItem } from './navigation-rail'
 export type {
@@ -222,6 +230,7 @@ export type {
   NavigationTreeProps,
   NavigationTreeSectionProps,
 } from './navigation-tree'
+// oxlint-disable-next-line typescript/no-deprecated -- exported until a breaking release removes it
 export { default as NavigationTree } from './navigation-tree'
 export { NavigationTreeItem, NavigationTreeSection } from './navigation-tree'
 export type { NumberFieldProps } from './number-field'

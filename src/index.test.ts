@@ -83,6 +83,9 @@ import {
   Meter as ComponentsMeter,
   NavigationBar as ComponentsNavigationBar,
   NavigationBarItem as ComponentsNavigationBarItem,
+  NavigationPane as ComponentsNavigationPane,
+  NavigationPaneItem as ComponentsNavigationPaneItem,
+  NavigationPaneSection as ComponentsNavigationPaneSection,
   NavigationRail as ComponentsNavigationRail,
   NavigationRailFab as ComponentsNavigationRailFab,
   NavigationRailItem as ComponentsNavigationRailItem,
@@ -246,6 +249,9 @@ describe('package entry point', () => {
       'Meter',
       'NavigationBar',
       'NavigationBarItem',
+      'NavigationPane',
+      'NavigationPaneItem',
+      'NavigationPaneSection',
       'NavigationRail',
       'NavigationRailFab',
       'NavigationRailItem',
@@ -443,6 +449,16 @@ describe('package entry point', () => {
       publicApi.NavigationBarItem,
       ComponentsNavigationBarItem,
     ],
+    NavigationPane: [publicApi.NavigationPane, ComponentsNavigationPane],
+    NavigationPaneItem: [
+      publicApi.NavigationPaneItem,
+      ComponentsNavigationPaneItem,
+    ],
+    NavigationPaneSection: [
+      publicApi.NavigationPaneSection,
+      ComponentsNavigationPaneSection,
+    ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationRail: [publicApi.NavigationRail, ComponentsNavigationRail],
     NavigationRailFab: [
       publicApi.NavigationRailFab,
@@ -452,6 +468,7 @@ describe('package entry point', () => {
       publicApi.NavigationRailItem,
       ComponentsNavigationRailItem,
     ],
+    // oxlint-disable-next-line typescript/no-deprecated -- pinned in the surface for as long as it ships
     NavigationTree: [publicApi.NavigationTree, ComponentsNavigationTree],
     NavigationTreeItem: [
       publicApi.NavigationTreeItem,
