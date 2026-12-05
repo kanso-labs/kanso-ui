@@ -1779,7 +1779,7 @@ export type NavigationPaneSectionProps = RenderComponentProps<'li'> & {
     title: ReactNode;
 };
 
-// @public
+// @public @deprecated
 export function NavigationRail(input: NavigationRailProps): JSX;
 
 // @public (undocumented)
@@ -1810,7 +1810,7 @@ export type NavigationRailProps = RenderComponentProps<'nav'> & {
     selectedRoute?: string;
 };
 
-// @public
+// @public @deprecated
 export function NavigationTree<T extends object>(props: NavigationTreeProps<T> & RefAttributes<HTMLDivElement>): JSX;
 
 // @public (undocumented)
