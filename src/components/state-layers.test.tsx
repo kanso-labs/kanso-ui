@@ -241,9 +241,11 @@ const CASES: Record<string, Case> = {
       ).getByRole('columnheader'),
     }),
   },
+  // Kanso's tab lays its layer as a gradient over the bar, as every family
+  // moved to Kanso does.
   'Tabs, the selected tab': {
     press: true,
-    property: 'backgroundColor',
+    property: 'backgroundImage',
     setup: () => ({
       target: render(
         <Tabs defaultSelectedKey="first">

@@ -915,7 +915,20 @@ describe('tabs', () => {
 
       fireEvent.pointerOver(second, { pointerType: 'mouse' })
 
-      expect(getComputedStyle(second).backgroundImage).toContain('currentcolor')
+      // The computed value resolves `currentcolor`, so the layer's channels
+      // are read against the label's own.
+      const layer = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/u.exec(
+        getComputedStyle(second).backgroundImage,
+      )
+      const label = /rgb\((\d+), (\d+), (\d+)/u.exec(
+        getComputedStyle(second).color,
+      )
+
+      expect(layer).not.toBeNull()
+      expect(label).not.toBeNull()
+      expect(
+        layer!.slice(1).map((channel) => Math.round(Number(channel) * 255)),
+      ).toEqual(label!.slice(1).map(Number))
     })
 
     it('drops the layer under forced colours', () => {
@@ -966,9 +979,16 @@ describe('tabs', () => {
         </div>,
       )
       const tab = view.getByRole('tab')
-      const lineHeight = Number.parseFloat(getComputedStyle(tab).lineHeight)
+      const label = textOf(tab)
+      const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight)
+      // The label's own text, rather than the tab's contents, which hold the
+      // indicator's span as tall as the tab.
+      const range = document.createRange()
+      range.selectNodeContents(label)
 
-      expect(paintedTextOf(tab).height).toBeLessThanOrEqual(lineHeight + 1)
+      expect(range.getBoundingClientRect().height).toBeLessThanOrEqual(
+        lineHeight + 1,
+      )
       expect(tab.getBoundingClientRect().height).toBe(48)
     })
 

@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react'
+import { act, fireEvent } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
@@ -74,6 +74,18 @@ function alphaOf(color: string) {
   return alpha === undefined ? 1 : Number(alpha)
 }
 
+/**
+ * Focuses `element` as a keyboard would. A Tab keydown puts React Aria in
+ * keyboard modality, which is what draws the focus layer and the ring; a
+ * modifier alone, such as Shift, is one it ignores.
+ */
+function keyboardFocus(element: HTMLElement) {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  act(() => {
+    element.focus()
+  })
+}
+
 /** The colour a state layer lays over `element`, as its first gradient. */
 function layerOf(element: Element) {
   const image = settle(element).backgroundImage
@@ -105,12 +117,7 @@ async function ratiosOf(element: HTMLElement, ground: string) {
   const hovered = under(0.08)
   await userEvent.unhover(element)
 
-  // A key that moves nothing puts React Aria in keyboard modality, which is
-  // what draws the focus layer.
-  act(() => {
-    element.focus()
-  })
-  await userEvent.keyboard('{Shift}')
+  keyboardFocus(element)
   const focused = under(0.1)
 
   await userEvent.keyboard('{ >}')
@@ -121,11 +128,8 @@ async function ratiosOf(element: HTMLElement, ground: string) {
 }
 
 /** The ring `element` draws once the keyboard reaches it, on `ground`. */
-async function ringOn(element: HTMLElement, ground: string) {
-  act(() => {
-    element.focus()
-  })
-  await userEvent.keyboard('{Shift}')
+function ringOn(element: HTMLElement, ground: string) {
+  keyboardFocus(element)
   const style = settle(element)
   expect(style.outlineStyle).toBe('solid')
   return contrastOf(style.outlineColor, ground)
@@ -159,10 +163,10 @@ describe.each(ALL)('the breadcrumbs in %s', (_name, scheme) => {
     })
   })
 
-  it("draws a link's ring at 3:1 on paper", async () => {
-    await drawnAsync(scheme, TRAIL, async (root, probes) => {
+  it("draws a link's ring at 3:1 on paper", () => {
+    drawn(scheme, TRAIL, (root, probes) => {
       expect(
-        await ringOn(root.querySelector('a')!, probes.paper),
+        ringOn(root.querySelector('a')!, probes.paper),
       ).toBeGreaterThanOrEqual(3)
     })
   })
@@ -187,8 +191,9 @@ describe.each(ALL)('the tabs in %s', (_name, scheme) => {
   it('draws the indicator at 3:1 on paper', () => {
     drawn(scheme, BAR, (root, probes) => {
       const selected = root.querySelector('[aria-selected="true"]')!
-      const indicator = [...selected.querySelectorAll('span')].find(
-        (span) => getComputedStyle(span).blockSize === '3px',
+      // React Aria's selection indicator, whichever element it renders.
+      const indicator = [...selected.querySelectorAll('*')].find(
+        (element) => getComputedStyle(element).blockSize === '3px',
       )!
 
       expect(
@@ -197,11 +202,11 @@ describe.each(ALL)('the tabs in %s', (_name, scheme) => {
     })
   })
 
-  it("draws a tab's ring at 3:1 on paper", async () => {
-    await drawnAsync(scheme, BAR, async (root, probes) => {
+  it("draws a tab's ring at 3:1 on paper", () => {
+    drawn(scheme, BAR, (root, probes) => {
       const tab = root.querySelector<HTMLElement>('[aria-selected="false"]')!
 
-      expect(await ringOn(tab, probes.paper)).toBeGreaterThanOrEqual(3)
+      expect(ringOn(tab, probes.paper)).toBeGreaterThanOrEqual(3)
     })
   })
 })
@@ -240,8 +245,8 @@ describe.each(ALL)('the app bar in %s', (_name, scheme) => {
     },
   )
 
-  it("draws an icon button's ring at 3:1 on its paper", async () => {
-    await drawnAsync(scheme, PAGE_HEAD, async (root) => {
+  it("draws an icon button's ring at 3:1 on its paper", () => {
+    drawn(scheme, PAGE_HEAD, (root) => {
       const paper = getComputedStyle(
         root.querySelector('header')!,
       ).backgroundColor
@@ -249,7 +254,7 @@ describe.each(ALL)('the app bar in %s', (_name, scheme) => {
         'button[aria-label="Back"]',
       )!
 
-      expect(await ringOn(button, paper)).toBeGreaterThanOrEqual(3)
+      expect(ringOn(button, paper)).toBeGreaterThanOrEqual(3)
     })
   })
 })

@@ -180,6 +180,7 @@ function Breadcrumbs<T extends object = object>({
       <RACBreadcrumbs<T>
         {...props}
         {...mergeStyles(stylex.props(styles.root), props)}
+        render={unnamedList(props.render)}
       />
     </nav>
   )
@@ -259,6 +260,22 @@ function itemContent(
         />
       </>
     )
+  }
+}
+
+/**
+ * The list React Aria renders, without the name it gives it. It names the list
+ * "Breadcrumbs" from the same hook that names the landmark, which a reader
+ * would hear twice: once for the landmark and again for the list inside it.
+ * The list keeps its element and loses only the name, and a call site's own
+ * `render` still draws it.
+ */
+function unnamedList(
+  render: RACBreadcrumbsProps<object>['render'],
+): NonNullable<RACBreadcrumbsProps<object>['render']> {
+  return (list, state) => {
+    const unnamed = { ...list, 'aria-label': undefined }
+    return render === undefined ? <ol {...unnamed} /> : render(unnamed, state)
   }
 }
 

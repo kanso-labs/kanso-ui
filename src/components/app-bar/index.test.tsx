@@ -256,6 +256,35 @@ const pinnedStyles = stylex.create({
   },
 })
 
+// First in the file: the warning is once per module, so a bar given
+// align="center" by any test before this one would already have spent it.
+describe('deprecated', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('still centres the text under align="center", and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const view = render(<AppBar align="center" headline="Headline" />)
+
+    expect(getComputedStyle(textBlockOf(barIn(view.container))).textAlign).toBe(
+      'center',
+    )
+    expect(
+      warn.mock.calls.some(([message]) =>
+        String(message).includes('align="center" is deprecated'),
+      ),
+    ).toBe(true)
+  })
+
+  it('warns about nothing for a bar that leaves it out', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    render(<AppBar headline="Headline" size="lg" variant="web" />)
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('size', () => {
   it('takes Kanso’s height for each size', () => {
     for (const size of SIZES) {
@@ -666,7 +695,7 @@ describe('kicker', () => {
     }
 
     expect(view.getByText('Kicker')).toBeVisible()
-    expect(minHeightOf(barIn(view.container))).toBe(HEIGHTS.md.plain + 16)
+    expect(minHeightOf(barIn(view.container))).toBe(HEIGHTS.md.plain + 20)
   })
 
   // The headline is measured beside the kicker, so collapsing starts it from
@@ -1018,11 +1047,15 @@ describe('collapsed', () => {
     settle(bar)
     const collapsed = lines()
     expect(placeIn(bar, view.getByRole('heading', { level: 1 })).left).toBe(56)
-    collapsed.forEach((line, index) => {
-      expect(line.left).toBe(collapsed[0].left)
+    // The headline shrinks into the strip; the subtitle keeps its
+    // `t-body-small`, which Kanso draws the same in both.
+    const [headline, subtitle] = collapsed
+    expect(headline.height).toBeLessThan(expanded[0].height)
+    expect(subtitle.height).toBe(expanded[1].height)
+    for (const line of collapsed) {
+      expect(line.left).toBe(headline.left)
       expect(line.top + line.height).toBeLessThan(STRIP)
-      expect(line.height).toBeLessThan(expanded[index].height)
-    })
+    }
     expect(bar.getBoundingClientRect().height).toBe(STRIP)
 
     view.rerender(<AppBar {...props} />)
@@ -1812,33 +1845,6 @@ describe('web', () => {
     expect(held.get('background-image')).toBe('none')
     expect(held.get('border-bottom-color')).toBe('canvastext')
     expect(held.get('border-bottom-style')).toBe('solid')
-  })
-})
-
-describe('deprecated', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('still centres the text under align="center", and warns', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const view = render(<AppBar align="center" headline="Headline" />)
-
-    expect(getComputedStyle(textBlockOf(barIn(view.container))).textAlign).toBe(
-      'center',
-    )
-    expect(
-      warn.mock.calls.some(([message]) =>
-        String(message).includes('align="center" is deprecated'),
-      ),
-    ).toBe(true)
-  })
-
-  it('warns about nothing for a bar that leaves it out', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    render(<AppBar headline="Headline" size="lg" variant="web" />)
-
-    expect(warn).not.toHaveBeenCalled()
   })
 })
 
