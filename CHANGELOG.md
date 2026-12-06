@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.60.1](https://github.com/kanso-labs/kanso-ui/compare/v0.60.0...v0.60.1) (2026-12-06)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.8.1 ([#2460](https://github.com/kanso-labs/kanso-ui/issues/2460)) ([d869be4](https://github.com/kanso-labs/kanso-ui/commit/d869be4c761ca19ac9ae564e990ca057f8e60049))
+* update fontsource monorepo ([#2473](https://github.com/kanso-labs/kanso-ui/issues/2473)) ([94089d8](https://github.com/kanso-labs/kanso-ui/commit/94089d8480b109a866cd675dbc00e7b86a4de705))
+
 ## [0.60.0](https://github.com/kanso-labs/kanso-ui/compare/v0.59.0...v0.60.0) (2026-12-05)
 
 
