@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 
 import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
+import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
@@ -12,6 +13,7 @@ import {
   SCHEMES,
 } from '../../styles/contrast.testing'
 import { ThemeScope } from '../../theme-scope'
+import { colors } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Card from '../card'
 import Dialog from '../dialog'
@@ -23,6 +25,7 @@ import Select from '../select'
 import Sheet from '../sheet'
 import SpotlightCard from '../spotlight-card'
 import Table from '../table'
+import Toolbar from '../toolbar'
 
 // Every container that can hold a badge sets the badge's ring to its own
 // fill, so the ring reads as a gap in that ground, and the mark has to stand
@@ -38,11 +41,25 @@ import Table from '../table'
 
 const ICON = <svg aria-hidden="true" height="24" width="24" />
 
+// A swatch of `ink` where it is drawn, for a test whose badge sits under a
+// product scope, which may move the role from the scheme's own.
+const probeStyles = stylex.create({
+  ink: { backgroundColor: colors.ink },
+})
+
+const INK = <div data-testid="scoped-ink" {...stylex.props(probeStyles.ink)} />
+
+// The sample product's scope, as a product puts one inside a SpotlightCard.
+const VIOLET = demoProductThemes.violet.productTheme
+
 const BADGE = (
   <Badge count={3} data-testid="badge">
     {ICON}
   </Badge>
 )
+
+// A badge under the sample product's scope.
+const SCOPED_BADGE = <ThemeScope productTheme={VIOLET}>{BADGE}</ThemeScope>
 
 // A Select's one option, with the badge on it.
 const OPTION = (
@@ -211,6 +228,14 @@ const CONTAINERS: Record<string, Container> = {
       </Hosted>
     ),
   },
+  'a vibrant Toolbar': {
+    ground: (root) => root.querySelector<HTMLElement>('[role="toolbar"]')!,
+    render: (
+      <Toolbar aria-label="Label" tone="vibrant">
+        {BADGE}
+      </Toolbar>
+    ),
+  },
   Card: {
     ground: (root) => root.querySelector<HTMLElement>(':scope > *')!,
     render: <Card>{BADGE}</Card>,
@@ -218,6 +243,75 @@ const CONTAINERS: Record<string, Container> = {
   SpotlightCard: {
     ground: (root) => root.querySelector<HTMLElement>('section')!,
     render: <SpotlightCard eyebrow={BADGE} title="Headline" />,
+  },
+  Toolbar: {
+    ground: (root) => root.querySelector<HTMLElement>('[role="toolbar"]')!,
+    render: <Toolbar aria-label="Label">{BADGE}</Toolbar>,
+  },
+}
+
+// Grounds with a fill of their own, put inside a SpotlightCard. Each sets the
+// badge's pair back as it sets the ring, so each draws the `ink` mark on its
+// own fill however the spotlight inverted it. The overlays take their
+// default portal, which a ThemeScope inside the card holds inside the card,
+// so the custom properties the card sets reach them unless they reset them.
+const IN_SPOTLIGHT: Record<string, Container> = {
+  'a Dialog in a ThemeScope': {
+    ground: panelOf,
+    render: (
+      <SpotlightCard title="Headline">
+        <ThemeScope productTheme={VIOLET}>
+          {INK}
+          <Dialog.Content aria-label="Label" isOpen>
+            <Dialog.Body>{BADGE}</Dialog.Body>
+          </Dialog.Content>
+        </ThemeScope>
+      </SpotlightCard>
+    ),
+  },
+  'a Menu in a ThemeScope': {
+    ground: popupOf,
+    render: (
+      <SpotlightCard title="Headline">
+        <ThemeScope productTheme={VIOLET}>
+          {INK}
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content>
+              <Menu.Item id="first" leading={BADGE} textValue="First item">
+                First item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </ThemeScope>
+      </SpotlightCard>
+    ),
+  },
+  'a selected List row': {
+    ground: (root) => root.querySelector<HTMLElement>('[role="row"]')!,
+    render: (
+      <SpotlightCard title="Headline">
+        {INK}
+        <List
+          aria-label="Label"
+          defaultSelectedKeys={['first']}
+          selectionMode="single"
+        >
+          <List.Item id="first" leading={BADGE} textValue="First item">
+            First item
+          </List.Item>
+        </List>
+      </SpotlightCard>
+    ),
+  },
+  'a Toolbar': {
+    ground: (root) => root.querySelector<HTMLElement>('[role="toolbar"]')!,
+    render: (
+      <SpotlightCard title="Headline">
+        {INK}
+        <Toolbar aria-label="Label">{BADGE}</Toolbar>
+      </SpotlightCard>
+    ),
   },
 }
 
@@ -312,6 +406,48 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])('a badge in %s', (_, scheme) => {
         expect(
           contrastOf(mark.color, mark.backgroundColor),
         ).toBeGreaterThanOrEqual(4.5)
+      },
+    )
+  })
+
+  it.each(Object.keys(IN_SPOTLIGHT))(
+    'draws the ink mark on %s inside a SpotlightCard',
+    (name) => {
+      const container = IN_SPOTLIGHT[name]
+      drawn(scheme, container.render, (root) => {
+        const ink = getComputedStyle(
+          root.querySelector('[data-testid="scoped-ink"]')!,
+        ).backgroundColor
+        const fill = getComputedStyle(container.ground(root)).backgroundColor
+        const mark = getComputedStyle(markIn(root))
+
+        // Inside the card, so the card's custom properties reach it.
+        expect(markIn(root).closest('section')).not.toBeNull()
+        expect(mark.backgroundColor).toBe(ink)
+        expect(ringOf(markIn(root))).toBe(fill)
+        expect(contrastOf(mark.backgroundColor, fill)).toBeGreaterThanOrEqual(3)
+        expect(
+          contrastOf(mark.color, mark.backgroundColor),
+        ).toBeGreaterThanOrEqual(4.5)
+      })
+    },
+  )
+
+  // A product scope sets roles, not the badge's pair, so a badge in one on
+  // the card keeps the card's inversion: the card's own text pair.
+  it('keeps the inversion in a product scope inside a SpotlightCard', () => {
+    drawn(
+      scheme,
+      <SpotlightCard eyebrow={SCOPED_BADGE} title="Headline" />,
+      (root) => {
+        const card = getComputedStyle(root.querySelector('section')!)
+        const mark = getComputedStyle(markIn(root))
+
+        expect(mark.backgroundColor).toBe(card.color)
+        expect(mark.color).toBe(card.backgroundColor)
+        expect(
+          contrastOf(mark.backgroundColor, card.backgroundColor),
+        ).toBeGreaterThanOrEqual(3)
       },
     )
   })
