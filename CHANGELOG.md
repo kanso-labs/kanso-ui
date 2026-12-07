@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.61.0](https://github.com/kanso-labs/kanso-ui/compare/v0.60.2...v0.61.0) (2026-12-07)
+
+
+### Features
+
+* **badge:** ring a badge in its container's fill, and invert it on the spotlight ([#2484](https://github.com/kanso-labs/kanso-ui/issues/2484)) ([5478acd](https://github.com/kanso-labs/kanso-ui/commit/5478acdcd17805f2b56948a343125f76527b360d))
+
+
+### Bug Fixes
+
+* keep a fading ripple off the layer a release brings back, and give Snackbar's Close 48px ([#2482](https://github.com/kanso-labs/kanso-ui/issues/2482)) ([77e8390](https://github.com/kanso-labs/kanso-ui/commit/77e8390aaf0f2ce4c6742d15ce9699fb451688ce))
+
 ## [0.60.2](https://github.com/kanso-labs/kanso-ui/compare/v0.60.1...v0.60.2) (2026-12-07)
 
 
