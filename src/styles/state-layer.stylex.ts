@@ -11,7 +11,10 @@ import * as stylex from '@stylexjs/stylex'
 // already set for their own fills: one more name there would have replaced
 // theirs. A `.stylex.ts` module, since SegmentedButton reads it too, and
 // this is the one place the StyleX compiler resolves a variable from across
-// files.
+// files. Where `@property` is not supported, in Firefox before 128 and Safari
+// before 16.4, the unregistered variable animates discretely: the return flips
+// at half-way, and for the second half of the fade the ink reaches about 13.5%
+// on hover and 15.4% on focus. Nothing breaks.
 const layerVars = stylex.defineVars({
   returning: stylex.types.number(1),
 })
