@@ -64,8 +64,15 @@ const PANE = (
   </NavigationPane>
 )
 
+// Held open rather than opened by default. In a menu, Enter's keydown
+// clicks the item, and the click runs it and closes the menu, which fades
+// for 300ms and then unmounts the item. The pressed layer is read once that
+// keydown has been sent, so a run slow enough to take longer than the fade
+// to send it read an item no longer in the document, which paints nothing:
+// that failed once in CI, with the keydown taking 655ms. Held open, the
+// close is a request nobody grants, and the item stays where it is read.
 const MENU = (
-  <Menu defaultOpen>
+  <Menu isOpen>
     <Button>Open</Button>
     <Menu.Content>
       <Menu.Item id="first" leading={GLYPH} shortcut="⌘1">
