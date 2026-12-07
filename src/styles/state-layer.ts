@@ -29,16 +29,18 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // 10% focus reached 19-21% for as long as the fade ran, which put the label
 // of a button on a strongly tinted ground under 4.5:1 for that moment. Held
 // back, the stack never passes the ripple's own 12%, the opacity the flat
-// pressed layer draws too. The ripple's surface is the host's child, so the
-// rule reaches its host alone and not a host around it — see `RIPPLE_SHOWN`
-// in ./ripple.ts.
+// pressed layer draws too. The ripple's surface is the host's child, or its
+// grandchild where React Aria wraps a row's content in a cell of its own —
+// a List, Tree or ListBox row — so the rule reaches its host and not a host
+// around it, whose own ripple is further down — see `RIPPLE_SHOWN` in
+// ./ripple.ts.
 //
 // A gradient layer is held back through its size, which a size of nothing
 // leaves unpainted, rather than through `background-image`, which the layer
 // itself sets: two rules for that one property would be ordered by StyleX
 // rather than by which state holds. A flat layer is an element's background
 // colour, and only ever one, so it is held back through that.
-const RIPPLE_DRAWN = ':has(> [data-ripple-shown])'
+const RIPPLE_DRAWN = ':has(> [data-ripple-shown], > * > [data-ripple-shown])'
 
 // Both, as a style a layer carries beside its image.
 const HELD_SIZE = { default: null, [RIPPLE_DRAWN]: '0 0' } as const

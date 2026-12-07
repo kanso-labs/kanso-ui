@@ -13,11 +13,17 @@ import {
   Disclosure,
   Fab,
   IconButton,
+  List,
   ListItem,
+  Menu,
+  NavigationBar,
   NumberField,
+  Radio,
+  RadioGroup,
   RangeCalendar,
   SegmentedButton,
   Snackbar,
+  Switch,
   Table,
   Tabs,
 } from '.'
@@ -403,6 +409,9 @@ const focusVisible = (target: HTMLElement) => {
   })
 }
 
+// A destination's icon, which only has to exist.
+const ICON = <svg />
+
 const RETURNING: Record<string, Returning> = {
   'Button, focused': {
     hovered: focusVisible,
@@ -411,6 +420,12 @@ const RETURNING: Record<string, Returning> = {
   'Button, hovered': {
     hovered: hover,
     setup: () => render(<Button>Label</Button>).getByRole('button'),
+  },
+  // Card and ListItem key their layers on `:focus-visible` and `:hover`, and
+  // no test moves the browser's pointer, so they are read under focus.
+  'Card, focused': {
+    hovered: focusVisible,
+    setup: () => render(<Card interactive>Headline</Card>).getByRole('button'),
   },
   'Checkbox, hovered': {
     hovered: hover,
@@ -441,6 +456,63 @@ const RETURNING: Record<string, Returning> = {
         </IconButton>,
       ).getByRole('button'),
   },
+  // React Aria wraps a row's content in a cell, so the surface is the row's
+  // grandchild.
+  'List, a row, focused': {
+    hovered: focusVisible,
+    layer: (surface) => surface.parentElement!.parentElement!,
+    setup: () =>
+      render(
+        <List aria-label="Label" selectionMode="single">
+          <List.Item id="first">First item</List.Item>
+        </List>,
+      ).getByRole('row'),
+  },
+  'ListItem, focused': {
+    hovered: focusVisible,
+    setup: () =>
+      render(<ListItem interactive>Headline</ListItem>).getByRole('button'),
+  },
+  'Menu, an item, hovered': {
+    hovered: hover,
+    setup: () => {
+      render(
+        <Menu defaultOpen>
+          <Button>Label</Button>
+          <Menu.Content>
+            <Menu.Item id="first">First item</Menu.Item>
+          </Menu.Content>
+        </Menu>,
+      )
+      return screen.getByRole('menuitem')
+    },
+  },
+  // The destination draws its layer and its ripple in its indicator.
+  'NavigationBar, a destination, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(
+        <NavigationBar aria-label="Label" selectedRoute="#second">
+          <NavigationBar.Item href="#first" icon={ICON}>
+            First item
+          </NavigationBar.Item>
+          <NavigationBar.Item href="#second" icon={ICON}>
+            Second item
+          </NavigationBar.Item>
+        </NavigationBar>,
+      ).getByRole('link', { name: 'First item' }),
+  },
+  'Radio, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(
+        <RadioGroup label="Label">
+          <Radio value="first">First item</Radio>
+        </RadioGroup>,
+      )
+        .getByText('First item')
+        .closest('label')!,
+  },
   'SegmentedButton, hovered': {
     hovered: hover,
     // The layer is the segment's span before the surface, drawn behind it.
@@ -462,6 +534,13 @@ const RETURNING: Record<string, Returning> = {
           </SegmentedButton.Segment>
         </SegmentedButton>,
       ).getByRole('radio', { name: 'Second item' }),
+  },
+  'Switch, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(<Switch>Label</Switch>)
+        .getByText('Label')
+        .closest('label')!,
   },
 }
 
