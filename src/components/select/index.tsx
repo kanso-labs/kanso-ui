@@ -126,6 +126,8 @@ const styles = stylex.create({
   // first and last options the menus page's 8dp off the container's edge,
   // and padding the surface as well doubled that to 16.
   list: {
+    // A badge's ring, in this surface's fill — see src/components/badge.
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     borderRadius: radii.kansoMd,
     boxShadow: shadows.kanso2,

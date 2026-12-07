@@ -149,6 +149,8 @@ const styles = stylex.create({
   // already stands its first and last options off the container's edge, and
   // padding the surface as well doubled that.
   list: {
+    // A badge's ring, in this surface's fill — see src/components/badge.
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     borderRadius: radii.kansoMd,
     boxShadow: shadows.kanso2,

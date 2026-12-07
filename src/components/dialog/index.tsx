@@ -226,6 +226,8 @@ const styles = stylex.create({
       '@media (prefers-reduced-motion: reduce)': '0px',
       default: spacing.kansoLg,
     },
+    // A badge's ring, in this surface's fill — see src/components/badge.
+    '--kui-color-ring': colors.kansoSurface,
     animationDuration: motion.durationMedium2,
     animationName: enter,
     // Kanso's entering curve: the dialog arrives quickly and settles.

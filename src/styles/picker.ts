@@ -44,6 +44,8 @@ const picker = stylex.create({
   // smaller corner and left a wedge of the other surface between the two
   // arcs at each one. The colour picker keeps `popover` as it is.
   datePopover: {
+    // A badge's ring, in the surface's fill — see src/components/badge.
+    '--kui-color-ring': colors.surfaceContainerHigh,
     backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radii.lg,
     boxShadow: {

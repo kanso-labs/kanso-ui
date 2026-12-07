@@ -188,6 +188,8 @@ const styles = stylex.create({
   // border under forced colours and its scrolling stay that module's, and
   // what is the page's own is laid over them here.
   view: {
+    // A badge's ring, in this surface's fill — see src/components/badge.
+    '--kui-color-ring': colors.surfaceContainerHigh,
     backgroundColor: colors.surfaceContainerHigh,
     blockSize: { default: null, [media.belowMedium]: '100dvh' },
     borderRadius: { default: radii.xl, [media.belowMedium]: 0 },
