@@ -11,7 +11,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { RippleOpacity } from '../styles/ripple'
 
-import { rippleOpacity, rippleStyles } from '../styles/ripple'
+import {
+  RIPPLE_FADE_OUT_MS,
+  RIPPLE_SHOWN,
+  rippleOpacity,
+  rippleStyles,
+} from '../styles/ripple'
 import { motionDurationMs, motionEasing, spacingPx } from '../tokens/values'
 
 // Every timing this file drives is a motion token, spent at the point of use
@@ -178,6 +183,11 @@ function useRipple<HostElement extends Element = Element>(
   surface: ReactNode
 } {
   const [pressed, setPressed] = useState(false)
+  // Whether the ripple is drawn at all: pressed, or fading once released.
+  // Marked on the surface, where a host's own layers read it — see
+  // `RIPPLE_SHOWN`.
+  const [shown, setShown] = useState(false)
+  const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const rippleRef = useRef<HTMLSpanElement>(null)
   const state = useRef<RippleState>(RippleState.Inactive)
   const growAnimation = useRef<Animation | undefined>(undefined)
@@ -276,7 +286,9 @@ function useRipple<HostElement extends Element = Element>(
         return
       }
 
+      clearTimeout(fadeTimer.current)
       setPressed(true)
+      setShown(true)
       growAnimation.current?.cancel()
 
       const { endPoint, startPoint } = getTranslationCoordinates(
@@ -315,6 +327,21 @@ function useRipple<HostElement extends Element = Element>(
     [centred, determineRippleSize, getTranslationCoordinates],
   )
 
+  // Lets the ripple go: its opacity fades over `RIPPLE_FADE_OUT_MS`, which
+  // is how long it stays marked as shown. Under reduced motion the fade takes
+  // no time, so neither does this.
+  const release = useCallback(() => {
+    setPressed(false)
+    clearTimeout(fadeTimer.current)
+    if (prefersReducedMotion()) {
+      setShown(false)
+      return
+    }
+    fadeTimer.current = setTimeout(() => {
+      setShown(false)
+    }, RIPPLE_FADE_OUT_MS)
+  }, [])
+
   const endPressAnimation = useCallback(async () => {
     removeDocumentListeners.current?.()
     removeDocumentListeners.current = undefined
@@ -330,7 +357,7 @@ function useRipple<HostElement extends Element = Element>(
     // The floor on how briefly a ripple may be visible, so a quick tap reads
     // as a deliberate ripple rather than a flicker.
     if (elapsed >= motionDurationMs.medium1) {
-      setPressed(false)
+      release()
       return
     }
 
@@ -342,8 +369,8 @@ function useRipple<HostElement extends Element = Element>(
       // A newer press started; let it own the pressed state instead.
       return
     }
-    setPressed(false)
-  }, [])
+    release()
+  }, [release])
 
   // A press can end somewhere other than its host. React Aria's press
   // handling releases the capture a touch takes on its pointerdown, so that a
@@ -381,10 +408,12 @@ function useRipple<HostElement extends Element = Element>(
     [endPressAnimation],
   )
 
-  // A host unmounted mid-press leaves nothing listening behind it.
+  // A host unmounted mid-press leaves nothing listening or counting behind
+  // it.
   useEffect(
     () => () => {
       removeDocumentListeners.current?.()
+      clearTimeout(fadeTimer.current)
     },
     [],
   )
@@ -611,7 +640,11 @@ function useRipple<HostElement extends Element = Element>(
 
   const surface = useMemo(
     () => (
-      <span aria-hidden="true" {...surfaceProps}>
+      <span
+        aria-hidden="true"
+        {...surfaceProps}
+        {...(shown ? { [RIPPLE_SHOWN]: '' } : {})}
+      >
         <span
           ref={rippleRef}
           {...stylex.props(
@@ -621,7 +654,7 @@ function useRipple<HostElement extends Element = Element>(
         />
       </span>
     ),
-    [opacity, pressed],
+    [opacity, pressed, shown],
   )
 
   // Two separate memos rather than one branching on `enabled`, so that

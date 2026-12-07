@@ -1,23 +1,29 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import {
   Button,
   Calendar,
   Card,
+  Checkbox,
   Chip,
   ChipGroup,
   ColorPicker,
   DatePicker,
   Disclosure,
+  Fab,
+  IconButton,
   ListItem,
   NumberField,
   RangeCalendar,
+  SegmentedButton,
   Snackbar,
   Table,
   Tabs,
 } from '.'
 import { CalendarDate } from '../date'
+import { surfaceOf } from '../hooks/useRipple.testing'
+import { RIPPLE_SHOWN } from '../styles/ripple'
 import { rulesReaching } from '../styles/stylesheet.testing'
 
 // Every surface whose hover and pressed layers React Aria's render state
@@ -367,6 +373,130 @@ describe('state layers on a plain element', () => {
       expect(rules.heldHover).toBe(true)
       expect(rules.barePress).toBe(false)
       expect(hoverRulesOf(element, 'background-color').barePress).toBe(false)
+    })
+  })
+})
+
+// The hover or focus layer a release brings back steps aside while the
+// ripple is still drawn: a 12% ripple fading over an 8% hover or a 10% focus
+// stacked to 19-21% for as long as the fade ran. Read by marking the surface
+// as the ripple marks it while drawn, which is deterministic where catching a
+// real release inside its fade is not; the hook's own tests pin when the
+// mark is there. `layer` is the element the layer is painted on, the
+// surface's parent unless the host says otherwise.
+type Returning = {
+  hovered: (target: HTMLElement) => void
+  layer?: (surface: Element) => Element
+  setup: () => HTMLElement
+}
+
+const hover = (target: HTMLElement) => {
+  fireEvent.pointerOver(target, { pointerType: 'mouse' })
+}
+
+// A key that does nothing on a button puts React Aria in keyboard modality,
+// which is what draws the focus layer.
+const focusVisible = (target: HTMLElement) => {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  act(() => {
+    target.focus()
+  })
+}
+
+const RETURNING: Record<string, Returning> = {
+  'Button, focused': {
+    hovered: focusVisible,
+    setup: () => render(<Button>Label</Button>).getByRole('button'),
+  },
+  'Button, hovered': {
+    hovered: hover,
+    setup: () => render(<Button>Label</Button>).getByRole('button'),
+  },
+  'Checkbox, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(<Checkbox>Label</Checkbox>)
+        .getByText('Label')
+        .closest('label')!,
+  },
+  'Chip, hovered': {
+    hovered: hover,
+    setup: () => render(<Chip>Label</Chip>).getByRole('button'),
+  },
+  'Fab, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(
+        <Fab aria-label="Label">
+          <svg />
+        </Fab>,
+      ).getByRole('button'),
+  },
+  'IconButton, hovered': {
+    hovered: hover,
+    setup: () =>
+      render(
+        <IconButton aria-label="Label">
+          <svg />
+        </IconButton>,
+      ).getByRole('button'),
+  },
+  'SegmentedButton, hovered': {
+    hovered: hover,
+    // The layer is the segment's span before the surface, drawn behind it.
+    layer: (surface) => {
+      let at = surface.previousElementSibling
+      while (at !== null && getComputedStyle(at).opacity === '1') {
+        at = at.previousElementSibling
+      }
+      return at!
+    },
+    setup: () =>
+      render(
+        <SegmentedButton aria-label="Label">
+          <SegmentedButton.Segment id="first">
+            First item
+          </SegmentedButton.Segment>
+          <SegmentedButton.Segment id="second">
+            Second item
+          </SegmentedButton.Segment>
+        </SegmentedButton>,
+      ).getByRole('radio', { name: 'Second item' }),
+  },
+}
+
+/** What `layer` paints: its image, as sized, its fill and its opacity. */
+function paintOf(layer: Element) {
+  for (const animation of layer.getAnimations()) {
+    animation.finish()
+  }
+  const style = getComputedStyle(layer)
+  const sized = style.backgroundSize !== '0px 0px'
+  return {
+    color: style.backgroundColor,
+    image: sized ? style.backgroundImage : 'none',
+    opacity: style.opacity,
+  }
+}
+
+describe('a layer brought back under a fading ripple', () => {
+  describe.each(Object.entries(RETURNING))('%s', (_, host) => {
+    it('steps aside while the ripple is drawn', () => {
+      const target = host.setup()
+      const surface = surfaceOf(target)
+      const layer = host.layer?.(surface) ?? surface.parentElement!
+      const rest = paintOf(layer)
+
+      host.hovered(target)
+      const drawn = paintOf(layer)
+      // The state draws a layer, so stepping aside means something.
+      expect(drawn).not.toEqual(rest)
+
+      surface.setAttribute(RIPPLE_SHOWN, '')
+      expect(paintOf(layer)).toEqual(rest)
+
+      surface.removeAttribute(RIPPLE_SHOWN)
+      expect(paintOf(layer)).toEqual(drawn)
     })
   })
 })

@@ -33,6 +33,22 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 //
 // `closest-side` + a plain circular box means no `border-radius` is needed
 // on the ripple itself — the gradient's own shape reads as a circle.
+
+/**
+ * How long a released ripple takes to fade, which useRipple also counts down
+ * to know when the ripple has stopped being drawn — see `RIPPLE_SHOWN`.
+ */
+const FADE_OUT_MS = 375
+
+/**
+ * The attribute useRipple puts on its surface for as long as the ripple is
+ * drawn: from the press until its fade has run. A host's hover and focus
+ * layers step aside while their host holds a surface carrying it, so a
+ * ripple fading over the layer a release brings back never stacks the two —
+ * see `stateLayers` in ./state-layer.ts.
+ */
+const RIPPLE_SHOWN = 'data-ripple-shown'
+
 const styles = stylex.create({
   press: {
     '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
@@ -42,7 +58,7 @@ const styles = stylex.create({
     position: 'absolute',
     top: 0,
     transformOrigin: 'center',
-    transitionDuration: '375ms',
+    transitionDuration: `${FADE_OUT_MS}ms`,
     transitionProperty: 'opacity',
     transitionTimingFunction: 'linear',
   },
@@ -79,4 +95,9 @@ const opacity = stylex.create({
 type RippleOpacity = keyof typeof opacity
 
 export type { RippleOpacity }
-export { opacity as rippleOpacity, styles as rippleStyles }
+export {
+  FADE_OUT_MS as RIPPLE_FADE_OUT_MS,
+  RIPPLE_SHOWN,
+  opacity as rippleOpacity,
+  styles as rippleStyles,
+}

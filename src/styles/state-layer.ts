@@ -23,6 +23,26 @@ import { colors, stateLayerOpacity } from '../tokens/design.tokens.stylex'
 // here rather than imported, for the reason src/field/styles.ts records.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
+// A host whose ripple is drawn: pressed, or fading once released. The hover
+// or focus layer a release brings back steps aside until the ripple has
+// faded, since the two stacked — a 12% ripple fading over an 8% hover or a
+// 10% focus reached 19-21% for as long as the fade ran, which put the label
+// of a button on a strongly tinted ground under 4.5:1 for that moment. Held
+// back, the stack never passes the ripple's own 12%, the opacity the flat
+// pressed layer draws too. The ripple's surface is the host's child, so the
+// rule reaches its host alone and not a host around it — see `RIPPLE_SHOWN`
+// in ./ripple.ts.
+//
+// A gradient layer is held back through its size, which a size of nothing
+// leaves unpainted, rather than through `background-image`, which the layer
+// itself sets: two rules for that one property would be ordered by StyleX
+// rather than by which state holds. A flat layer is an element's background
+// colour, and only ever one, so it is held back through that.
+const RIPPLE_DRAWN = ':has(> [data-ripple-shown])'
+
+// Both, as a style a layer carries beside its image.
+const HELD_SIZE = { default: null, [RIPPLE_DRAWN]: '0 0' } as const
+
 // The content colour at each opacity, as a gradient over the background.
 // Constants rather than a helper's return value, since the StyleX compiler
 // evaluates a template literal at module scope and not a function call.
@@ -30,18 +50,23 @@ const FOCUS = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFoc
 const HOVER = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`
 const PRESSED = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`
 
+// The hover and focus layers step aside while the host's ripple is drawn —
+// see `RIPPLE_DRAWN`. The pressed one never meets a ripple: it is drawn only
+// where none is.
 const stateLayers = stylex.create({
   focused: {
     backgroundImage: {
       default: `linear-gradient(${FOCUS}, ${FOCUS})`,
       [FORCED_COLORS]: 'none',
     },
+    backgroundSize: HELD_SIZE,
   },
   hovered: {
     backgroundImage: {
       default: `linear-gradient(${HOVER}, ${HOVER})`,
       [FORCED_COLORS]: 'none',
     },
+    backgroundSize: HELD_SIZE,
   },
   pressed: {
     backgroundImage: {
@@ -55,22 +80,35 @@ const stateLayers = stylex.create({
 // the 40dp circle Checkbox, Radio and Switch centre on their control, which
 // is also the ripple's host. `ink` for every state, and `critical` for an
 // invalid control, whose edge is `critical` too. Each component spelled these
-// six out before; the next family's controls draw them from here.
+// six out before; the next family's controls draw them from here. Hover and
+// focus step aside while the ripple is drawn, as the gradients above do.
 const controlLayers = stylex.create({
   errorFocused: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+      [RIPPLE_DRAWN]: 'transparent',
+    },
   },
   errorHovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+      [RIPPLE_DRAWN]: 'transparent',
+    },
   },
   errorPressed: {
     backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
   },
   focused: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+      [RIPPLE_DRAWN]: 'transparent',
+    },
   },
   hovered: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+      [RIPPLE_DRAWN]: 'transparent',
+    },
   },
   pressed: {
     backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
@@ -108,6 +146,7 @@ const pseudoLayers = stylex.create({
       },
       default: 'none',
     },
+    backgroundSize: HELD_SIZE,
   },
 })
 

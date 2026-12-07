@@ -1434,6 +1434,34 @@ describe('snackbar', () => {
         expect(action.contains(document.elementFromPoint(x, y))).toBe(true)
       }
     })
+
+    // Close is 36px wide, and Kanso's 12px between it and the action, with
+    // the strip's 6px at its end, leave its press area room to reach 48 wide
+    // as well as 48 tall.
+    it("takes a press across Close's 48 by 48", async () => {
+      const { view } = await shown()
+      const close = view.getByRole('button', { name: 'Close' })
+      const action = view.getByRole('button', { name: 'Undo' })
+      const box = close.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + box.height / 2
+
+      expect(box.width).toBe(36)
+      for (const [dx, dy] of [
+        [-23.5, 0],
+        [23.5, 0],
+        [0, -23.5],
+        [0, 23.5],
+      ]) {
+        expect(close.contains(document.elementFromPoint(x + dx, y + dy))).toBe(
+          true,
+        )
+      }
+      // The two press areas meet nowhere: the action's ends at its own box.
+      expect(box.left - 6).toBeGreaterThanOrEqual(
+        action.getBoundingClientRect().right,
+      )
+    })
   })
 
   // Each ring is `accent-on-ink`, made to read on the strip and not on the
