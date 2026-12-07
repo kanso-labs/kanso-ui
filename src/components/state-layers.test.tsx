@@ -723,7 +723,7 @@ describe('a layer brought back under a fading ripple', () => {
       }
       const timing = returning.effect!.getComputedTiming()
       expect(timing.duration).toBe(RIPPLE_FADE_OUT_MS)
-      expect(timing.easing).toBe('linear')
+      expect(getComputedStyle(layer).animationTimingFunction).toBe('linear')
 
       returning.pause()
       const inks = [0, 0.25, 0.5, 0.75, 0.9, 0.99].map((progress) => {

@@ -1130,7 +1130,11 @@ describe('the pressed layer', () => {
         fireEvent.keyUp(button, { key: ' ' })
 
         expect(isPressed()).toBe(true)
-        expect(settled(button).background).not.toBe(hover.background)
+        // Held rather than lost: a held layer still paints its gradient, at
+        // nothing, where the resting button paints none.
+        const held = settled(button).background
+        expect(held).not.toBe(hover.background)
+        expect(held).not.toBe(rest.background)
 
         await advance(MINIMUM_PRESS_MS)
         // The hover is the test's own pointerover, while the runner's real
