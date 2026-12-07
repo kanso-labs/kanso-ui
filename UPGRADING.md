@@ -346,10 +346,12 @@ gone, and so is the per-product `.kui-theme-*` class in `tokens.css`. A product
 now keeps its palette as data and builds its theme with `defineProductTheme`,
 which the package exports:
 
-- **Build the theme once.** `defineProductTheme(palette)` takes the twelve
-  product roles, `productRoles`, in `light` and `dark` — `accent`, `onAccent`,
-  `accentSoft`, `onAccentSoft`, `accentOnInk` and the seven `spotlight` roles —
-  each a `#rrggbb` or `rgba()` value. It returns a `ProductTheme`, and throws a
+- **Build the theme once.** `defineProductTheme(palette)` takes the product
+  roles, `productRoles`, in `light` and `dark` — `accent`, `onAccent`,
+  `accentSoft`, `onAccentSoft`, `accentOnInk` and the seven `spotlight` roles,
+  `spotlightTonal` among them optional — each a `#rrggbb` or `rgba()` value.
+  From 0.61.0 the list holds a thirteenth, `ring`, optional too: see "A badge's
+  ring follows its container" below. It returns a `ProductTheme`, and throws a
   `ProductThemeError` naming every pair below Kanso's contrast targets. Call it
   at module scope and keep the result as a constant.
 - **`ThemeScope`'s `product` prop becomes `productTheme`**,
@@ -1250,3 +1252,27 @@ once. Its `onClose` still runs at the moment it is closed. A test that expects
 the snackbar gone straight after closing it waits for it, or advances fake
 timers by 150ms. A newer message added with `add` still replaces the one on
 screen at once.
+
+### A badge's ring follows its container (0.61.0)
+
+A badge's 2px ring is `--kui-color-ring`, which kanso-ui-core now declares as a
+colour role of its own, `paper` in both schemes. The containers that can hold a
+badge set it to their own fill: Card to `kanso-surface` (`surface-sunken` for
+the deprecated filled card), a selected List or Table row to `accent-soft`, and
+SpotlightCard to `spotlight`. NavigationBar and NavigationPane already did. A
+badge in one of those now rings itself in that fill, where it wore a `paper`
+halo.
+
+On a SpotlightCard the mark itself inverts: `on-spotlight`, with its count in
+`spotlight`, the pair the card's own text is drawn in. The `ink` mark sank into
+the spotlight, which is `ink` in the light scheme. A Card inside a SpotlightCard
+draws the `ink` mark again, on its own fill.
+
+**A theme that redeclares `--kui-color-paper` by hand no longer moves the
+ring.** The badge fell back to `paper` when `--kui-color-ring` was not set, so a
+page or `ThemeScope` theme moving `paper` moved the ring with it.
+`--kui-color-ring` is now always set, to the default `paper`, so such a theme
+draws the ring in the old `paper`, a halo on the new one. Set `--kui-color-ring`
+beside `--kui-color-paper`, to the same value. A product theme from
+`defineProductTheme` needs nothing: `paper` is not one of its roles, and a
+product that sets `ring` sets it on purpose.

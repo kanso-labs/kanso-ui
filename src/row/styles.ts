@@ -424,7 +424,10 @@ const rowStyles = stylex.create({
   },
   // The page's selected row. Under forced colours it is drawn as the
   // platform draws a selected option, for the reasons `selectedList` gives.
+  // A badge's ring is the row's `accent-soft`, so it reads as a gap in the
+  // row — see src/components/badge.
   kansoSelected: {
+    '--kui-color-ring': colors.accentSoft,
     backgroundColor: {
       default: colors.accentSoft,
       [FORCED_COLORS]: 'Highlight',

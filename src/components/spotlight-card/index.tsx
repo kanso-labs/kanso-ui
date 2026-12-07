@@ -14,6 +14,7 @@ import type { ButtonDOMProps, ButtonState } from '../../button'
 import type { ButtonStyles } from '../../button/context'
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { BadgeColorsContext } from '../../badge'
 import {
   ButtonGroupItemContext,
   ButtonStylesContext,
@@ -88,6 +89,13 @@ import Tag from '../tag'
 // action just pressed keeps keyboard focus. Under reduced motion the text is
 // swapped at once, and the corner and colours change without a transition.
 //
+// **A badge on the card inverts.** An `ink` mark cannot sit on the
+// spotlight, which is `ink` itself in the light scheme, so the card hands its
+// badges, through `BadgeColorsContext` in src/badge, a mark in
+// `on-spotlight` with its count in `spotlight` — the pair the card's own
+// text is drawn in, which kanso-ui-core holds at 4.5:1 — and sets
+// `--kui-color-ring` to `spotlight`, so the ring is a gap in the card.
+//
 // Under forced colours the fills are painted over, so the card and every
 // action draw a 1px border in the mode's text colour to keep their
 // boundaries, the status the border every Tag draws there, and the ring
@@ -111,7 +119,14 @@ const styles = stylex.create({
     flexWrap: 'wrap',
     rowGap: spacing.kansoLg,
   },
+  // A badge's mark on the card: `on-spotlight` with its count in
+  // `spotlight`, since an `ink` mark sinks into the fill — see the header.
+  badge: {
+    backgroundColor: colors.onSpotlight,
+    color: colors.spotlight,
+  },
   card: {
+    '--kui-color-ring': colors.spotlight,
     backgroundColor: colors.spotlight,
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderRadius: radii.kanso3xl,
@@ -393,7 +408,7 @@ function SpotlightCard({
       'aria-labelledby':
         labelledBy ?? (props['aria-label'] === undefined ? titleId : undefined),
       children: (
-        <>
+        <BadgeColorsContext value={styles.badge}>
           {eyebrow === undefined && status === undefined ? null : (
             <div key={keyOf('top')} {...stylex.props(styles.top, styles.enter)}>
               <span {...stylex.props(styles.eyebrow)}>{eyebrow}</span>
@@ -422,7 +437,7 @@ function SpotlightCard({
           {children === undefined ? null : (
             <div {...stylex.props(styles.actions)}>{children}</div>
           )}
-        </>
+        </BadgeColorsContext>
       ),
       ...mergeStyles(stylex.props(styles.card), props),
     },

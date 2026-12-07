@@ -6,7 +6,7 @@ import { useLocale, VisuallyHidden } from 'react-aria-components'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
-import { BadgeMarkContext } from '../../badge'
+import { BadgeColorsContext, BadgeMarkContext } from '../../badge'
 import { useRender } from '../../render/useRender'
 import { mergeStyles } from '../../styles/merge'
 import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
@@ -30,12 +30,28 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 //
 // Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
 // `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
-// its colour is a custom property, the colour role `--kui-color-ring`,
-// falling back to `paper`: set it to the ground the badge sits on — a card,
-// a selected row, a navigation bar — and the ring reads as a gap in that
-// ground rather than a pale halo. A mark in the flow, standing in a line or placed there by a
-// navigation destination, wears none, since nothing is under it. The ring
-// is a shadow and decoration: under forced colours the mark draws a border.
+// its colour is a custom property, the colour role `--kui-color-ring`, which
+// is `paper` unless something sets it. Every container in the library that
+// can hold a badge sets it to its own fill, so the ring reads as a gap in
+// that ground rather than a pale halo:
+//
+// - Card, to its fill: `kanso-surface`, or `surface-sunken` for the
+//   deprecated filled card;
+// - a selected List or Table row, to `accent-soft`;
+// - NavigationBar, to `kanso-surface`, and NavigationPane, to `paper`, and
+//   its current row to `kanso-surface`;
+// - SpotlightCard, to `spotlight`.
+//
+// A mark in the flow, standing in a line or placed there by a navigation
+// destination, wears none, since nothing is under it. The ring is a shadow
+// and decoration: under forced colours the mark draws a border.
+//
+// **On the spotlight the mark inverts.** An `ink` mark cannot sit on
+// SpotlightCard's fill: in the light scheme the spotlight is `ink` itself.
+// So the card hands its badges, through `BadgeColorsContext` in src/badge, a
+// mark in `on-spotlight` with its count in `spotlight`, the pair the card's
+// own text is drawn in, which kanso-ui-core holds at 4.5:1. A Card inside it
+// hands back the `ink` mark, since its own ground is `kanso-surface`.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
@@ -117,7 +133,11 @@ const styles = stylex.create({
     borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: `0 0 0 2px var(--kui-color-ring, ${colors.paper})`,
+    // The property itself, read where the mark is, rather than the theme's
+    // `colors.ring`: the theme resolves its variables once, at the scope
+    // that declares them, so a container setting `--kui-color-ring` around
+    // the badge would never reach it.
+    boxShadow: `0 0 0 2px var(--kui-color-ring, ${colors.ring})`,
     boxSizing: 'border-box',
     pointerEvents: 'none',
     position: 'absolute',
@@ -182,9 +202,13 @@ type BadgeProps = RenderComponentProps<'span'> & {
  * </Text>
  * ```
  *
- * The mark's ring is `paper`. On another ground — a card, a selected row —
- * set `--kui-color-ring` to that ground's colour on an element around the
- * badge.
+ * The mark's ring is `--kui-color-ring`, which is `paper` unless something
+ * sets it. Card, a selected List or Table row, NavigationBar,
+ * NavigationPane and SpotlightCard set it to their own fill. On a ground of
+ * your own, set `--kui-color-ring` to that ground's colour on an element
+ * around the badge. On a SpotlightCard the mark is drawn in `on-spotlight`
+ * with its count in `spotlight`, since an `ink` mark would sink into the
+ * card's fill.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.
@@ -199,6 +223,7 @@ function Badge({
 }: BadgeProps) {
   const { locale } = useLocale()
   const placed = useContext(BadgeMarkContext)
+  const tinted = useContext(BadgeColorsContext)
   const numbers = new Intl.NumberFormat(locale)
   const label =
     count === undefined
@@ -227,6 +252,8 @@ function Badge({
               styles.mark,
               label === undefined ? styles.small : [styles.large, styles.count],
               inFlow && [styles.inFlow, styles.ringless],
+              // The colours what it is drawn in asks for — see src/badge.
+              tinted,
               // What a destination drawing it asks of a count's mark — see
               // src/badge. The small mark stays inside its icon's box, so
               // nothing has to make room for it.
