@@ -6,7 +6,7 @@ import { hasContent } from '../render/content'
 import { rowStyles } from '../row/styles'
 import { focus } from '../styles/focus'
 import { kansoDisabled } from '../styles/kanso-disabled'
-import { stateLayers } from '../styles/state-layer'
+import { returningLayer, stateLayers } from '../styles/state-layer'
 import {
   colors,
   sizing,
@@ -302,6 +302,7 @@ function rowItemStyles(
       state.isFocusVisible &&
         state.isSelected &&
         rowStyles.focusVisibleSelected,
+      (state.isHovered || state.isFocusVisible) && returningLayer.layer,
       state.isPressed && rowStyles.pressed,
       state.isDropTarget === true && rowStyles.dropTarget,
       state.isDisabled && rowStyles.disabled,

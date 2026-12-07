@@ -173,4 +173,32 @@ const pseudoLayers = stylex.create({
   },
 })
 
-export { controlLayers, pseudoLayers, stateLayers }
+// A NavigationTree row draws its ripple in a span of its cell, so the
+// surface is the row's great-grandchild: the same pair, one level further
+// down and only there, since a control in the row's trailing slot holds its
+// own surface deeper still.
+const DRAWER_PRESSED = ':has(> * > * > [data-ripple-shown="pressed"])'
+const DRAWER_FADING = ':has(> * > * > [data-ripple-shown="fading"])'
+
+// `RETURNING` on its own, for a host whose layers are drawn somewhere else:
+// the older rows in src/row, which multiply their own opacity by the same
+// share, take it beside their hover or focus layer — `layer` where the
+// surface is the row's child or grandchild, `drawer` where it is a
+// NavigationTree row's.
+const returningLayer = stylex.create({
+  drawer: {
+    animationDuration: {
+      default: null,
+      [DRAWER_FADING]: {
+        default: rippleTiming.fadeOut,
+        [REDUCED_MOTION]: '0s',
+      },
+    },
+    animationName: { default: null, [DRAWER_FADING]: returnIn },
+    animationTimingFunction: { default: null, [DRAWER_FADING]: 'linear' },
+    [layerVars.returning]: { default: 1, [DRAWER_PRESSED]: 0 },
+  },
+  layer: RETURNING,
+})
+
+export { controlLayers, pseudoLayers, returningLayer, stateLayers }

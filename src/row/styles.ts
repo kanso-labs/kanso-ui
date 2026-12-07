@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import type { RowVariant } from '.'
 
+import { layerVars } from '../styles/state-layer.stylex'
 import {
   colors,
   radii,
@@ -217,8 +218,13 @@ const rowStyles = stylex.create({
   // each ground — so one style serves a row selected or not. Where two apply
   // the later wins, as the pages draw one layer at a time: focus over hover,
   // and a press over both.
+  //
+  // Hover and focus draw the share of their opacity `returningLayer` in
+  // src/styles/state-layer.ts leaves them, which a row takes beside either:
+  // none while its ripple is pressed, rising to all of it over the fade, so
+  // a release never stacks the layer it brings back under the fading ripple.
   focusVisible: {
-    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * 100%), transparent))`,
+    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.focus} * ${layerVars.returning} * 100%), transparent))`,
     // The row's own text colour under forced colours, as the layers above
     // are: `HighlightText` on a selected row, which opts out of the mode, and
     // whatever the mode gives the text on any other.
@@ -278,7 +284,7 @@ const rowStyles = stylex.create({
   },
   // A state layer from render state — see `focusVisible`.
   hovered: {
-    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * 100%), transparent))`,
+    backgroundImage: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.hover} * ${layerVars.returning} * 100%), transparent))`,
     cursor: 'pointer',
   },
   // A row that is a control of its own rather than a React Aria item:

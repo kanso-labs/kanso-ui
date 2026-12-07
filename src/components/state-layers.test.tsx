@@ -2,6 +2,8 @@ import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import type { RippleOpacity } from '../styles/ripple'
+
 import {
   Button,
   Calendar,
@@ -15,9 +17,11 @@ import {
   Fab,
   IconButton,
   List,
+  ListBox,
   ListItem,
   Menu,
   NavigationBar,
+  NavigationTree,
   NumberField,
   Radio,
   RadioGroup,
@@ -27,6 +31,7 @@ import {
   Switch,
   Table,
   Tabs,
+  Tree,
 } from '.'
 import { CalendarDate } from '../date'
 import { surfaceOf } from '../hooks/useRipple.testing'
@@ -396,9 +401,13 @@ describe('state layers on a plain element', () => {
 // ripple marks it, which is deterministic where catching a real release
 // inside its fade is not; the hook's own tests pin when each mark is there. `layer` is the element the layer is painted on, the
 // surface's parent unless the host says otherwise.
+//
+// `ripple` is what the host's ripple presses to: Kanso's 12% unless the host
+// is one of the older rows, which press at the library's 10%.
 type Returning = {
   hovered: (target: HTMLElement) => void
   layer?: (surface: Element) => Element
+  ripple?: RippleOpacity
   setup: () => HTMLElement
 }
 
@@ -417,6 +426,18 @@ const focusVisible = (target: HTMLElement) => {
 
 // A destination's icon, which only has to exist.
 const ICON = <svg />
+
+// NavigationTree is deprecated, and ships, ripple and all, until it is
+// removed.
+/* oxlint-disable typescript/no-deprecated */
+function navigationTreeRow() {
+  return render(
+    <NavigationTree aria-label="Label">
+      <NavigationTree.Item href="#first" id="first" label="First item" />
+    </NavigationTree>,
+  ).getByRole('row')
+}
+/* oxlint-enable typescript/no-deprecated */
 
 const RETURNING: Record<string, Returning> = {
   'Button, focused': {
@@ -443,6 +464,19 @@ const RETURNING: Record<string, Returning> = {
   'Chip, hovered': {
     hovered: hover,
     setup: () => render(<Chip>Label</Chip>).getByRole('button'),
+  },
+  // The older rows: the library's 8% and 10% under a 10% ripple, drawn
+  // through `rowStyles` rather than the layers above.
+  'Disclosure, the header, hovered': {
+    hovered: hover,
+    ripple: 'standard',
+    setup: () =>
+      render(
+        <Disclosure>
+          <Disclosure.Header>Headline</Disclosure.Header>
+          <Disclosure.Panel>Supporting line</Disclosure.Panel>
+        </Disclosure>,
+      ).getByRole('button'),
   },
   'Fab, hovered': {
     hovered: hover,
@@ -473,6 +507,26 @@ const RETURNING: Record<string, Returning> = {
           <List.Item id="first">First item</List.Item>
         </List>,
       ).getByRole('row'),
+  },
+  'ListBox, an option, focused': {
+    hovered: focusVisible,
+    ripple: 'standard',
+    setup: () =>
+      render(
+        <ListBox aria-label="Label" selectionMode="single">
+          <ListBox.Item id="first">First item</ListBox.Item>
+        </ListBox>,
+      ).getByRole('option'),
+  },
+  'ListBox, an option, hovered': {
+    hovered: hover,
+    ripple: 'standard',
+    setup: () =>
+      render(
+        <ListBox aria-label="Label" selectionMode="single">
+          <ListBox.Item id="first">First item</ListBox.Item>
+        </ListBox>,
+      ).getByRole('option'),
   },
   'ListItem, focused': {
     hovered: focusVisible,
@@ -507,6 +561,14 @@ const RETURNING: Record<string, Returning> = {
           </NavigationBar.Item>
         </NavigationBar>,
       ).getByRole('link', { name: 'First item' }),
+  },
+  // Both trees paint the layer on the row: Tree's surface is in its cell,
+  // NavigationTree's in a span of its cell.
+  'NavigationTree, a row, hovered': {
+    hovered: hover,
+    layer: (surface) => surface.closest('[role="row"]')!,
+    ripple: 'standard',
+    setup: () => navigationTreeRow(),
   },
   'Radio, hovered': {
     hovered: hover,
@@ -548,6 +610,17 @@ const RETURNING: Record<string, Returning> = {
         .getByText('Label')
         .closest('label')!,
   },
+  'Tree, a row, focused': {
+    hovered: focusVisible,
+    layer: (surface) => surface.closest('[role="row"]')!,
+    ripple: 'standard',
+    setup: () =>
+      render(
+        <Tree aria-label="Label" selectionMode="single">
+          <Tree.Item headline="First item" id="first" />
+        </Tree>,
+      ).getByRole('row'),
+  },
 }
 
 // The alpha of the first colour in `value`, which Chromium serializes as
@@ -588,10 +661,10 @@ function inkOf(layer: Element) {
   return alphaOf(painted) * Number(style.opacity)
 }
 
-// What a ripple on these hosts presses to, Kanso's 12%, read off the style
-// rather than copied as a number.
-function rippleOpacity() {
-  const view = render(<span {...stylex.props(rippleOpacities.kanso)} />)
+// What a host's ripple presses to, read off the style rather than copied as
+// a number.
+function rippleOpacity(which: RippleOpacity = 'kanso') {
+  const view = render(<span {...stylex.props(rippleOpacities[which])} />)
   const opacity = Number(
     getComputedStyle(view.container.firstElementChild!).opacity,
   )
@@ -632,8 +705,8 @@ describe('a layer brought back under a fading ripple', () => {
     // last test in this file pins; the layer's return is an animation over
     // the same length, which is read here by holding it at each moment and
     // reading what the layer paints there.
-    it('eases back in over the fade, never under the layer nor over 12%', () => {
-      const pressed = rippleOpacity()
+    it('eases back in over the fade, never under the layer nor over the ripple', () => {
+      const pressed = rippleOpacity(host.ripple)
       const target = host.setup()
       const surface = surfaceOf(target)
       const layer = host.layer?.(surface) ?? surface.parentElement!
@@ -659,15 +732,23 @@ describe('a layer brought back under a fading ripple', () => {
         return { layer: inkOf(layer), progress, ripple }
       })
 
-      // It eases rather than snaps: half way, half the layer.
-      expect(inks[2].layer).toBeCloseTo(resting / 2, 2)
+      // Where the ripple presses to no more than the layer — a 10% focus
+      // under an older row's 10% ripple — two halves laid one over the other
+      // come to a little less than one whole: at most a quarter of the two
+      // multiplied, a quarter of a percent, half way through.
+      const overlap = pressed > resting ? 0 : (resting * pressed) / 4
       for (const ink of inks) {
+        // It eases rather than snaps, in step with the ripple's fade.
+        expect(ink.layer, `at ${ink.progress}`).toBeCloseTo(
+          resting * ink.progress,
+          2,
+        )
         const both = stacked(ink.layer, ink.ripple)
         expect(both, `at ${ink.progress}`).toBeGreaterThanOrEqual(
-          resting - EPSILON,
+          resting - overlap - EPSILON,
         )
         expect(both, `at ${ink.progress}`).toBeLessThanOrEqual(
-          pressed + EPSILON,
+          Math.max(pressed, resting) + EPSILON,
         )
       }
 

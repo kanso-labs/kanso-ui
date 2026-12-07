@@ -29,6 +29,7 @@ import { useRipple } from '../../hooks/useRipple'
 import { RowContent } from '../../row'
 import { rowStyles } from '../../row/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { returningLayer } from '../../styles/state-layer'
 import { colors, motion, spacing } from '../../tokens/design.tokens.stylex'
 
 // A section that opens to show what is under it, and closes again. The
@@ -403,7 +404,7 @@ function headerClassName(supporting: ReactNode) {
       rowStyles.interactive,
       styles.header,
       supporting !== undefined && rowStyles.twoLine,
-      state.isHovered && rowStyles.hovered,
+      state.isHovered && [rowStyles.hovered, returningLayer.layer],
       state.isPressed && rowStyles.pressed,
       state.isDisabled && rowStyles.disabled,
     ).className ?? ''
