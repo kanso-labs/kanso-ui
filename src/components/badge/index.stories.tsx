@@ -4,9 +4,12 @@ import * as stylex from '@stylexjs/stylex'
 
 import Badge from '.'
 import { colors, spacing } from '../../tokens/design.tokens.stylex'
+import Button from '../button'
 import Card from '../card'
+import Dialog from '../dialog'
 import IconButton from '../icon-button'
 import List from '../list'
+import Menu from '../menu'
 import SpotlightCard from '../spotlight-card'
 import Text from '../text'
 
@@ -140,9 +143,7 @@ const OnControl: Story = {
 const OnGrounds: Story = {
   render: () => (
     <div {...stylex.props(styles.grounds)}>
-      <Card>
-        <Badge count={3}>{STAR}</Badge>
-      </Card>
+      <Card>{COUNTED}</Card>
       <List
         aria-label="Label"
         defaultSelectedKeys={SELECTED}
@@ -160,6 +161,56 @@ const OnGrounds: Story = {
   ),
 }
 
-export { Capped, Count, Default, InLine, OnControl, OnGrounds }
+// An overlay draws on a surface of its own, and the badge in it rings itself
+// in that surface's fill, as it does on a card.
+const InDialog: Story = {
+  parameters: { docs: { story: { height: '360px', inline: false } } },
+  render: () => (
+    <Dialog.Content aria-label="Headline" isOpen>
+      <Dialog.Header>
+        <Dialog.Title>Headline</Dialog.Title>
+      </Dialog.Header>
+      <Dialog.Body>
+        <IconButton aria-label="Label, 3 new">{COUNTED}</IconButton>
+      </Dialog.Body>
+    </Dialog.Content>
+  ),
+}
+
+// A menu opened from a SpotlightCard is drawn outside the card, on its own
+// surface, so its badge keeps the `ink` mark rather than the card's inverted
+// one. Open on load, since a closed menu renders nothing for Chromatic to
+// compare.
+const InMenuFromSpotlight: Story = {
+  parameters: { docs: { story: { height: '480px', inline: false } } },
+  render: () => (
+    <div {...stylex.props(styles.grounds)}>
+      <SpotlightCard eyebrow={COUNTED_ON_SPOTLIGHT} title="Headline">
+        <Menu defaultOpen>
+          <Button>Actions</Button>
+          <Menu.Content>
+            <Menu.Item id="first" leading={COUNTED} textValue="First item">
+              First item
+            </Menu.Item>
+            <Menu.Item id="second" textValue="Second item">
+              Second item
+            </Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </SpotlightCard>
+    </div>
+  ),
+}
+
+export {
+  Capped,
+  Count,
+  Default,
+  InDialog,
+  InLine,
+  InMenuFromSpotlight,
+  OnControl,
+  OnGrounds,
+}
 
 export default meta
