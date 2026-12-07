@@ -6,6 +6,7 @@ import {
   render,
   waitFor,
 } from '@testing-library/react'
+import { I18nProvider } from 'react-aria-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -148,13 +149,20 @@ function footerOf(action: Element) {
 }
 
 /** A snackbar with an action and a close button, its rise played out. */
-async function shown() {
-  const { queue, view } = setup()
+async function shown(locale = 'en-US') {
+  const queue = new Snackbar.Queue()
+  const view = render(
+    <I18nProvider locale={locale}>
+      <Snackbar queue={queue} />
+    </I18nProvider>,
+  )
   act(() => {
     queue.add('First item', { action: UNDO, showCloseButton: true })
   })
+  // Both controls, by count rather than by Close's name, which is the
+  // locale's.
   await waitFor(() => {
-    expect(view.getByRole('button', { name: 'Close' })).not.toBeNull()
+    expect(view.getAllByRole('button')).toHaveLength(2)
   })
   const strip = snackbarIn(view)
   for (const animation of strip.getAnimations()) {
@@ -1437,31 +1445,44 @@ describe('snackbar', () => {
 
     // Close is 36px wide, and Kanso's 12px between it and the action, with
     // the strip's 6px at its end, leave its press area room to reach 48 wide
-    // as well as 48 tall.
-    it("takes a press across Close's 48 by 48", async () => {
-      const { view } = await shown()
-      const close = view.getByRole('button', { name: 'Close' })
-      const action = view.getByRole('button', { name: 'Undo' })
-      const box = close.getBoundingClientRect()
-      const x = box.left + box.width / 2
-      const y = box.top + box.height / 2
+    // as well as 48 tall. Right to left the strip turns over — Close at the
+    // left end, the action to its right — and the gap, the paddings and the
+    // insets are all logical, so the same holds with the sides swapped.
+    it.each(['ltr', 'rtl'] as const)(
+      "takes a press across Close's 48 by 48, %s",
+      async (direction) => {
+        const { view } = await shown(direction === 'rtl' ? 'ar-EG' : 'en-US')
+        const action = view.getByRole('button', { name: 'Undo' })
+        // Close is named in the locale's own words, so it is the other one.
+        const close = view
+          .getAllByRole('button')
+          .find((button) => button !== action)!
+        expect(getComputedStyle(close).direction).toBe(direction)
+        const box = close.getBoundingClientRect()
+        const beside = action.getBoundingClientRect()
+        const x = box.left + box.width / 2
+        const y = box.top + box.height / 2
 
-      expect(box.width).toBe(36)
-      for (const [dx, dy] of [
-        [-23.5, 0],
-        [23.5, 0],
-        [0, -23.5],
-        [0, 23.5],
-      ]) {
-        expect(close.contains(document.elementFromPoint(x + dx, y + dy))).toBe(
-          true,
-        )
-      }
-      // The two press areas meet nowhere: the action's ends at its own box.
-      expect(box.left - 6).toBeGreaterThanOrEqual(
-        action.getBoundingClientRect().right,
-      )
-    })
+        expect(box.width).toBe(36)
+        for (const [dx, dy] of [
+          [-23.5, 0],
+          [23.5, 0],
+          [0, -23.5],
+          [0, 23.5],
+        ]) {
+          expect(
+            close.contains(document.elementFromPoint(x + dx, y + dy)),
+          ).toBe(true)
+        }
+        // The two press areas meet nowhere: the action's ends at its own box,
+        // on whichever side of Close the direction puts it.
+        const gap =
+          direction === 'ltr'
+            ? box.left - beside.right
+            : beside.left - box.right
+        expect(gap).toBeGreaterThanOrEqual(6)
+      },
+    )
   })
 
   // Each ring is `accent-on-ink`, made to read on the strip and not on the
