@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 
 import Badge from '.'
+import { ThemeScope } from '../../theme-scope'
 import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Card from '../card'
@@ -12,6 +13,7 @@ import List from '../list'
 import Menu from '../menu'
 import SpotlightCard from '../spotlight-card'
 import Text from '../text'
+import Toolbar from '../toolbar'
 
 const styles = stylex.create({
   // The grounds, one under the other, at a phone's width.
@@ -202,6 +204,45 @@ const InMenuFromSpotlight: Story = {
   ),
 }
 
+// Every surface with a fill of its own hands back the `ink` mark inside a
+// SpotlightCard: a Toolbar, a selected List row, and a menu opened inside a
+// ThemeScope, which portals it into the scope and so inside the card. Open
+// on load, since a closed menu renders nothing for Chromatic to compare.
+const InsideSpotlight: Story = {
+  parameters: { docs: { story: { height: '560px', inline: false } } },
+  render: () => (
+    <div {...stylex.props(styles.grounds)}>
+      <SpotlightCard eyebrow={COUNTED_ON_SPOTLIGHT} title="Headline">
+        <Toolbar aria-label="Label">
+          <IconButton aria-label="Label, 3 new">{COUNTED}</IconButton>
+        </Toolbar>
+        <List
+          aria-label="Label"
+          defaultSelectedKeys={SELECTED}
+          selectionMode="single"
+        >
+          <List.Item id="first" leading={COUNTED} textValue="First item">
+            First item
+          </List.Item>
+        </List>
+        <ThemeScope>
+          <Menu defaultOpen>
+            <Button>Actions</Button>
+            <Menu.Content>
+              <Menu.Item id="first" leading={COUNTED} textValue="First item">
+                First item
+              </Menu.Item>
+              <Menu.Item id="second" textValue="Second item">
+                Second item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </ThemeScope>
+      </SpotlightCard>
+    </div>
+  ),
+}
+
 export {
   Capped,
   Count,
@@ -209,6 +250,7 @@ export {
   InDialog,
   InLine,
   InMenuFromSpotlight,
+  InsideSpotlight,
   OnControl,
   OnGrounds,
 }
