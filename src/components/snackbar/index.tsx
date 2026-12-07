@@ -48,7 +48,9 @@ import IconButton from '../icon-button'
 // IconButton, drawn in the strip's colours through `ButtonStylesContext`, as
 // SpotlightCard draws its actions: the action is a `text` button in
 // `accent-on-ink` and Close an icon button in `on-ink`, both 36px tall with a
-// 48px press area, the full height of the strip. Their focus ring is
+// 48px press area, the full height of the strip. Kanso lays them 12px apart,
+// which leaves room for Close's 36px to reach 48 wide as well: 6px into the
+// gap and 6px into the strip's end padding. Their focus ring is
 // `accent-on-ink`, since the usual `focus-ring` falls to about 2:1 on ink.
 // Their state layers are the library's, over the colour each is drawn in.
 //
@@ -228,12 +230,15 @@ const styles = stylex.create({
   // The trailing edge is the auto margin: on the message's row the message
   // grows into all the room first and leaves it nothing, and on a row of
   // their own it is all the room there is.
+  //
+  // Kanso's 12px between them, which is what lets Close's press area reach
+  // 6px each side of its 36px without running into the action's.
   controls: {
     alignItems: 'center',
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
-    gap: spacing.kansoXs,
+    gap: spacing.kansoMd,
     marginInlineStart: 'auto',
   },
   // The failure glyph, 20px in `on-ink`, beside the message's first line: 8px

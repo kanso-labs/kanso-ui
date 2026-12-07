@@ -608,12 +608,22 @@ const styles = stylex.create({
     zIndex: -1,
   },
   // Kanso's 10%, 8% and 12%. The pressed layer is the flat one, for a press
-  // the ripple is not drawing.
+  // the ripple is not drawing. Hover and focus step aside while the ripple,
+  // the layer's later sibling, is drawn, so a release never stacks the layer
+  // it brings back under the fading ripple — see `RIPPLE_DRAWN` in
+  // src/styles/state-layer.ts, spelled here for the reason `FORCED_COLORS`
+  // is there.
   stateLayerFocus: {
-    opacity: stateLayerOpacity.kansoFocus,
+    opacity: {
+      ':has(~ [data-ripple-shown])': 0,
+      default: stateLayerOpacity.kansoFocus,
+    },
   },
   stateLayerHover: {
-    opacity: stateLayerOpacity.kansoHover,
+    opacity: {
+      ':has(~ [data-ripple-shown])': 0,
+      default: stateLayerOpacity.kansoHover,
+    },
   },
   stateLayerPressed: {
     opacity: stateLayerOpacity.kansoPressed,
