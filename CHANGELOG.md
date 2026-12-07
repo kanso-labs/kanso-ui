@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.60.2](https://github.com/kanso-labs/kanso-ui/compare/v0.60.1...v0.60.2) (2026-12-07)
+
+
+### Dependencies
+
+* update storybook to v11.0.3 ([#2476](https://github.com/kanso-labs/kanso-ui/issues/2476)) ([8ab4818](https://github.com/kanso-labs/kanso-ui/commit/8ab4818570b8ef94b90093d3b02cce9b1946d846))
+
 ## [0.60.1](https://github.com/kanso-labs/kanso-ui/compare/v0.60.0...v0.60.1) (2026-12-06)
 
 
