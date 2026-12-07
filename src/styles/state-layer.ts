@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 
 import { colors, stateLayerOpacity } from '../tokens/design.tokens.stylex'
+import { layerVars, rippleTiming } from './state-layer.stylex'
 
 // Kanso's state layers, drawn once for every component that has moved to
 // Kanso's look, beside `focus.kansoRing`. The actions family — Button,
@@ -23,52 +24,79 @@ import { colors, stateLayerOpacity } from '../tokens/design.tokens.stylex'
 // here rather than imported, for the reason src/field/styles.ts records.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// A host whose ripple is drawn: pressed, or fading once released. The hover
-// or focus layer a release brings back steps aside until the ripple has
-// faded, since the two stacked — a 12% ripple fading over an 8% hover or a
-// 10% focus reached 19-21% for as long as the fade ran, which put the label
-// of a button on a strongly tinted ground under 4.5:1 for that moment. Held
-// back, the stack never passes the ripple's own 12%, the opacity the flat
-// pressed layer draws too. The ripple's surface is the host's child, or its
-// grandchild where React Aria wraps a row's content in a cell of its own —
-// a List, Tree or ListBox row — so the rule reaches its host and not a host
-// around it, whose own ripple is further down — see `RIPPLE_SHOWN` in
-// ./ripple.ts.
+// A host whose ripple is pressed, and one whose released ripple is fading.
+// The hover or focus layer a release brings back is held at nothing while
+// the ripple is pressed, and eases back in over the fade, so the two never
+// stack: a 12% ripple fading over an 8% hover or a 10% focus reached 19-21%
+// for as long as the fade ran, which put the label of a button on a strongly
+// tinted ground under 4.5:1 for that moment.
 //
-// A gradient layer is held back through its size, which a size of nothing
-// leaves unpainted, rather than through `background-image`, which the layer
-// itself sets: two rules for that one property would be ordered by StyleX
-// rather than by which state holds. A flat layer is an element's background
-// colour, and only ever one, so it is held back through that.
-const RIPPLE_DRAWN = ':has(> [data-ripple-shown], > * > [data-ripple-shown])'
+// Both run linearly over the same 375ms, the ripple from 12% to nothing and
+// the layer from nothing to its own 8% or 10%, so where the ripple covers
+// the host the two together fall straight from the ripple's 12% to the
+// layer's own. They never pass the 12% the flat pressed layer draws, and
+// never leave the ground lighter than the layer at rest, as a layer held
+// back for the whole fade did before it snapped in at the end.
+//
+// The ripple's surface is the host's child, or its grandchild where React
+// Aria wraps a row's content in a cell of its own — a List, Tree or ListBox
+// row — so the rule reaches its host and not a host around it, whose own
+// ripple is further down — see `RIPPLE_SHOWN` in ./ripple.ts.
+const RIPPLE_PRESSED =
+  ':has(> [data-ripple-shown="pressed"], > * > [data-ripple-shown="pressed"])'
+const RIPPLE_FADING =
+  ':has(> [data-ripple-shown="fading"], > * > [data-ripple-shown="fading"])'
 
-// Both, as a style a layer carries beside its image.
-const HELD_SIZE = { default: null, [RIPPLE_DRAWN]: '0 0' } as const
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
+
+// The share of its opacity a layer draws, from nothing to all of it. The
+// variable is registered as a number, so it interpolates.
+const returnIn = stylex.keyframes({
+  from: { [layerVars.returning]: 0 },
+  to: { [layerVars.returning]: 1 },
+})
+
+// What a layer carries beside its image or fill to step aside and come back.
+// The variable is set to all of it by default, on every layer, so a host's
+// layer never inherits the share of a host around it. Under reduced motion
+// the ripple's mark goes at the release, so the layer is back at once; the
+// duration is zeroed as well, for the reason src/styles/reduced-motion.test
+// gives every animation.
+const RETURNING = {
+  animationDuration: {
+    default: null,
+    [RIPPLE_FADING]: { default: rippleTiming.fadeOut, [REDUCED_MOTION]: '0s' },
+  },
+  animationName: { default: null, [RIPPLE_FADING]: returnIn },
+  animationTimingFunction: { default: null, [RIPPLE_FADING]: 'linear' },
+  [layerVars.returning]: { default: 1, [RIPPLE_PRESSED]: 0 },
+}
 
 // The content colour at each opacity, as a gradient over the background.
 // Constants rather than a helper's return value, since the StyleX compiler
-// evaluates a template literal at module scope and not a function call.
-const FOCUS = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`
-const HOVER = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`
+// evaluates a template literal at module scope and not a function call. The
+// hover and focus ones draw the share `RETURNING` leaves them.
+const FOCUS = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`
+const HOVER = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`
 const PRESSED = `color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`
 
-// The hover and focus layers step aside while the host's ripple is drawn —
-// see `RIPPLE_DRAWN`. The pressed one never meets a ripple: it is drawn only
-// where none is.
+// The hover and focus layers step aside while the host's ripple is pressed
+// and come back over its fade — see `RIPPLE_PRESSED`. The pressed one never
+// meets a ripple: it is drawn only where none is.
 const stateLayers = stylex.create({
   focused: {
     backgroundImage: {
       default: `linear-gradient(${FOCUS}, ${FOCUS})`,
       [FORCED_COLORS]: 'none',
     },
-    backgroundSize: HELD_SIZE,
+    ...RETURNING,
   },
   hovered: {
     backgroundImage: {
       default: `linear-gradient(${HOVER}, ${HOVER})`,
       [FORCED_COLORS]: 'none',
     },
-    backgroundSize: HELD_SIZE,
+    ...RETURNING,
   },
   pressed: {
     backgroundImage: {
@@ -83,34 +111,27 @@ const stateLayers = stylex.create({
 // is also the ripple's host. `ink` for every state, and `critical` for an
 // invalid control, whose edge is `critical` too. Each component spelled these
 // six out before; the next family's controls draw them from here. Hover and
-// focus step aside while the ripple is drawn, as the gradients above do.
+// focus step aside while the ripple is pressed and come back over its fade,
+// as the gradients above do.
 const controlLayers = stylex.create({
   errorFocused: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-      [RIPPLE_DRAWN]: 'transparent',
-    },
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
+    ...RETURNING,
   },
   errorHovered: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-      [RIPPLE_DRAWN]: 'transparent',
-    },
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
+    ...RETURNING,
   },
   errorPressed: {
     backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
   },
   focused: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
-      [RIPPLE_DRAWN]: 'transparent',
-    },
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
+    ...RETURNING,
   },
   hovered: {
-    backgroundColor: {
-      default: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
-      [RIPPLE_DRAWN]: 'transparent',
-    },
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
+    ...RETURNING,
   },
   pressed: {
     backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
@@ -148,8 +169,36 @@ const pseudoLayers = stylex.create({
       },
       default: 'none',
     },
-    backgroundSize: HELD_SIZE,
+    ...RETURNING,
   },
 })
 
-export { controlLayers, pseudoLayers, stateLayers }
+// A NavigationTree row draws its ripple in a span of its cell, so the
+// surface is the row's great-grandchild: the same pair, one level further
+// down and only there, since a control in the row's trailing slot holds its
+// own surface deeper still.
+const DRAWER_PRESSED = ':has(> * > * > [data-ripple-shown="pressed"])'
+const DRAWER_FADING = ':has(> * > * > [data-ripple-shown="fading"])'
+
+// `RETURNING` on its own, for a host whose layers are drawn somewhere else:
+// the older rows in src/row, which multiply their own opacity by the same
+// share, take it beside their hover or focus layer — `layer` where the
+// surface is the row's child or grandchild, `drawer` where it is a
+// NavigationTree row's.
+const returningLayer = stylex.create({
+  drawer: {
+    animationDuration: {
+      default: null,
+      [DRAWER_FADING]: {
+        default: rippleTiming.fadeOut,
+        [REDUCED_MOTION]: '0s',
+      },
+    },
+    animationName: { default: null, [DRAWER_FADING]: returnIn },
+    animationTimingFunction: { default: null, [DRAWER_FADING]: 'linear' },
+    [layerVars.returning]: { default: 1, [DRAWER_PRESSED]: 0 },
+  },
+  layer: RETURNING,
+})
+
+export { controlLayers, pseudoLayers, returningLayer, stateLayers }

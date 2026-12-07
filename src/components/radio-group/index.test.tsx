@@ -3,6 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import RadioGroup, { Radio } from '.'
+import { layerVars } from '../../styles/state-layer.stylex'
 import { reducedMotionOf, transitionOf } from '../../styles/stylesheet.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Form from '../form'
@@ -21,7 +22,7 @@ const probeStyles = stylex.create({
   },
   errorText: { color: colors.critical },
   hoverInk: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
   },
   pressedInk: {
     backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoPressed} * 100%), transparent)`,
@@ -519,7 +520,7 @@ function formOf(view: { getByRole: (role: 'form') => HTMLElement }) {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   unselected: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
   },
 })
 

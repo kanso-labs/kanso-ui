@@ -37,6 +37,7 @@ import { ariaAttributesOf, toggleButtonRenderer } from '../../render/aria'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { layerVars, rippleTiming } from '../../styles/state-layer.stylex'
 import { toggleGroupRenderer, useRadioItem } from '../../toggle-group'
 import {
   colors,
@@ -251,6 +252,32 @@ const SEGMENT_RADIUS = `min(${radii.kansoPill}, 18px)`
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
+
+// The segment's own spelling of `RETURNING` in src/styles/state-layer.ts:
+// its layer is the ripple's earlier sibling rather than its host, so it
+// reads the ripple's mark across from it.
+const returnIn = stylex.keyframes({
+  from: { [layerVars.returning]: 0 },
+  to: { [layerVars.returning]: 1 },
+})
+
+const RIPPLE_FADING = ':has(~ [data-ripple-shown="fading"])'
+
+const RETURNING = {
+  animationDuration: {
+    default: null,
+    [RIPPLE_FADING]: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: rippleTiming.fadeOut,
+    },
+  },
+  animationName: { default: null, [RIPPLE_FADING]: returnIn },
+  animationTimingFunction: { default: null, [RIPPLE_FADING]: 'linear' },
+  [layerVars.returning]: {
+    ':has(~ [data-ripple-shown="pressed"])': 0,
+    default: 1,
+  },
+}
 
 const styles = stylex.create({
   // The check, or the icon a segment carries: the page's 18dp icon, at the
@@ -609,21 +636,18 @@ const styles = stylex.create({
   },
   // Kanso's 10%, 8% and 12%. The pressed layer is the flat one, for a press
   // the ripple is not drawing. Hover and focus step aside while the ripple,
-  // the layer's later sibling, is drawn, so a release never stacks the layer
-  // it brings back under the fading ripple — see `RIPPLE_DRAWN` in
-  // src/styles/state-layer.ts, spelled here for the reason `FORCED_COLORS`
-  // is there.
+  // the layer's later sibling, is pressed, and ease back in over its fade,
+  // so a release never stacks the layer it brings back under the fading
+  // ripple and never leaves the ground lighter than the layer either — see
+  // `RIPPLE_PRESSED` in src/styles/state-layer.ts, spelled here for the
+  // reason `FORCED_COLORS` is there.
   stateLayerFocus: {
-    opacity: {
-      ':has(~ [data-ripple-shown])': 0,
-      default: stateLayerOpacity.kansoFocus,
-    },
+    ...RETURNING,
+    opacity: `calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning})`,
   },
   stateLayerHover: {
-    opacity: {
-      ':has(~ [data-ripple-shown])': 0,
-      default: stateLayerOpacity.kansoHover,
-    },
+    ...RETURNING,
+    opacity: `calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning})`,
   },
   stateLayerPressed: {
     opacity: stateLayerOpacity.kansoPressed,

@@ -27,6 +27,7 @@ import { RowContent } from '../../row'
 import { rowStyles } from '../../row/styles'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
+import { returningLayer } from '../../styles/state-layer'
 import {
   colors,
   motion,
@@ -312,6 +313,7 @@ function itemStyles(state: NavigationTreeItemRenderProps) {
     state.isHovered && rowStyles.hovered,
     state.isFocusVisible && rowStyles.focusVisible,
     state.isFocusVisible && state.isCurrent && rowStyles.focusVisibleSelected,
+    (state.isHovered || state.isFocusVisible) && returningLayer.drawer,
     state.isPressed && rowStyles.pressed,
     state.isDisabled && rowStyles.disabled,
   )

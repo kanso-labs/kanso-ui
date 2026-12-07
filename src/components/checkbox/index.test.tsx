@@ -11,6 +11,7 @@ import {
   isPressed,
   MINIMUM_PRESS_MS,
 } from '../../hooks/useRipple.testing'
+import { layerVars } from '../../styles/state-layer.stylex'
 import { reducedMotionOf, transitionOf } from '../../styles/stylesheet.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Form from '../form'
@@ -30,7 +31,7 @@ const probeStyles = stylex.create({
   errorFill: { backgroundColor: colors.critical },
   errorRule: { borderColor: colors.critical },
   hoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
   },
   markedFill: { backgroundColor: colors.ink },
   restingRule: { borderColor: colors.outline },
@@ -594,10 +595,10 @@ describe('the ripple', () => {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   marked: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
   },
   unmarked: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
   },
 })
 
