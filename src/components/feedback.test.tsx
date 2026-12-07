@@ -90,7 +90,14 @@ function layerOf(element: Element) {
   return /color\(srgb[^)]*\)|rgba?\([^)]*\)/u.exec(image)?.[0]
 }
 
-/** The lowest of `ratiosOf`, the furthest any state moves the ground. */
+/**
+ * The lowest of `ratiosOf`: at rest and under each state's own layer. The
+ * pressed layer, 12%, is the furthest the ground moves, since the ripple
+ * reaches the same 12% and the hover or focus layer a release brings back
+ * steps aside until the ripple has faded, rather than stacking under it —
+ * see `RIPPLE_DRAWN` in src/styles/state-layer.ts, and its test in
+ * ./state-layers.test.tsx.
+ */
 async function lowest(button: HTMLElement, ground: string) {
   return Math.min(...Object.values(await ratiosOf(button, ground)))
 }

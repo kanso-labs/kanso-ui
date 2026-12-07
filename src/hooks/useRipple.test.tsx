@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Button from '../components/button'
+import { RIPPLE_FADE_OUT_MS, RIPPLE_SHOWN } from '../styles/ripple'
 import { motionDurationMs } from '../tokens/values'
 import { useRipple } from './useRipple'
 import {
@@ -10,6 +11,7 @@ import {
   installFakeAnimate,
   isPressed,
   MINIMUM_PRESS_MS,
+  surfaceOf,
 } from './useRipple.testing'
 
 // Sized so the ripple has somewhere to grow, and positioned, as the hook asks
@@ -408,5 +410,80 @@ describe('a press that ends away from its host', () => {
     expect(new Set(remove.mock.calls.map(([type]) => type))).toEqual(
       new Set(['pointercancel', 'pointerup']),
     )
+  })
+})
+
+/** A mouse press on `host`, ended by its click as a button's is. */
+function click(host: Element) {
+  firePointer(host, 'pointerdown', { buttons: 1 })
+  fireEvent.click(host)
+}
+
+/** Whether the surface inside `host` is marked as drawn. */
+function isShown(host: Element) {
+  return surfaceOf(host).hasAttribute(RIPPLE_SHOWN)
+}
+
+// The surface is marked for as long as the ripple is drawn, from the press
+// until its fade has run, which is what a host's own hover and focus layers
+// step aside for — see `RIPPLE_SHOWN` in src/styles/ripple.ts.
+describe('the mark of a ripple being drawn', () => {
+  let restoreAnimate: () => void
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    restoreAnimate = installFakeAnimate()
+  })
+
+  afterEach(() => {
+    restoreAnimate()
+    vi.useRealTimers()
+  })
+
+  it('marks the surface from the press until the fade has run', async () => {
+    stubMatchMedia(false)
+    const view = render(<ClickHost />)
+    const host = view.getByTestId('host')
+    expect(isShown(host)).toBe(false)
+
+    click(host)
+    expect(isShown(host)).toBe(true)
+
+    await advance(MINIMUM_PRESS_MS)
+    // Released: no longer pressed, but still fading.
+    expect(isPressed(host)).toBe(false)
+    expect(isShown(host)).toBe(true)
+
+    await advance(RIPPLE_FADE_OUT_MS - 1)
+    expect(isShown(host)).toBe(true)
+
+    await advance(1)
+    expect(isShown(host)).toBe(false)
+  })
+
+  it('stays marked through a press made while the last one fades', async () => {
+    stubMatchMedia(false)
+    const view = render(<ClickHost />)
+    const host = view.getByTestId('host')
+
+    click(host)
+    await advance(MINIMUM_PRESS_MS + RIPPLE_FADE_OUT_MS / 2)
+    firePointer(host, 'pointerdown', { buttons: 1 })
+
+    // The first fade's count runs out under the second press.
+    await advance(RIPPLE_FADE_OUT_MS)
+    expect(isShown(host)).toBe(true)
+  })
+
+  // The fade takes no time for a reader who asked for less motion, so the
+  // layers it held back return as the press ends.
+  it('lets the mark go as the press ends, under reduced motion', async () => {
+    stubMatchMedia(true)
+    const view = render(<ClickHost />)
+    const host = view.getByTestId('host')
+
+    click(host)
+    await advance(MINIMUM_PRESS_MS)
+    expect(isShown(host)).toBe(false)
   })
 })
