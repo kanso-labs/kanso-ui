@@ -177,13 +177,14 @@ describe('the StyleX theme', () => {
   // 348 from kanso-ui-core 0.5.0, which made Kanso the base: 91 colours, the
   // `kanso-` steps of spacing, radius, sizing, shadow and the state layers,
   // the `t-*` type styles, the `voice` family and the light and semibold
-  // weights. A count that moves is a token added or dropped upstream, and
-  // worth a look before the number here is moved with it.
+  // weights, and 349 from 0.9.0, which added the `ring` colour role. A count
+  // that moves is a token added or dropped upstream, and worth a look before
+  // the number here is moved with it.
   it('reads every property tokens.css declares, and nothing else', () => {
     const declared = propertiesIn(blockAt(':root {'), DECLARATION)
     const read = propertiesIn(theme, /var\((--kui-[\w-]+),/gu)
 
-    expect(declared.size).toBe(348)
+    expect(declared.size).toBe(349)
     expect(read).toEqual(declared)
   })
 

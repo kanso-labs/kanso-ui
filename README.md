@@ -840,8 +840,10 @@ pin.
 
 The base draws in ink on paper, with no colour of its own. A product brings one,
 which takes the accent and every role that follows it — `primary`, the focus
-ring, the containers and the spotlight. It sets twelve product roles, in light
-and in dark, as plain data, and `defineProductTheme` turns them into a
+ring, the containers and the spotlight. It sets the product roles in light and
+in dark, as plain data: eleven it must and two it may, `spotlightTonal`, which
+is worked out from the others when left out, and `ring`, a badge's ring, which
+is `paper` until a container sets it. `defineProductTheme` turns them into a
 `ProductTheme`, holding every pair to Kanso's contrast targets and throwing a
 `ProductThemeError` that names any it misses:
 
@@ -850,7 +852,7 @@ import { defineProductTheme, ThemeScope } from '@kanso-labs/kanso-ui'
 
 // Once, at module scope: the library keeps what it makes of each theme object.
 const productTheme = defineProductTheme({
-  dark: { accent: '#cdb0f5', onAccent: '#2a0d4a' /* …the other ten roles */ },
+  dark: { accent: '#cdb0f5', onAccent: '#2a0d4a' /* …the other roles */ },
   light: { accent: '#6b3fa0', onAccent: '#ffffff' /* … */ },
 })
 

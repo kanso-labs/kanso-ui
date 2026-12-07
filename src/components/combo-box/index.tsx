@@ -149,6 +149,12 @@ const styles = stylex.create({
   // already stands its first and last options off the container's edge, and
   // padding the surface as well doubled that.
   list: {
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     borderRadius: radii.kansoMd,
     boxShadow: shadows.kanso2,

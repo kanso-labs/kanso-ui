@@ -166,7 +166,12 @@ const styles = stylex.create({
     },
     paddingInline: spacing.lg,
   },
+  // A badge's ring, in the bar's fill, and its own `ink` mark, whatever
+  // ground the bar sits on — see src/components/badge.
   neutral: {
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
+    '--kui-color-ring': colors.surfaceContainer,
     backgroundColor: colors.surfaceContainer,
   },
   // The same turned a quarter: one row per control, centred down the bar —
@@ -192,9 +197,15 @@ const styles = stylex.create({
   // field's boundary needs; the content role clears it against the bar and
   // against the box's own surface, and the box's ring still tells focus
   // apart.
+  //
+  // A badge rings itself in primary container, as it does in the neutral
+  // bar's fill.
   vibrant: {
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     '--field-outline-color': colors.onPrimaryContainer,
     '--icon-button-standard-color': colors.onPrimaryContainer,
+    '--kui-color-ring': colors.primaryContainer,
     backgroundColor: colors.primaryContainer,
     color: colors.onPrimaryContainer,
   },

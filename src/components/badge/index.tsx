@@ -30,12 +30,51 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 //
 // Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
 // `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
-// its colour is a custom property, the colour role `--kui-color-ring`,
-// falling back to `paper`: set it to the ground the badge sits on — a card,
-// a selected row, a navigation bar — and the ring reads as a gap in that
-// ground rather than a pale halo. A mark in the flow, standing in a line or placed there by a
-// navigation destination, wears none, since nothing is under it. The ring
-// is a shadow and decoration: under forced colours the mark draws a border.
+// its colour is a custom property, the colour role `--kui-color-ring`, which
+// is `paper` unless something sets it. These surfaces set it to their own
+// fill, so the ring reads as a gap in that ground rather than a pale halo:
+//
+// - Card, to its fill: `kanso-surface`, or `surface-sunken` for the
+//   deprecated filled card;
+// - a selected List or Table row, to `accent-soft`;
+// - NavigationBar, to `kanso-surface`, and NavigationPane, to `paper`, and
+//   its current row to `kanso-surface`;
+// - SpotlightCard, to `spotlight`;
+// - Dialog, Sheet, and the Menu, Select and ComboBox surfaces, to
+//   `kanso-surface`;
+// - SearchView and the date pickers' surface, to `surface-container-high`,
+//   and every other anchored surface, Popover's among them, to
+//   `surface-container`;
+// - Toolbar, to `surface-container`, or `primary-container` when vibrant.
+//
+// A mark in the flow, standing in a line or placed there by a navigation
+// destination, wears none, since nothing is under it. The ring is a shadow
+// and decoration: under forced colours the mark draws a border.
+//
+// **On the spotlight the mark inverts.** An `ink` mark cannot sit on
+// SpotlightCard's fill: in the light scheme the spotlight is `ink` itself.
+// The mark's fill and its count's colour are two more custom properties,
+// `--badge-mark-color` and `--badge-count-color`, read with `ink` and
+// `on-ink` behind them, and the card sets them to `on-spotlight` and
+// `spotlight`, the pair its own text is drawn in, which kanso-ui-core holds
+// at 4.5:1. They are this component's own properties, named as the other
+// properties one component reads from what holds it are, such as
+// `--icon-button-standard-color`, not colour roles: kanso-ui-core declares
+// no such token, and a theme does not carry them.
+//
+// **Every surface with a fill of its own sets them back.** Whatever sets the
+// ring to its own fill also sets the pair to `initial` — Card, a selected
+// List or Table row, Toolbar, and every overlay surface in the list above —
+// so a badge on any of them draws the `ink` mark wherever the surface
+// renders. That is what keeps an overlay right whether or not its portal
+// leaves the card: one opened from a SpotlightCard portals to the page by
+// default, but a ThemeScope inside the card portals its overlays into its
+// own element, still inside the card, and a menu there inherited the
+// inverted mark, white on white in the light scheme. `initial` on an
+// unregistered custom property is the guaranteed-invalid value, so the
+// badge's `var()` takes its fallback. They are custom properties rather than
+// a React context for the same reason: a context passes through every
+// portal, and carried the inverted mark onto every overlay.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
@@ -93,7 +132,7 @@ const styles = stylex.create({
   large: {
     alignItems: 'center',
     blockSize: '20px',
-    color: colors.onInk,
+    color: `var(--badge-count-color, ${colors.onInk})`,
     display: 'flex',
     fontFamily: typography.fontFamilyPlain,
     fontSize: '11px',
@@ -112,12 +151,18 @@ const styles = stylex.create({
   // icon under them, and the border forced colours draw in place of the
   // fill.
   mark: {
-    backgroundColor: colors.ink,
+    // Read where the mark is, for the same reason as the ring below: what it
+    // is drawn in may set it — see the comment at the top of this file.
+    backgroundColor: `var(--badge-mark-color, ${colors.ink})`,
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
-    boxShadow: `0 0 0 2px var(--kui-color-ring, ${colors.paper})`,
+    // The property itself, read where the mark is, rather than the theme's
+    // `colors.ring`: the theme resolves its variables once, at the scope
+    // that declares them, so a container setting `--kui-color-ring` around
+    // the badge would never reach it.
+    boxShadow: `0 0 0 2px var(--kui-color-ring, ${colors.ring})`,
     boxSizing: 'border-box',
     pointerEvents: 'none',
     position: 'absolute',
@@ -182,9 +227,22 @@ type BadgeProps = RenderComponentProps<'span'> & {
  * </Text>
  * ```
  *
- * The mark's ring is `paper`. On another ground — a card, a selected row —
- * set `--kui-color-ring` to that ground's colour on an element around the
- * badge.
+ * The mark's ring is `--kui-color-ring`, which is `paper` unless something
+ * sets it. Card, a selected List or Table row, NavigationBar,
+ * NavigationPane, SpotlightCard, Toolbar, Dialog, Sheet and the anchored
+ * surfaces — Menu, Select, ComboBox, Popover — set it to their own fill. On a ground of
+ * your own, set `--kui-color-ring` to that ground's colour on an element
+ * around the badge.
+ *
+ * The mark's fill is `--badge-mark-color` and its count's colour
+ * `--badge-count-color`, `ink` and `on-ink` unless something sets them. A
+ * SpotlightCard sets them to `on-spotlight` and `spotlight`, since an `ink`
+ * mark would sink into its fill, and every surface that sets the ring to a
+ * fill of its own sets them back to `initial`, so a badge on it draws the
+ * `ink` mark wherever it renders. On a ground an `ink` mark sinks into, set
+ * both, beside `--kui-color-ring`. The two are the badge's own properties,
+ * set in CSS on an element around the badge, not colour roles: kanso-ui-core
+ * has no such tokens, and a `ThemeScope` theme does not pass them.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.

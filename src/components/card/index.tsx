@@ -46,6 +46,12 @@ import {
 // Disabled is Kanso's: the container at 12% of `ink`, the content at 38%,
 // and no shadow and no state layers.
 //
+// A badge on a card rings itself in the card's fill, which the card sets as
+// `--kui-color-ring`, and draws the `ink` mark whatever the card sits in: the
+// card sets `--badge-mark-color` and `--badge-count-color` back to nothing,
+// so a card inside a SpotlightCard hands back the mark the spotlight
+// inverted — see src/components/badge.
+//
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
@@ -54,6 +60,11 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 const styles = stylex.create({
   base: {
+    // A badge's own `ink` mark, whatever the card sits in: `initial` leaves
+    // the properties unset, so the badge falls back to its own colours — see
+    // the header.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     // Kanso's web corner, 20px.
     borderRadius: radii.kansoXl,
     borderWidth: 0,
@@ -128,12 +139,14 @@ const styles = stylex.create({
   },
   // The page's default card.
   elevated: {
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     boxShadow: shadows.kanso1,
   },
   // Material Design's filled card, deprecated: Kanso's recess, with no
   // shadow and no border.
   filled: {
+    '--kui-color-ring': colors.surfaceSunken,
     backgroundColor: colors.surfaceSunken,
   },
   // Resets the parts of a <button> that would otherwise fight the card: its
@@ -168,6 +181,7 @@ const styles = stylex.create({
   },
   // The page's flat card.
   outlined: {
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     borderColor: colors.divider,
     borderStyle: 'solid',

@@ -44,6 +44,12 @@ const picker = stylex.create({
   // smaller corner and left a wedge of the other surface between the two
   // arcs at each one. The colour picker keeps `popover` as it is.
   datePopover: {
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
+    '--kui-color-ring': colors.surfaceContainerHigh,
     backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radii.lg,
     boxShadow: {

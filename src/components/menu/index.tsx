@@ -176,6 +176,12 @@ const styles = stylex.create({
   // corner and shadow, 4px above and below the items, its width range, and
   // the fade in place of the overlay's scale.
   content: {
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
+    '--kui-color-ring': colors.kansoSurface,
     animationDuration: {
       '@media (prefers-reduced-motion: reduce)': '0s',
       default: motion.durationMedium2,

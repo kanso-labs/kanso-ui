@@ -306,6 +306,12 @@ const styles = stylex.create({
   // What both presentations share. React Aria places the panel on its
   // scroller, against the edge it rests on, so none of this pins it.
   panel: {
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
+    '--kui-color-ring': colors.kansoSurface,
     backgroundColor: colors.kansoSurface,
     // What the panel's edge becomes under forced colours is a border on the
     // content-facing edge alone, the one whose corners are rounded: that

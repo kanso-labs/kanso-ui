@@ -220,12 +220,18 @@ const styles = stylex.create({
     padding: { default: spacing.kansoLg, [media.belowMedium]: 0 },
   },
   container: {
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     // The 16px rise, or none for a reader who asked for less motion; read by
     // the `enter` keyframes.
     '--dialog-rise': {
       '@media (prefers-reduced-motion: reduce)': '0px',
       default: spacing.kansoLg,
     },
+    '--kui-color-ring': colors.kansoSurface,
     animationDuration: motion.durationMedium2,
     animationName: enter,
     // Kanso's entering curve: the dialog arrives quickly and settles.
