@@ -9,6 +9,7 @@ import { userEvent } from 'vitest/browser'
 
 import SegmentedButton from '.'
 import { firePointer } from '../../hooks/useRipple.testing'
+import { layerVars } from '../../styles/state-layer.stylex'
 import {
   declarationsHeld,
   reducedMotionOf,
@@ -32,12 +33,18 @@ const probeStyles = stylex.create({
   disabledContent: {
     color: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
-  focusLayer: { opacity: stateLayerOpacity.kansoFocus },
+  // The share of the layer a ripple's fade leaves it — see `RETURNING` in
+  // ./index.tsx.
+  focusLayer: {
+    opacity: `calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning})`,
+  },
   // The glyph slot is the only thing in a segment sized in Kanso's 18px
   // icon font, which is what tells it apart from the spacer it sits in.
   glyphSlot: { fontSize: '18px' },
   hidden: { opacity: 0 },
-  hoverLayer: { opacity: stateLayerOpacity.kansoHover },
+  hoverLayer: {
+    opacity: `calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning})`,
+  },
   pressedLayer: { opacity: stateLayerOpacity.kansoPressed },
   selected: { color: colors.ink },
   selectedUnmarked: { color: colors.ink },

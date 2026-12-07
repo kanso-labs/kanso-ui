@@ -1,3 +1,4 @@
+import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
@@ -29,7 +30,11 @@ import {
 } from '.'
 import { CalendarDate } from '../date'
 import { surfaceOf } from '../hooks/useRipple.testing'
-import { RIPPLE_SHOWN } from '../styles/ripple'
+import {
+  RIPPLE_FADE_OUT_MS,
+  RIPPLE_SHOWN,
+  rippleOpacity as rippleOpacities,
+} from '../styles/ripple'
 import { rulesReaching } from '../styles/stylesheet.testing'
 
 // Every surface whose hover and pressed layers React Aria's render state
@@ -384,11 +389,12 @@ describe('state layers on a plain element', () => {
 })
 
 // The hover or focus layer a release brings back steps aside while the
-// ripple is still drawn: a 12% ripple fading over an 8% hover or a 10% focus
-// stacked to 19-21% for as long as the fade ran. Read by marking the surface
-// as the ripple marks it while drawn, which is deterministic where catching a
-// real release inside its fade is not; the hook's own tests pin when the
-// mark is there. `layer` is the element the layer is painted on, the
+// ripple is pressed and eases back in over its fade: a 12% ripple fading over
+// an 8% hover or a 10% focus stacked to 19-21% for as long as the fade ran,
+// and a layer held back for the whole fade left the ground lighter than the
+// layer at rest before it snapped in. Read by marking the surface as the
+// ripple marks it, which is deterministic where catching a real release
+// inside its fade is not; the hook's own tests pin when each mark is there. `layer` is the element the layer is painted on, the
 // surface's parent unless the host says otherwise.
 type Returning = {
   hovered: (target: HTMLElement) => void
@@ -544,38 +550,143 @@ const RETURNING: Record<string, Returning> = {
   },
 }
 
-/** What `layer` paints: its image, as sized, its fill and its opacity. */
-function paintOf(layer: Element) {
+// The alpha of the first colour in `value`, which Chromium serializes as
+// `rgb()`, `rgba()` or `color(srgb …)` once it has resolved a `color-mix()`.
+function alphaOf(value: string) {
+  const color = /(rgba?|color)\(([^)]*)\)/.exec(value)
+  if (color === null) {
+    throw new Error(`expected a colour in ${value}`)
+  }
+  const [, fn, args] = color
+  if (fn === 'color') {
+    const alpha = args.split('/').at(1)
+    return alpha === undefined ? 1 : Number(alpha)
+  }
+  const parts = args.split(/[\s,/]+/).filter(Boolean)
+  return parts.length > 3 ? Number(parts[3]) : 1
+}
+
+/**
+ * The opacity of the ink `layer` paints: the alpha of its gradient where it
+ * draws one, of its fill where it does not, times its own opacity. Read only
+ * on a layer a state draws, since at rest a gradient host's fill is its
+ * container rather than a layer. A transition still running — the segment's
+ * layer has one — is finished first, so the read is where it lands; an
+ * animation, which is what the moment under test is, is left alone.
+ */
+function inkOf(layer: Element) {
   for (const animation of layer.getAnimations()) {
-    animation.finish()
+    if (animation instanceof CSSTransition) {
+      animation.finish()
+    }
   }
   const style = getComputedStyle(layer)
-  const sized = style.backgroundSize !== '0px 0px'
-  return {
-    color: style.backgroundColor,
-    image: sized ? style.backgroundImage : 'none',
-    opacity: style.opacity,
-  }
+  const painted =
+    style.backgroundImage === 'none'
+      ? style.backgroundColor
+      : style.backgroundImage
+  return alphaOf(painted) * Number(style.opacity)
 }
+
+// What a ripple on these hosts presses to, Kanso's 12%, read off the style
+// rather than copied as a number.
+function rippleOpacity() {
+  const view = render(<span {...stylex.props(rippleOpacities.kanso)} />)
+  const opacity = Number(
+    getComputedStyle(view.container.firstElementChild!).opacity,
+  )
+  view.unmount()
+  return opacity
+}
+
+/** Two inks laid one over the other, as the page composites them. */
+function stacked(under: number, over: number) {
+  return 1 - (1 - under) * (1 - over)
+}
+
+// Rounding in the serialized colours, well under the 1% between two steps of
+// the opacity scale.
+const EPSILON = 0.002
 
 describe('a layer brought back under a fading ripple', () => {
   describe.each(Object.entries(RETURNING))('%s', (_, host) => {
-    it('steps aside while the ripple is drawn', () => {
+    it('steps aside while the ripple is pressed', () => {
       const target = host.setup()
       const surface = surfaceOf(target)
       const layer = host.layer?.(surface) ?? surface.parentElement!
-      const rest = paintOf(layer)
 
       host.hovered(target)
-      const drawn = paintOf(layer)
+      const drawn = inkOf(layer)
       // The state draws a layer, so stepping aside means something.
-      expect(drawn).not.toEqual(rest)
+      expect(drawn).toBeGreaterThan(0.05)
 
-      surface.setAttribute(RIPPLE_SHOWN, '')
-      expect(paintOf(layer)).toEqual(rest)
+      surface.setAttribute(RIPPLE_SHOWN, 'pressed')
+      expect(inkOf(layer)).toBe(0)
 
       surface.removeAttribute(RIPPLE_SHOWN)
-      expect(paintOf(layer)).toEqual(drawn)
+      expect(inkOf(layer)).toBeCloseTo(drawn, 3)
     })
+
+    // The moment of the stack, rather than its two ends. The ripple's fade
+    // is a linear transition from the pressed opacity to nothing, which the
+    // last test in this file pins; the layer's return is an animation over
+    // the same length, which is read here by holding it at each moment and
+    // reading what the layer paints there.
+    it('eases back in over the fade, never under the layer nor over 12%', () => {
+      const pressed = rippleOpacity()
+      const target = host.setup()
+      const surface = surfaceOf(target)
+      const layer = host.layer?.(surface) ?? surface.parentElement!
+
+      host.hovered(target)
+      const resting = inkOf(layer)
+
+      surface.setAttribute(RIPPLE_SHOWN, 'fading')
+      const returning = layer
+        .getAnimations()
+        .find((animation) => animation instanceof CSSAnimation)
+      if (returning === undefined) {
+        throw new Error('expected the layer to be easing back in')
+      }
+      const timing = returning.effect!.getComputedTiming()
+      expect(timing.duration).toBe(RIPPLE_FADE_OUT_MS)
+      expect(timing.easing).toBe('linear')
+
+      returning.pause()
+      const inks = [0, 0.25, 0.5, 0.75, 0.9, 0.99].map((progress) => {
+        returning.currentTime = progress * RIPPLE_FADE_OUT_MS
+        const ripple = pressed * (1 - progress)
+        return { layer: inkOf(layer), progress, ripple }
+      })
+
+      // It eases rather than snaps: half way, half the layer.
+      expect(inks[2].layer).toBeCloseTo(resting / 2, 2)
+      for (const ink of inks) {
+        const both = stacked(ink.layer, ink.ripple)
+        expect(both, `at ${ink.progress}`).toBeGreaterThanOrEqual(
+          resting - EPSILON,
+        )
+        expect(both, `at ${ink.progress}`).toBeLessThanOrEqual(
+          pressed + EPSILON,
+        )
+      }
+
+      returning.finish()
+      surface.removeAttribute(RIPPLE_SHOWN)
+      expect(inkOf(layer)).toBeCloseTo(resting, 3)
+    })
+  })
+
+  // The ripple's half of the stack: a linear fade over the length the layer
+  // returns over, which is what lets the bound above model it.
+  it('fades the ripple linearly over the same length', () => {
+    const target = render(<Button>Label</Button>).getByRole('button')
+    const ripple = surfaceOf(target).firstElementChild!
+    const style = getComputedStyle(ripple)
+    expect(style.transitionProperty).toBe('opacity')
+    expect(style.transitionTimingFunction).toBe('linear')
+    expect(Number.parseFloat(style.transitionDuration) * 1000).toBe(
+      RIPPLE_FADE_OUT_MS,
+    )
   })
 })

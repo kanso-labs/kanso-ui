@@ -8,6 +8,7 @@ import { ButtonContext } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import IconButton from '.'
+import { layerVars } from '../../styles/state-layer.stylex'
 import { reducedMotionOf, transitionOf } from '../../styles/stylesheet.testing'
 import {
   colors,
@@ -39,25 +40,25 @@ const probeStyles = stylex.create({
   hoverFilled: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
   hoverMuted: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
   hoverStandard: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
   hoverTonal: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
   ink: { backgroundColor: colors.ink },
@@ -1182,13 +1183,13 @@ const focusProbeStyles = stylex.create({
   filled: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
   filledToggle: {
     backgroundImage: {
       '@media (forced-colors: active)': 'none',
-      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * 100%), transparent))`,
+      default: `linear-gradient(color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent), color-mix(in srgb, currentColor calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent))`,
     },
   },
 })

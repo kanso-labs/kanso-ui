@@ -424,9 +424,15 @@ function isShown(host: Element) {
   return surfaceOf(host).hasAttribute(RIPPLE_SHOWN)
 }
 
+/** What the surface inside `host` is marked as: pressed, fading or neither. */
+function markOf(host: Element) {
+  return surfaceOf(host).getAttribute(RIPPLE_SHOWN)
+}
+
 // The surface is marked for as long as the ripple is drawn, from the press
-// until its fade has run, which is what a host's own hover and focus layers
-// step aside for — see `RIPPLE_SHOWN` in src/styles/ripple.ts.
+// until its fade has run, and says which of the two it is: a host's own hover
+// and focus layers step aside while it is pressed and ease back in while it
+// fades — see `RIPPLE_SHOWN` in src/styles/ripple.ts.
 describe('the mark of a ripple being drawn', () => {
   let restoreAnimate: () => void
 
@@ -447,15 +453,15 @@ describe('the mark of a ripple being drawn', () => {
     expect(isShown(host)).toBe(false)
 
     click(host)
-    expect(isShown(host)).toBe(true)
+    expect(markOf(host)).toBe('pressed')
 
     await advance(MINIMUM_PRESS_MS)
     // Released: no longer pressed, but still fading.
     expect(isPressed(host)).toBe(false)
-    expect(isShown(host)).toBe(true)
+    expect(markOf(host)).toBe('fading')
 
     await advance(RIPPLE_FADE_OUT_MS - 1)
-    expect(isShown(host)).toBe(true)
+    expect(markOf(host)).toBe('fading')
 
     await advance(1)
     expect(isShown(host)).toBe(false)
@@ -469,10 +475,12 @@ describe('the mark of a ripple being drawn', () => {
     click(host)
     await advance(MINIMUM_PRESS_MS + RIPPLE_FADE_OUT_MS / 2)
     firePointer(host, 'pointerdown', { buttons: 1 })
+    // A press while the last one fades holds the layers back again.
+    expect(markOf(host)).toBe('pressed')
 
     // The first fade's count runs out under the second press.
     await advance(RIPPLE_FADE_OUT_MS)
-    expect(isShown(host)).toBe(true)
+    expect(markOf(host)).toBe('pressed')
   })
 
   // The fade takes no time for a reader who asked for less motion, so the

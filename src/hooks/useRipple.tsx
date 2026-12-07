@@ -184,8 +184,8 @@ function useRipple<HostElement extends Element = Element>(
 } {
   const [pressed, setPressed] = useState(false)
   // Whether the ripple is drawn at all: pressed, or fading once released.
-  // Marked on the surface, where a host's own layers read it — see
-  // `RIPPLE_SHOWN`.
+  // Marked on the surface, with which of the two it is, where a host's own
+  // layers read it — see `RIPPLE_SHOWN`.
   const [shown, setShown] = useState(false)
   const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const rippleRef = useRef<HTMLSpanElement>(null)
@@ -643,7 +643,7 @@ function useRipple<HostElement extends Element = Element>(
       <span
         aria-hidden="true"
         {...surfaceProps}
-        {...(shown ? { [RIPPLE_SHOWN]: '' } : {})}
+        {...(shown ? { [RIPPLE_SHOWN]: pressed ? 'pressed' : 'fading' } : {})}
       >
         <span
           ref={rippleRef}

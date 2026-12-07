@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Switch from '.'
 import { CheckGlyph, CloseGlyph } from '../../glyphs'
+import { layerVars } from '../../styles/state-layer.stylex'
 import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 
@@ -22,7 +23,7 @@ const probeStyles = stylex.create({
     borderColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoDisabledContent} * 100%), transparent)`,
   },
   errorHoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.critical} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
   },
   // Drawn as text, so a computed colour can be read off it and set beside the
   // track's rule.
@@ -31,7 +32,7 @@ const probeStyles = stylex.create({
   handleOff: { backgroundColor: colors.outline },
   handleOn: { backgroundColor: colors.onInk },
   hoverLayer: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoHover} * ${layerVars.returning} * 100%), transparent)`,
   },
   iconOff: { color: colors.surfaceSunken },
   iconOffDisabled: { color: colors.kansoSurface },
@@ -952,7 +953,7 @@ describe('switch', () => {
 // as Button's does, where it once drew the ring alone.
 const focusProbeStyles = stylex.create({
   off: {
-    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * 100%), transparent)`,
+    backgroundColor: `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kansoFocus} * ${layerVars.returning} * 100%), transparent)`,
   },
 })
 

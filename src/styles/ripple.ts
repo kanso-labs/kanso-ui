@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 
 import { stateLayerOpacity } from '../tokens/design.tokens.stylex'
+import { rippleTiming } from './state-layer.stylex'
 
 const FORCED_COLORS = '@media (forced-colors: active)'
 
@@ -36,15 +37,19 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 /**
  * How long a released ripple takes to fade, which useRipple also counts down
- * to know when the ripple has stopped being drawn — see `RIPPLE_SHOWN`.
+ * to know when the ripple has stopped being drawn — see `RIPPLE_SHOWN`. The
+ * stylesheet's copy is `rippleTiming.fadeOut` in ./state-layer.stylex.ts,
+ * since the compiler reads a constant across files from there alone.
  */
 const FADE_OUT_MS = 375
 
 /**
  * The attribute useRipple puts on its surface for as long as the ripple is
- * drawn: from the press until its fade has run. A host's hover and focus
- * layers step aside while their host holds a surface carrying it, so a
- * ripple fading over the layer a release brings back never stacks the two —
+ * drawn: `pressed` from the press until the release, then `fading` until its
+ * fade has run. A host's hover and focus layers step aside while their host
+ * holds a pressed surface, and ease back in over the fade, so a ripple fading
+ * over the layer a release brings back never stacks the two past the
+ * ripple's own opacity, and never leaves the ground lighter than the layer —
  * see `stateLayers` in ./state-layer.ts.
  */
 const RIPPLE_SHOWN = 'data-ripple-shown'
@@ -58,7 +63,7 @@ const styles = stylex.create({
     position: 'absolute',
     top: 0,
     transformOrigin: 'center',
-    transitionDuration: `${FADE_OUT_MS}ms`,
+    transitionDuration: rippleTiming.fadeOut,
     transitionProperty: 'opacity',
     transitionTimingFunction: 'linear',
   },
