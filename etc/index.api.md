@@ -1966,7 +1966,7 @@ export type ProductPalette = {
 export type ProductRole = (typeof productRoles)[number];
 
 // @public
-export const productRoles: readonly ["accent", "onAccent", "accentSoft", "onAccentSoft", "accentOnInk", "spotlight", "onSpotlight", "onSpotlightMuted", "spotlightButton", "onSpotlightButton", "spotlightTonal", "spotlightLine"];
+export const productRoles: readonly ["accent", "onAccent", "accentSoft", "onAccentSoft", "accentOnInk", "spotlight", "onSpotlight", "onSpotlightMuted", "spotlightButton", "onSpotlightButton", "spotlightTonal", "spotlightLine", "ring"];
 
 // @public
 export type ProductTheme = {
