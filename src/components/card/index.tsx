@@ -7,7 +7,6 @@ import { cloneElement, isValidElement } from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
-import { BadgeColorsContext } from '../../badge'
 import { warnDeprecated } from '../../deprecation'
 import { playOnKey } from '../../hooks/playOnKey'
 import { useRipple } from '../../hooks/useRipple'
@@ -48,9 +47,10 @@ import {
 // and no shadow and no state layers.
 //
 // A badge on a card rings itself in the card's fill, which the card sets as
-// `--kui-color-ring`, and draws the `ink` mark whatever the card sits in: a
-// card inside a SpotlightCard hands back the mark the spotlight inverted —
-// see src/components/badge.
+// `--kui-color-ring`, and draws the `ink` mark whatever the card sits in: the
+// card sets `--kui-color-badge` and `--kui-color-on-badge` back to nothing,
+// so a card inside a SpotlightCard hands back the mark the spotlight
+// inverted — see src/components/badge.
 //
 // Windows High Contrast and the rest of the forced-colours modes. Spelled
 // here rather than imported, for the reason src/field/styles.ts records: the
@@ -60,6 +60,11 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 const styles = stylex.create({
   base: {
+    // A badge's own `ink` mark, whatever the card sits in: `initial` leaves
+    // the properties unset, so the badge falls back to its own colours — see
+    // the header.
+    '--kui-color-badge': 'initial',
+    '--kui-color-on-badge': 'initial',
     // Kanso's web corner, 20px.
     borderRadius: radii.kansoXl,
     borderWidth: 0,
@@ -347,10 +352,10 @@ function Card({
                 disabled && kansoDisabled.opacityContent,
               )}
             >
-              <BadgeColorsContext value={null}>{children}</BadgeColorsContext>
+              {children}
             </span>
           ) : (
-            <BadgeColorsContext value={null}>{children}</BadgeColorsContext>
+            children
           )}
           {ripple.surface}
         </>

@@ -17,15 +17,4 @@ import { createContext } from 'react'
  */
 const BadgeMarkContext = createContext<null | StyleXStyles>(null)
 
-/**
- * The colours a badge's marks take from what they are drawn in, laid over
- * the mark's own `ink` fill and `on-ink` count. Null is those. A container
- * whose fill an `ink` mark would sink into provides a pair that holds on it,
- * as SpotlightCard does, and sets `--kui-color-ring` to its fill as every
- * container hosting a badge does. A container with a ground of its own
- * inside it provides null again, as Card does, so the marks it holds are
- * `ink` on its own ground once more.
- */
-const BadgeColorsContext = createContext<null | StyleXStyles>(null)
-
-export { BadgeColorsContext, BadgeMarkContext }
+export { BadgeMarkContext }

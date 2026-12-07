@@ -6,7 +6,7 @@ import { useLocale, VisuallyHidden } from 'react-aria-components'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
-import { BadgeColorsContext, BadgeMarkContext } from '../../badge'
+import { BadgeMarkContext } from '../../badge'
 import { useRender } from '../../render/useRender'
 import { mergeStyles } from '../../styles/merge'
 import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
@@ -31,16 +31,20 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 // Each mark wears a 2px ring round it, as Kanso's avatar stack does, so an
 // `ink` mark stays apart from the icon it overlaps. Like Kanso's `--k-ring`,
 // its colour is a custom property, the colour role `--kui-color-ring`, which
-// is `paper` unless something sets it. Every container in the library that
-// can hold a badge sets it to its own fill, so the ring reads as a gap in
-// that ground rather than a pale halo:
+// is `paper` unless something sets it. These surfaces set it to their own
+// fill, so the ring reads as a gap in that ground rather than a pale halo:
 //
 // - Card, to its fill: `kanso-surface`, or `surface-sunken` for the
 //   deprecated filled card;
 // - a selected List or Table row, to `accent-soft`;
 // - NavigationBar, to `kanso-surface`, and NavigationPane, to `paper`, and
 //   its current row to `kanso-surface`;
-// - SpotlightCard, to `spotlight`.
+// - SpotlightCard, to `spotlight`;
+// - Dialog, Sheet, and the Menu, Select and ComboBox surfaces, to
+//   `kanso-surface`;
+// - SearchView and the date pickers' surface, to `surface-container-high`,
+//   and every other anchored surface, Popover's among them, to
+//   `surface-container`.
 //
 // A mark in the flow, standing in a line or placed there by a navigation
 // destination, wears none, since nothing is under it. The ring is a shadow
@@ -48,10 +52,17 @@ import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 //
 // **On the spotlight the mark inverts.** An `ink` mark cannot sit on
 // SpotlightCard's fill: in the light scheme the spotlight is `ink` itself.
-// So the card hands its badges, through `BadgeColorsContext` in src/badge, a
-// mark in `on-spotlight` with its count in `spotlight`, the pair the card's
-// own text is drawn in, which kanso-ui-core holds at 4.5:1. A Card inside it
-// hands back the `ink` mark, since its own ground is `kanso-surface`.
+// The mark's fill and its count's colour are two more custom properties,
+// `--kui-color-badge` and `--kui-color-on-badge`, read with `ink` and
+// `on-ink` behind them, and the card sets them to `on-spotlight` and
+// `spotlight`, the pair its own text is drawn in, which kanso-ui-core holds
+// at 4.5:1. A Card sets them back to nothing, so a Card inside the spotlight
+// draws the `ink` mark on its own `kanso-surface` again. They are custom
+// properties rather than a React context because they have to follow the
+// DOM, as the ring does: an overlay opened from the card is portalled out of
+// it onto a surface of its own, and a context, which passes through a
+// portal, carried the inverted mark onto that surface, white on white in the
+// light scheme.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
@@ -109,7 +120,7 @@ const styles = stylex.create({
   large: {
     alignItems: 'center',
     blockSize: '20px',
-    color: colors.onInk,
+    color: `var(--kui-color-on-badge, ${colors.onInk})`,
     display: 'flex',
     fontFamily: typography.fontFamilyPlain,
     fontSize: '11px',
@@ -128,7 +139,9 @@ const styles = stylex.create({
   // icon under them, and the border forced colours draw in place of the
   // fill.
   mark: {
-    backgroundColor: colors.ink,
+    // Read where the mark is, for the same reason as the ring below: what it
+    // is drawn in may set it — see the comment at the top of this file.
+    backgroundColor: `var(--kui-color-badge, ${colors.ink})`,
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
     borderRadius: radii.kansoPill,
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
@@ -204,11 +217,18 @@ type BadgeProps = RenderComponentProps<'span'> & {
  *
  * The mark's ring is `--kui-color-ring`, which is `paper` unless something
  * sets it. Card, a selected List or Table row, NavigationBar,
- * NavigationPane and SpotlightCard set it to their own fill. On a ground of
+ * NavigationPane, SpotlightCard, Dialog, Sheet and the anchored surfaces —
+ * Menu, Select, ComboBox, Popover — set it to their own fill. On a ground of
  * your own, set `--kui-color-ring` to that ground's colour on an element
- * around the badge. On a SpotlightCard the mark is drawn in `on-spotlight`
- * with its count in `spotlight`, since an `ink` mark would sink into the
- * card's fill.
+ * around the badge.
+ *
+ * The mark's fill is `--kui-color-badge` and its count's colour
+ * `--kui-color-on-badge`, `ink` and `on-ink` unless something sets them. A
+ * SpotlightCard sets them to `on-spotlight` and `spotlight`, since an `ink`
+ * mark would sink into its fill, and a Card sets them back. On a ground an
+ * `ink` mark sinks into, set both, beside `--kui-color-ring`. All three are
+ * custom properties, so they follow the page's elements: an overlay opened
+ * from inside a ground is portalled out of it and keeps none of them.
  *
  * The call site's `className` and `style` land on the element wrapping what
  * the badge is drawn on.
@@ -223,7 +243,6 @@ function Badge({
 }: BadgeProps) {
   const { locale } = useLocale()
   const placed = useContext(BadgeMarkContext)
-  const tinted = useContext(BadgeColorsContext)
   const numbers = new Intl.NumberFormat(locale)
   const label =
     count === undefined
@@ -252,8 +271,6 @@ function Badge({
               styles.mark,
               label === undefined ? styles.small : [styles.large, styles.count],
               inFlow && [styles.inFlow, styles.ringless],
-              // The colours what it is drawn in asks for — see src/badge.
-              tinted,
               // What a destination drawing it asks of a count's mark — see
               // src/badge. The small mark stays inside its icon's box, so
               // nothing has to make room for it.
