@@ -1,5 +1,7 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import Badge from '.'
@@ -9,17 +11,30 @@ import {
   drawn,
   SCHEMES,
 } from '../../styles/contrast.testing'
+import { ThemeScope } from '../../theme-scope'
+import Button from '../button'
 import Card from '../card'
+import Dialog from '../dialog'
 import List from '../list'
+import ListBox from '../list-box'
+import Menu from '../menu'
+import Popover from '../popover'
+import Select from '../select'
+import Sheet from '../sheet'
 import SpotlightCard from '../spotlight-card'
+import Table from '../table'
 
 // Every container that can hold a badge sets the badge's ring to its own
 // fill, so the ring reads as a gap in that ground, and the mark has to stand
-// at 3:1 against it, a graphic: `ink` on a Card's `kanso-surface` and on a
-// selected row's `accent-soft`, and on a SpotlightCard the inverted mark,
-// `on-spotlight`, on `spotlight`. Read off what the browser draws, over the
-// library's four schemes and every demo scheme, since a scheme moves each
-// of those fills.
+// at 3:1 against it, a graphic: `ink` on a Card's `kanso-surface`, on a
+// selected row's `accent-soft` and on each overlay's surface, and on a
+// SpotlightCard the inverted mark, `on-spotlight`, on `spotlight`. Read off
+// what the browser draws, over the library's four schemes and every demo
+// scheme, since a scheme moves each of those fills.
+//
+// The overlays are portalled; `Hosted` puts the portal inside the scheme
+// and outside everything else the test draws, which is where a `ThemeScope`
+// puts it too.
 
 const ICON = <svg aria-hidden="true" height="24" width="24" />
 
@@ -29,10 +44,32 @@ const BADGE = (
   </Badge>
 )
 
+// A Select's one option, with the badge on it.
+const OPTION = (
+  <ListBox.Item id="first" leading={BADGE} textValue="First item">
+    First item
+  </ListBox.Item>
+)
+
 type Container = {
   // The element whose fill the ring takes.
   ground: (root: HTMLElement) => HTMLElement
   render: ReactElement
+}
+
+/** Renders `children` with an element inside the scheme to portal into. */
+function Hosted({
+  children,
+}: {
+  children: (container: HTMLElement) => ReactNode
+}) {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <div ref={setHost} />
+      {host === null ? null : children(host)}
+    </>
+  )
 }
 
 /** The mark inside `root`'s badge: the element drawing the count. */
@@ -44,6 +81,16 @@ function markIn(root: HTMLElement) {
   return mark!
 }
 
+/** A modal's panel: the element around the one carrying the role. */
+function panelOf(root: HTMLElement) {
+  return markIn(root).closest('[role="dialog"]')!.parentElement!
+}
+
+/** An anchored surface: React Aria's popover, which names its trigger. */
+function popupOf(root: HTMLElement) {
+  return markIn(root).closest<HTMLElement>('[data-trigger]')!
+}
+
 /** The ring's colour, the leading colour of the mark's shadow. */
 function ringOf(mark: HTMLElement) {
   const shadow = getComputedStyle(mark).boxShadow
@@ -53,6 +100,72 @@ function ringOf(mark: HTMLElement) {
 }
 
 const CONTAINERS: Record<string, Container> = {
+  // A product scope sets its own roles and leaves `ring` alone unless the
+  // product sets it, so the scope keeps the ring of the container around it.
+  'a Card around a product scope': {
+    ground: (root) => root.querySelector<HTMLElement>(':scope > *')!,
+    render: (
+      <Card>
+        <ThemeScope productTheme={demoProductThemes.violet.productTheme}>
+          {BADGE}
+        </ThemeScope>
+      </Card>
+    ),
+  },
+  'a Dialog': {
+    ground: panelOf,
+    render: (
+      <Hosted>
+        {(host) => (
+          <Dialog.Content aria-label="Label" container={host} isOpen>
+            <Dialog.Body>{BADGE}</Dialog.Body>
+          </Dialog.Content>
+        )}
+      </Hosted>
+    ),
+  },
+  'a Menu': {
+    ground: popupOf,
+    render: (
+      <Hosted>
+        {(host) => (
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content container={host}>
+              <Menu.Item id="first" leading={BADGE} textValue="First item">
+                First item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        )}
+      </Hosted>
+    ),
+  },
+  'a Popover': {
+    ground: popupOf,
+    render: (
+      <Hosted>
+        {(host) => (
+          <Popover defaultOpen>
+            <Button>Open</Button>
+            <Popover.Content aria-label="Label" container={host}>
+              {BADGE}
+            </Popover.Content>
+          </Popover>
+        )}
+      </Hosted>
+    ),
+  },
+  'a Select': {
+    ground: popupOf,
+    render: (
+      <Hosted>
+        {(host) => (
+          <Select container={host} defaultOpen label="Label" options={OPTION} />
+        )}
+      </Hosted>
+    ),
+  },
   'a selected List row': {
     ground: (root) => root.querySelector<HTMLElement>('[role="row"]')!,
     render: (
@@ -65,6 +178,37 @@ const CONTAINERS: Record<string, Container> = {
           First item
         </List.Item>
       </List>
+    ),
+  },
+  'a selected Table row': {
+    ground: (root) => root.querySelector<HTMLElement>('tbody [role="row"]')!,
+    render: (
+      <Table
+        aria-label="Label"
+        defaultSelectedKeys={['first']}
+        selectionMode="single"
+      >
+        <Table.Header>
+          <Table.Column isRowHeader>Label</Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>{BADGE}</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>
+    ),
+  },
+  'a Sheet': {
+    ground: panelOf,
+    render: (
+      <Hosted>
+        {(host) => (
+          <Sheet.Content aria-label="Label" container={host} isOpen>
+            <Sheet.Body>{BADGE}</Sheet.Body>
+          </Sheet.Content>
+        )}
+      </Hosted>
     ),
   },
   Card: {
@@ -131,6 +275,43 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])('a badge in %s', (_, scheme) => {
         expect(
           contrastOf(mark.backgroundColor, probes.surface),
         ).toBeGreaterThanOrEqual(3)
+      },
+    )
+  })
+
+  // The inversion is custom properties the card sets, so it stays in the
+  // card: a menu opened from one is portalled out of it, onto a surface of
+  // its own, and its badge is the `ink` mark ringed in that surface.
+  it('draws the ink mark in a Menu opened from a SpotlightCard', () => {
+    drawn(
+      scheme,
+      <Hosted>
+        {(host) => (
+          <SpotlightCard title="Headline">
+            <Menu defaultOpen>
+              <Button>Open</Button>
+              <Menu.Content container={host}>
+                <Menu.Item id="first" leading={BADGE} textValue="First item">
+                  First item
+                </Menu.Item>
+              </Menu.Content>
+            </Menu>
+          </SpotlightCard>
+        )}
+      </Hosted>,
+      (root, probes) => {
+        const surface = getComputedStyle(popupOf(root)).backgroundColor
+        const mark = getComputedStyle(markIn(root))
+
+        expect(markIn(root).closest('section')).toBeNull()
+        expect(mark.backgroundColor).toBe(probes.ink)
+        expect(ringOf(markIn(root))).toBe(surface)
+        expect(
+          contrastOf(mark.backgroundColor, surface),
+        ).toBeGreaterThanOrEqual(3)
+        expect(
+          contrastOf(mark.color, mark.backgroundColor),
+        ).toBeGreaterThanOrEqual(4.5)
       },
     )
   })
