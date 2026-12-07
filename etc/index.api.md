@@ -1129,6 +1129,7 @@ export type KuiTheme = {
     readonly '--kui-color-primary-container'?: string;
     readonly '--kui-color-primary-fixed'?: string;
     readonly '--kui-color-primary-fixed-dim'?: string;
+    readonly '--kui-color-ring'?: string;
     readonly '--kui-color-scrim'?: string;
     readonly '--kui-color-secondary'?: string;
     readonly '--kui-color-secondary-container'?: string;
