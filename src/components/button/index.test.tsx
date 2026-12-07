@@ -1133,6 +1133,15 @@ describe('the pressed layer', () => {
         expect(settled(button).background).not.toBe(hover.background)
 
         await advance(MINIMUM_PRESS_MS)
+        // The hover is the test's own pointerover, while the runner's real
+        // cursor rests elsewhere in the frame. Over the wait the ripple
+        // re-renders the button, Chromium sends a real pointerover to what is
+        // under that cursor, and React Aria ends a hover on any pointerover
+        // outside its element — which a run lost about one time in three. So
+        // the hover is given again before the layer is read: what is pinned is
+        // that the ripple no longer holds it back, not that it outlived the
+        // wait.
+        firePointer(button, 'pointerover')
         expect(isPressed()).toBe(false)
         expect(settled(button).background).toBe(hover.background)
       } finally {
