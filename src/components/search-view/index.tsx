@@ -188,7 +188,11 @@ const styles = stylex.create({
   // border under forced colours and its scrolling stay that module's, and
   // what is the page's own is laid over them here.
   view: {
-    // A badge's ring, in this surface's fill — see src/components/badge.
+    // A badge's ring, in this surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     '--kui-color-ring': colors.surfaceContainerHigh,
     backgroundColor: colors.surfaceContainerHigh,
     blockSize: { default: null, [media.belowMedium]: '100dvh' },

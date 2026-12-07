@@ -123,8 +123,12 @@ const overlay = stylex.create({
   // viewport and sets it as the max height inline, so the surface scrolls
   // rather than running off the screen.
   popup: {
-    // A badge's ring, in the surface's fill — see src/components/badge. A
-    // surface laying a fill of its own over this one sets the ring with it.
+    // A badge's ring, in the surface's fill, and its own `ink` mark,
+    // whatever ground the surface was opened from — see
+    // src/components/badge. A surface laying a fill of its own over this
+    // one sets the ring with it.
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     '--kui-color-ring': colors.surfaceContainer,
     // Reduced motion zeroes the duration, which lands the surface in its
     // settled state with the scale never drawn. What it cannot do is swap the

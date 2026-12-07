@@ -48,7 +48,7 @@ import {
 //
 // A badge on a card rings itself in the card's fill, which the card sets as
 // `--kui-color-ring`, and draws the `ink` mark whatever the card sits in: the
-// card sets `--kui-color-badge` and `--kui-color-on-badge` back to nothing,
+// card sets `--badge-mark-color` and `--badge-count-color` back to nothing,
 // so a card inside a SpotlightCard hands back the mark the spotlight
 // inverted — see src/components/badge.
 //
@@ -63,8 +63,8 @@ const styles = stylex.create({
     // A badge's own `ink` mark, whatever the card sits in: `initial` leaves
     // the properties unset, so the badge falls back to its own colours — see
     // the header.
-    '--kui-color-badge': 'initial',
-    '--kui-color-on-badge': 'initial',
+    '--badge-count-color': 'initial',
+    '--badge-mark-color': 'initial',
     // Kanso's web corner, 20px.
     borderRadius: radii.kansoXl,
     borderWidth: 0,

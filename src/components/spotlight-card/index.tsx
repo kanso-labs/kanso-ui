@@ -90,12 +90,14 @@ import Tag from '../tag'
 //
 // **A badge on the card inverts.** An `ink` mark cannot sit on the
 // spotlight, which is `ink` itself in the light scheme, so the card sets a
-// badge's `--kui-color-badge` to `on-spotlight` and its
-// `--kui-color-on-badge` to `spotlight` — the pair the card's own text is
+// badge's `--badge-mark-color` to `on-spotlight` and its
+// `--badge-count-color` to `spotlight` — the pair the card's own text is
 // drawn in, which kanso-ui-core holds at 4.5:1 — and `--kui-color-ring` to
-// `spotlight`, so the ring is a gap in the card. Custom properties, so an
-// overlay opened from the card, portalled out of it, keeps the `ink` mark
-// on its own surface — see src/components/badge.
+// `spotlight`, so the ring is a gap in the card. Every surface with a fill
+// of its own sets the pair back, wherever it renders, so a Card, a Toolbar
+// or a selected row inside the card, and any overlay opened from it —
+// portalled to the page or into a ThemeScope inside the card — keeps the
+// `ink` mark on its own fill — see src/components/badge.
 //
 // Under forced colours the fills are painted over, so the card and every
 // action draw a 1px border in the mode's text colour to keep their
@@ -124,8 +126,8 @@ const styles = stylex.create({
     // A badge's mark on the card: `on-spotlight` with its count in
     // `spotlight`, since an `ink` mark sinks into the fill, ringed in the
     // fill — see the header.
-    '--kui-color-badge': colors.onSpotlight,
-    '--kui-color-on-badge': colors.spotlight,
+    '--badge-count-color': colors.spotlight,
+    '--badge-mark-color': colors.onSpotlight,
     '--kui-color-ring': colors.spotlight,
     backgroundColor: colors.spotlight,
     borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },

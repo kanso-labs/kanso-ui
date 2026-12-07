@@ -1261,20 +1261,26 @@ badge set it to their own fill: Card to `kanso-surface` (`surface-sunken` for
 the deprecated filled card), a selected List or Table row to `accent-soft`,
 SpotlightCard to `spotlight`, Dialog, Sheet and the Menu, Select and ComboBox
 surfaces to `kanso-surface`, SearchView and the date pickers' surface to
-`surface-container-high`, and Popover and the other anchored surfaces to
-`surface-container`. NavigationBar and NavigationPane already did. A badge in
-one of those now rings itself in that fill, where it wore a `paper` halo.
+`surface-container-high`, Popover and the other anchored surfaces to
+`surface-container`, and Toolbar to its `surface-container`, or
+`primary-container` when vibrant. NavigationBar and NavigationPane already did.
+A badge in one of those now rings itself in that fill, where it wore a `paper`
+halo.
 
 On a SpotlightCard the mark itself inverts: `on-spotlight`, with its count in
 `spotlight`, the pair the card's own text is drawn in. The `ink` mark sank into
 the spotlight, which is `ink` in the light scheme. The mark's fill and its
-count's colour are two new custom properties, `--kui-color-badge` and
-`--kui-color-on-badge`, `ink` and `on-ink` unless something sets them; the card
-sets them, and a Card inside a SpotlightCard sets them back, so it draws the
-`ink` mark again on its own fill. An overlay opened from the card, such as a
-Menu, is portalled out of it and keeps the `ink` mark on its own surface. On a
-ground of your own that an `ink` mark sinks into, set both beside
-`--kui-color-ring`.
+count's colour are two new custom properties, `--badge-mark-color` and
+`--badge-count-color`, `ink` and `on-ink` unless something sets them. They are
+the badge's own properties, set in CSS on an element around it, not colour
+roles: kanso-ui-core has no such tokens, and a `ThemeScope` theme does not pass
+them. The card sets them, and every surface that sets the ring to a fill of its
+own sets them back to `initial`: Card, a selected List or Table row, Toolbar,
+Dialog, Sheet, SearchView and every anchored surface. A badge on any of those
+draws the `ink` mark again on its fill, wherever the surface renders, so an
+overlay opened from the card keeps it whether it is portalled to the page or
+into a `ThemeScope` inside the card. On a ground of your own that an `ink` mark
+sinks into, set both beside `--kui-color-ring`.
 
 **A theme that redeclares `--kui-color-paper` by hand no longer moves the
 ring.** The badge fell back to `paper` when `--kui-color-ring` was not set, so a
