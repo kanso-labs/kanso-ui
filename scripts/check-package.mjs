@@ -291,12 +291,13 @@ function holdsSelect(bundle) {
 
 // The words a page carries whatever its locale, gzipped: English, the list
 // of locales and the loader, and the formatting around them, as a consumer's
-// minified bundle renders them. Measured at BUILT_IN_MEASURED bytes.
-const BUILT_IN_WORDS_BUDGET = 0
+// minified bundle renders them. Measured at 3,493 bytes, and the budget is the
+// 500 after the next, since it measured within 100 bytes of 3,500.
+const BUILT_IN_WORDS_BUDGET = 4000
 
 // The most any one locale's chunk weighs, gzipped: what a page in that locale
-// fetches on top. The largest measured BIGGEST_LOCALE_MEASURED.
-const LOCALE_CHUNK_BUDGET = 0
+// fetches on top. The largest measured 1,060 bytes, rounded up to the next 500.
+const LOCALE_CHUNK_BUDGET = 1500
 
 const WORDS_MODULE = /\/dist\/i18n\/(?!locales\/)[^/]+\.js$/u
 const LOCALE_MODULE = /\/dist\/i18n\/locales\/([A-Za-z-]+)\.js$/u

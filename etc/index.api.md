@@ -57,7 +57,6 @@ import { GridListSectionProps } from 'react-aria-components';
 import { HeadingProps } from 'react-aria-components';
 import { HoverEvent } from 'react-aria-components';
 import { HTMLAttributes } from 'react';
-import { I18nProvider } from 'react-aria-components';
 import { ImgHTMLAttributes } from 'react';
 import { isDirectoryDropItem } from 'react-aria-components';
 import { isFileDropItem } from 'react-aria-components';
@@ -1099,7 +1098,14 @@ export type HighlightProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> &
 
 export { HoverEvent }
 
-export { I18nProvider }
+// @public
+export function I18nProvider(input: I18nProviderProps): JSX;
+
+// @public (undocumented)
+export type I18nProviderProps = {
+    children: ReactNode;
+    locale?: string;
+};
 
 // @public
 export function IconButton(input: IconButtonProps & RefAttributes<HTMLAnchorElement | HTMLButtonElement>): JSX;
@@ -1727,6 +1733,9 @@ export type LoadingIndicatorProps = {
 
 // @public (undocumented)
 export type LoadingIndicatorSize = 'md' | 'sm';
+
+// @public
+export function loadMessages(locale: string): Promise<void>;
 
 // @public
 export function Menu(input: MenuProps): JSX;
