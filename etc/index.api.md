@@ -1045,6 +1045,16 @@ export type GlyphPickerProps = Omit<RadioGroupProps_2, 'children' | 'className' 
 
 export { GridLayout }
 
+// @public
+function Highlight_2(input: HighlightProps & RefAttributes<HTMLSpanElement>): ReactElement;
+export { Highlight_2 as Highlight }
+
+// @public (undocumented)
+export type HighlightProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
+    children: string;
+    query: string;
+};
+
 export { HoverEvent }
 
 export { I18nProvider }
