@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Dostignuto je ograničenje znakova',
   codeDigits: plural({ other: (n) => `Unesite ${n}-cifreni kod` }),
+  codeSample: 'Primer koda',
   confirm: 'U redu',
   copied: 'Kopirano',
   copy: 'Kopiraj',

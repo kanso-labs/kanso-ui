@@ -20,6 +20,7 @@ const messages: LocaleMessages = {
     one: (n) => `Unesite kôd od ${n} znamenke`,
     other: (n) => `Unesite kôd od ${n} znamenki`,
   }),
+  codeSample: 'Primjer koda',
   confirm: 'U redu',
   copied: 'Kopirano',
   copy: 'Kopiraj',

@@ -17,6 +17,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Osiągnięto limit znaków',
   codeDigits: plural({ other: (n) => `Wpisz ${n}-cyfrowy kod` }),
+  codeSample: 'Przykładowy kod',
   confirm: 'OK',
   copied: 'Skopiowano',
   copy: 'Kopiuj',

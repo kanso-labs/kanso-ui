@@ -7,6 +7,11 @@ import { spacing } from '../../tokens/design.tokens.stylex'
 import Text from '../text'
 
 const styles = stylex.create({
+  // A column about as wide as a phone's, so a long line has somewhere to
+  // overflow at every viewport width.
+  column: {
+    maxInlineSize: '360px',
+  },
   narrow: {
     borderColor: 'currentcolor',
     borderStyle: 'dashed',
@@ -76,6 +81,55 @@ const Scale: Story = {
   ),
 }
 
-export { Default, LongIdentifier, Scale }
+const REQUEST = `curl https://api.example/v1/items?limit=20 \\
+  -H "Accept: application/json"`
+
+const RESPONSE = `{
+  "items": [
+    { "id": "01", "name": "First item" },
+    { "id": "02", "name": "Second item" }
+  ]
+}`
+
+const LONG_LINE = `curl -X POST https://api.example/v1/items -H "Content-Type: application/json" -d '{"name":"Third item","position":3}'`
+
+// The block form: a sample of its own on the sunken surface, its line breaks
+// and its indentation kept as written.
+const Block: Story = {
+  render: () => <Code block>{RESPONSE}</Code>,
+}
+
+// A caption naming what the sample is, and a Copy button beside it that
+// copies the sample's text and confirms on itself, as CopyField's does.
+const BlockWithLabelAndCopy: Story = {
+  render: () => (
+    <Code block copyable label="curl">
+      {REQUEST}
+    </Code>
+  ),
+}
+
+// Its own story because the point is the width: a line longer than the block
+// scrolls sideways inside it rather than wrapping, since a wrapped line reads
+// as two lines of code, and the block then takes a tab stop and a name so a
+// keyboard can scroll it too.
+const LongLines: Story = {
+  render: () => (
+    <div {...stylex.props(styles.column)}>
+      <Code block copyable label="curl">
+        {LONG_LINE}
+      </Code>
+    </div>
+  ),
+}
+
+export {
+  Block,
+  BlockWithLabelAndCopy,
+  Default,
+  LongIdentifier,
+  LongLines,
+  Scale,
+}
 
 export default meta

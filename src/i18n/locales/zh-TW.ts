@@ -12,6 +12,7 @@ const messages: LocaleMessages = {
   characterLimit: plural({ other: (n) => `最多 ${n} 個字元` }),
   characterLimitReached: '已達到字元數上限',
   codeDigits: plural({ other: (n) => `請輸入 ${n} 位驗證碼` }),
+  codeSample: '程式碼範例',
   confirm: '確定',
   copied: '已複製',
   copy: '複製',

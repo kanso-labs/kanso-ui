@@ -17,6 +17,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Досягнуто ліміту символів',
   codeDigits: plural({ other: (n) => `Введіть ${n}-значний код` }),
+  codeSample: 'Приклад коду',
   confirm: 'Гаразд',
   copied: 'Скопійовано',
   copy: 'Копіювати',

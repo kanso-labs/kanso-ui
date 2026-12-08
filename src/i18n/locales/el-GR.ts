@@ -18,6 +18,7 @@ const messages: LocaleMessages = {
     one: (n) => `Εισαγάγετε τον κωδικό ${n} ψηφίου`,
     other: (n) => `Εισαγάγετε τον κωδικό ${n} ψηφίων`,
   }),
+  codeSample: 'Δείγμα κώδικα',
   confirm: 'OK',
   copied: 'Αντιγράφηκε',
   copy: 'Αντιγραφή',

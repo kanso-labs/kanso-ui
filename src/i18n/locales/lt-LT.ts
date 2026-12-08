@@ -20,6 +20,7 @@ const messages: LocaleMessages = {
     one: (n) => `Įveskite ${n} skaitmens kodą`,
     other: (n) => `Įveskite ${n} skaitmenų kodą`,
   }),
+  codeSample: 'Kodo pavyzdys',
   confirm: 'Gerai',
   copied: 'Nukopijuota',
   copy: 'Kopijuoti',

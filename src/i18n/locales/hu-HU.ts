@@ -12,6 +12,7 @@ const messages: LocaleMessages = {
   characterLimit: plural({ other: (n) => `Legfeljebb ${n} karakter` }),
   characterLimitReached: 'Elérte a karakterkorlátot',
   codeDigits: plural({ other: (n) => `Adja meg a ${n} jegyű kódot` }),
+  codeSample: 'Kódminta',
   confirm: 'OK',
   copied: 'Másolva',
   copy: 'Másolás',

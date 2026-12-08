@@ -19,6 +19,7 @@ const messages: LocaleMessages = {
     one: (n) => `Ievadiet ${n} cipara kodu`,
     other: (n) => `Ievadiet ${n} ciparu kodu`,
   }),
+  codeSample: 'Koda paraugs',
   confirm: 'Labi',
   copied: 'Nokopēts',
   copy: 'Kopēt',

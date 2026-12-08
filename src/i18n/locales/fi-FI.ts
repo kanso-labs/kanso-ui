@@ -29,6 +29,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Merkkiraja saavutettu',
   codeDigits: plural({ other: (n) => `Anna ${n}-numeroinen koodi` }),
+  codeSample: 'Koodiesimerkki',
   confirm: 'OK',
   copied: 'Kopioitu',
   copy: 'Kopioi',

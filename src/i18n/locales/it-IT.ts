@@ -18,6 +18,7 @@ const messages: LocaleMessages = {
     one: (n) => `Inserisci il codice di ${n} cifra`,
     other: (n) => `Inserisci il codice di ${n} cifre`,
   }),
+  codeSample: 'Esempio di codice',
   confirm: 'OK',
   copied: 'Copiato',
   copy: 'Copia',

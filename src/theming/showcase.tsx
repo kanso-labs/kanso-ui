@@ -1561,7 +1561,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="An inline span in the mono face the scheme's type carries, taking its colour and its size from the text around it."
+            description="An inline span in the mono face the scheme's type carries, taking its colour and its size from the text around it, and a block on the scheme's sunken surface and medium corner, its caption and Copy above it."
             title="Code"
           >
             <div {...stylex.props(styles.intro)}>
@@ -1571,6 +1571,9 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <Text block tone="muted" variant="bodyLarge">
                 A muted line naming <Code>--kui-radius-md</Code>
               </Text>
+              <Code block copyable label="CSS">
+                {':root {\n  --kui-radius-md: 12px;\n}'}
+              </Code>
             </div>
           </Section>
 

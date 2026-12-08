@@ -15,6 +15,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Tekenlimiet bereikt',
   codeDigits: plural({ other: (n) => `Voer de ${n}-cijferige code in` }),
+  codeSample: 'Codevoorbeeld',
   confirm: 'OK',
   copied: 'Gekopieerd',
   copy: 'Kopiëren',

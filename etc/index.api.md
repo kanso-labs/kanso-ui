@@ -504,10 +504,37 @@ export type ChipProps = ChipActionProps | ChipDropdownProps | ChipFilterProps;
 export type ChipVariant = 'assist' | 'dropdown' | 'filter' | 'suggestion';
 
 // @public
-export function Code(input: CodeProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+export function Code(props: CodeProps): JSX;
+
+// @public
+export type CodeBlockProps = {
+    'aria-label'?: string;
+    block: true;
+    children?: ReactNode;
+    copiedLabel?: string;
+    copyable?: boolean;
+    copyLabel?: string;
+    label?: string;
+    onCopied?: (value: string) => void;
+    onCopyFailed?: (error: unknown) => void;
+    render?: never;
+    selectedLabel?: string;
+} & Omit<HTMLAttributes<HTMLDivElement>, 'aria-label' | 'children'> & RefAttributes<HTMLDivElement>;
+
+// @public
+export type CodeInlineProps = RenderComponentProps<'code'> & {
+    block?: false;
+    copiedLabel?: never;
+    copyable?: never;
+    copyLabel?: never;
+    label?: never;
+    onCopied?: never;
+    onCopyFailed?: never;
+    selectedLabel?: never;
+};
 
 // @public (undocumented)
-export type CodeProps = RenderComponentProps<'code'>;
+export type CodeProps = CodeBlockProps | CodeInlineProps;
 
 export { Collection }
 

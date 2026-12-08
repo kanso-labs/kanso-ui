@@ -37,6 +37,8 @@ import type {
   ChipGroupProps,
   ChipProps,
   ChipVariant,
+  CodeBlockProps,
+  CodeInlineProps,
   CodeProps,
   ColorAreaProps,
   ColorFieldProps,
@@ -920,6 +922,16 @@ describe('components barrel', () => {
   it('re-exports the ChipVariant type', () => {
     const value: ChipVariant = 'suggestion'
     expect(value).toBe('suggestion')
+  })
+
+  it('re-exports the CodeBlockProps type', () => {
+    const props: CodeBlockProps = { block: true, label: 'shell' }
+    expect(props.label).toBe('shell')
+  })
+
+  it('re-exports the CodeInlineProps type', () => {
+    const props: CodeInlineProps = { children: 'test' }
+    expect(props.children).toBe('test')
   })
 
   it('re-exports the CodeProps type', () => {
