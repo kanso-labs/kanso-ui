@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import Card from '.'
 import { spacing } from '../../tokens/design.tokens.stylex'
-import Separator from '../separator'
+import Divider from '../divider'
 import Text from '../text'
 
 const styles = stylex.create({
@@ -59,7 +59,7 @@ function List() {
     <>
       {ROWS.map((label, index) => (
         <div key={label}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <div {...stylex.props(styles.listRow)}>
             <Text variant="bodyMedium">{label}</Text>
           </div>

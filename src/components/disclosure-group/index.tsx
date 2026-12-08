@@ -8,7 +8,7 @@ import { Children, Fragment, isValidElement } from 'react'
 import { DisclosureGroup as RACDisclosureGroup } from 'react-aria-components'
 
 import { mergeStatefulStyles } from '../../styles/merge'
-import Separator from '../separator'
+import Divider from '../divider'
 
 // A stack of Disclosures that agree with each other about what is open —
 // the lists page's accordion. The sections are the library's own
@@ -23,7 +23,7 @@ import Separator from '../separator'
 // Two things are this component's own.
 //
 // **A rule between the sections, and none at the ends.** The group renders
-// the library's `Separator` between each pair rather than asking each
+// the library's `Divider` between each pair rather than asking each
 // section to draw a border, so a section drawn on its own and a section in a
 // group stay the same component. `divided={false}` leaves them undivided,
 // for a stack sitting on cards of its own.
@@ -100,7 +100,7 @@ function dividedChildren(children: ReactNode) {
 
   return sections.map((section, index) => (
     <Fragment key={keyOf(section, index)}>
-      {index === 0 ? null : <Separator decorative />}
+      {index === 0 ? null : <Divider decorative />}
       {section}
     </Fragment>
   ))

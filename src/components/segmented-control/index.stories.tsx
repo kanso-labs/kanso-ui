@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 import { expect } from 'storybook/test'
 
-import SegmentedButton from '.'
+import SegmentedControl from '.'
 
 // Hoisted so the keys are not new arrays on every render, which is what
 // react-perf's no-new-array-as-prop is after.
@@ -27,24 +27,24 @@ const styles = stylex.create({
 
 const SEGMENTS = (
   <>
-    <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-    <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-    <SegmentedButton.Segment id="third">Third item</SegmentedButton.Segment>
+    <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+    <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
+    <SegmentedControl.Segment id="third">Third item</SegmentedControl.Segment>
   </>
 )
 
 // The default set with an icon before every label.
 const ICON_SEGMENTS = (
   <>
-    <SegmentedButton.Segment icon={DOT} id="first">
+    <SegmentedControl.Segment icon={DOT} id="first">
       First item
-    </SegmentedButton.Segment>
-    <SegmentedButton.Segment icon={DOT} id="second">
+    </SegmentedControl.Segment>
+    <SegmentedControl.Segment icon={DOT} id="second">
       Second item
-    </SegmentedButton.Segment>
-    <SegmentedButton.Segment icon={DOT} id="third">
+    </SegmentedControl.Segment>
+    <SegmentedControl.Segment icon={DOT} id="third">
       Third item
-    </SegmentedButton.Segment>
+    </SegmentedControl.Segment>
   </>
 )
 
@@ -54,12 +54,12 @@ const meta = {
     children: SEGMENTS,
     defaultSelectedKeys: FIRST,
   },
-  component: SegmentedButton,
+  component: SegmentedControl,
   // A tab of its own beside the button's in the Overview page's props table,
-  // since a segmented button is written with its segments.
-  subcomponents: { 'SegmentedButton.Segment': SegmentedButton.Segment },
-  title: 'Components/SegmentedButton',
-} satisfies Meta<typeof SegmentedButton>
+  // since a segmented control is written with its segments.
+  subcomponents: { 'SegmentedControl.Segment': SegmentedControl.Segment },
+  title: 'Components/SegmentedControl',
+} satisfies Meta<typeof SegmentedControl>
 
 type Story = StoryObj<typeof meta>
 
@@ -85,17 +85,17 @@ const IconOnly: Story = {
   args: {
     children: (
       <>
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-label="First item"
           icon={DOT}
           id="first"
         />
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-label="Second item"
           icon={DOT}
           id="second"
         />
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-label="Third item"
           icon={DOT}
           id="third"
@@ -111,7 +111,7 @@ const IconOnly: Story = {
 const Narrow: Story = {
   render: (args) => (
     <div {...stylex.props(styles.narrow)}>
-      <SegmentedButton {...args} />
+      <SegmentedControl {...args} />
     </div>
   ),
 }
@@ -126,7 +126,7 @@ const NarrowWithIcons: Story = {
   },
   render: (args) => (
     <div {...stylex.props(styles.narrow)}>
-      <SegmentedButton {...args} />
+      <SegmentedControl {...args} />
     </div>
   ),
 }
@@ -135,10 +135,12 @@ const TwoSegments: Story = {
   args: {
     children: (
       <>
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-        <SegmentedButton.Segment id="second">
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="second">
           Second item
-        </SegmentedButton.Segment>
+        </SegmentedControl.Segment>
       </>
     ),
   },
@@ -177,11 +179,15 @@ const DisabledSegment: Story = {
   args: {
     children: (
       <>
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-        <SegmentedButton.Segment id="second" isDisabled>
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="second" isDisabled>
           Second item
-        </SegmentedButton.Segment>
-        <SegmentedButton.Segment id="third">Third item</SegmentedButton.Segment>
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="third">
+          Third item
+        </SegmentedControl.Segment>
       </>
     ),
   },

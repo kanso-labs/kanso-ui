@@ -129,6 +129,8 @@ export { default as Disclosure } from './disclosure'
 export { DisclosureHeader, DisclosurePanel } from './disclosure'
 export type { DisclosureGroupProps } from './disclosure-group'
 export { default as DisclosureGroup } from './disclosure-group'
+export type { DividerInset, DividerProps } from './divider'
+export { default as Divider } from './divider'
 export type { DropZoneProps, FileTriggerProps } from './drop-zone'
 export { default as DropZone, FileTrigger } from './drop-zone'
 export type {
@@ -198,21 +200,21 @@ export { default as LoadingIndicator } from './loading-indicator'
 export type {
   MenuAlign,
   MenuContentProps,
+  MenuDividerProps,
   MenuItemProps,
   MenuLoadMoreProps,
   MenuProps,
   MenuSectionProps,
-  MenuSeparatorProps,
   MenuSide,
   MenuSubmenuProps,
 } from './menu'
 export { default as Menu } from './menu'
 export {
   MenuContent,
+  MenuDivider,
   MenuItem,
   MenuLoadMore,
   MenuSection,
-  MenuSeparator,
   MenuSubmenu,
 } from './menu'
 export type { MeterProps, MeterSize, MeterTone } from './meter'
@@ -286,15 +288,13 @@ export type { SearchViewContentProps, SearchViewProps } from './search-view'
 export { default as SearchView } from './search-view'
 export { SearchViewContent } from './search-view'
 export type {
-  SegmentedButtonProps,
-  SegmentedButtonSegmentProps,
-} from './segmented-button'
-export { default as SegmentedButton } from './segmented-button'
-export { SegmentedButtonSegment } from './segmented-button'
+  SegmentedControlProps,
+  SegmentedControlSegmentProps,
+} from './segmented-control'
+export { default as SegmentedControl } from './segmented-control'
+export { SegmentedControlSegment } from './segmented-control'
 export type { SelectProps } from './select'
 export { default as Select } from './select'
-export type { SeparatorInset, SeparatorProps } from './separator'
-export { default as Separator } from './separator'
 export type { SheetContentProps, SheetProps, SheetTitleProps } from './sheet'
 export { default as Sheet } from './sheet'
 export {

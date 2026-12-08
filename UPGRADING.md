@@ -122,14 +122,14 @@ Component by component:
   site's `className` and `style` land on the field as a whole rather than on the
   `<input>`; `inputRef` reaches the `<input>` itself.
 
-### 0.13.0: Link and Separator on React Aria
+### 0.13.0: Link and Divider on React Aria
 
 Neither takes an element as `render` any more.
 
 - **Link** takes `href`. A router's links go through `RouterProvider`, which the
   package re-exports, around plain `<Link href="…">` elements, where they used
   to be `render={<RouterLink to="…" />}`.
-- **Separator** renders an `<hr>` when horizontal and a `<div>` with
+- **Divider** renders an `<hr>` when horizontal and a `<div>` with
   `aria-orientation` when vertical, and takes React Aria's render function.
 
 ### 0.14.0: Button sizes follow the Material Design spec
@@ -172,7 +172,7 @@ one.
   keeps the fixed label above the box.
 - **Tabs are Material Design's primary tabs**: an equal-width 48px bar with a
   divider and a 3px indicator. No prop changed. The pill look they replaced is
-  `SegmentedButton`.
+  `SegmentedControl`.
 
 ### 0.29.0: the full radius split in two
 
@@ -388,7 +388,7 @@ Two behaviours move with it:
 
 ### 0.55.0: the selection family moves to Kanso
 
-Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedButton
+Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedControl
 and Slider take Kanso's look: its colours, type, focus ring, boundaries and
 state layers, over Material Design's shape morphs, springs and ripples. Every
 name and prop still compiles, but these change what a call site draws:
@@ -397,10 +397,10 @@ name and prop still compiles, but these change what a call site draws:
   chosen radio, a switch that is on and a selected chip fill with `ink`, and a
   chosen segment lifts onto `kanso-surface` inside an `outline` edge. Only a
   slider's filled track takes the product's accent.
-- **SegmentedButton draws no check.** The chosen segment's cues are its lifted
+- **SegmentedControl draws no check.** The chosen segment's cues are its lifted
   surface and its label turning `ink` at weight 600. `showSelectedIcon` now
   defaults to `false`; `true` still draws the check and warns in development.
-- **SegmentedButton sits in a sunken track**, `surface-sunken` with 4px of
+- **SegmentedControl sits in a sunken track**, `surface-sunken` with 4px of
   padding and 2px between 36px pill segments, where it was a 40px outlined row
   of joined segments.
 - **Slider has one size.** A 6px track in a 48px row, with a 24px thumb. The
@@ -445,14 +445,14 @@ moves to Kanso in the section below, and the tokens with a later family.
 
 **Deprecated, and kept working until a later breaking release:**
 
-| Deprecated                                   | What it draws now                                           | Use instead                                                       |
-| -------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| RadioGroup's `orientation="horizontal"`      | The radios along a line, with a development warning         | No `orientation`, or a SegmentedButton for a short row of choices |
-| Chip's `elevated`                            | The outlined chip, with a development warning               | No `elevated`                                                     |
-| Chip's `variant="suggestion"`                | The assist chip, with a development warning                 | `variant="assist"`                                                |
-| SegmentedButton's `showSelectedIcon`         | The check before a chosen label, with a development warning | No `showSelectedIcon`                                             |
-| Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                         |
-| Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                              |
+| Deprecated                                   | What it draws now                                           | Use instead                                                        |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| RadioGroup's `orientation="horizontal"`      | The radios along a line, with a development warning         | No `orientation`, or a SegmentedControl for a short row of choices |
+| Chip's `elevated`                            | The outlined chip, with a development warning               | No `elevated`                                                      |
+| Chip's `variant="suggestion"`                | The assist chip, with a development warning                 | `variant="assist"`                                                 |
+| SegmentedControl's `showSelectedIcon`        | The check before a chosen label, with a development warning | No `showSelectedIcon`                                              |
+| Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                          |
+| Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                               |
 
 ### 0.55.0: the inputs family moves to Kanso
 
@@ -519,7 +519,7 @@ family that has not moved and silently stops reaching this one:
 
 ### 0.56.0: the content family moves to Kanso
 
-Avatar, Badge, Card, Separator, ListItem, List and Table take Kanso's look: its
+Avatar, Badge, Card, Divider, ListItem, List and Table take Kanso's look: its
 colours, type, focus ring, hairlines and state layers, over Material Design's
 ripples. Every name and prop still compiles, but these change what a call site
 draws:
@@ -539,7 +539,7 @@ draws:
   pressable, and both pad 16px. A pressable card no longer lifts on hover; it
   takes the hover and focus layers at 8% and 10% of `ink` and the focus ring. A
   disabled card fills at 12% of `ink` and fades its content to 38%.
-- **Separator is a `divider` hairline**, held 16px off an end by `inset`. A new
+- **Divider is a `divider` hairline**, held 16px off an end by `inset`. A new
   `label` draws the now line: the label in an `accent` pill beside a 2px
   `accent` rule, read as text rather than as a separator.
 - **A ListItem and a List row are Kanso's row**: 60px, or 44px with the new
@@ -549,7 +549,7 @@ draws:
   figures. A selected List row is `accent-soft` under `on-accent-soft` with its
   title at weight 600, where it was `primary-container`. A List draws a
   `divider` hairline above every row after the first; a ListItem draws none, so
-  the Separators a call site places between ListItems stay.
+  the Dividers a call site places between ListItems stay.
 - **ListBox and Tree rows keep their Material Design look** until their family
   moves, so `collectionSizes.listRow` and `listRowTwoLine` now give a List's
   row, 60px either way, and the new `listBoxRow` and `listBoxRowTwoLine` give
@@ -581,7 +581,7 @@ property on the right for the family:
 | `--kui-color-surface-container-low`, `--kui-color-surface-container-highest`, `--kui-color-surface`, for a card's fill, a sticky table header and a dragged List or Table row                                                                                                                                                                                                    | `--kui-color-kanso-surface`, `--kui-color-surface-sunken`, `--kui-color-paper`                                                                                                                             |
 | `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for a card, a row, a table's text and a List section's heading                                                                                                                                                                                                                                                       | `--kui-color-ink`, `--kui-color-ink-muted`                                                                                                                                                                 |
 | `--kui-color-primary-container`, `--kui-color-on-primary-container`, for a selected List or Table row                                                                                                                                                                                                                                                                            | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                                                                                                                                    |
-| `--kui-color-outline-variant`, for a separator, a flat card's border, the hairlines between rows and a column's resize rule                                                                                                                                                                                                                                                      | `--kui-color-divider`, and `--kui-color-outline` for a pressable flat card and the resize rule                                                                                                             |
+| `--kui-color-outline-variant`, for a divider, a flat card's border, the hairlines between rows and a column's resize rule                                                                                                                                                                                                                                                        | `--kui-color-divider`, and `--kui-color-outline` for a pressable flat card and the resize rule                                                                                                             |
 | `--kui-color-primary`, for a column's resize rule while it is dragged, and for a List or a Table and their rows as a drop target                                                                                                                                                                                                                                                 | `--kui-color-ink`, and `--kui-color-focus-ring` for the drop target's outline                                                                                                                              |
 | `--kui-color-secondary`, as the focus ring of a row, a cell, a header, and an empty List or Table holding focus                                                                                                                                                                                                                                                                  | `--kui-color-focus-ring`                                                                                                                                                                                   |
 | `--kui-shadow-elevation*`, for a card and a dragged List or Table row                                                                                                                                                                                                                                                                                                            | `--kui-shadow-kanso-1` for a card, `--kui-shadow-kanso-2` for a dragged row                                                                                                                                |
@@ -1070,7 +1070,7 @@ NavigationBar loses its wider form:
   between its parts, its label in `t-body` and `ink`, its icon 20px in
   `ink-muted`, and its shortcut in mono at 12/16 and weight 500 in `ink-muted`.
   Hover, focus and press lay Kanso's 8%, 10% and 12% layers, and the ring is
-  Kanso's 2px of `focus-ring`, drawn inside the item. A separator has 4px either
+  Kanso's 2px of `focus-ring`, drawn inside the item. A divider has 4px either
   side, and a section's heading is `t-label` in `ink-muted`.
 - **`collectionSizes.menuRow` is 44**, where it was 48, since a menu item is
   Kanso's 44px. A virtualized menu laid out on the constant follows it.
@@ -1125,7 +1125,7 @@ the earlier type stops compiling.
 | 0.34.2       | `MenuSubmenuProps['children']` is a `[trigger, content]` tuple, where it was any array of elements              | Type a stored value as the tuple. Children written inline in JSX are unaffected.          |
 | 0.36.0       | `NavigationTreeHeaderProps` and `TreeHeaderProps` are no longer exported; both described parts that are private | Drop the imports.                                                                         |
 | After 0.40.9 | AppBar's `headingLevel` takes `1` to `6`, where it took any number                                              | Pass one of the six, narrowing a `number` held in a variable first.                       |
-| After 0.43.7 | `SegmentedButton.Segment` requires an `id`, where it could be left out                                          | Give each segment an `id`. One without it was never part of the set's selection.          |
+| After 0.43.7 | `SegmentedControl.Segment` requires an `id`, where it could be left out                                         | Give each segment an `id`. One without it was never part of the set's selection.          |
 
 ## Removed custom properties
 
@@ -1207,10 +1207,10 @@ and grouping: `12/1,200` where it was `12/1200`, and "Up to 1,200 characters"
 where it was "Up to 1200 characters". `characterLimitLabel` takes a sentence of
 your own.
 
-### A single-select SegmentedButton keeps its choice (after 0.40.8)
+### A single-select SegmentedControl keeps its choice (after 0.40.8)
 
-Pressing the chosen segment of a `SegmentedButton` no longer clears it, so a set
-announced as a radio group always holds a choice. Pass
+Pressing the chosen segment of a `SegmentedControl` no longer clears it, so a
+set announced as a radio group always holds a choice. Pass
 `disallowEmptySelection={false}` to let a press clear it again. The arrow keys
 now choose the segment they move to and wrap at either end, and Home and End
 choose the first and last segment, so a test that presses an arrow finds the

@@ -13,7 +13,7 @@ import Checkbox from './checkbox'
 import Chip from './chip'
 import ChipGroup from './chip-group'
 import RadioGroup, { Radio } from './radio-group'
-import SegmentedButton from './segmented-button'
+import SegmentedControl from './segmented-control'
 import Slider from './slider'
 import Switch from './switch'
 
@@ -62,8 +62,8 @@ function styleOf(element: Element | null) {
 
 const SEGMENTS = (
   <>
-    <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-    <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
+    <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+    <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
   </>
 )
 
@@ -75,9 +75,9 @@ const ICON = <svg aria-hidden="true" />
 
 function segments(selected: 'first' | 'second') {
   return (
-    <SegmentedButton aria-label="Label" defaultSelectedKeys={KEYS[selected]}>
+    <SegmentedControl aria-label="Label" defaultSelectedKeys={KEYS[selected]}>
       {SEGMENTS}
-    </SegmentedButton>
+    </SegmentedControl>
   )
 }
 
@@ -549,11 +549,11 @@ describe('the selection family’s deprecations', () => {
       'variant="suggestion"',
     ],
     [
-      "SegmentedButton's check",
+      "SegmentedControl's check",
       // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
-      <SegmentedButton aria-label="Label" key="segments" showSelectedIcon>
+      <SegmentedControl aria-label="Label" key="segments" showSelectedIcon>
         {SEGMENTS}
-      </SegmentedButton>,
+      </SegmentedControl>,
       'showSelectedIcon',
     ],
     [

@@ -56,10 +56,10 @@ const meta = {
   component: Menu,
   subcomponents: {
     'Menu.Content': Menu.Content,
+    'Menu.Divider': Menu.Divider,
     'Menu.Item': Menu.Item,
     'Menu.LoadMore': Menu.LoadMore,
     'Menu.Section': Menu.Section,
-    'Menu.Separator': Menu.Separator,
     'Menu.Submenu': Menu.Submenu,
   },
   title: 'Components/Menu',
@@ -80,7 +80,7 @@ const Default: Story = {
         <Menu.Item id="copy" shortcut={COPY}>
           Copy
         </Menu.Item>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Item id="delete" isDisabled>
           Delete
         </Menu.Item>
@@ -99,7 +99,7 @@ const Sections: Story = {
           <Menu.Item id="first">Ascending</Menu.Item>
           <Menu.Item id="second">Descending</Menu.Item>
         </Menu.Section>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Section header="Field">
           <Menu.Item id="third">Name</Menu.Item>
         </Menu.Section>
@@ -270,7 +270,7 @@ const LongLabel: Story = {
 
 // Kanso's menu as its page draws it: actions with icons, shortcuts in mono
 // said through `aria-keyshortcuts`, and the destructive action last, after
-// a separator, in `critical`.
+// a divider, in `critical`.
 const Critical: Story = {
   parameters: { docs: { story: { height: '320px', inline: false } } },
   render: (args) => (
@@ -288,7 +288,7 @@ const Critical: Story = {
         <Menu.Item id="second" leading={CIRCLE}>
           Second item
         </Menu.Item>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Item id="third" isCritical leading={TRIANGLE}>
           Third item
         </Menu.Item>

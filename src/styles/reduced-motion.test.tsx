@@ -22,7 +22,7 @@ import NumberField from '../components/number-field'
 import ProgressIndicator from '../components/progress-indicator'
 import RadioGroup, { Radio } from '../components/radio-group'
 import SearchField from '../components/search-field'
-import SegmentedButton from '../components/segmented-button'
+import SegmentedControl from '../components/segmented-control'
 import Select from '../components/select'
 import Slider from '../components/slider'
 import Switch from '../components/switch'
@@ -182,11 +182,13 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   { element: <SearchField label="Label" />, name: 'SearchField' },
   {
     element: (
-      <SegmentedButton aria-label="Label">
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      </SegmentedButton>
+      <SegmentedControl aria-label="Label">
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+      </SegmentedControl>
     ),
-    name: 'SegmentedButton',
+    name: 'SegmentedControl',
   },
   { element: <Select label="Label" options={OPTION} />, name: 'Select' },
   { element: <Slider defaultValue={40} label="Label" />, name: 'Slider' },

@@ -74,7 +74,7 @@ import IconButton from '../icon-button'
 // a press outside the docked view do.
 
 // Windows High Contrast and the rest of the forced-colours modes, spelled
-// here rather than imported, as Separator spells it: the StyleX compiler
+// here rather than imported, as Divider spells it: the StyleX compiler
 // resolves a constant across files only out of a `.stylex.ts` module.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
@@ -119,7 +119,7 @@ const styles = stylex.create({
   },
   // The page's divider under the header, in the outline role. A fill on a
   // 1dp box, which forced colours paint over in Canvas, so there it is
-  // redrawn as a 1dp border in CanvasText, as Separator's rule is. The box
+  // redrawn as a 1dp border in CanvasText, as Divider's rule is. The box
   // is sized by that border, so the divider stays 1dp in both.
   divider: {
     backgroundColor: colors.outline,

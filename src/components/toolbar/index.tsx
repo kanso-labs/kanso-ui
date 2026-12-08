@@ -37,9 +37,9 @@ import {
 //
 // **A rule inside it runs across the row, not along it.** React Aria's
 // `Toolbar` sets its orientation on itself and nowhere else, so a
-// `Separator` written among the controls would draw the way it does anywhere
+// `Divider` written among the controls would draw the way it does anywhere
 // else — along the row, where it is invisible. This provides React Aria's
-// separator context with the perpendicular orientation, and `Separator`
+// separator context with the perpendicular orientation, and `Divider`
 // reads it, so a rule between two controls is correct without the call site
 // saying which way it runs. The context reaches the bar's own controls and
 // stops at an overlay opened from one: React context crosses the portal a
@@ -83,7 +83,7 @@ import {
 // which makes the bar taller for as long as it lasts: told to a screen reader
 // alone it would fail WCAG 3.3.1. The boundary, the focus ring and the 40px
 // target are the field's own. `fieldDensity="comfortable"` draws a field as
-// anywhere else. Like the separator's, the context stops at an overlay
+// anywhere else. Like the divider's, the context stops at an overlay
 // opened from the bar.
 //
 // One departure, and it is about the shape. The page gives the container's
@@ -132,7 +132,7 @@ const styles = stylex.create({
   //
   // The cross axis takes the 8dp the page puts between items rather than
   // nothing, and that is a layout consequence rather than a value the page
-  // states: a `Separator` takes its length from the row it sits in, which
+  // states: a `Divider` takes its length from the row it sits in, which
   // fills the bar's height, so with no padding there a rule runs the full
   // 64dp and cuts the container in two instead of dividing what is inside
   // it.
@@ -353,7 +353,7 @@ function ownsHomeAndEnd(target: HTMLElement) {
  *   <IconButton aria-label="First item">
  *     <FirstIcon />
  *   </IconButton>
- *   <Separator />
+ *   <Divider />
  *   <IconButton aria-label="Second item">
  *     <SecondIcon />
  *   </IconButton>
@@ -364,7 +364,7 @@ function ownsHomeAndEnd(target: HTMLElement) {
  * you, and a toolbar with no name is a group a screen reader cannot announce.
  *
  * `orientation` is React Aria's, and it decides both which arrows move and
- * which way the bar runs. A `Separator` among its controls draws across that
+ * which way the bar runs. A `Divider` among its controls draws across that
  * direction without being told; one inside an overlay opened from the bar
  * draws as it would anywhere else.
  *
@@ -395,7 +395,7 @@ function Toolbar({
   // The rule runs across the toolbar rather than along it. Memoised because
   // a fresh object here would be a new context value on every render, which
   // is what react-perf's no-new-object-as-prop is after.
-  const separator = useMemo<SeparatorProps>(
+  const divider = useMemo<SeparatorProps>(
     () => ({
       orientation: orientation === 'horizontal' ? 'vertical' : 'horizontal',
     }),
@@ -404,7 +404,7 @@ function Toolbar({
 
   return (
     <FieldDensityContext value={fieldDensity}>
-      <SeparatorContext value={separator}>
+      <SeparatorContext value={divider}>
         <RACToolbar
           orientation={orientation}
           {...props}

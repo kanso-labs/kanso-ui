@@ -5,8 +5,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 
 import Button from './components/button'
 import Code from './components/code'
+import Divider from './components/divider'
 import Link from './components/link'
-import Separator from './components/separator'
 import Text from './components/text'
 import { spacing } from './tokens/design.tokens.stylex'
 
@@ -150,7 +150,7 @@ function PrivacyPage() {
         Analytics tells one browser from another by a random ID, not by who is
         using it.
       </Paragraph>
-      <Separator />
+      <Divider />
       <Section heading="What is recorded">
         <Paragraph>
           The pages you open and the page that led you here; reaching the end of

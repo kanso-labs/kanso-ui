@@ -16,7 +16,7 @@ const CONTAINER = `color-mix(in srgb, ${colors.ink} calc(${stateLayerOpacity.kan
 // Kanso's disabled colours, drawn once for every family that has moved to
 // Kanso's look: the actions (Button, IconButton, Fab, Link, Breadcrumbs) and
 // the selection controls (Checkbox, Switch, RadioGroup, Slider, Chip,
-// SegmentedButton and the row and message they share), the inputs (every
+// SegmentedControl and the row and message they share), the inputs (every
 // field drawn through src/field, and SearchField), and the content family
 // (Card, ListItem and the List and Table rows). Each of them spelled
 // the mix out, so a change to it was a dozen edits with nothing failing if

@@ -387,7 +387,7 @@ function RadioGroup({
     warnDeprecated(
       'RadioGroup',
       'orientation="horizontal"',
-      "Kanso stacks a group's radios so long labels wrap cleanly. Leave `orientation` out, or use SegmentedButton for a short row of choices",
+      "Kanso stacks a group's radios so long labels wrap cleanly. Leave `orientation` out, or use SegmentedControl for a short row of choices",
     )
   }
 

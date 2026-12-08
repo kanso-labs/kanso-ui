@@ -4,8 +4,8 @@ import * as stylex from '@stylexjs/stylex'
 import { expect, waitFor, within } from 'storybook/test'
 
 import Button from './components/button'
+import Divider from './components/divider'
 import Popover from './components/popover'
-import Separator from './components/separator'
 import Stack from './components/stack'
 import Text from './components/text'
 import { type KuiTheme, ThemeScope as Scope } from './theme-scope'
@@ -105,7 +105,7 @@ function ThemeScopePage() {
         </Text>
       </header>
 
-      <Separator />
+      <Divider />
 
       <div {...stylex.props(styles.columns)}>
         <div {...stylex.props(styles.panel)}>

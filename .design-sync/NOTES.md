@@ -57,7 +57,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
   byte-identical to what verdicts were minted on, so not a knob): the
   preview's content box is 16px narrower and sits at a constant (+8, +8)
   offset, so prose wraps a word earlier, a component that fills its
-  container is 16px shorter, a separator rule ends 16px sooner, and a
+  container is 16px shorter, a divider rule ends 16px sooner, and a
   fixed-width row of 805-820px wraps in the preview only -> framing; list
   where a small count of differing pixels sits before naming its cause; prove the component by diffing storybook (x, y)
   against preview (x+8, y+8), with dx -8 for right-aligned content, or by
@@ -72,7 +72,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
   of the overlays and the solo set read 0px over 24 levels against
   storybook at (0, 0). A capture that differs from an earlier one can be
   antialiasing noise at rounded corners, flipping by 1-2 levels from one
-  capture to the next (TextArea and TokenField `Outlined`, SegmentedButton
+  capture to the next (TextArea and TokenField `Outlined`, SegmentedControl
   `MultipleSelection`): bound the differing pixels and recapture a few times
   before calling it a regression, and sort pixels over 8 into edges and flat
   fills, since only a flat fill can show a token that moved. A CDP font
@@ -174,7 +174,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
 - **Stories outside the grade record.** Compare captures six stories a
   component, so TextField's 7 last stories, List's 5, TextArea's 4,
   Select's and ListBox's 3, ComboBox's and ChipGroup's 2, and NumberField's,
-  TokenField's, Checkbox's, Switch's and SegmentedButton's 1 were checked by
+  TokenField's, Checkbox's, Switch's and SegmentedControl's 1 were checked by
   hand on both sides, identical, but carry no verdict (ProgressIndicator's
   `WithValue` sits in its grade file as `"basis": "hand-checked"`).
   `--max-stories 13` brings them in.
@@ -204,7 +204,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
 - [GENERAL] A control drew truncated in its grid card ("First i…") while
   validate passed it -> a control capped at its container's width shrinks
   with an ellipsis instead of overflowing, which validate's overflow check
-  cannot see -> `cardMode: "column"` (SegmentedButton, and ComboBox's
+  cannot see -> `cardMode: "column"` (SegmentedControl, and ComboBox's
   multi-select field); render each grid card 728px wide, the product pane's
   width, and look for leaf text whose `scrollWidth` exceeds its
   `clientWidth`. Column cards also suit inputs whose Overview is far taller
@@ -238,7 +238,7 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
   `"(^|[^a-zA-Z])play[:(]"` with `-nE` over
   `src/components/*/index.stories.tsx`; a bare `play:` also matches every
   StyleX `display:`.
-- Separator: `Inset` and `MiddleInset` draw an empty frame in storybook and
+- Divider: `Inset` and `MiddleInset` draw an empty frame in storybook and
   the preview alike -> the stories' `Framed` decorator is a row flex box, in
   which an inset rule's `inline-size: auto` collapses to nothing -> skipped,
   so the card shows no blank frames; `Overview` shows both insets. Worth

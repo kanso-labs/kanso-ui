@@ -63,6 +63,7 @@ import DateRangePicker from '../components/date-range-picker'
 import Dialog from '../components/dialog'
 import Disclosure from '../components/disclosure'
 import DisclosureGroup from '../components/disclosure-group'
+import Divider from '../components/divider'
 import DropZone, { FileTrigger } from '../components/drop-zone'
 import EmptyState from '../components/empty-state'
 import Fab from '../components/fab'
@@ -96,9 +97,8 @@ import RadioGroup, { Radio } from '../components/radio-group'
 import RangeCalendar from '../components/range-calendar'
 import SearchField from '../components/search-field'
 import SearchView from '../components/search-view'
-import SegmentedButton from '../components/segmented-button'
+import SegmentedControl from '../components/segmented-control'
 import Select from '../components/select'
-import Separator from '../components/separator'
 import Sheet from '../components/sheet'
 import Skeleton from '../components/skeleton'
 import Slider from '../components/slider'
@@ -616,7 +616,7 @@ function ListPane() {
     <Card padding="none" variant="outlined">
       {TABS.map((label, index) => (
         <div key={label}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <ListItem interactive supporting="Supporting line">
             {label}
           </ListItem>
@@ -665,7 +665,7 @@ function Section({ children, description, title }: SectionProps) {
 
   return (
     <section {...stylex.props(styles.section)}>
-      <Separator />
+      <Divider />
       <div {...stylex.props(styles.intro)}>
         <Text render={HEADING_2} variant="titleLarge">
           {title}
@@ -1214,6 +1214,28 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
+            description="A hairline in the divider role: full width, inset at the leading end, and inset at both; upright in a line of text, where it is one line tall; and the now line, its label in on-accent on an accent pill beside an accent rule."
+            title="Divider"
+          >
+            <Card padding="none" variant="outlined">
+              <ListItem>First item</ListItem>
+              <Divider />
+              <ListItem>Second item</ListItem>
+              <Divider inset="start" />
+              <ListItem>Third item</ListItem>
+              <Divider inset="both" />
+              <ListItem>Fourth item</ListItem>
+              <Divider label="Now · 14:32" />
+              <ListItem>Fifth item</ListItem>
+            </Card>
+            <div>
+              <Text variant="bodyMedium">First item</Text>{' '}
+              <Divider orientation="vertical" />{' '}
+              <Text variant="bodyMedium">Second item</Text>
+            </div>
+          </Section>
+
+          <Section
             description="The outlined card's rule again, dashed, so a scheme that moves the card's rule moves the drop target with it."
             title="DropZone"
           >
@@ -1522,7 +1544,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             <Card padding="none" variant="outlined">
               {ROWS.map(({ amount, name: person, tone }, index) => (
                 <div key={person}>
-                  {index === 0 ? null : <Separator inset="start" />}
+                  {index === 0 ? null : <Divider inset="start" />}
                   <ListItem
                     interactive
                     leading={<Avatar decorative name={person} tone={tone} />}
@@ -1557,7 +1579,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 <Menu.Content>
                   <Menu.Item id="first">First item</Menu.Item>
                   <Menu.Item id="second">Second item</Menu.Item>
-                  <Menu.Separator />
+                  <Menu.Divider />
                   <Menu.Item id="third" isCritical>
                     Third item
                   </Menu.Item>
@@ -1900,23 +1922,23 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
 
           <Section
             description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
-            title="SegmentedButton"
+            title="SegmentedControl"
           >
             <div {...stylex.props(styles.row)}>
-              <SegmentedButton
+              <SegmentedControl
                 aria-label="Label"
                 defaultSelectedKeys={SHOWCASE_SELECTION}
               >
-                <SegmentedButton.Segment id="first">
+                <SegmentedControl.Segment id="first">
                   First item
-                </SegmentedButton.Segment>
-                <SegmentedButton.Segment id="second">
+                </SegmentedControl.Segment>
+                <SegmentedControl.Segment id="second">
                   Second item
-                </SegmentedButton.Segment>
-                <SegmentedButton.Segment id="third">
+                </SegmentedControl.Segment>
+                <SegmentedControl.Segment id="third">
                   Third item
-                </SegmentedButton.Segment>
-              </SegmentedButton>
+                </SegmentedControl.Segment>
+              </SegmentedControl>
             </div>
           </Section>
 
@@ -1929,28 +1951,6 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               label="Label"
               options={SHOWCASE_OPTIONS}
             />
-          </Section>
-
-          <Section
-            description="A hairline in the divider role: full width, inset at the leading end, and inset at both; upright in a line of text, where it is one line tall; and the now line, its label in on-accent on an accent pill beside an accent rule."
-            title="Separator"
-          >
-            <Card padding="none" variant="outlined">
-              <ListItem>First item</ListItem>
-              <Separator />
-              <ListItem>Second item</ListItem>
-              <Separator inset="start" />
-              <ListItem>Third item</ListItem>
-              <Separator inset="both" />
-              <ListItem>Fourth item</ListItem>
-              <Separator label="Now · 14:32" />
-              <ListItem>Fifth item</ListItem>
-            </Card>
-            <div>
-              <Text variant="bodyMedium">First item</Text>{' '}
-              <Separator orientation="vertical" />{' '}
-              <Text variant="bodyMedium">Second item</Text>
-            </div>
           </Section>
 
           <Section
@@ -2342,7 +2342,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 <IconButton aria-label="Add">
                   <PlusIcon />
                 </IconButton>
-                <Separator />
+                <Divider />
                 <IconButton aria-label="Close">
                   <CloseIcon />
                 </IconButton>

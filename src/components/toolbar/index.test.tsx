@@ -8,9 +8,9 @@ import { tokensApart } from '../../styles/tokens.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Dialog from '../dialog'
+import Divider from '../divider'
 import IconButton from '../icon-button'
 import Popover from '../popover'
-import Separator from '../separator'
 import Sheet from '../sheet'
 import TextField from '../text-field'
 import Tooltip from '../tooltip'
@@ -78,7 +78,7 @@ const OVERLAYS = [
       <Button>Open</Button>
       <Popover.Content>
         <div {...stylex.props(testStyles.span)}>
-          <Separator data-testid="inside" />
+          <Divider data-testid="inside" />
         </div>
       </Popover.Content>
     </Popover>,
@@ -89,7 +89,7 @@ const OVERLAYS = [
       <Button>Open</Button>
       <Popover.Content aria-label="Label">
         <div {...stylex.props(testStyles.span)}>
-          <Separator data-testid="inside" />
+          <Divider data-testid="inside" />
         </div>
       </Popover.Content>
     </Popover>,
@@ -100,7 +100,7 @@ const OVERLAYS = [
       <Button>Open</Button>
       <Sheet.Content aria-label="Label">
         <div {...stylex.props(testStyles.span)}>
-          <Separator data-testid="inside" />
+          <Divider data-testid="inside" />
         </div>
       </Sheet.Content>
     </Sheet>,
@@ -111,7 +111,7 @@ const OVERLAYS = [
       <Button>Open</Button>
       <Dialog.Content aria-label="Label">
         <div {...stylex.props(testStyles.span)}>
-          <Separator data-testid="inside" />
+          <Divider data-testid="inside" />
         </div>
       </Dialog.Content>
     </Dialog>,
@@ -124,7 +124,7 @@ const OVERLAYS = [
       key="tooltip"
       label={
         <div {...stylex.props(testStyles.span)}>
-          <Separator data-testid="inside" />
+          <Divider data-testid="inside" />
         </div>
       }
     >
@@ -161,7 +161,7 @@ function narrow() {
         <IconButton aria-label="First item">{null}</IconButton>
         <IconButton aria-label="Second item">{null}</IconButton>
         <IconButton aria-label="Third item">{null}</IconButton>
-        <Separator />
+        <Divider />
         <Button variant="tonal">Label</Button>
       </Toolbar>
     </div>,
@@ -196,7 +196,7 @@ function setup(
       {children ?? (
         <>
           <IconButton aria-label="First item">{null}</IconButton>
-          <Separator />
+          <Divider />
           <IconButton aria-label="Second item">{null}</IconButton>
         </>
       )}
@@ -402,7 +402,7 @@ describe('toolbar', () => {
   })
 
   // React Aria's own toolbar puts its orientation on itself and nowhere
-  // else, so this component provides the separator context and `Separator`
+  // else, so this component provides the separator context and `Divider`
   // reads it. Without that a rule between two controls in a row draws along
   // the row, where it is invisible.
   describe('a rule inside it', () => {
@@ -418,7 +418,7 @@ describe('toolbar', () => {
       const view = setup({ orientation: 'vertical' })
       const rule = view.getByRole('separator')
 
-      // A horizontal separator is an `<hr>`, whose orientation is implicit
+      // A horizontal divider is an `<hr>`, whose orientation is implicit
       // and so carries no attribute of its own.
       expect(rule.tagName).toBe('HR')
       expect(getComputedStyle(rule).blockSize).toBe('1px')
@@ -426,7 +426,7 @@ describe('toolbar', () => {
     })
 
     it('stays horizontal outside one', () => {
-      const view = render(<Separator />)
+      const view = render(<Divider />)
       expect(view.getByRole('separator').tagName).toBe('HR')
     })
 
@@ -439,7 +439,7 @@ describe('toolbar', () => {
         const view = setup(
           {},
           <>
-            <Separator data-testid="among" />
+            <Divider data-testid="among" />
             {opened}
           </>,
         )
@@ -458,7 +458,7 @@ describe('toolbar', () => {
         {},
         <>
           <IconButton aria-label="First item">{null}</IconButton>
-          <Separator orientation="horizontal" />
+          <Divider orientation="horizontal" />
         </>,
       )
       expect(view.getByRole('separator').tagName).toBe('HR')

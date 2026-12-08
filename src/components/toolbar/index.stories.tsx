@@ -10,12 +10,12 @@ import ComboBox from '../combo-box'
 import DateField from '../date-field'
 import DatePicker from '../date-picker'
 import DateRangePicker from '../date-range-picker'
+import Divider from '../divider'
 import IconButton from '../icon-button'
 import ListBox from '../list-box'
 import NumberField from '../number-field'
 import SearchField from '../search-field'
 import Select from '../select'
-import Separator from '../separator'
 import Stack from '../stack'
 import TextArea from '../text-area'
 import TextField from '../text-field'
@@ -62,7 +62,7 @@ const CONTROLS = (
     <IconButton aria-label="Third item">
       <Glyph path={THIRD} />
     </IconButton>
-    <Separator />
+    <Divider />
     <IconButton aria-label="Fourth item">
       <Glyph path={FOURTH} />
     </IconButton>
@@ -93,7 +93,7 @@ const MIXED = (
     <IconButton aria-label="Second item">
       <Glyph path={SECOND} />
     </IconButton>
-    <Separator />
+    <Divider />
     <Select defaultValue="first" label="Label" options={OPTIONS} />
     <Button variant="tonal">Label</Button>
   </>
@@ -145,7 +145,7 @@ function FieldsStory() {
           <IconButton aria-label="First item">
             <Glyph path={FIRST} />
           </IconButton>
-          <Separator />
+          <Divider />
           {field}
         </Toolbar>
       ))}
@@ -194,7 +194,7 @@ const InvalidField: Story = {
         <IconButton aria-label="First item">
           <Glyph path={FIRST} />
         </IconButton>
-        <Separator />
+        <Divider />
         <TextField error="Supporting line" label="Label" />
         <Button variant="tonal">Label</Button>
       </>
@@ -226,7 +226,7 @@ const Disabled: Story = {
         <IconButton aria-label="Second item" isDisabled>
           <Glyph path={SECOND} />
         </IconButton>
-        <Separator />
+        <Divider />
         <IconButton aria-label="Third item">
           <Glyph path={THIRD} />
         </IconButton>

@@ -9,7 +9,7 @@ import * as stylex from '@stylexjs/stylex'
 // It is animated rather than transitioned because a transition is named in
 // `transition-property`, which Button, Checkbox, Radio, Switch and the rest
 // already set for their own fills: one more name there would have replaced
-// theirs. A `.stylex.ts` module, since SegmentedButton reads it too, and
+// theirs. A `.stylex.ts` module, since SegmentedControl reads it too, and
 // this is the one place the StyleX compiler resolves a variable from across
 // files. Where `@property` is not supported, in Firefox before 128 and Safari
 // before 16.4, the unregistered variable animates discretely: the return flips

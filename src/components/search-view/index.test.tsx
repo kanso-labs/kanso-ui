@@ -405,7 +405,7 @@ describe('search view', () => {
 
     // The divider is a 1dp fill, which the mode paints over in Canvas, so
     // the header and the results ran together. It is redrawn as a border,
-    // as Separator's is.
+    // as Divider's is.
     it('draws the divider under the header as a border under forced colours', async () => {
       const view = setup()
       const divider = (await open(view)).querySelector('hr')

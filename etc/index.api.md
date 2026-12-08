@@ -106,7 +106,7 @@ import { RowProps } from 'react-aria-components';
 import { SearchFieldProps as SearchFieldProps_2 } from 'react-aria-components';
 import { Selection as Selection_2 } from 'react-aria-components';
 import { SelectProps as SelectProps_2 } from 'react-aria-components';
-import { SeparatorProps as SeparatorProps_2 } from 'react-aria-components';
+import { SeparatorProps } from 'react-aria-components';
 import { SharedElement } from 'react-aria-components';
 import { SharedElementTransition } from 'react-aria-components';
 import { SheetRenderProps } from 'react-aria-components';
@@ -866,6 +866,20 @@ export type DisclosurePanelProps = Omit<DisclosurePanelProps_2, 'className' | 's
 export type DisclosureProps = Omit<DisclosureProps_2, 'children'> & {
     children?: ReactNode;
 };
+
+// @public
+export function Divider(input: RefAttributes<HTMLElement> & DividerProps): JSX;
+
+// @public (undocumented)
+export type DividerInset = 'both' | 'none' | 'start';
+
+// @public (undocumented)
+export type DividerProps = {
+    decorative?: boolean;
+    inset?: DividerInset;
+    label?: ReactNode;
+    orientation?: 'horizontal' | 'vertical';
+} & Omit<SeparatorProps, 'orientation'>;
 
 // @public
 export function DropZone(input: DropZoneProps & RefAttributes<HTMLDivElement>): JSX;
@@ -1702,13 +1716,13 @@ export namespace Menu {
     var // (undocumented)
     Content: typeof MenuContent;
     var // (undocumented)
+    Divider: typeof MenuDivider;
+    var // (undocumented)
     Item: typeof MenuItem;
     var // (undocumented)
     LoadMore: typeof MenuLoadMore;
     var // (undocumented)
     Section: typeof MenuSection;
-    var // (undocumented)
-    Separator: typeof MenuSeparator;
     var // (undocumented)
     Submenu: typeof MenuSubmenu;
 }
@@ -1733,6 +1747,12 @@ export type MenuContentProps<T extends object = object> = {
     sideOffset?: number;
     style?: StyleOrFunction<PopoverRenderProps>;
 } & Omit<MenuProps_2<T>, 'className' | 'renderEmptyState' | 'style'>;
+
+// @public
+export function MenuDivider(props: MenuDividerProps): JSX;
+
+// @public (undocumented)
+export type MenuDividerProps = Omit<ComponentProps<typeof Divider>, 'orientation'>;
 
 // @public
 export function MenuItem<T extends object = object>(input: MenuItemProps<T> & RefAttributes<HTMLDivElement>): JSX;
@@ -1770,12 +1790,6 @@ export type MenuSectionProps<T extends object = object> = Omit<MenuSectionProps_
     children?: ReactNode;
     header?: ReactNode;
 };
-
-// @public
-export function MenuSeparator(props: MenuSeparatorProps): JSX;
-
-// @public (undocumented)
-export type MenuSeparatorProps = Omit<ComponentProps<typeof Separator>, 'orientation'>;
 
 // Warning: (ae-forgotten-export) The symbol "OverlaySide" needs to be exported by the entry point index.d.ts
 //
@@ -2223,18 +2237,18 @@ export type SearchViewProps = Omit<DialogTriggerProps, 'children'> & {
 };
 
 // @public
-export function SegmentedButton(input: RefAttributes<HTMLDivElement> & SegmentedButtonProps): JSX;
+export function SegmentedControl(input: RefAttributes<HTMLDivElement> & SegmentedControlProps): JSX;
 
 // @public (undocumented)
-export namespace SegmentedButton {
+export namespace SegmentedControl {
     var // (undocumented)
-    Segment: typeof SegmentedButtonSegment;
+    Segment: typeof SegmentedControlSegment;
 }
 
 // Warning: (ae-forgotten-export) The symbol "LabelledByAttribute" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type SegmentedButtonProps = LabelledByAttribute & Omit<ToggleButtonGroupProps, 'className' | 'disallowEmptySelection' | 'orientation' | 'style'> & {
+export type SegmentedControlProps = LabelledByAttribute & Omit<ToggleButtonGroupProps, 'className' | 'disallowEmptySelection' | 'orientation' | 'style'> & {
     className?: ToggleButtonGroupProps['className'];
     disallowEmptySelection?: boolean;
     showSelectedIcon?: boolean;
@@ -2242,10 +2256,10 @@ export type SegmentedButtonProps = LabelledByAttribute & Omit<ToggleButtonGroupP
 };
 
 // @public
-export function SegmentedButtonSegment(input: RefAttributes<HTMLButtonElement> & SegmentedButtonSegmentProps): JSX;
+export function SegmentedControlSegment(input: RefAttributes<HTMLButtonElement> & SegmentedControlSegmentProps): JSX;
 
 // @public (undocumented)
-export type SegmentedButtonSegmentProps = Omit<ToggleButtonProps, 'children' | 'className' | 'id' | 'style'> & {
+export type SegmentedControlSegmentProps = Omit<ToggleButtonProps, 'children' | 'className' | 'id' | 'style'> & {
     children?: ReactNode;
     className?: ToggleButtonProps['className'];
     disableRipple?: boolean;
@@ -2270,20 +2284,6 @@ export type SelectProps<T extends object = object> = {
     options?: ReactNode;
     variant?: FieldVariant;
 } & Omit<SelectProps_2<T>, 'children' | 'defaultSelectedKey' | 'isInvalid' | 'onSelectionChange' | 'selectedKey' | 'validationBehavior'>;
-
-// @public
-export function Separator(input: RefAttributes<HTMLElement> & SeparatorProps): JSX;
-
-// @public (undocumented)
-export type SeparatorInset = 'both' | 'none' | 'start';
-
-// @public (undocumented)
-export type SeparatorProps = {
-    decorative?: boolean;
-    inset?: SeparatorInset;
-    label?: ReactNode;
-    orientation?: 'horizontal' | 'vertical';
-} & Omit<SeparatorProps_2, 'orientation'>;
 
 export { SharedElement }
 

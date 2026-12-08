@@ -104,7 +104,7 @@ import IconButton from '../icon-button'
 // day period stays a segment for React Aria's sake but is hidden, and the
 // period selector beside the boxes takes its place, as a radio group of the
 // locale's two words for it — React Aria's toggle group, with the radio
-// group's keys and single Tab stop SegmentedButton takes from
+// group's keys and single Tab stop SegmentedControl takes from
 // src/toggle-group, so an arrow chooses the period it moves to. The dial is
 // a pointer affordance over the spinbuttons and is hidden from assistive
 // technology: everything it sets, the boxes set too.

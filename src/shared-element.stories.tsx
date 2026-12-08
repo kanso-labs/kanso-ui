@@ -6,7 +6,7 @@ import { useState } from 'react'
 import Button from './components/button'
 import Card from './components/card'
 import Dialog from './components/dialog'
-import Separator from './components/separator'
+import Divider from './components/divider'
 import Text from './components/text'
 import { SharedElement, SharedElementTransition } from './react-aria'
 import {
@@ -148,7 +148,7 @@ function SharedElementPage() {
         </Text>
       </header>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.intro)}>
         <Text render={HEADING_2} variant="titleLarge">
@@ -164,7 +164,7 @@ function SharedElementPage() {
         </Text>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.intro)}>
         <Text render={HEADING_2} variant="titleLarge">
@@ -190,7 +190,7 @@ function SharedElementPage() {
         </Text>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.intro)}>
         <Text render={HEADING_2} variant="titleLarge">
@@ -217,7 +217,7 @@ function SharedElementPage() {
         </Text>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.intro)}>
         <Text render={HEADING_2} variant="titleLarge">

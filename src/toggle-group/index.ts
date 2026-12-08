@@ -12,7 +12,7 @@ import type {
 import { createElement, useContext } from 'react'
 import { ToggleGroupStateContext } from 'react-aria-components'
 
-// What SegmentedButton and a ButtonGroup given `selectionMode` lay over
+// What SegmentedControl and a ButtonGroup given `selectionMode` lay over
 // React Aria's `ToggleButtonGroup`, in two parts.
 //
 // The first is for both modes. React Aria's toolbar hands focus back to the

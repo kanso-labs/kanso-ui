@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-import Separator from '../components/separator'
+import Divider from '../components/divider'
 import Text from '../components/text'
 import {
   breakpoints,
@@ -907,7 +907,7 @@ function TokensPage() {
         </Text>
       </header>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -935,7 +935,7 @@ function TokensPage() {
         ))}
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1000,7 +1000,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1022,7 +1022,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1043,7 +1043,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1069,7 +1069,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1103,7 +1103,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1126,7 +1126,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -1150,7 +1150,7 @@ function TokensPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>

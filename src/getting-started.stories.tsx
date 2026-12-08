@@ -5,14 +5,14 @@ import * as stylex from '@stylexjs/stylex'
 import Card from './components/card'
 import Code from './components/code'
 import CopyField from './components/copy-field'
+import Divider from './components/divider'
 import Link from './components/link'
 import ListItem from './components/list-item'
 import ProductIcon from './components/product-icon'
-import Separator from './components/separator'
 import Text from './components/text'
 import { colors, spacing, typography } from './tokens/design.tokens.stylex'
 
-// The page is built from the library's own Separator and Text rather than
+// The page is built from the library's own Divider and Text rather than
 // from shell components written for the stories, so it is itself a use of
 // kanso-ui and drifts the moment either of them does. What is left in StyleX
 // here is layout only — flex, gaps, widths. The other pages written as
@@ -217,7 +217,7 @@ function GettingStartedPage() {
         </Text>
       </header>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -263,7 +263,7 @@ function GettingStartedPage() {
         </Card>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -305,7 +305,7 @@ function GettingStartedPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -325,7 +325,7 @@ function GettingStartedPage() {
         </Card>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -356,7 +356,7 @@ function GettingStartedPage() {
         </Card>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -379,7 +379,7 @@ function GettingStartedPage() {
         </Card>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -400,7 +400,7 @@ function GettingStartedPage() {
         </Card>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -432,7 +432,7 @@ function GettingStartedPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -451,11 +451,11 @@ function GettingStartedPage() {
           <ListItem supporting="One page per component, with its props in the Controls panel below the canvas.">
             Components
           </ListItem>
-          <Separator />
+          <Divider />
           <ListItem supporting="The tokens every component is built from — colour, type, spacing, radii, sizing, shadows, motion.">
             Foundations
           </ListItem>
-          <Separator />
+          <Divider />
           <ListItem supporting="The same page under each scheme, so what a token moves is the only thing that differs.">
             Theming
           </ListItem>
@@ -468,7 +468,7 @@ function GettingStartedPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>
@@ -564,7 +564,7 @@ function GettingStartedPage() {
         </div>
       </section>
 
-      <Separator />
+      <Divider />
 
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.intro)}>

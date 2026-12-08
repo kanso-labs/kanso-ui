@@ -78,7 +78,7 @@ const MENU = (
       <Menu.Item id="first" leading={GLYPH} shortcut="⌘1">
         First item
       </Menu.Item>
-      <Menu.Separator />
+      <Menu.Divider />
       <Menu.Item id="second" isCritical leading={GLYPH}>
         Second item
       </Menu.Item>

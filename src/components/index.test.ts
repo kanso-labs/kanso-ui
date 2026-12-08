@@ -65,6 +65,8 @@ import type {
   DisclosureHeaderProps,
   DisclosurePanelProps,
   DisclosureProps,
+  DividerInset,
+  DividerProps,
   FeedProps,
   FieldVariant,
   FormProps,
@@ -90,11 +92,11 @@ import type {
   ListSectionProps,
   MenuAlign,
   MenuContentProps,
+  MenuDividerProps,
   MenuItemProps,
   MenuLoadMoreProps,
   MenuProps,
   MenuSectionProps,
-  MenuSeparatorProps,
   MenuSide,
   MenuSubmenuProps,
   MeterProps,
@@ -123,11 +125,9 @@ import type {
   RadioProps,
   RangeCalendarProps,
   SearchFieldProps,
-  SegmentedButtonProps,
-  SegmentedButtonSegmentProps,
+  SegmentedControlProps,
+  SegmentedControlSegmentProps,
   SelectProps,
-  SeparatorInset,
-  SeparatorProps,
   SheetContentProps,
   SheetProps,
   SheetTitleProps,
@@ -281,6 +281,7 @@ import DisclosureDefault, {
   DisclosurePanel,
 } from './disclosure'
 import DisclosureGroupDefault from './disclosure-group'
+import DividerDefault from './divider'
 import DropZoneDefault, { FileTrigger as FileTriggerNamed } from './drop-zone'
 import EmptyStateDefault from './empty-state'
 import FabDefault from './fab'
@@ -305,10 +306,10 @@ import ListItemDefault from './list-item'
 import LoadingIndicatorDefault from './loading-indicator'
 import MenuDefault, {
   MenuContent,
+  MenuDivider,
   MenuItem,
   MenuLoadMore,
   MenuSection,
-  MenuSeparator,
   MenuSubmenu,
 } from './menu'
 import MeterDefault from './meter'
@@ -338,11 +339,10 @@ import RadioGroupDefault, { Radio } from './radio-group'
 import RangeCalendarDefault from './range-calendar'
 import SearchFieldDefault from './search-field'
 import SearchViewDefault, { SearchViewContent } from './search-view'
-import SegmentedButtonDefault, {
-  SegmentedButtonSegment,
-} from './segmented-button'
+import SegmentedControlDefault, {
+  SegmentedControlSegment,
+} from './segmented-control'
 import SelectDefault from './select'
-import SeparatorDefault from './separator'
 import SheetDefault, {
   SheetBody,
   SheetContent,
@@ -494,6 +494,7 @@ describe('components barrel', () => {
       'DisclosureGroup',
       'DisclosureHeader',
       'DisclosurePanel',
+      'Divider',
       'DropZone',
       'EmptyState',
       'Fab',
@@ -523,10 +524,10 @@ describe('components barrel', () => {
       'LoadingIndicator',
       'Menu',
       'MenuContent',
+      'MenuDivider',
       'MenuItem',
       'MenuLoadMore',
       'MenuSection',
-      'MenuSeparator',
       'MenuSubmenu',
       'Meter',
       'NavigationBar',
@@ -554,10 +555,9 @@ describe('components barrel', () => {
       'SearchField',
       'SearchView',
       'SearchViewContent',
-      'SegmentedButton',
-      'SegmentedButtonSegment',
+      'SegmentedControl',
+      'SegmentedControlSegment',
       'Select',
-      'Separator',
       'Sheet',
       'SheetBody',
       'SheetContent',
@@ -668,6 +668,7 @@ describe('components barrel', () => {
     DisclosureGroup: [components.DisclosureGroup, DisclosureGroupDefault],
     DisclosureHeader: [components.DisclosureHeader, DisclosureHeader],
     DisclosurePanel: [components.DisclosurePanel, DisclosurePanel],
+    Divider: [components.Divider, DividerDefault],
     DropZone: [components.DropZone, DropZoneDefault],
     EmptyState: [components.EmptyState, EmptyStateDefault],
     Fab: [components.Fab, FabDefault],
@@ -697,10 +698,10 @@ describe('components barrel', () => {
     LoadingIndicator: [components.LoadingIndicator, LoadingIndicatorDefault],
     Menu: [components.Menu, MenuDefault],
     MenuContent: [components.MenuContent, MenuContent],
+    MenuDivider: [components.MenuDivider, MenuDivider],
     MenuItem: [components.MenuItem, MenuItem],
     MenuLoadMore: [components.MenuLoadMore, MenuLoadMore],
     MenuSection: [components.MenuSection, MenuSection],
-    MenuSeparator: [components.MenuSeparator, MenuSeparator],
     MenuSubmenu: [components.MenuSubmenu, MenuSubmenu],
     Meter: [components.Meter, MeterDefault],
     NavigationBar: [components.NavigationBar, NavigationBarDefault],
@@ -736,13 +737,12 @@ describe('components barrel', () => {
     SearchField: [components.SearchField, SearchFieldDefault],
     SearchView: [components.SearchView, SearchViewDefault],
     SearchViewContent: [components.SearchViewContent, SearchViewContent],
-    SegmentedButton: [components.SegmentedButton, SegmentedButtonDefault],
-    SegmentedButtonSegment: [
-      components.SegmentedButtonSegment,
-      SegmentedButtonSegment,
+    SegmentedControl: [components.SegmentedControl, SegmentedControlDefault],
+    SegmentedControlSegment: [
+      components.SegmentedControlSegment,
+      SegmentedControlSegment,
     ],
     Select: [components.Select, SelectDefault],
-    Separator: [components.Separator, SeparatorDefault],
     Sheet: [components.Sheet, SheetDefault],
     SheetBody: [components.SheetBody, SheetBody],
     SheetContent: [components.SheetContent, SheetContent],
@@ -997,8 +997,8 @@ describe('components barrel', () => {
     expect(props.name).toBe('First item')
   })
 
-  it('re-exports the SeparatorProps type', () => {
-    const props: SeparatorProps = { orientation: 'vertical' }
+  it('re-exports the DividerProps type', () => {
+    const props: DividerProps = { orientation: 'vertical' }
     expect(props.orientation).toBe('vertical')
   })
 
@@ -1077,13 +1077,13 @@ describe('components barrel', () => {
     expect(props.label).toBe('Label')
   })
 
-  it('re-exports the SegmentedButtonProps type', () => {
-    const props: SegmentedButtonProps = { 'aria-label': 'Label' }
+  it('re-exports the SegmentedControlProps type', () => {
+    const props: SegmentedControlProps = { 'aria-label': 'Label' }
     expect(props['aria-label']).toBe('Label')
   })
 
-  it('re-exports the SegmentedButtonSegmentProps type', () => {
-    const props: SegmentedButtonSegmentProps = { id: 'first' }
+  it('re-exports the SegmentedControlSegmentProps type', () => {
+    const props: SegmentedControlSegmentProps = { id: 'first' }
     expect(props.id).toBe('first')
   })
 
@@ -1417,8 +1417,8 @@ describe('components barrel', () => {
     expect(value).toBe('linear')
   })
 
-  it('re-exports the SeparatorInset type', () => {
-    const value: SeparatorInset = 'none'
+  it('re-exports the DividerInset type', () => {
+    const value: DividerInset = 'none'
     expect(value).toBe('none')
   })
 
@@ -1542,8 +1542,8 @@ describe('components barrel', () => {
     expect(props.children).toBe('test')
   })
 
-  it('re-exports the MenuSeparatorProps type', () => {
-    const props: MenuSeparatorProps = { inset: 'none' }
+  it('re-exports the MenuDividerProps type', () => {
+    const props: MenuDividerProps = { inset: 'none' }
     expect(props.inset).toBe('none')
   })
 

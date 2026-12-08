@@ -207,9 +207,9 @@ Specific to this repository:
   inside `Sheet` or `Popover`, and its close button is any button given
   `slot="close"`, both wired through React Aria's contexts rather than a part of
   ours. And it stamps `data-rac` on what it renders; never assert on it. `Link`
-  and `Separator` are React Aria's too, though neither looks interactive: that
-  is what lets a `Menu`, `Toolbar` or `Breadcrumbs` reach them through context,
-  and why their `render` is React Aria's function form. The `useRender` the
+  and `Divider` are React Aria's too, though neither looks interactive: that is
+  what lets a `Menu`, `Toolbar` or `Breadcrumbs` reach them through context, and
+  why their `render` is React Aria's function form. The `useRender` the
   non-interactive components use is ours, in `src/render/useRender.tsx`, so a
   `render` prop there still takes an element.
 - **Every element the library renders sets `boxSizing: 'border-box'`** in the
@@ -429,7 +429,7 @@ setting, so each corrupts the other's. And the send waits on whatever the whole
 page is doing: the same call measured 1ms with the file running alone and 1.5s,
 2.8s, 12.8s and 14.9s over a full run, while the other files were at peak
 concurrency. Half the 30s timeout is inside that noise, which is what timed out
-a different handful of `segmented-button/index.test.tsx` on every run — always
+a different handful of `segmented-control/index.test.tsx` on every run — always
 as a timeout, never as an assertion, and never reproducible on the one file.
 
 Read the rule out of the compiled stylesheet instead, through `rulesReaching` in
