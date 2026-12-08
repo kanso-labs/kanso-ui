@@ -3,6 +3,7 @@ import type { MockInstance } from 'vitest'
 import * as stylex from '@stylexjs/stylex'
 import { act, render, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import CopyField from '.'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
@@ -687,11 +688,19 @@ describe('copyField', () => {
 
     // The button does not change, which is also why it keeps the width it
     // had at rest.
+    //
+    // The pointer is moved off the button first. The suite drives a real
+    // browser, whose mouse stays wherever an earlier test left it, and
+    // Chromium sends a hover to whatever is under it once the layout
+    // settles. When that landed between the two reads, the button wore the
+    // hover layer's eight classes in the second and not the first, which
+    // failed the test with nothing about the press having changed (#2532).
     it('leaves the button exactly as it was at rest', async () => {
       install(async () => {
         await Promise.reject(new Error('denied'))
       })
       const { button } = setup({ onCopyFailed: vi.fn<(e: unknown) => void>() })
+      await userEvent.unhover(button)
       const before = button.className
       const width = button.getBoundingClientRect().width
 
