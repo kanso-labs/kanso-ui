@@ -27,6 +27,7 @@ import { ColorWheelProps as ColorWheelProps_2 } from 'react-aria-components';
 import { ColumnProps } from 'react-aria-components';
 import { ComboBoxProps as ComboBoxProps_2 } from 'react-aria-components';
 import { ComponentProps } from 'react';
+import { ComponentPropsWithoutRef } from 'react';
 import { ComponentPropsWithRef } from 'react';
 import { CSSProperties } from 'react';
 import { DateDuration } from '@internationalized/date';
@@ -2078,6 +2079,33 @@ export type ProgressIndicatorTone = 'accent' | 'inherit' | 'primary';
 
 // @public (undocumented)
 export type ProgressIndicatorVariant = 'circular' | 'linear';
+
+// @public
+export function ProgressRing(input: ProgressRingProps & RefAttributes<HTMLDivElement>): ReactElement;
+
+// @public (undocumented)
+export type ProgressRingKind = 'amount' | 'timer';
+
+// @public (undocumented)
+export type ProgressRingProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'children' | 'role'> & {
+    caption?: string;
+    kind?: ProgressRingKind;
+    label: string;
+    maxValue?: number;
+    minValue?: number;
+    size?: ProgressRingSize;
+    status?: ProgressRingStatus;
+    statusLabel?: string;
+    value?: number;
+    valueLabel: string;
+    valueText?: string;
+};
+
+// @public (undocumented)
+export type ProgressRingSize = 'lg' | 'md';
+
+// @public (undocumented)
+export type ProgressRingStatus = 'active' | 'done' | 'paused';
 
 // @public
 export function Radio(input: RadioProps & RefAttributes<HTMLDivElement>): JSX;
