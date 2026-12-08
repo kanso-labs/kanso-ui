@@ -70,6 +70,7 @@ import Feed from '../components/feed'
 import Figure from '../components/figure'
 import Form from '../components/form'
 import GlyphPicker from '../components/glyph-picker'
+import Highlight from '../components/highlight'
 import IconButton from '../components/icon-button'
 import InlineAlert from '../components/inline-alert'
 import Keycap from '../components/keycap'
@@ -1320,6 +1321,19 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 <MoreIcon />
               </GlyphPicker.Item>
             </GlyphPicker>
+          </Section>
+
+          <Section
+            description="A searched-for term marked inside a result's title and its line under it, on the soft accent fill with its text on it, a step bolder than the text around it."
+            title="Highlight"
+          >
+            <ListItem
+              supporting={
+                <Highlight query="plan">Supporting line of the plan</Highlight>
+              }
+            >
+              <Highlight query="plan">Reading plan</Highlight>
+            </ListItem>
           </Section>
 
           <Section

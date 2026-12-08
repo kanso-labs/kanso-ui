@@ -45,6 +45,7 @@ import {
   Figure,
   Form,
   GlyphPicker,
+  Highlight,
   IconButton,
   InlineAlert,
   Keycap,
@@ -423,6 +424,14 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
       </GlyphPicker>
     ),
     name: 'GlyphPicker.Item',
+  },
+  {
+    element: (
+      <Highlight {...PROBE} query="lab">
+        Label
+      </Highlight>
+    ),
+    name: 'Highlight',
   },
   {
     element: (
