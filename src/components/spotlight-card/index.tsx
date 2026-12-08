@@ -52,7 +52,17 @@ import Tag from '../tag'
 //   `spotlight-button` fill with the item's icon at 28px, then the title, a
 //   heading in the voice face at 32/38, Kanso's `t-title`, and the meta line
 //   at 15/20 in `on-spotlight-muted`. The 14px between the disc and the text
-//   is the page's own, which no spacing step matches;
+//   is the page's own, which no spacing step matches. The title shares the
+//   row with the disc while its widest word fits beside it whole, wrapping
+//   between words as it needs to. Once a word does not fit there, as one
+//   long word does on a phone or at a large text size, the title takes the
+//   whole row at the size it was set in and the disc moves below it, 14px
+//   under the text, rather than the word breaking beside the disc. A word
+//   wider than the whole row too is hyphenated in the page's language, and
+//   broken between two letters only where the language has no hyphenation
+//   point left. A title given as an element rather than as text has no
+//   unhyphenated copy to size the row by, so a word the language can
+//   hyphenate stays beside the disc, hyphenated;
 // - and the actions: the main one across the card, a 56px pill in
 //   `spotlight-button`, and up to two more two-up below it at 48px, the tonal
 //   one in `spotlight-tonal` and the outlined one with a 1px `spotlight-line`
@@ -170,9 +180,13 @@ const styles = stylex.create({
     inlineSize: sizing.kansoAvatarLg,
     justifyContent: 'center',
   },
+  // The row wraps once the text block's narrowest width, the title's widest
+  // word whole, no longer fits beside the disc, and wraps in reverse so the
+  // title's line comes first and the disc's below it.
   main: {
     alignItems: 'center',
     display: 'flex',
+    flexWrap: 'wrap-reverse',
     gap: '14px',
     minInlineSize: 0,
   },
@@ -185,19 +199,37 @@ const styles = stylex.create({
     lineHeight: typography.tBodyLineHeight,
     margin: 0,
   },
+  // A text title again, unseen and unhyphenated, which is what sizes the
+  // text block: a word of it is never broken here, so the block's min-content
+  // width is the title's widest word whole. Hyphenation would otherwise
+  // shrink it to a fragment and keep the word beside the disc, broken.
+  sizer: {
+    blockSize: 0,
+    hyphens: 'manual',
+    overflow: 'hidden',
+    overflowWrap: 'normal',
+    userSelect: 'none',
+    visibility: 'hidden',
+  },
+  // Based at its narrowest width and growing to fill what is left, never
+  // past the row, where a word wider than the row is hyphenated.
   text: {
     display: 'flex',
+    flexBasis: 'min-content',
     flexDirection: 'column',
+    flexGrow: 1,
+    maxInlineSize: '100%',
     minInlineSize: 0,
   },
   title: {
     fontFamily: typography.tTitleFont,
     fontSize: typography.tTitleSize,
     fontWeight: typography.tTitleWeight,
+    hyphens: 'auto',
     letterSpacing: typography.tTitleTracking,
     lineHeight: typography.tTitleLineHeight,
     margin: 0,
-    overflowWrap: 'anywhere',
+    overflowWrap: 'break-word',
   },
   top: {
     alignItems: 'center',
@@ -434,6 +466,11 @@ function SpotlightCard({
               {meta === undefined ? null : (
                 <p {...stylex.props(styles.meta)}>{meta}</p>
               )}
+              {typeof title === 'string' || typeof title === 'number' ? (
+                <span aria-hidden {...stylex.props(styles.title, styles.sizer)}>
+                  {title}
+                </span>
+              ) : null}
             </div>
           </div>
           {children === undefined ? null : (
