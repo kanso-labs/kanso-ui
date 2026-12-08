@@ -61,7 +61,9 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 // holding its `dt` and `dd`, which HTML allows in a `dl` and which is the one
 // element per pair. It takes no role: axe's definition-list rule allows a
 // `div` there only bare, and a role would replace the term and definition
-// rather than add to them.
+// rather than add to them. A name for the whole list goes on the root,
+// which is then a named group: ARIA gives a `dl` no role, and a name on an
+// element without one is a name screen readers drop.
 //
 // Right to left, logical properties put the label column at the inline
 // start, the right. Nothing moves, so there is nothing to stop under reduced
@@ -182,9 +184,13 @@ type KeyValueListProps = Omit<
   ComponentPropsWithoutRef<'div'>,
   'aria-label' | 'aria-labelledby' | 'children'
 > & {
-  /** A name for the list, for a page with more than one. On the `dl`. */
+  /**
+   * A name for the list, for a page with more than one. On the root, which
+   * becomes a named group; ARIA gives a `dl` no role, so a name put on it is
+   * one screen readers drop.
+   */
   'aria-label'?: string
-  /** What names the list, for a page with more than one. On the `dl`. */
+  /** What names the list, for a page with more than one. As `aria-label`. */
   'aria-labelledby'?: string
   /** The pairs, in reading order. */
   items: readonly KeyValueListItem[]
@@ -214,13 +220,18 @@ function KeyValueList({
   items,
   ...props
 }: KeyValueListProps & RefAttributes<HTMLDivElement>): ReactElement {
+  // A group only when it has a name: an unnamed group says nothing a reader
+  // needs, and the root is otherwise a plain box.
+  const named = ariaLabel !== undefined || ariaLabelledBy !== undefined
   return (
-    <div {...props} {...mergeStyles(stylex.props(styles.root), props)}>
-      <dl
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledBy}
-        {...stylex.props(styles.list)}
-      >
+    <div
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      role={named ? 'group' : undefined}
+      {...props}
+      {...mergeStyles(stylex.props(styles.root), props)}
+    >
+      <dl {...stylex.props(styles.list)}>
         {items.map((item, index) => (
           <Pair item={item} key={item.id ?? index} />
         ))}

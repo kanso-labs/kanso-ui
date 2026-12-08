@@ -102,11 +102,27 @@ function termsOf(root: Element) {
 
 describe('key value list', () => {
   describe('what a screen reader reads', () => {
-    it('is a description list carrying its name', () => {
+    it('names the list as a group, and leaves the dl bare', () => {
       const { root } = setup()
-      const dl = root.querySelector('dl')
-      expect(dl).not.toBeNull()
-      expect(dl!.getAttribute('aria-label')).toBe('Token details')
+      expect(screen.getByRole('group', { name: 'Token details' })).toBe(root)
+      const dl = root.querySelector('dl')!
+      expect(dl.getAttribute('aria-label')).toBeNull()
+      expect(dl.getAttribute('role')).toBeNull()
+    })
+
+    it('names the group by aria-labelledby too', () => {
+      render(
+        <>
+          <h2 id="heading">Build details</h2>
+          <KeyValueList aria-labelledby="heading" items={COPY_ONLY} />
+        </>,
+      )
+      expect(screen.getByRole('group', { name: 'Build details' })).toBeTruthy()
+    })
+
+    it('is no group without a name', () => {
+      setup({ 'aria-label': undefined })
+      expect(screen.queryByRole('group')).toBeNull()
     })
 
     it('reads each pair as its label, then its value', () => {
