@@ -868,7 +868,7 @@ export type DisclosureProps = Omit<DisclosureProps_2, 'children'> & {
 };
 
 // @public
-export function Divider(input: RefAttributes<HTMLElement> & DividerProps): JSX;
+export function Divider(input: DividerProps & RefAttributes<HTMLElement>): JSX;
 
 // @public (undocumented)
 export type DividerInset = 'both' | 'none' | 'start';
