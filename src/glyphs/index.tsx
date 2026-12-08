@@ -27,7 +27,8 @@ import { glyphStyles } from './styles'
 
 // The glyphs the library's own controls draw: the check and the dash a
 // checkbox shows, the plus and minus a number field's steppers show, and
-// the magnifier and cross a search field shows. Inline SVG in
+// the magnifier and cross a search field shows, and the check, cross and
+// minus a large status mark holds for done, missed and skipped. Inline SVG in
 // `currentColor`, sized by whatever renders them, and private to the
 // library — a call site with icons of its own passes them to IconButton and
 // the slots that take a node, which is why nothing here is exported from

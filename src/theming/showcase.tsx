@@ -1926,7 +1926,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, the one thing happening now, each said again in the label in ink-muted."
+            description="The four shapes, and the states: filled ink for done, outlined for next, accent for now, the one thing happening now, a caution hatch for late, a slash for missed, an ink-muted bar for skipped and a caution fill for something that needs attention, each said again in the label in ink-muted. The large marks hold a glyph in the colour their fill or outline sets."
             title="StatusMark"
           >
             <div {...stylex.props(styles.row)}>
@@ -1940,8 +1940,23 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               <StatusMark shape="square" state="now">
                 Fourth item · now
               </StatusMark>
+              <StatusMark shape="square" state="missed">
+                Fifth item · missed
+              </StatusMark>
+              <StatusMark shape="pill" state="skipped">
+                Sixth item · skipped
+              </StatusMark>
+              <StatusMark shape="diamond" state="caution">
+                Seventh item · needs attention
+              </StatusMark>
               <StatusMark shape="circle" size="lg">
-                Fifth item · done
+                Eighth item · done
+              </StatusMark>
+              <StatusMark shape="circle" size="xl">
+                Ninth item · done
+              </StatusMark>
+              <StatusMark shape="square" size="xl" state="missed">
+                Tenth item · missed
               </StatusMark>
             </div>
           </Section>

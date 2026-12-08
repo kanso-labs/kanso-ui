@@ -170,9 +170,9 @@ import StatusMark from '../status-mark'
 // and the rows inside the open fold among them, and none touches the now
 // mark: the row after it draws none, since the mark already sets it apart.
 //
-// A row before now that is late, under way or still to come stays in view,
-// above the mark, since it still needs the reader; only what is done folds
-// away. The timeline reads each row's `time` and `state` for that, so its
+// A row before now that is late, under way, still to come, missed, skipped
+// or cautioning stays in view, above the mark, since it still says something
+// the reader needs; only what is done folds away. The timeline reads each row's `time` and `state` for that, so its
 // rows are its direct children, and it does not sort them: the order is the
 // caller's, and the mark goes before the first row, in that order, at or
 // after now. Fragments among the children are flattened, so rows mapped
@@ -586,10 +586,11 @@ type TimelineItemProps = {
    */
   shape?: StatusMarkShape
   /**
-   * The state the mark's fill shows: `done`, `next`, `late` or `now`, for
-   * the one thing under way. A row before the timeline's `now` folds into
-   * its earlier part only when it is `done`. The mark is hidden from
-   * assistive technology, so say the state in `supporting` too.
+   * The state the mark shows, as StatusMark draws it at its default size:
+   * `done`, `next`, `late`, `now` for the one thing under way, `missed`,
+   * `skipped` or `caution`. A row before the timeline's `now` folds into its
+   * earlier part only when it is `done`. The mark is hidden from assistive
+   * technology, so say the state in `supporting` too.
    * @default 'next'
    */
   state?: StatusMarkState
