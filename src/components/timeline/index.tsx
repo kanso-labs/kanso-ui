@@ -33,7 +33,7 @@ import { warnOnce } from '../../deprecation'
 import { ChevronEndGlyph, ClockGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { listSeparatorOf, useMessages } from '../../i18n'
-import { RowContent } from '../../row'
+import { RowContent, type RowSlotStyles } from '../../row'
 import { rowStyles } from '../../row/styles'
 import { focus } from '../../styles/focus'
 import { mergeStyles } from '../../styles/merge'
@@ -64,23 +64,43 @@ import StatusMark from '../status-mark'
 //
 // The column grows with the time's text. It is set in `em` of the time's own
 // size, 72/13 of it, so it is 72px at `t-figure-small`'s 13px and twice that
-// when a theme or a large-text setting doubles the role. It grows up to half
-// the timeline's width, `50cqi` of the timeline, which is an inline-size
-// container for it — so the timeline takes its width from where it is placed,
-// as a block does, never from its rows. And it is never narrower than 72px:
-// not for the cap, so a narrow timeline at the default size draws what it
-// always did, and not for a smaller time, which leaves 72/13em a 64th of a
-// pixel short of 72px at 13px once the browser lays it out, enough to shift
-// every mark and title off the pixels they were drawn on. Past the cap the time wraps, and only between its words, "11:20" over "AM", never
-// inside the number. A browser's `Intl.DateTimeFormat` joins the two with a
-// plain space, where the line breaks; Node's, which writes a server render,
+// when a theme or a large-text setting doubles the role. It is never narrower
+// than 72px: a smaller time would leave 72/13em a 64th of a pixel short of 72px
+// once the browser lays it out, enough to shift every mark and title off the
+// pixels they were drawn on.
+//
+// Once that column would be wider than a third of the timeline, the whole
+// timeline stacks, every row the same way, so the title keeps room for its
+// words: the time column goes, the leading slot keeps only the mark column, and
+// the time moves above its title as the row's first line, start-aligned, still
+// `t-figure-small` in `ink-muted`. The row becomes a grid for it: the mark
+// column beside both lines, the action beside both too, and the time and the
+// title in the content column, the leading slot, the leading columns and the
+// time column stepping aside with `display: contents` so the one time element
+// is placed there rather than drawn twice. The now mark keeps its dot in the
+// mark column and its line across the rest, with the pill at the start of the
+// content column, on the line, sized to its words. The fold's trigger keeps its
+// row, its title still lined up with the rows' titles. The reading order, the
+// time, the title, then the supporting line, and every name stay as they were.
+//
+// The decision is CSS, so it holds from the first frame and after a server
+// render. The timeline is an inline-size container at the time's own font size,
+// and a container query in that `em` stacks it below three columns: 216px at
+// the default size, so a timeline narrower than that stacks even there, and
+// three times 72/13em otherwise, so a theme or a browser's text size moves the
+// threshold with the column. Being a container, the timeline takes its width
+// from where it is placed, as a block does, never from its rows; and nothing it
+// draws inherits its font size, since every text sets its own.
+//
+// In either layout a time breaks only between its words, "11:20" over "AM",
+// never inside the number. A browser's `Intl.DateTimeFormat` joins the two with
+// a plain space, where the line breaks; Node's, which writes a server render,
 // joins them with CLDR's no-break space, U+202F, where it cannot. So before
 // each no-break space in a time the timeline writes, it puts a break
-// opportunity, `<wbr>`, and a broken time opens its second line with the
-// space, where the end alignment leaves it unseen. A product's own
-// `timeLabel` is drawn as given, its no-break spaces kept. `overflow-wrap: anywhere`
-// stays as the last resort, for one word wider than the column, such as a long
-// day period.
+// opportunity, `<wbr>`, and a broken time opens its second line with the space,
+// where the alignment leaves it unseen. A product's own `timeLabel` is drawn as
+// given, its no-break spaces kept. `overflow-wrap: anywhere` stays as the last
+// resort, for one word wider than its column, such as a long day period.
 //
 // The mark for now is a row on the same columns, 32px tall: in the time column,
 // the time in a 24px pill of `accent` with `on-accent` text, mono at 12/16 and
@@ -89,7 +109,7 @@ import StatusMark from '../status-mark'
 // than the 8px a Kanso pill takes, which is what holds "12:45 PM" on one line
 // inside the 72px column. Its widest is the column's, so it grows with it, and
 // breaks where a row's time does. A longer time — a long locale's, a
-// `dayPeriod` written out, text past the column's cap — wraps inside the column
+// `dayPeriod` written out — wraps between its words inside the column
 // instead, the pill growing from its 24px and the dot and the line staying
 // centred on it, so it never reaches past the timeline's edge. Kanso's pattern
 // draws the accent in one place a screen, and on a timeline that place is now.
@@ -157,6 +177,14 @@ import StatusMark from '../status-mark'
 // names `Highlight` as every Kanso ring does.
 
 const FORCED_COLORS = '@media (forced-colors: active)'
+
+// Stacked: the time column would be wider than a third of the timeline. The
+// column is the larger of 72px and 72/13em of the time's size, so three of
+// it is the larger of 216px and 216/13em, and the timeline is narrower than
+// that when it is narrower than either. The `em` is the timeline's own,
+// which is the time's size — see the comment at the top. 216/13 is
+// 16.61538…, written a hair under so the two halves agree at 13px.
+const STACKED = '@container (width < 216px) or (width < 16.6153em)'
 
 // How a time is written when the call site says nothing else: the hour and
 // two-digit minutes, in the locale's own clock.
@@ -236,6 +264,8 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     flexShrink: 0,
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
+    gridColumn: { default: null, [STACKED]: '1' },
+    gridRow: { default: null, [STACKED]: '1' },
     inlineSize: '10px',
     marginInline: '3px',
   },
@@ -251,14 +281,23 @@ const styles = stylex.create({
   hairline: {
     borderBlockStartWidth: '1px',
   },
-  // The two leading columns: the time, then the mark.
+  // The two leading columns: the time, then the mark. Stacked, it steps
+  // aside, so a row's grid places the time and the mark itself, and the
+  // fold's mark is its slot's own.
   lead: {
     alignItems: 'center',
     boxSizing: 'border-box',
-    display: 'flex',
+    display: { default: 'flex', [STACKED]: 'contents' },
     gap: spacing.kansoMd,
   },
+  // A row's leading slot, which steps aside when stacked, for the same
+  // reason.
+  leadSlot: {
+    display: { default: 'flex', [STACKED]: 'contents' },
+  },
   // The now mark's line, from the dot to the end of the row.
+  // Stacked, it runs from the dot across the content column too, under the
+  // pill, starting where it did: 3px back into the 10px dot.
   line: {
     backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
     blockSize: '2px',
@@ -266,7 +305,9 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     flexGrow: 1,
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
-    marginInlineStart: '-3px',
+    gridColumn: { default: null, [STACKED]: '1 / -1' },
+    gridRow: { default: null, [STACKED]: '1' },
+    marginInlineStart: { default: '-3px', [STACKED]: '10px' },
   },
   // A list of rows, with nothing of a list's own drawn.
   list: {
@@ -275,12 +316,21 @@ const styles = stylex.create({
     margin: 0,
     padding: 0,
   },
-  // The mark column, 16px, its mark in the middle.
+  // A row's column holding its title and supporting line, under the time
+  // when stacked.
+  mainSlot: {
+    gridColumn: { default: null, [STACKED]: '2' },
+    gridRow: { default: null, [STACKED]: '2' },
+  },
+  // The mark column, 16px, its mark in the middle — stacked, beside both
+  // the time and the title.
   markColumn: {
     alignItems: 'center',
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
+    gridColumn: { default: null, [STACKED]: '1' },
+    gridRow: { default: null, [STACKED]: '1 / span 2' },
     inlineSize: '16px',
     justifyContent: 'center',
   },
@@ -291,11 +341,14 @@ const styles = stylex.create({
   },
   // The now mark: a row on the same columns, 32px tall, with nothing
   // between it and the rows either side.
+  // Stacked, a grid of the mark column and the content column, the dot in
+  // the first, the pill at the start of the second, the line across both.
   now: {
     alignItems: 'center',
     boxSizing: 'border-box',
-    display: 'flex',
+    display: { default: 'flex', [STACKED]: 'grid' },
     gap: spacing.kansoMd,
+    gridTemplateColumns: { default: null, [STACKED]: '16px minmax(0, 1fr)' },
     minBlockSize: '32px',
     paddingBlock: spacing.kansoXs,
     paddingInline: spacing.kansoLg,
@@ -304,7 +357,7 @@ const styles = stylex.create({
   nowTrack: {
     alignItems: 'center',
     boxSizing: 'border-box',
-    display: 'flex',
+    display: { default: 'flex', [STACKED]: 'contents' },
     flexGrow: 1,
     minInlineSize: 0,
   },
@@ -329,7 +382,8 @@ const styles = stylex.create({
   // The time in the pill: Kanso's mono at 12/16 and 600, `on-accent` on
   // `accent`, at least 24px tall with 6px either side, so "12:45 PM" fits
   // the column on one line. A longer time wraps inside the column rather
-  // than leaving it, centred line under line.
+  // than leaving it, centred line under line. Stacked, it sits at the start
+  // of the content column, on the line and over it, as wide as its words.
   pill: {
     alignItems: 'center',
     backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
@@ -342,7 +396,10 @@ const styles = stylex.create({
     fontVariantNumeric: 'tabular-nums',
     fontWeight: typography.weightSemibold,
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
+    gridColumn: { default: null, [STACKED]: '2' },
+    gridRow: { default: null, [STACKED]: '1' },
     justifyContent: 'center',
+    justifySelf: { default: null, [STACKED]: 'start' },
     lineHeight: typography.tCaptionLineHeight,
     maxInlineSize: '100%',
     minBlockSize: '24px',
@@ -350,7 +407,9 @@ const styles = stylex.create({
     overflowWrap: 'anywhere',
     paddingBlock: '4px',
     paddingInline: '6px',
+    position: { default: null, [STACKED]: 'relative' },
     textAlign: 'center',
+    zIndex: { default: null, [STACKED]: '1' },
   },
   // The pill's words, one flex item, so they wrap as one run of text rather
   // than as a row of items either side of each `<wbr>`.
@@ -358,23 +417,37 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     minInlineSize: 0,
   },
-  // The timeline, a size container for its time column's cap.
+  // The timeline: a size container for the query that stacks it, at the
+  // time's own size, which is what the query's `em` reads. Nothing it draws
+  // inherits that size; every text sets its own.
   root: {
     boxSizing: 'border-box',
     containerType: 'inline-size',
     display: 'flex',
     flexDirection: 'column',
+    fontSize: typography.tFigureSmallSize,
+  },
+  // A row, which stacks onto a grid: the mark column beside the time above
+  // the title, and the action, the three columns a row has side by side.
+  row: {
+    alignContent: { default: null, [STACKED]: 'center' },
+    display: { default: 'flex', [STACKED]: 'grid' },
+    gridTemplateColumns: {
+      default: null,
+      [STACKED]: 'auto minmax(0, 1fr) auto',
+    },
+    rowGap: { default: null, [STACKED]: spacing.kanso2xs },
   },
   // The time column, its time at the end so the minutes align: 72px at the
-  // time's default 13px, growing in proportion to it, up to half the
-  // timeline's width, and never narrower than 72px — see the comment at the
-  // top. Its font size is the time's, which is what its `em` reads.
+  // time's default 13px, growing in proportion to it, and never narrower
+  // than 72px — see the comment at the top. Its font size is the time's,
+  // which is what its `em` reads. Stacked, it steps aside.
   timeColumn: {
     boxSizing: 'border-box',
-    display: 'flex',
+    display: { default: 'flex', [STACKED]: 'contents' },
     flexShrink: 0,
     fontSize: typography.tFigureSmallSize,
-    inlineSize: 'max(72px, min(calc(72em / 13), 50cqi))',
+    inlineSize: 'max(72px, calc(72em / 13))',
     justifyContent: 'flex-end',
   },
   // The time as a row draws it, `t-figure-small` in `ink-muted`.
@@ -384,10 +457,12 @@ const styles = stylex.create({
     fontSize: typography.tFigureSmallSize,
     fontVariantNumeric: 'tabular-nums',
     fontWeight: typography.tFigureSmallWeight,
+    gridColumn: { default: null, [STACKED]: '2' },
+    gridRow: { default: null, [STACKED]: '1' },
     letterSpacing: typography.tFigureSmallTracking,
     lineHeight: typography.tFigureSmallLineHeight,
     overflowWrap: 'anywhere',
-    textAlign: 'end',
+    textAlign: { default: 'end', [STACKED]: 'start' },
   },
   // The grid whose one row goes from nothing to the panel's own height.
   track: {
@@ -401,6 +476,11 @@ const styles = stylex.create({
   trackExpanded: {
     gridTemplateRows: '1fr',
   },
+  // A row's action, beside both the time and the title when stacked.
+  trailSlot: {
+    gridColumn: { default: null, [STACKED]: '3' },
+    gridRow: { default: null, [STACKED]: '1 / span 2' },
+  },
   // The fold's trigger: a button that is a whole row, so it reads from the
   // start rather than centring its label.
   trigger: {
@@ -408,6 +488,13 @@ const styles = stylex.create({
     textAlign: 'start',
   },
 })
+
+// Where a row's parts go once it stacks.
+const ROW_SLOTS: RowSlotStyles = {
+  leading: styles.leadSlot,
+  main: styles.mainSlot,
+  trailing: styles.trailSlot,
+}
 
 /** Writes a time on the timeline, in its locale and its format. */
 type TimeWriter = (time: Date) => string
@@ -819,6 +906,7 @@ function TimelineItem({
           rowStyles.base,
           rowStyles.kanso,
           rowStyles.kansoHairline,
+          styles.row,
           hairline ? styles.hairline : styles.noHairline,
         ),
         props,
@@ -831,6 +919,7 @@ function TimelineItem({
           time,
           timeLabel ?? breakable(write?.(time) ?? time.toISOString()),
         )}
+        slotStyles={ROW_SLOTS}
         supporting={supporting}
         trailing={action}
         variant="kanso"
