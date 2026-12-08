@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.63.0](https://github.com/kanso-labs/kanso-ui/compare/v0.62.0...v0.63.0) (2026-12-08)
+
+
+### Features
+
+* **bar-chart:** a small bar chart with a goal line ([#2515](https://github.com/kanso-labs/kanso-ui/issues/2515)) ([1b3f243](https://github.com/kanso-labs/kanso-ui/commit/1b3f24341edd8e2e5f76fb0dfd390c877e533e36))
+* **progress-ring:** a ring with content inside ([#2516](https://github.com/kanso-labs/kanso-ui/issues/2516)) ([ac5a5d9](https://github.com/kanso-labs/kanso-ui/commit/ac5a5d9f1832b267ac4839bea3fd1721d922257e))
+
+
+### Bug Fixes
+
+* **progress-ring:** keep numbers of up to six characters at their type size ([#2519](https://github.com/kanso-labs/kanso-ui/issues/2519)) ([5db01fd](https://github.com/kanso-labs/kanso-ui/commit/5db01fdf05038bd7fb537f8eb7229adc716e7869))
+
 ## [0.62.0](https://github.com/kanso-labs/kanso-ui/compare/v0.61.0...v0.62.0) (2026-12-08)
 
 
