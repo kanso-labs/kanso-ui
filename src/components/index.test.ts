@@ -65,6 +65,7 @@ import type {
   FeedProps,
   FieldVariant,
   FormProps,
+  HighlightProps,
   IconButtonProps,
   IconButtonSize,
   IconButtonVariant,
@@ -280,6 +281,7 @@ import FeedDefault from './feed'
 import FigureDefault from './figure'
 import FormDefault from './form'
 import GlyphPickerDefault, { GlyphPickerItem } from './glyph-picker'
+import HighlightDefault from './highlight'
 import IconButtonDefault from './icon-button'
 import InlineAlertDefault from './inline-alert'
 import KeycapDefault from './keycap'
@@ -493,6 +495,7 @@ describe('components barrel', () => {
       'Form',
       'GlyphPicker',
       'GlyphPickerItem',
+      'Highlight',
       'IconButton',
       'InlineAlert',
       'Keycap',
@@ -664,6 +667,7 @@ describe('components barrel', () => {
     Form: [components.Form, FormDefault],
     GlyphPicker: [components.GlyphPicker, GlyphPickerDefault],
     GlyphPickerItem: [components.GlyphPickerItem, GlyphPickerItem],
+    Highlight: [components.Highlight, HighlightDefault],
     IconButton: [components.IconButton, IconButtonDefault],
     InlineAlert: [components.InlineAlert, InlineAlertDefault],
     Keycap: [components.Keycap, KeycapDefault],
@@ -1087,6 +1091,11 @@ describe('components barrel', () => {
       value: 'test',
     }
     expect(props.label).toBe('Label')
+  })
+
+  it('re-exports the HighlightProps type', () => {
+    const props: HighlightProps = { children: 'Label', query: 'lab' }
+    expect(props.query).toBe('lab')
   })
 
   it('re-exports the FormProps type', () => {

@@ -149,6 +149,8 @@ export { default as Form } from './form'
 export type { GlyphPickerItemProps, GlyphPickerProps } from './glyph-picker'
 export { default as GlyphPicker } from './glyph-picker'
 export { GlyphPickerItem } from './glyph-picker'
+export type { HighlightProps } from './highlight'
+export { default as Highlight } from './highlight'
 export type {
   IconButtonProps,
   IconButtonSize,
