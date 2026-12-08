@@ -519,16 +519,37 @@ describe('reorderable list', () => {
       )
     })
 
+    // One line for a reader, the move's, not the lifted row going back first.
+    it('says only the move when an arrow ends a lift', async () => {
+      setup()
+      handleOf('Second item').focus()
+      await userEvent.keyboard(' {ArrowDown}')
+      act(() => {
+        clearAnnouncer('polite')
+      })
+      const arrow = screen.getByRole('button', { name: 'Move First item down' })
+      fireEvent.keyDown(arrow, { code: 'Enter', key: 'Enter' })
+      fireEvent.keyUp(arrow, { code: 'Enter', key: 'Enter' })
+      await waitFor(() => {
+        expect(announced()).not.toBe('')
+      })
+      expect(announced()).toBe('First item: now 2 of 5.')
+    })
+
     it('drops a row only from its own handle', async () => {
       const { onMove } = setup()
       handleOf('Second item').focus()
       await userEvent.keyboard(' {ArrowDown}')
+      const focusOld = vi.spyOn(handleOf('Second item'), 'focus')
       // Another handle's press, with focus still on the lifted one.
       fireEvent.keyDown(handleOf('Fourth item'), { code: 'Space', key: ' ' })
       fireEvent.keyUp(handleOf('Fourth item'), { code: 'Space', key: ' ' })
       expect(onMove).not.toHaveBeenCalled()
       expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
       expect(rowOf('Fourth item').hasAttribute('data-lifted')).toBe(true)
+      // Focus is not sent back to the old handle, whose blur would end the
+      // new lift.
+      expect(focusOld).not.toHaveBeenCalled()
       fireEvent.keyDown(handleOf('Fourth item'), { key: 'Escape' })
     })
 
