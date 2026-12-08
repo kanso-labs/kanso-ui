@@ -1,17 +1,20 @@
 'use client'
 
-import type { ComponentPropsWithRef, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactElement, ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
 import {
   Children,
+  cloneElement,
   createContext,
+  Fragment,
   isValidElement,
   useContext,
   useMemo,
 } from 'react'
 import { useLocale } from 'react-aria-components'
 
+import { warnOnce } from '../../deprecation'
 import { rowStyles } from '../../row/styles'
 import { mergeStyles } from '../../styles/merge'
 import {
@@ -36,7 +39,11 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // outlined states with, so the numeral reads as a mark rather than a button.
 // A border rather than a shadow or a fill keeps it under forced colours, where
 // it takes `CanvasText`. The numeral is Kanso's mono face at 14px, semibold,
-// with tabular figures, so a list running past nine keeps its column.
+// with tabular figures, so a list running past nine keeps its column. The
+// circle is a minimum rather than a fixed size, with 2px of inline padding, so
+// a numeral grown by text-only zoom or a third digit widens the ring instead
+// of spilling over it; at the default size every numeral up to two digits
+// fits the 32px circle exactly as drawn.
 //
 // The numerals are the list's own, written by the list rather than by the
 // call site, and formatted for the locale React Aria's `I18nProvider` names,
@@ -52,7 +59,7 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     columnGap: spacing.md,
     display: 'grid',
-    gridTemplateColumns: `${sizing.controlXs} minmax(0, 1fr)`,
+    gridTemplateColumns: `minmax(${sizing.controlXs}, auto) minmax(0, 1fr)`,
     margin: 0,
     padding: 0,
   },
@@ -67,7 +74,6 @@ const styles = stylex.create({
   },
   numeral: {
     alignItems: 'center',
-    blockSize: sizing.controlXs,
     borderColor: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
     borderRadius: '50%',
     borderStyle: 'solid',
@@ -79,9 +85,11 @@ const styles = stylex.create({
     fontSize: typography.tBodySmallSize,
     fontVariantNumeric: 'tabular-nums',
     fontWeight: typography.weightSemibold,
-    inlineSize: sizing.controlXs,
     justifyContent: 'center',
     lineHeight: 1,
+    minBlockSize: sizing.controlXs,
+    minInlineSize: sizing.controlXs,
+    paddingInline: spacing.kanso2xs,
   },
   text: {
     boxSizing: 'border-box',
@@ -105,9 +113,15 @@ type StepListItemProps = Omit<
   ComponentPropsWithRef<'li'>,
   'children' | 'title' | 'value'
 > & {
-  /** The supporting line under the title: what the step involves. */
+  /**
+   * The supporting line under the title: what the step involves. `null`,
+   * `false` or `''` draws none.
+   */
   children?: ReactNode
-  /** What to do at this step, in a few words. */
+  /**
+   * What to do at this step, in a few words. It is drawn in a `<div>`, so a
+   * block element is a valid title as well as text.
+   */
   title: ReactNode
 }
 
@@ -116,16 +130,25 @@ type StepListProps = Omit<
   'children' | 'reversed' | 'start' | 'type'
 > & {
   /**
-   * The steps, each a `StepList.Item`, written directly inside the list. The
-   * list numbers them in the order they are written.
+   * The steps, each a `StepList.Item`, written directly inside the list or
+   * inside a Fragment. The list numbers them in the order they are written,
+   * and skips anything else with a warning in development. A component
+   * wrapping a single step works, since the list numbers the element it is
+   * given; one rendering several does not, since they would share its number.
    */
   children?: ReactNode
   /**
    * The number the first step shows, as `<ol start>` does, for a list that
-   * carries on from one before it.
+   * carries on from one before it. An integer, which may be 0 or negative; a
+   * fraction is truncated towards zero, for the numerals and `<ol start>`
+   * alike.
    * @default 1
    */
   start?: number
+}
+
+function isStep(child: unknown): child is ReactElement<StepListItemProps> {
+  return isValidElement(child) && child.type === StepListItem
 }
 
 /**
@@ -135,7 +158,7 @@ type StepListProps = Omit<
  *
  * It renders an `<ol>` of `<li>`, numbered by the list itself in the digits
  * of the locale `I18nProvider` names, so the call site never writes a number.
- * The steps are `StepList.Item`, written directly inside it.
+ * The steps are `StepList.Item`, written directly inside it or in a Fragment.
  *
  * ```tsx
  * <StepList>
@@ -147,16 +170,14 @@ type StepListProps = Omit<
  * The call site's `className`, `style` and `ref` land on the `<ol>`.
  */
 function StepList({ children, start = 1, ...props }: StepListProps) {
-  // Only elements are steps; `Children.toArray` has already dropped the
-  // `null`s and `false`s a conditional step leaves behind, and keys each
-  // element so the providers wrapping them keep React's reconciliation.
-  const numbered = Children.toArray(children)
-    .filter(isValidElement)
-    .map((child, index) => (
-      <StepNumberContext.Provider key={child.key} value={start + index}>
-        {child}
-      </StepNumberContext.Provider>
-    ))
+  const first = Math.trunc(start)
+  // Each step keyed as `stepsOf` keyed it, so the providers wrapping them
+  // keep React's reconciliation.
+  const numbered = stepsOf(children).map((step, index) => (
+    <StepNumberContext.Provider key={step.key} value={first + index}>
+      {step}
+    </StepNumberContext.Provider>
+  ))
 
   return (
     <ol
@@ -164,7 +185,7 @@ function StepList({ children, start = 1, ...props }: StepListProps) {
       role="list"
       {...props}
       {...mergeStyles(stylex.props(styles.list), props)}
-      start={start}
+      start={first}
     >
       {numbered}
     </ol>
@@ -185,7 +206,17 @@ function StepListItem({ children, title, ...props }: StepListItemProps) {
     [locale],
   )
   const hasSupporting =
-    children !== undefined && children !== null && children !== false
+    children !== undefined &&
+    children !== null &&
+    children !== false &&
+    children !== ''
+
+  if (number === undefined) {
+    warnOnce(
+      'StepList.Item:outside',
+      'StepList.Item draws its numeral only inside a StepList; it rendered one outside a list without a number.',
+    )
+  }
 
   return (
     <li {...props} {...mergeStyles(stylex.props(styles.item), props)}>
@@ -194,16 +225,42 @@ function StepListItem({ children, title, ...props }: StepListItemProps) {
       ) : (
         <span {...stylex.props(styles.numeral)}>{numbers.format(number)}</span>
       )}
-      <span {...stylex.props(styles.text, rowStyles.kansoMain)}>
-        <span {...stylex.props(rowStyles.kansoHeadline, styles.title)}>
+      <div {...stylex.props(styles.text, rowStyles.kansoMain)}>
+        <div {...stylex.props(rowStyles.kansoHeadline, styles.title)}>
           {title}
-        </span>
+        </div>
         {hasSupporting ? (
-          <span {...stylex.props(rowStyles.kansoMeta)}>{children}</span>
+          <div {...stylex.props(rowStyles.kansoMeta)}>{children}</div>
         ) : null}
-      </span>
+      </div>
     </li>
   )
+}
+
+// The list's steps out of its children: Fragments flattened, keyed by where
+// they came from as `Children.toArray` keys an array, and anything but a
+// `StepList.Item` skipped with a warning in development, so it neither takes
+// a number nor renders an element an `<ol>` cannot hold. `Children.toArray`
+// has already dropped the `null`s and `false`s a conditional step leaves.
+function stepsOf(children: ReactNode): ReactElement<StepListItemProps>[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (isStep(child)) {
+      return [child]
+    }
+    if (
+      isValidElement<{ children?: ReactNode }>(child) &&
+      child.type === Fragment
+    ) {
+      return stepsOf(child.props.children).map((step) =>
+        cloneElement(step, { key: `${child.key ?? ''}${step.key ?? ''}` }),
+      )
+    }
+    warnOnce(
+      'StepList:children',
+      'StepList takes StepList.Items as its direct children, or inside a Fragment; it skipped a child that is neither.',
+    )
+    return []
+  })
 }
 
 StepList.Item = StepListItem

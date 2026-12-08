@@ -1,6 +1,6 @@
 import { render, within } from '@testing-library/react'
 import { createRef } from 'react'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import StepList from '.'
 import { loadMessages } from '../../i18n'
@@ -11,6 +11,7 @@ import { I18nProvider } from '../../i18n/provider'
 // Hoisted so it is one stable object per render rather than a fresh one,
 // which is what react-perf's no-jsx-as-prop is after.
 const PROBE_STYLE = { zIndex: 42 }
+const BLOCK_TITLE = <p>First step</p>
 
 function numeralOf(item: Element | null | undefined) {
   return item?.firstElementChild?.textContent
@@ -59,6 +60,25 @@ describe('step list', () => {
       const { items } = setup()
       expect(items[2]?.lastElementChild?.childElementCount).toBe(1)
     })
+
+    it('treats an empty string as no supporting line', () => {
+      const { getByRole } = render(
+        <StepList>
+          <StepList.Item title="First step">{''}</StepList.Item>
+        </StepList>,
+      )
+      expect(getByRole('listitem').lastElementChild?.childElementCount).toBe(1)
+    })
+
+    // The text column is <div>s, so a block element is a valid title.
+    it('holds a block element as its title', () => {
+      const { getByText } = render(
+        <StepList>
+          <StepList.Item title={BLOCK_TITLE} />
+        </StepList>,
+      )
+      expect(getByText('First step').parentElement?.tagName).toBe('DIV')
+    })
   })
 
   describe('numbering', () => {
@@ -71,6 +91,61 @@ describe('step list', () => {
       const { items, list } = setup({ start: 4 })
       expect(items.map(numeralOf)).toStrictEqual(['4', '5', '6'])
       expect(list.getAttribute('start')).toBe('4')
+    })
+
+    // 0 is a start like any other, not a missing one.
+    it('starts from 0', () => {
+      const { items, list } = setup({ start: 0 })
+      expect(items.map(numeralOf)).toStrictEqual(['0', '1', '2'])
+      expect(list.getAttribute('start')).toBe('0')
+    })
+
+    it('starts from a negative number', () => {
+      const { items, list } = setup({ start: -2 })
+      expect(items.map(numeralOf)).toStrictEqual(['-2', '-1', '0'])
+      expect(list.getAttribute('start')).toBe('-2')
+    })
+
+    it('truncates a fractional start', () => {
+      const { items, list } = setup({ start: 1.5 })
+      expect(items.map(numeralOf)).toStrictEqual(['1', '2', '3'])
+      expect(list.getAttribute('start')).toBe('1')
+    })
+
+    it('numbers the steps inside a Fragment in turn', () => {
+      const { getAllByRole } = render(
+        <StepList>
+          <StepList.Item title="First step" />
+          <>
+            <StepList.Item title="Second step" />
+            <StepList.Item title="Third step" />
+          </>
+        </StepList>,
+      )
+      expect(getAllByRole('listitem').map(numeralOf)).toStrictEqual([
+        '1',
+        '2',
+        '3',
+      ])
+    })
+
+    it('skips any other child with a warning, leaving no gap', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { container, getAllByRole } = render(
+        <StepList>
+          <StepList.Item title="First step" />
+          <div>Stray</div>
+          plain text
+          <StepList.Item title="Second step" />
+        </StepList>,
+      )
+      expect(container.textContent).not.toContain('Stray')
+      expect(container.querySelector('ol > :not(li)')).toBeNull()
+      expect(getAllByRole('listitem').map(numeralOf)).toStrictEqual(['1', '2'])
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/StepList\.Items as its direct children/u),
+      )
+      warn.mockRestore()
     })
 
     it('skips what is not an element when counting', () => {
@@ -97,7 +172,8 @@ describe('step list', () => {
       expect(getAllByRole('listitem').map(numeralOf)).toStrictEqual(['٩', '١٠'])
     })
 
-    it('draws no numeral for an item outside a list', () => {
+    it('draws no numeral for an item outside a list, with a warning', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { getByText } = render(
         <ul>
           <StepList.Item title="First step" />
@@ -105,6 +181,10 @@ describe('step list', () => {
       )
       const item = getByText('First step').closest('li')
       expect(numeralOf(item)).toBe('')
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/only inside a StepList/u),
+      )
+      warn.mockRestore()
     })
   })
 
@@ -151,6 +231,13 @@ describe('step list', () => {
       // asserts that a ring is drawn rather than its exact width.
       expect(Number.parseFloat(style.borderTopWidth)).toBeGreaterThan(0)
       expect(style.borderTopLeftRadius).toBe('50%')
+    })
+
+    it('widens the ring rather than spill a fourth digit over it', () => {
+      const { items } = setup({ start: 1000 })
+      const numeral = items[0]?.firstElementChild
+      if (!numeral) throw new Error('the item has no numeral')
+      expect(numeral.scrollWidth).toBeLessThanOrEqual(numeral.clientWidth)
     })
   })
 })
