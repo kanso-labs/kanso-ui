@@ -299,7 +299,7 @@ function holdsSelect(bundle) {
 const BUILT_IN_WORDS_BUDGET = 4000
 
 // The most any one locale's chunk weighs, gzipped: what a page in that locale
-// fetches on top. The largest measured 1,060 bytes, rounded up to the next 500.
+// fetches on top. The largest measured 1,058 bytes, rounded up to the next 500.
 const LOCALE_CHUNK_BUDGET = 1500
 
 // How many locales the package has words for besides English: one module each

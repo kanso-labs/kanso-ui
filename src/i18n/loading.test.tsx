@@ -291,7 +291,6 @@ function namedFrom(container: HTMLElement, names: readonly string[]) {
   return { buttons: buttons.length, named: named.length }
 }
 
-/** What a server streams for a page, once everything in it is ready. */
 /**
  * Every name a ReorderableList of ITEMS gives its buttons in a locale whose
  * words are in: each row's handle and its two arrows.
@@ -428,6 +427,7 @@ describe('a locale whose words fail to load', () => {
   })
 })
 
+/** What a server streams for a page, once everything in it is ready. */
 async function streamed(element: ReactNode) {
   const stream = await renderToReadableStream(element)
   await stream.allReady

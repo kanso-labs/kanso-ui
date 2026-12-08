@@ -1131,8 +1131,11 @@ no label renders empty or in another language.
 - **With no `I18nProvider`, or one with no `locale`**, the locale is the
   browser's language, which React Aria reads once the page has hydrated, so a
   reader whose browser is not in English fetches that locale's words after
-  hydration. Pin a locale, or `await loadMessages(navigator.language)` before
-  hydrating. An empty `locale` counts as none, as it does for React Aria.
+  hydration. With no `I18nProvider` at all, nothing defers that switch, so the
+  page shows its nearest `Suspense` fallback while the words load. Pin a locale
+  with this package's `I18nProvider`, or
+  `await loadMessages(navigator.language)` before hydrating. An empty `locale`
+  counts as none, as it does for React Aria.
 - **Streaming server rendering and prerendering** (`renderToReadableStream`,
   `renderToPipeableStream`, `prerender`) wait for the words in the stream, so
   the HTML carries them. Nothing changes, but to hydrate without waiting,
