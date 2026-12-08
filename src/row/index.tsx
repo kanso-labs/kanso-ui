@@ -51,6 +51,14 @@ interface RowContentProps {
    * twice.
    */
   selection?: ReactNode
+  /**
+   * Styles added to the row's three parts — the leading slot, the column
+   * holding the headline and its lines, and the trailing slot — for a caller
+   * that lays the row out on a grid of its own, as Timeline does at large
+   * text, where it has to place each part. Nothing a row draws by default
+   * reads them.
+   */
+  slotStyles?: RowSlotStyles
   /** A second line under the headline, in the muted role. */
   supporting?: ReactNode
   /** Content after the headline, such as an amount or a control. */
@@ -66,6 +74,13 @@ interface RowContentProps {
    * @default 'list'
    */
   variant?: RowVariant
+}
+
+/** Styles for a row's three parts — see `RowContentProps.slotStyles`. */
+interface RowSlotStyles {
+  leading?: stylex.StyleXStyles
+  main?: stylex.StyleXStyles
+  trailing?: stylex.StyleXStyles
 }
 
 type RowVariant = 'drawer' | 'kanso' | 'kansoMenu' | 'list' | 'menu'
@@ -90,6 +105,7 @@ function RowContent({
   leading,
   overline,
   selection,
+  slotStyles,
   supporting,
   trailing,
   variant = 'list',
@@ -117,8 +133,18 @@ function RowContent({
       ? rowStyles.headlineMenu
       : rowStyles.headlineList
   const handedBack = isSelected && rowStyles.slotSelected
+  const outermost = !hasContent(chevron) && !hasContent(selection)
   const leadingSlot = !hasContent(leading) ? null : (
-    <span {...stylex.props(rowStyles.slot, faded, handedBack)}>{leading}</span>
+    <span
+      {...stylex.props(
+        rowStyles.slot,
+        faded,
+        handedBack,
+        outermost && slotStyles?.leading,
+      )}
+    >
+      {leading}
+    </span>
   )
   return (
     <>
@@ -130,10 +156,10 @@ function RowContent({
        * leading content — see `slotSelected` — while the caret, a button
        * drawn in the row's own colour, stays with the row.
        */}
-      {!hasContent(chevron) && !hasContent(selection) ? (
+      {outermost ? (
         leadingSlot
       ) : (
-        <span {...stylex.props(rowStyles.slot)}>
+        <span {...stylex.props(rowStyles.slot, slotStyles?.leading)}>
           {!hasContent(chevron) ? null : (
             <span {...stylex.props(rowStyles.slot, faded)}>{chevron}</span>
           )}
@@ -145,7 +171,13 @@ function RowContent({
           {leadingSlot}
         </span>
       )}
-      <span {...stylex.props(rowStyles.main, kanso && rowStyles.kansoMain)}>
+      <span
+        {...stylex.props(
+          rowStyles.main,
+          kanso && rowStyles.kansoMain,
+          slotStyles?.main,
+        )}
+      >
         {!hasContent(overline) ? null : (
           <span {...stylex.props(rowStyles.overline, meta, tone)}>
             {overline}
@@ -172,6 +204,7 @@ function RowContent({
             rowStyles.slot,
             kanso && !kansoMenu && rowStyles.kansoTrail,
             faded,
+            slotStyles?.trailing,
           )}
         >
           {trailing}
@@ -181,6 +214,6 @@ function RowContent({
   )
 }
 
-export type { RowContentProps, RowVariant }
+export type { RowContentProps, RowSlotStyles, RowVariant }
 
 export { RowContent }

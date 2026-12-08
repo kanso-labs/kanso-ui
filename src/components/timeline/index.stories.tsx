@@ -249,10 +249,12 @@ const LARGE_TEXT: KuiTheme = {
 }
 
 // A long locale's times at large text: Greek's "μ.μ." with every role at
-// about one and a half times its size, so the times wrap inside their column and the now
-// pill wraps with them, growing from its 24px with the dot and the line
-// centred on it, and nothing reaches past the timeline's edge. The dark
-// snapshot is off, since what it shows is the wrapping, not the theme.
+// about one and a half times its size. The time column grows with the text,
+// so a short time stays on one line; a longer one, and the now pill with it,
+// wraps between its words and never inside its number, the pill growing from
+// its 24px with the dot and the line centred on it, and nothing reaches past
+// the timeline's edge. The dark snapshot is off, since what it shows is the
+// wrapping, not the theme.
 const LongTimes: Story = {
   args: { now: at(12, 45) },
   globals: { locale: 'el-GR' },
@@ -267,6 +269,36 @@ const LongTimes: Story = {
   ),
 }
 
+// Twice the text, the way `LARGE_TEXT` is one and a half times it.
+const TWICE_TEXT: KuiTheme = {
+  '--kui-typography-t-body-strong-line-height': '44px',
+  '--kui-typography-t-body-strong-size': '32px',
+  '--kui-typography-t-caption-line-height': '32px',
+  '--kui-typography-t-caption-size': '24px',
+  '--kui-typography-t-figure-small-line-height': '36px',
+  '--kui-typography-t-figure-small-size': '26px',
+  '--kui-typography-t-label-line-height': '36px',
+  '--kui-typography-t-label-size': '26px',
+}
+
+// Twice the text at a phone's width, where the time column would take more
+// than a quarter of the timeline, so the timeline stacks: each time above its
+// title at the start, the marks in their column, the pill on the line at the
+// start of the titles, and the fold's title in line with theirs. The titles
+// keep the room the column would have taken, so none breaks inside a word.
+const Stacked: Story = {
+  ...PHONE,
+  parameters: {
+    ...PHONE.parameters,
+    docs: { story: { height: '960px', inline: false } },
+  },
+  render: (args) => (
+    <ThemeScope theme={TWICE_TEXT}>
+      <Timeline {...args} />
+    </ThemeScope>
+  ),
+}
+
 export {
   Default,
   EarlierOpen,
@@ -276,6 +308,7 @@ export {
   OwnWords,
   ProductColour,
   RightToLeft,
+  Stacked,
 }
 
 export default meta

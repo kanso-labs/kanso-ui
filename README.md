@@ -271,6 +271,15 @@ take turns. Turning anchoring off is also the movement you want, since the
 content then follows the bar's bottom edge up instead of standing still behind
 it.
 
+A `Timeline` takes its width from its container, and where its width comes from
+its content — a flex row, a centred column, an inline-block — it is five time
+columns wide, 360px at the default size, and no wider than its container. A
+`max-content` grid track is the exception: it asks not to be constrained, so it
+gets the five columns whatever its parent's width. The narrowest a timeline
+takes is one time column for the title plus the stacked layout's mark column,
+gaps and padding, 144px at the default size and 216px at twice it, which is what
+a `min-content` track gets; a parent narrower than that is overflowed.
+
 ### Rendering as a different element
 
 `Text` renders a `<span>`, which is right for a run of text inside a line and

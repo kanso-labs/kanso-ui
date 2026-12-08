@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, CSSProperties } from 'react'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
@@ -14,6 +14,7 @@ import {
   SCHEMES,
 } from '../../styles/contrast.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { type KuiTheme, ThemeScope } from '../../theme-scope'
 
 // A day fixed in local time, so every run places and writes it the same.
 const at = (hours: number, minutes = 0) => new Date(2026, 0, 5, hours, minutes)
@@ -28,11 +29,91 @@ const IN_UTC: Intl.DateTimeFormatOptions = { timeZone: 'UTC' }
 const NARROW = { inlineSize: 320 }
 // Where an Arabic title's last line ends a space's width from the edge.
 const TO_THE_EDGE = { inlineSize: 304 }
+// Twice the text size: every role the timeline draws at double its default
+// — the title's 16/22, the meta line's 13/18, the time's 13/18 and the
+// pill's 12/16.
+const TWICE: KuiTheme = {
+  '--kui-typography-t-body-strong-line-height': '44px',
+  '--kui-typography-t-body-strong-size': '32px',
+  '--kui-typography-t-caption-line-height': '32px',
+  '--kui-typography-t-caption-size': '24px',
+  '--kui-typography-t-figure-small-line-height': '36px',
+  '--kui-typography-t-figure-small-size': '26px',
+  '--kui-typography-t-label-line-height': '36px',
+  '--kui-typography-t-label-size': '26px',
+}
+// One and a half times the time's text: a 111px column, well under a quarter
+// of a 600px timeline.
+const HALF_AGAIN: KuiTheme = {
+  '--kui-typography-t-figure-small-line-height': '28px',
+  '--kui-typography-t-figure-small-size': '20px',
+}
+// A 115px column side by side, whose time is too wide for it: the time at
+// 115/72 of its 13px, which is what makes the column 115px, with 3px of
+// tracking, and the pill at 24px. "11:20 A" fits each and "11:20 AM" neither,
+// so a break anywhere and a break at the space come apart.
+const TIGHT: KuiTheme = {
+  '--kui-typography-t-caption-line-height': '32px',
+  '--kui-typography-t-caption-size': '24px',
+  '--kui-typography-t-figure-small-size': `${(115 / 72) * 13}px`,
+  '--kui-typography-t-figure-small-tracking': '3px',
+}
+// A phone, a tablet, and either side of four 72px columns.
+const PHONE = { inlineSize: 360 }
+const TABLET = { inlineSize: 768 }
+const WIDE = { inlineSize: 600 }
+const UNDER_FOUR = { inlineSize: 280 }
+const OVER_FOUR = { inlineSize: 296 }
+// Where a timeline's width comes from its content.
+const ROW: CSSProperties = { display: 'flex' }
+const CENTRED: CSSProperties = {
+  alignItems: 'center',
+  display: 'flex',
+  flexDirection: 'column',
+}
+const INLINE_BLOCK: CSSProperties = { display: 'inline-block' }
+const MIN_CONTENT: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'min-content',
+}
+// The class the width tests find the timeline by, whatever its markup.
+const UNDER_TEST = 'timeline-under-test'
+
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
 
 type Props = Partial<ComponentProps<typeof Timeline>>
+
+/**
+ * The width a timeline takes inside `around`, itself in a parent `width`
+ * wide, rounded to the pixel, and whether it stacked.
+ */
+function contentSized(
+  around: CSSProperties,
+  width: { inlineSize: number },
+  theme: KuiTheme,
+) {
+  const view = render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={theme}>
+        <div style={width}>
+          <div style={around}>{day({ className: UNDER_TEST })}</div>
+        </div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+  const root = view.container.querySelector(`.${UNDER_TEST}`)!
+  const time = view.getByText('11:20 AM', { selector: 'time' })
+  const title = view.getByText('Third item')
+  const result = {
+    stacked: isStacked(time),
+    title: Math.round(title.getBoundingClientRect().width),
+    width: Math.round(root.getBoundingClientRect().width),
+  }
+  view.unmount()
+  return result
+}
 
 // Two done rows before now, which fold away; a late one and one under way
 // before now, which stay in view; two still to come.
@@ -90,6 +171,16 @@ function hairlines() {
       /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
       getComputedStyle(row).borderTopWidth,
     ])
+}
+
+/** Whether a row's time has left its column, as a stacked timeline's does. */
+function isStacked(time: Element) {
+  return getComputedStyle(time.parentElement!).display === 'contents'
+}
+
+/** One line's words alone, or every line's. */
+function lineOrLines(lines: string[]) {
+  return lines.length === 1 ? lines[0] : lines
 }
 
 /** Each line an element's first words take, and the box around them. */
@@ -152,6 +243,52 @@ function setup(props: Props = {}, locale = 'en-US') {
   return { ...view, trigger }
 }
 
+/** The day at twice the size on a phone, in a writing direction. */
+function stackedDay(dir: 'ltr' | 'rtl') {
+  render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={TWICE}>
+        <div dir={dir} style={PHONE}>
+          {day()}
+        </div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+}
+
+/** The box an element's text takes, rather than the element's own. */
+function textBox(element: Element) {
+  const text = document.createRange()
+  text.selectNodeContents(element)
+  return text.getBoundingClientRect()
+}
+
+/**
+ * A timeline at a width, its now mark and one row both at 11:20 AM, with
+ * every time role as `theme` sets it.
+ */
+function timesAt(width: { inlineSize: number }, theme: KuiTheme = {}) {
+  render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={theme}>
+        <div style={width}>
+          <Timeline now={at(11, 20)}>
+            <Timeline.Item time={at(11, 20)}>First item</Timeline.Item>
+          </Timeline>
+        </div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+  const time = screen.getByText('11:20 AM', { selector: 'time' })
+  const { pill } = nowParts()
+  return {
+    column: time.parentElement!.getBoundingClientRect().width,
+    pill,
+    pillColumn: pill.parentElement!.getBoundingClientRect().width,
+    time,
+  }
+}
+
 /** The grid after the disclosure's trigger, which opens the panel. */
 function trackOf(trigger: HTMLElement) {
   const track = trigger.nextElementSibling
@@ -159,6 +296,51 @@ function trackOf(trigger: HTMLElement) {
     throw new Error('expected the track after the trigger')
   }
   return track
+}
+
+/**
+ * What a reader meets in the day at twice the size at a width: each row's
+ * words, in order, and the fold's name.
+ */
+function whatIsRead(width: { inlineSize: number }) {
+  const view = render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={TWICE}>
+        <div style={width}>{day()}</div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+  const rows = view.getAllByRole('listitem').map((row) => row.textContent)
+  // Found by its whole name, which is what holds it to that name.
+  const fold = view.getByRole('button', { name: 'Earlier, 2 done' })
+  const name = fold.textContent
+  view.unmount()
+  return { name, rows }
+}
+
+/**
+ * The words on each line an element draws, top to bottom, each line's
+ * characters joined with its spaces left out — "11:20 AM" broken at its
+ * space is `['11:20', 'AM']`, broken inside its number `['11:2', '0AM']`.
+ */
+function wordsByLine(element: Element) {
+  const lines = new Map<number, string>()
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent ?? ''
+    for (let index = 0; index < text.length; index += 1) {
+      if (/\s/u.test(text.charAt(index))) {
+        continue
+      }
+      range.setStart(node, index)
+      range.setEnd(node, index + 1)
+      const top = Math.round(range.getBoundingClientRect().top)
+      lines.set(top, (lines.get(top) ?? '') + text.charAt(index))
+    }
+  }
+  // Read in document order, which is top to bottom.
+  return [...lines.values()]
 }
 
 describe('timeline', () => {
@@ -608,10 +790,8 @@ describe('timeline', () => {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(60)
       const time = screen.getByText('3:00 PM')
       expect(getComputedStyle(time).fontVariantNumeric).toBe('tabular-nums')
-      expect(time.parentElement!.getBoundingClientRect().width).toBeCloseTo(
-        72,
-        0,
-      )
+      // Exactly, since a 64th of a pixel off moves every mark and title.
+      expect(time.parentElement!.getBoundingClientRect().width).toBe(72)
     })
 
     it('draws the now mark as a pill, a dot and a line', () => {
@@ -684,6 +864,182 @@ describe('timeline', () => {
       expect(box.left).toBeGreaterThanOrEqual(column.left - 0.5)
       expect(box.left).toBeGreaterThanOrEqual(row.left)
       expect(middle(dot.getBoundingClientRect())).toBeCloseTo(middle(box), 0)
+    })
+  })
+
+  describe('the time column', () => {
+    // 72px at the default size, growing in proportion to the time's text,
+    // and never narrower than 72px.
+    it.each([
+      ['the default size', WIDE, {}, 72],
+      ['the default size just over four columns', OVER_FOUR, {}, 72],
+      ['one and a half times the size', WIDE, HALF_AGAIN, (72 * 20) / 13],
+      ['twice the size on a tablet', TABLET, TWICE, 144],
+    ] as const)('is as wide as %s asks', (_name, width, theme, expected) => {
+      const { column, pillColumn, time } = timesAt(width, theme)
+      expect(isStacked(time)).toBe(false)
+      expect(column).toBeCloseTo(expected, 0)
+      expect(pillColumn).toBeCloseTo(expected, 0)
+    })
+
+    // At the default size a time is one line, in a row and in the pill.
+    it('draws a time on one line at the default size', () => {
+      const { pill, time } = timesAt(WIDE)
+      expect(wordsByLine(time)).toEqual(['11:20AM'])
+      expect(wordsByLine(pill)).toEqual(['11:20AM'])
+    })
+
+    // A time too wide for its column wraps, and only between its words, in
+    // a row and in the pill: "11:20" over "AM", never inside the number.
+    it('breaks a time only between its words', () => {
+      const { column, pill, time } = timesAt(WIDE, TIGHT)
+      expect(column).toBeCloseTo(115, 0)
+      expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
+      expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
+    })
+
+    // Some engines join "11:20" to "AM" with a no-break space, where no
+    // line breaks; the timeline writes a plain space there instead, so the
+    // time breaks between its words all the same.
+    it('writes a plain space where an engine writes a no-break space', () => {
+      const { prototype } = Intl.DateTimeFormat
+      const formatToParts = Object.getOwnPropertyDescriptor(
+        prototype,
+        'formatToParts',
+      )!
+      const parts: Intl.DateTimeFormatPart[] = [
+        { type: 'hour', value: '11' },
+        { type: 'literal', value: ':' },
+        { type: 'minute', value: '20' },
+        { type: 'literal', value: '\u202f' },
+        { type: 'dayPeriod', value: 'AM' },
+      ]
+      Object.defineProperty(prototype, 'formatToParts', {
+        configurable: true,
+        value: () => parts,
+      })
+      try {
+        const { pill, time } = timesAt(WIDE, TIGHT)
+        expect(time.textContent).toBe('11:20 AM')
+        expect(pill.textContent).toBe('11:20 AM')
+        expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
+        expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
+      } finally {
+        Object.defineProperty(prototype, 'formatToParts', formatToParts)
+      }
+    })
+
+    // A product's own words are drawn as given, no-break spaces and all.
+    it("keeps a product's own words as given", () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(22)} timeLabel={'Late\u202fon'}>
+            First item
+          </Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.getByText('Late on').textContent).toBe('Late\u202fon')
+    })
+  })
+
+  describe('stacked', () => {
+    // Once the column would pass a quarter of the timeline, the timeline
+    // stacks; under that, it stays side by side. At the default size that
+    // is 288px, either side of which these sit.
+    it.each([
+      ['the default size, under four columns', UNDER_FOUR, {}, true],
+      ['the default size, over four columns', OVER_FOUR, {}, false],
+      ['one and a half times the size, wide', WIDE, HALF_AGAIN, false],
+      ['twice the size on a phone', PHONE, TWICE, true],
+      ['twice the size on a tablet', TABLET, TWICE, false],
+    ] as const)('decides for %s', (_name, width, theme, stacked) => {
+      const { time } = timesAt(width, theme)
+      expect(isStacked(time)).toBe(stacked)
+    })
+
+    // Twice the size on a phone: the time over its title at the start, the
+    // pill on the line at the start of the content column, the fold's title
+    // in line with the rows', and no word broken inside.
+    it.each(['ltr', 'rtl'] as const)(
+      'puts each time over its title, %s',
+      (dir) => {
+        stackedDay(dir)
+        const start = (rect: DOMRect) =>
+          dir === 'ltr' ? rect.left : rect.right
+        const row = screen.getByText('Fourth item').closest('li')!
+        const time = row.querySelector('time')!
+        const title = screen.getByText('Fourth item')
+        expect(isStacked(time)).toBe(true)
+        expect(time.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          title.getBoundingClientRect().top + 0.5,
+        )
+        expect(start(textBox(time))).toBeCloseTo(start(textBox(title)), 0)
+        expect(['Fourthitem', 'Fourth item'.split(' ')]).toContainEqual(
+          lineOrLines(wordsByLine(title)),
+        )
+        expect(['11:20AM', ['11:20', 'AM']]).toContainEqual(
+          lineOrLines(
+            wordsByLine(screen.getByText('11:20 AM', { selector: 'time' })),
+          ),
+        )
+
+        const { dot, line, pill } = nowParts()
+        const box = pill.getBoundingClientRect()
+        expect(start(box)).toBeCloseTo(start(textBox(title)), 0)
+        expect(middle(box)).toBeCloseTo(middle(line.getBoundingClientRect()), 0)
+        expect(box.width).toBeCloseTo(textBox(pill).width + 2 * 6, 0)
+        const ends = [dot, line].map((part) => part.getBoundingClientRect())
+        expect(start(ends[1])).toBeCloseTo(
+          dir === 'ltr' ? ends[0].left + 7 : ends[0].right - 7,
+          0,
+        )
+
+        const fold = screen.getByText('Earlier').getBoundingClientRect()
+        expect(start(fold)).toBeCloseTo(start(textBox(title)), 0)
+      },
+    )
+
+    // Stacking moves nothing a reader hears: the same rows in the same
+    // order, the same words in each, and the same names.
+    it('keeps the reading order and the names', () => {
+      expect(whatIsRead(PHONE)).toEqual(whatIsRead(TABLET))
+    })
+  })
+
+  describe('where its width comes from its content', () => {
+    // Five time columns wide where they fit, 360px at the default size and
+    // 720px at twice it, and otherwise as wide as the parent, stacked once
+    // that is under four.
+    it.each([
+      ['a flex row', ROW],
+      ['a centred column', CENTRED],
+      ['an inline-block', INLINE_BLOCK],
+    ] as const)('takes five columns in %s', (_name, around) => {
+      expect(
+        [
+          contentSized(around, WIDE, {}),
+          contentSized(around, UNDER_FOUR, {}),
+          contentSized(around, TABLET, TWICE),
+          contentSized(around, PHONE, TWICE),
+        ].map(({ stacked, width }) => ({ stacked, width })),
+      ).toEqual([
+        { stacked: false, width: 360 },
+        { stacked: true, width: 280 },
+        { stacked: false, width: 720 },
+        { stacked: true, width: 360 },
+      ])
+    })
+
+    // A `min-content` track gets the narrowest the timeline takes: one time
+    // column for the title, plus the stacked layout's 72px around it.
+    it('gives the title a time column in a min-content track', () => {
+      expect([
+        contentSized(MIN_CONTENT, WIDE, {}),
+        contentSized(MIN_CONTENT, TABLET, TWICE),
+      ]).toEqual([
+        { stacked: true, title: 72, width: 144 },
+        { stacked: true, title: 144, width: 216 },
+      ])
     })
   })
 
