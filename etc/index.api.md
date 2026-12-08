@@ -2124,7 +2124,7 @@ export function ProgressRing(input: ProgressRingProps & RefAttributes<HTMLDivEle
 export type ProgressRingKind = 'amount' | 'timer';
 
 // @public (undocumented)
-export type ProgressRingProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'children' | 'role'> & {
+export type ProgressRingProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'aria-labelledby' | 'children' | 'role'> & {
     caption?: string;
     kind?: ProgressRingKind;
     label: string;
