@@ -8,6 +8,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RenderComponentProps } from '../../render/useRender'
 
 import { CopyButton } from '../../copy'
+import { warnOnce } from '../../deprecation'
 import { useMessages } from '../../i18n'
 import { useRender } from '../../render/useRender'
 import { focus } from '../../styles/focus'
@@ -53,7 +54,9 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // showed one character and copied another. A Latin fragment gets a Latin
 // face, and one with Japanese in it still draws, since the browser falls back
 // character by character for what that face lacks. A call site's own `lang`
-// wins, for a fragment that is in another language.
+// wins, for a fragment that is in another language, in both forms: the block
+// puts it on its `<code>` rather than on its root, so its caption stays in the
+// page's language while its sample takes the one given.
 const styles = stylex.create({
   base: {
     boxSizing: 'border-box',
@@ -167,7 +170,13 @@ type CodeBlockProps = {
    * phrase for it in the I18nProvider's locale — "Code sample" in English.
    */
   'aria-label'?: string
-  /** Renders the block form: a `<pre>` on its own surface. */
+  /**
+   * Renders the block form: a `<pre>` on its own surface. Written as the bare
+   * attribute or `block={true}`, a literal: the props are a union on it, so a
+   * `boolean` variable does not compile, since nothing could tell which
+   * form's props apply. A call site choosing at run time renders one form or
+   * the other.
+   */
   block: true
   /** The sample, with its line breaks and its runs of spaces as written. */
   children?: ReactNode
@@ -178,7 +187,10 @@ type CodeBlockProps = {
   copiedLabel?: string
   /**
    * Draws a Copy button above the block, at its trailing end, which copies
-   * the sample's text and confirms on itself, as CopyField's does.
+   * the sample's text and confirms on itself, as CopyField's does. Give the
+   * block a `label` with it: the label joins the button's name, "Copy curl",
+   * and without one every block's button is "Copy", which a page of samples
+   * cannot tell apart.
    */
   copyable?: boolean
   /** What the Copy button says at rest. Left out, it is "Copy". */
@@ -186,7 +198,8 @@ type CodeBlockProps = {
   /**
    * A caption above the block, such as the language or the tool —
    * "curl", "JSON". It names the region and joins the Copy button's name,
-   * so a screen reader hears "Copy curl".
+   * so a screen reader hears "Copy curl" and tells one block's button from
+   * another's.
    */
   label?: string
   /** Called with the sample's text after it reaches the clipboard. */
@@ -251,6 +264,7 @@ function CodeBlock({
   copyable = false,
   copyLabel,
   label,
+  lang = 'en',
   onCopied,
   onCopyFailed,
   render: _render,
@@ -312,7 +326,7 @@ function CodeBlock({
       >
         <code
           dir="ltr"
-          lang="en"
+          lang={lang}
           ref={code}
           {...stylex.props(blockStyles.code)}
         >
@@ -323,7 +337,34 @@ function CodeBlock({
   )
 }
 
-function CodeInline({ block: _block, render, ...props }: CodeInlineProps) {
+// The block form's props, which the types refuse on inline code. A caller the
+// types do not reach — plain JavaScript, or a cast — would otherwise spread
+// them onto the `<code>`, where React warns about each as an attribute it does
+// not know, so they are dropped here and the call site told once.
+const BLOCK_ONLY = [
+  'copiedLabel',
+  'copyable',
+  'copyLabel',
+  'label',
+  'onCopied',
+  'onCopyFailed',
+  'selectedLabel',
+] as const
+
+function CodeInline(allProps: CodeInlineProps) {
+  const {
+    block: _block,
+    copiedLabel: _copiedLabel,
+    copyable: _copyable,
+    copyLabel: _copyLabel,
+    label: _label,
+    onCopied: _onCopied,
+    onCopyFailed: _onCopyFailed,
+    render,
+    selectedLabel: _selectedLabel,
+    ...props
+  } = allProps
+  warnBlockOnly(allProps)
   return useRender({
     defaultTagName: 'code',
     props: {
@@ -373,6 +414,20 @@ function useOverflows(
   }, [code, pre])
 
   return overflows
+}
+
+// Read as loose props, since the types say these are never given.
+function warnBlockOnly(
+  props: Readonly<Partial<Record<(typeof BLOCK_ONLY)[number], unknown>>>,
+) {
+  for (const name of BLOCK_ONLY) {
+    if (props[name] !== undefined) {
+      warnOnce(
+        `Code:${name}`,
+        `Code's ${name} belongs to the block form, so inline Code ignores it; add block to draw a sample with it`,
+      )
+    }
+  }
 }
 
 export type { CodeBlockProps, CodeInlineProps, CodeProps }

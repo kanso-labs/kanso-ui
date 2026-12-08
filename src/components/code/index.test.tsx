@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest'
+
 import * as stylex from '@stylexjs/stylex'
 import { act, render, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
@@ -207,6 +209,20 @@ describe('code', () => {
       expect(pre.getAttribute('dir')).toBe('ltr')
     })
 
+    // As on inline code, a call site's own language wins — on the sample,
+    // not on the root, whose caption stays in the page's language.
+    it('puts a language the call site gives it on its sample', () => {
+      const view = render(
+        <Code block data-testid="block" label="shell" lang="ja">
+          {SAMPLE}
+        </Code>,
+      )
+      const root = view.getByTestId('block')
+
+      expect(block(root).code.getAttribute('lang')).toBe('ja')
+      expect(root.hasAttribute('lang')).toBe(false)
+    })
+
     it('paints the sunken surface in the mono face', () => {
       const view = render(
         <div>
@@ -312,6 +328,34 @@ describe('code', () => {
       await waitFor(() => {
         expect(block(view.getByTestId('block')).pre.tabIndex).toBe(0)
       })
+    })
+
+    it('stops being a region when its text shrinks to fit again', async () => {
+      const view = render(
+        <div {...stylex.props(harnessStyles.panel)}>
+          <Code block data-testid="block">
+            {LONG}
+          </Code>
+        </div>,
+      )
+      const { pre } = block(view.getByTestId('block'))
+      await waitFor(() => {
+        expect(pre.getAttribute('role')).toBe('region')
+      })
+
+      view.rerender(
+        <div {...stylex.props(harnessStyles.panel)}>
+          <Code block data-testid="block">
+            short
+          </Code>
+        </div>,
+      )
+
+      await waitFor(() => {
+        expect(pre.hasAttribute('role')).toBe(false)
+      })
+      expect(pre.hasAttribute('tabindex')).toBe(false)
+      expect(pre.hasAttribute('aria-label')).toBe(false)
     })
 
     it('shows its label as a caption above the surface', () => {
@@ -421,6 +465,74 @@ describe('code', () => {
 
         expect(writeText).toHaveBeenCalledWith('first second')
       })
+
+      // The shared module is handed the block's own `<code>` to select and
+      // its own value, so CopyField's tests of a refusal do not reach this.
+      describe('when the clipboard refuses the write', () => {
+        const WHITESPACE = 'a  b\n  c'
+        let execCommand: MockInstance<Document['execCommand']>
+
+        beforeEach(() => {
+          writeText.mockRejectedValue(new DOMException('', 'NotAllowedError'))
+          execCommand = vi.spyOn(document, 'execCommand').mockReturnValue(false)
+        })
+
+        afterEach(() => {
+          execCommand.mockRestore()
+          getSelection()?.removeAllRanges()
+        })
+
+        it('selects the sample, says so and reports the refusal', async () => {
+          const onCopied = vi.fn<(value: string) => void>()
+          const onCopyFailed = vi.fn<(error: unknown) => void>()
+          const view = render(
+            <Code
+              block
+              copyable
+              onCopied={onCopied}
+              onCopyFailed={onCopyFailed}
+            >
+              {WHITESPACE}
+            </Code>,
+          )
+
+          await act(async () => {
+            view.getByRole('button', { name: 'Copy' }).click()
+            await Promise.resolve()
+          })
+
+          expect(onCopyFailed).toHaveBeenCalledTimes(1)
+          expect(onCopied).not.toHaveBeenCalled()
+          expect(view.getByRole('status').textContent).toBe('Selected to copy')
+          expect(getSelection()?.toString()).toBe(WHITESPACE)
+        })
+
+        it('confirms the copy when the older copy command takes it', async () => {
+          execCommand.mockReturnValue(true)
+          const onCopied = vi.fn<(value: string) => void>()
+          const onCopyFailed = vi.fn<(error: unknown) => void>()
+          const view = render(
+            <Code
+              block
+              copyable
+              onCopied={onCopied}
+              onCopyFailed={onCopyFailed}
+            >
+              {WHITESPACE}
+            </Code>,
+          )
+
+          await act(async () => {
+            view.getByRole('button', { name: 'Copy' }).click()
+            await Promise.resolve()
+          })
+
+          expect(execCommand).toHaveBeenCalledWith('copy')
+          expect(onCopied).toHaveBeenCalledWith(WHITESPACE)
+          expect(onCopyFailed).not.toHaveBeenCalled()
+          expect(view.getByRole('status').textContent).toBe('Copied')
+        })
+      })
     })
   })
 
@@ -433,6 +545,29 @@ describe('code', () => {
       // @ts-expect-error -- `copyable` belongs to the block form
       const copyable = <Code copyable>identifier</Code>
       expect([inline, copyable]).toHaveLength(2)
+    })
+
+    // A caller the types do not reach still gets inline code, without the
+    // block's props landing on the element as unknown attributes.
+    it('drops the block form’s props on inline code, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const loose = { copyable: true, onCopied: () => {} } as object
+      const view = render(
+        <Code data-testid="code" {...loose}>
+          identifier
+        </Code>,
+      )
+      const code = view.getByTestId('code')
+
+      expect(code.hasAttribute('copyable')).toBe(false)
+      expect(view.queryByRole('button')).toBeNull()
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Code's copyable belongs to the block form"),
+      )
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Code's onCopied belongs to the block form"),
+      )
+      warn.mockRestore()
     })
   })
 })
