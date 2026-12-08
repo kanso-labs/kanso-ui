@@ -1151,6 +1151,26 @@ export function Keycap(input: KeycapProps): ReactElement<unknown, string | JSXEl
 export type KeycapProps = RenderComponentProps<'kbd'>;
 
 // @public
+export function KeyValueList(input: KeyValueListProps & RefAttributes<HTMLDivElement>): ReactElement;
+
+// @public (undocumented)
+export type KeyValueListItem = {
+    copyValue?: string;
+    id?: Key;
+    isFigure?: boolean;
+    label: string;
+    tag?: ReactNode;
+    value: ReactNode;
+};
+
+// @public (undocumented)
+export type KeyValueListProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'aria-labelledby' | 'children'> & {
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+    items: readonly KeyValueListItem[];
+};
+
+// @public
 export type KuiTheme = {
     readonly '--kui-color-accent'?: string;
     readonly '--kui-color-accent-on-ink'?: string;

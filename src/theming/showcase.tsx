@@ -74,6 +74,7 @@ import GlyphPicker from '../components/glyph-picker'
 import Highlight from '../components/highlight'
 import IconButton from '../components/icon-button'
 import InlineAlert from '../components/inline-alert'
+import KeyValueList from '../components/key-value-list'
 import Keycap from '../components/keycap'
 import Link from '../components/link'
 import List from '../components/list'
@@ -396,6 +397,18 @@ const SHOWCASE_SERIES = [
 ]
 
 const SHOWCASE_GOAL = { label: 'Goal', metLabel: 'Goal met', value: 4 }
+
+// The key/value list's pairs: a word, a figure in sequence numbers, and a
+// value with a tag after it.
+const SHOWCASE_PAIRS = [
+  { label: 'First item', value: 'Supporting line' },
+  { isFigure: true, label: 'Second item', value: '01' },
+  {
+    label: 'Third item',
+    tag: <Tag tone="caution">Label</Tag>,
+    value: 'Supporting line',
+  },
+]
 
 // The inline alert's action, which the page shows rather than runs.
 const SHOWCASE_RETRY = { label: 'Try again' }
@@ -1451,6 +1464,13 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             <div {...stylex.props(styles.row)}>
               <Keycap>Esc</Keycap>
             </div>
+          </Section>
+
+          <Section
+            description="Labels in ink-muted beside values in ink, a figure in the mono face, and a caution tag after a value, so a scheme that moves ink, ink-muted or the caution pair moves the list."
+            title="KeyValueList"
+          >
+            <KeyValueList items={SHOWCASE_PAIRS} />
           </Section>
 
           <Section

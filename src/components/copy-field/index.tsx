@@ -3,9 +3,9 @@
 import type { HTMLAttributes, RefAttributes } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef } from 'react'
 
-import { useMessages } from '../../i18n'
+import { CopyButton } from '../../copy'
 import { mergeStyles } from '../../styles/merge'
 import {
   colors,
@@ -13,13 +13,6 @@ import {
   spacing,
   typography,
 } from '../../tokens/design.tokens.stylex'
-import Button from '../button'
-
-// How long the confirmation stands before the control returns to offering the
-// copy again. Not a motion token: those are transition durations, measured in
-// hundreds of milliseconds, and this is a dwell — long enough to be read
-// without being long enough to leave the button lying about what it will do.
-const COPIED_RESET_MS = 2000
 
 // No Material Design page draws a read-only value with a copy control. It
 // follows the outlined text field: the 1dp rule in the outline role, the
@@ -35,50 +28,6 @@ const COPIED_RESET_MS = 2000
 // own around its label, so the label ends 20dp in where the two paddings
 // added up to 24.
 const styles = stylex.create({
-  // Clipped to a 1px box rather than `display: none`, which would take it out
-  // of the accessibility tree along with the announcement.
-  announcement: {
-    blockSize: '1px',
-    clipPath: 'inset(50%)',
-    inlineSize: '1px',
-    overflow: 'hidden',
-    position: 'absolute',
-    whiteSpace: 'nowrap',
-  },
-  // The button keeps the width its label asks for, and the value gives up
-  // the room instead. Both would otherwise shrink, and Button breaks a label
-  // anywhere so that a long one wraps rather than overflowing, so beside a
-  // value too long for the row the label broke first: "Cop" over "y". The
-  // value can lose any amount of width, since it breaks anywhere too, and
-  // nothing is lost by it taking another line.
-  button: {
-    flexShrink: 0,
-  },
-  // Hidden rather than absent: `visibility` keeps the box, which is what
-  // reserves the room, and takes the label out of the accessibility tree so
-  // the button's name is the one on show.
-  labelHidden: {
-    visibility: 'hidden',
-  },
-  // Both labels in one cell, so the button is as wide as the wider of them
-  // from the start and a press swaps which one shows rather than resizing
-  // the control. The button sits at the trailing end, so a width that grew
-  // on press moved leftwards under the pointer that had just pressed it.
-  //
-  // Button does this for its own pending state — see `label` and
-  // `labelPending` in src/button/styles.ts, and the comment on
-  // `buttonContent` in src/button/index.tsx about a form jumping the moment
-  // it is submitted. This is the same jump one step over.
-  //
-  // A consumer passing labels of very different lengths gets a button sized
-  // to the longer one, which is the point rather than a cost.
-  labels: {
-    display: 'grid',
-    justifyItems: 'center',
-  },
-  labelSlot: {
-    gridArea: '1 / 1',
-  },
   root: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -227,106 +176,25 @@ type CopyFieldProps = {
  * the value selects exactly the value too.
  */
 function CopyField({
-  copiedLabel: copiedLabelProp,
-  copyLabel: copyLabelProp,
+  copiedLabel,
+  copyLabel,
   label,
   onCopied,
   onCopyFailed,
-  selectedLabel: selectedLabelProp,
+  selectedLabel,
   value,
   ...props
 }: CopyFieldProps & RefAttributes<HTMLDivElement>) {
-  const messages = useMessages()
-  const copiedLabel = copiedLabelProp ?? messages.copied
-  const copyLabel = copyLabelProp ?? messages.copy
-  const selectedLabel = selectedLabelProp ?? messages.copySelected
-  // What the last write put on the clipboard, and how many writes there have
-  // been. The confirmation is that text still being the value shown, so a
-  // value that changes inside the dwell — a token regenerated, a selection
-  // swapped — takes the label back to Copy at once rather than confirming a
-  // copy of something else. The count is what lets a second press be
-  // announced, below. `kind` is whether the text reached the clipboard or
-  // was only selected for the reader to copy, after a refusal.
-  const [copy, setCopy] = useState<null | {
-    count: number
-    kind: 'copied' | 'selected'
-    text: string
-  }>(null)
-  const shown: 'copied' | 'copy' | 'selected' =
-    copy?.text === value ? copy.kind : 'copy'
-  const copied = shown === 'copied'
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const code = useRef<HTMLElement>(null)
   const generatedId = useId()
   const rootId = props.id ?? generatedId
-  const copyId = useId()
-  const copiedId = useId()
 
-  // With a label, the field is a group it names, and the button is named by
-  // the label slot on show and then by the group: "Copy Repository URL",
-  // then "Copied Repository URL". The slot on show rather than both, since
-  // the two swap `aria-hidden` and a name taking both would say both.
+  // With a label, the field is a group it names, and the button's name ends
+  // with it: "Copy Repository URL", then "Copied Repository URL".
   const named =
     label === undefined
       ? undefined
       : { 'aria-label': label, id: rootId, role: 'group' }
-  const buttonName =
-    label === undefined ? undefined : `${copied ? copiedId : copyId} ${rootId}`
-
-  // Without this, a field unmounted inside the dwell leaves a timer holding a
-  // setState for a tree that is gone.
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current)
-    },
-    [],
-  )
-
-  const handleCopy = useCallback(() => {
-    // The component's own state first, the dwell included, and the call
-    // site's handler after it: a handler that threw used to skip the timer,
-    // leaving the button on Copied for good. Its error is still the call
-    // site's to see, raised on its own rather than swallowed.
-    const settle = (kind: 'copied' | 'selected') => {
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => {
-        setCopy(null)
-      }, COPIED_RESET_MS)
-      setCopy((current) => ({
-        count: (current?.count ?? 0) + 1,
-        kind,
-        text: value,
-      }))
-    }
-    const write = async () => {
-      try {
-        await navigator.clipboard.writeText(value)
-      } catch (error) {
-        // A clipboard write is refused outside a secure context and wherever
-        // the permission is denied, neither of which the call site can fix,
-        // and a button that did nothing there left the reader with nothing.
-        // So the value is selected, which is what the keyboard's own copy
-        // acts on, and the older copy command is tried on that selection,
-        // since some of those places still allow it. Only where that fails
-        // too does the field announce that the value is selected — not that
-        // it is copied, which it is not — and report the refusal.
-        //
-        // Nothing is logged — the library writes to the console nowhere, and
-        // a warning an app cannot turn off is not its to emit.
-        if (selectAndCopy(code.current)) {
-          settle('copied')
-          reportCopied(onCopied, value)
-          return
-        }
-        settle('selected')
-        onCopyFailed?.(error)
-        return
-      }
-      settle('copied')
-      reportCopied(onCopied, value)
-    }
-    void write()
-  }, [onCopied, onCopyFailed, value])
 
   return (
     <div
@@ -344,92 +212,18 @@ function CopyField({
           {value}
         </code>
       </span>
-      <Button
-        aria-labelledby={buttonName}
-        onClick={handleCopy}
-        size="xs"
-        variant="text"
-        {...stylex.props(styles.button)}
-      >
-        <span {...stylex.props(styles.labels)}>
-          <span
-            aria-hidden={copied || undefined}
-            id={copyId}
-            {...stylex.props(styles.labelSlot, copied && styles.labelHidden)}
-          >
-            {copyLabel}
-          </span>
-          <span
-            aria-hidden={!copied || undefined}
-            id={copiedId}
-            {...stylex.props(styles.labelSlot, !copied && styles.labelHidden)}
-          >
-            {copiedLabel}
-          </span>
-        </span>
-      </Button>
-      {/* The button's own label changes, but a label changing under a screen
-          reader is not reliably announced. This is. `<output>` carries an
-          implicit role of status, so it needs no role attribute of its own.
-          Each write puts a new node in it, keyed by the count, since a second
-          press inside the dwell otherwise left the text as it was and the
-          region had nothing to announce. */}
-      <output {...stylex.props(styles.announcement)}>
-        {copy !== null && shown !== 'copy' ? (
-          <span key={copy.count}>
-            {shown === 'copied' ? copiedLabel : selectedLabel}
-          </span>
-        ) : null}
-      </output>
+      <CopyButton
+        copiedLabel={copiedLabel}
+        copyLabel={copyLabel}
+        nameId={label === undefined ? undefined : rootId}
+        onCopied={onCopied}
+        onCopyFailed={onCopyFailed}
+        selectedLabel={selectedLabel}
+        selectTarget={code}
+        value={value}
+      />
     </div>
   )
-}
-
-/**
- * Hands the call site the value it copied. What its handler throws is raised
- * on its own, outside the copy: it still reaches the page's error reporting,
- * where a rejection of the copy's own promise reached nothing but an
- * unhandled-rejection warning. Outside the component, since the React
- * Compiler compiles neither optional chaining nor a captured catch binding
- * inside a `try`.
- */
-function reportCopied(
-  onCopied: ((value: string) => void) | undefined,
-  value: string,
-) {
-  if (onCopied === undefined) {
-    return
-  }
-  try {
-    onCopied(value)
-  } catch (thrown) {
-    queueMicrotask(() => {
-      throw thrown
-    })
-  }
-}
-
-/**
- * Selects the value's text, which is what the keyboard's own copy acts on,
- * and tries the older copy command on that selection, saying whether it
- * copied. The command is deprecated, and still the one way to the clipboard
- * on an insecure origin, which is where the newer one is refused.
- */
-function selectAndCopy(element: HTMLElement | null) {
-  const selection = window.getSelection()
-  if (element === null || selection === null) {
-    return false
-  }
-  const range = document.createRange()
-  range.selectNodeContents(element)
-  selection.removeAllRanges()
-  selection.addRange(range)
-  try {
-    // oxlint-disable-next-line typescript/no-deprecated -- the one fallback an insecure origin still allows
-    return document.execCommand('copy')
-  } catch {
-    return false
-  }
 }
 
 export type { CopyFieldProps }

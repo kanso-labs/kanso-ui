@@ -50,6 +50,7 @@ import {
   IconButton,
   InlineAlert,
   Keycap,
+  KeyValueList,
   Link,
   List,
   ListBox,
@@ -462,6 +463,12 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     name: 'IconButton (toggle)',
   },
   { element: <InlineAlert {...PROBE}>Label</InlineAlert>, name: 'InlineAlert' },
+  {
+    element: (
+      <KeyValueList {...PROBE} items={[{ label: 'Label', value: 'Value' }]} />
+    ),
+    name: 'KeyValueList',
+  },
   { element: <Keycap {...PROBE}>Esc</Keycap>, name: 'Keycap' },
   { element: <Link {...PROBE}>Label</Link>, name: 'Link' },
   {

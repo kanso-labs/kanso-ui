@@ -193,6 +193,7 @@ import type {
   InlineAlertProps,
   InlineAlertTone,
 } from './inline-alert'
+import type { KeyValueListItem, KeyValueListProps } from './key-value-list'
 import type {
   LoadingIndicatorProps,
   LoadingIndicatorSize,
@@ -292,6 +293,7 @@ import GlyphPickerDefault, { GlyphPickerItem } from './glyph-picker'
 import HighlightDefault from './highlight'
 import IconButtonDefault from './icon-button'
 import InlineAlertDefault from './inline-alert'
+import KeyValueListDefault from './key-value-list'
 import KeycapDefault from './keycap'
 import LinkDefault from './link'
 import ListDefault, { ListLoadMore, ListRow, ListSection } from './list'
@@ -508,6 +510,7 @@ describe('components barrel', () => {
       'Highlight',
       'IconButton',
       'InlineAlert',
+      'KeyValueList',
       'Keycap',
       'Link',
       'List',
@@ -683,6 +686,7 @@ describe('components barrel', () => {
     IconButton: [components.IconButton, IconButtonDefault],
     InlineAlert: [components.InlineAlert, InlineAlertDefault],
     Keycap: [components.Keycap, KeycapDefault],
+    KeyValueList: [components.KeyValueList, KeyValueListDefault],
     Link: [components.Link, LinkDefault],
     List: [components.List, ListDefault],
     ListBox: [components.ListBox, ListBoxDefault],
@@ -1894,6 +1898,16 @@ describe('components barrel', () => {
   it('re-exports the TimelineItemProps type', () => {
     const props: TimelineItemProps = { children: 'test', time: new Date(0) }
     expect(props.children).toBe('test')
+  })
+
+  it('re-exports the KeyValueList types', () => {
+    const item: KeyValueListItem = {
+      isFigure: true,
+      label: 'Label',
+      value: '01',
+    }
+    const props: KeyValueListProps = { items: [item] }
+    expect(props.items[0].label).toBe('Label')
   })
 
   it('re-exports the BarChart types', () => {
