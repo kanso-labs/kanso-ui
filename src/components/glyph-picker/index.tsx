@@ -208,6 +208,11 @@ function Cells({ children }: { children: ReactNode }) {
  *
  * The call site's `className` and `style` land on the group, which is the
  * element a layout positions.
+ *
+ * The picker draws no description and no error message, though the group
+ * takes React Aria's `isInvalid`, `isRequired` and validation props: a form
+ * puts its own beside the picker and ties them to the group with
+ * `aria-describedby`.
  */
 function GlyphPicker({
   children,
@@ -217,6 +222,10 @@ function GlyphPicker({
     <RACRadioGroup
       {...props}
       {...mergeStatefulStyles(stylex.props(styles.group), props)}
+      // Horizontal is what has React Aria mirror Left and Right in right to
+      // left. The group then reads as horizontal to a screen reader, though
+      // Up and Down move by column; Left and Right are the keys it hands to
+      // React Aria, so they are the ones the orientation has to describe.
       orientation="horizontal"
     >
       <Cells>{children}</Cells>
@@ -224,7 +233,12 @@ function GlyphPicker({
   )
 }
 
-/** One glyph in a {@link GlyphPicker}, named by its `label`. */
+/**
+ * One glyph in a {@link GlyphPicker}, named by its `label`. It takes React
+ * Aria's `RadioField` props — `isDisabled`, `autoFocus`, the focus handlers,
+ * `id` and the rest — and its `className`, `style` and `ref` land on that
+ * field, the box around the drawn cell.
+ */
 function GlyphPickerItem({
   children,
   label,
@@ -247,15 +261,16 @@ function GlyphPickerItem({
 
 // Moves to the cell a key names and chooses it through the radio's own
 // click, so React Aria's state, and a read-only group's refusal, apply as
-// they do to a press.
+// they do to a press. Shift changes nothing here, so Shift with Up, Down,
+// Home or End moves as the plain key does rather than reaching React Aria's
+// walk in reading order; Ctrl, Alt and Meta are left to the browser.
 function moveOnKey(event: KeyboardEvent<HTMLDivElement>) {
   const from = event.target
   if (
     !(from instanceof HTMLInputElement) ||
     event.altKey ||
     event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
+    event.metaKey
   ) {
     return
   }

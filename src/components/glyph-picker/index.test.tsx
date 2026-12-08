@@ -10,6 +10,7 @@ import { userEvent } from 'vitest/browser'
 import GlyphPicker from '.'
 import {
   contrastOf,
+  DEMO_SCHEMES,
   drawn,
   drawnAsync,
   SCHEMES,
@@ -176,20 +177,44 @@ describe('glyph picker', () => {
       const view = render(<Picker defaultValue="second" disabled={EDGES} />)
       view.getByRole('radio', { name: 'Second' }).focus()
       await userEvent.keyboard('{ArrowDown}')
-      // Fifth is out, so the row below offers Fourth and Sixth, equally near.
-      expect(checked(view)).not.toContain('Fifth')
-      expect(checked(view)).toHaveLength(1)
+      // Fifth is out, so the row below offers Fourth and Sixth, equally near,
+      // and the first in reading order wins.
+      expect(checked(view)).toEqual(['Fourth'])
       await userEvent.keyboard('{Home}')
       expect(checked(view)).toEqual(['Second'])
       await userEvent.keyboard('{End}')
       expect(checked(view)).toEqual(['Sixth'])
     })
 
-    it('changes nothing in a read-only group', async () => {
-      const view = render(<Picker defaultValue="second" isReadOnly />)
+    it('moves but chooses nothing in a read-only group', async () => {
+      const onChange = vi.fn<(value: null | string) => void>()
+      const view = render(
+        <Picker defaultValue="second" isReadOnly onChange={onChange} />,
+      )
       view.getByRole('radio', { name: 'Second' }).focus()
-      await userEvent.keyboard('{ArrowDown}{End}')
+      await userEvent.keyboard('{ArrowDown}')
+      expect(document.activeElement).toBe(
+        view.getByRole('radio', { name: 'Fifth' }),
+      )
+      await userEvent.keyboard('{End}')
+      expect(document.activeElement).toBe(
+        view.getByRole('radio', { name: 'Seventh' }),
+      )
       expect(checked(view)).toEqual(['Second'])
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('moves with Shift held as with the plain key', async () => {
+      const view = render(<Picker defaultValue="second" />)
+      view.getByRole('radio', { name: 'Second' }).focus()
+      await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(checked(view)).toEqual(['Fifth'])
+      await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}')
+      expect(checked(view)).toEqual(['Second'])
+      await userEvent.keyboard('{Shift>}{End}{/Shift}')
+      expect(checked(view)).toEqual(['Seventh'])
+      await userEvent.keyboard('{Shift>}{Home}{/Shift}')
+      expect(checked(view)).toEqual(['First'])
     })
 
     it('follows what is drawn in right to left', async () => {
@@ -286,39 +311,45 @@ describe('glyph picker', () => {
 })
 
 // Read off what is drawn: the glyph and the choice ring 3:1 on the paper and
-// the surface a picker sits on.
-describe.each(SCHEMES)('a glyph picker in %s', (_name, scheme) => {
-  it('draws the glyph and the ring apart from the ground', () => {
-    drawn(
-      scheme,
-      <Picker defaultValue="second" />,
-      (root, { paper, surface }) => {
-        const chosen = getComputedStyle(
-          root.querySelector('input[value="second"]')!.closest('label')!,
-        )
-        for (const ground of [paper, surface]) {
-          expect(contrastOf(chosen.color, ground)).toBeGreaterThanOrEqual(3)
-          expect(
-            contrastOf(chosen.borderTopColor, ground),
-          ).toBeGreaterThanOrEqual(3)
-        }
-      },
-    )
-  })
+// the surface a picker sits on, in the library's schemes and the demo ones
+// the showcase draws it under.
+describe.each([...SCHEMES, ...DEMO_SCHEMES])(
+  'a glyph picker in %s',
+  (_name, scheme) => {
+    it('draws the glyph and the ring apart from the ground', () => {
+      drawn(
+        scheme,
+        <Picker defaultValue="second" />,
+        (root, { paper, surface }) => {
+          const chosen = getComputedStyle(
+            root.querySelector('input[value="second"]')!.closest('label')!,
+          )
+          for (const ground of [paper, surface]) {
+            expect(contrastOf(chosen.color, ground)).toBeGreaterThanOrEqual(3)
+            expect(
+              contrastOf(chosen.borderTopColor, ground),
+            ).toBeGreaterThanOrEqual(3)
+          }
+        },
+      )
+    })
 
-  it('draws the focus ring apart from the paper', async () => {
-    await drawnAsync(
-      scheme,
-      <Picker defaultValue="second" />,
-      async (root, { paper }) => {
-        root.querySelector<HTMLInputElement>('input[value="second"]')!.focus()
-        await userEvent.keyboard('{ArrowRight}')
-        const style = getComputedStyle(
-          root.querySelector('input[value="third"]')!.closest('label')!,
-        )
-        expect(style.outlineStyle).toBe('solid')
-        expect(contrastOf(style.outlineColor, paper)).toBeGreaterThanOrEqual(3)
-      },
-    )
-  })
-})
+    it('draws the focus ring apart from the paper', async () => {
+      await drawnAsync(
+        scheme,
+        <Picker defaultValue="second" />,
+        async (root, { paper }) => {
+          root.querySelector<HTMLInputElement>('input[value="second"]')!.focus()
+          await userEvent.keyboard('{ArrowRight}')
+          const style = getComputedStyle(
+            root.querySelector('input[value="third"]')!.closest('label')!,
+          )
+          expect(style.outlineStyle).toBe('solid')
+          expect(contrastOf(style.outlineColor, paper)).toBeGreaterThanOrEqual(
+            3,
+          )
+        },
+      )
+    })
+  },
+)
