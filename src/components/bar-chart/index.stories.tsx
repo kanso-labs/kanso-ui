@@ -109,12 +109,13 @@ const ProductColour: Story = {
 }
 
 // The words at twice their size at a phone's width, as a reader's text zoom
-// draws them. Seven columns can no longer hold "125 min", so the chart
-// turns into rows: each label at its start, the bar along the row with its
-// check past it, and the value at its end, the goal a dashed rule down them.
+// draws them. The same week as OnAPhone, whose seven columns hold their
+// three-digit values at the size they are written at; at twice it they no
+// longer do, so the chart turns into rows: each label at its start, the bar
+// along the row with its check past it, and the value at its end, the goal a
+// dashed rule down them.
 const LargerText: Story = {
   ...PHONE,
-  args: { formatValue: minutes },
   render: (args) => (
     <ThemeScope theme={LARGER_TEXT}>
       <BarChart {...args} />
