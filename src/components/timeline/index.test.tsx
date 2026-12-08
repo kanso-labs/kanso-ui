@@ -39,7 +39,9 @@ const TWICE: KuiTheme = {
 }
 const WIDE = { inlineSize: 600 }
 const NARROWEST = { inlineSize: 120 }
-const CAPPED = { inlineSize: 200 }
+// Half of it, 115px, holds "11:20 A" at twice the size and not "11:20 AM", so
+// a break anywhere and a break at the space come apart.
+const CAPPED = { inlineSize: 230 }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -757,7 +759,7 @@ describe('timeline', () => {
       ['the default size', WIDE, {}, 72],
       ['the default size on a narrow timeline', NARROWEST, {}, 72],
       ['twice the size', WIDE, TWICE, 144],
-      ['twice the size, capped at half the width', CAPPED, TWICE, 100],
+      ['twice the size, capped at half the width', CAPPED, TWICE, 115],
     ] as const)('is as wide as %s asks', (_name, width, theme, expected) => {
       const { column, pillColumn } = timesAt(width, theme)
       expect(column).toBeCloseTo(expected, 0)
@@ -777,12 +779,42 @@ describe('timeline', () => {
       const { pill, time } = timesAt(CAPPED, TWICE)
       expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
       expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
-      expect(time.textContent).toBe(
-        new Intl.DateTimeFormat('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-        }).format(at(11, 20)),
+    })
+
+    // Node writes a server render, and joins "11:20" to "AM" with CLDR's
+    // no-break space, where no line breaks; the timeline breaks it there
+    // all the same, and draws the space it was given.
+    it('breaks a time at the no-break space Node writes', () => {
+      const { prototype } = Intl.DateTimeFormat
+      const format = Object.getOwnPropertyDescriptor(prototype, 'format')!
+      Object.defineProperty(prototype, 'format', {
+        configurable: true,
+        get: () => () => '11:20\u202FAM',
+      })
+      try {
+        const { pill, time } = timesAt(CAPPED, TWICE)
+        expect(time.textContent).toBe('11:20\u202FAM')
+        expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
+        expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
+      } finally {
+        Object.defineProperty(prototype, 'format', format)
+      }
+    })
+
+    // A product's own words are drawn as given, no-break spaces and all.
+    it("keeps a product's own words whole", () => {
+      render(
+        <ThemeScope theme={TWICE}>
+          <div style={CAPPED}>
+            <Timeline now={NOW}>
+              <Timeline.Item time={at(22)} timeLabel={'Late\u00A0on'}>
+                First item
+              </Timeline.Item>
+            </Timeline>
+          </div>
+        </ThemeScope>,
       )
+      expect(screen.getByText('Late on').querySelector('wbr')).toBeNull()
     })
   })
 

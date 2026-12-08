@@ -69,11 +69,14 @@ import StatusMark from '../status-mark'
 // container for it — so the timeline takes its width from where it is placed,
 // as a block does, never from its rows — and never shrinks below 72px for that
 // cap, so a narrow timeline at the default size draws what it always did. Past
-// the cap the time wraps, and only between its words: `Intl.DateTimeFormat`
-// joins "11:20" to "AM" with a no-break space, so the timeline puts a break
-// opportunity, `<wbr>`, before each one it writes. "11:20 AM" then breaks as
-// "11:20" over "AM", never inside the number, and the space opens the second
-// line, where the end alignment leaves it unseen. `overflow-wrap: anywhere`
+// the cap the time wraps, and only between its words, "11:20" over "AM", never
+// inside the number. A browser's `Intl.DateTimeFormat` joins the two with a
+// plain space, where the line breaks; Node's, which writes a server render,
+// joins them with CLDR's no-break space, U+202F, where it cannot. So before
+// each no-break space in a time the timeline writes, it puts a break
+// opportunity, `<wbr>`, and a broken time opens its second line with the
+// space, where the end alignment leaves it unseen. A product's own
+// `timeLabel` is drawn as given, its no-break spaces kept. `overflow-wrap: anywhere`
 // stays as the last resort, for one word wider than the column, such as a long
 // day period.
 //
@@ -512,13 +515,10 @@ type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   onEarlierExpandedChange?: (isExpanded: boolean) => void
 }
 
-// A written time with a break opportunity before each no-break space, so it
-// wraps between its words and never inside a number — see the comment at the
-// top. Anything but a string, a product's own `timeLabel`, is drawn as given.
-function breakable(time: ReactNode): ReactNode {
-  if (typeof time !== 'string') {
-    return time
-  }
+// A time the timeline writes, with a break opportunity before each no-break
+// space, so it wraps between its words and never inside a number — see the
+// comment at the top.
+function breakable(time: string) {
   return time.split(NO_BREAK_SPACE).map((word, index) => (
     // oxlint-disable-next-line react/no-array-index-key -- the words of one fixed string, in order
     <Fragment key={index}>
@@ -650,7 +650,7 @@ function rowLead(
 ) {
   return leadOf(
     <time dateTime={time.toISOString()} {...stylex.props(styles.timeText)}>
-      {breakable(label)}
+      {label}
     </time>,
     <StatusMark shape={shape} state={state} />,
   )
@@ -827,7 +827,7 @@ function TimelineItem({
           shape,
           state,
           time,
-          timeLabel ?? write?.(time) ?? time.toISOString(),
+          timeLabel ?? breakable(write?.(time) ?? time.toISOString()),
         )}
         supporting={supporting}
         trailing={action}
