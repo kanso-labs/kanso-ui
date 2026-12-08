@@ -12,6 +12,7 @@ const messages: LocaleMessages = {
   characterLimit: plural({ other: (n) => `最大 ${n} 文字` }),
   characterLimitReached: '文字数の上限に達しました',
   codeDigits: plural({ other: (n) => `${n} 桁のコードを入力してください` }),
+  codeSample: 'コードサンプル',
   confirm: 'OK',
   copied: 'コピーしました',
   copy: 'コピー',

@@ -12,6 +12,7 @@ const messages: LocaleMessages = {
   characterLimit: plural({ other: (n) => `최대 ${n}자` }),
   characterLimitReached: '글자 수 제한에 도달했습니다',
   codeDigits: plural({ other: (n) => `${n}자리 코드를 입력하세요` }),
+  codeSample: '코드 샘플',
   confirm: '확인',
   copied: '복사됨',
   copy: '복사',

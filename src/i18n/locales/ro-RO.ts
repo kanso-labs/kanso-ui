@@ -20,6 +20,7 @@ const messages: LocaleMessages = {
     one: (n) => `Introduceți codul de ${n} cifră`,
     other: (n) => `Introduceți codul de ${n} de cifre`,
   }),
+  codeSample: 'Exemplu de cod',
   confirm: 'OK',
   copied: 'Copiat',
   copy: 'Copiați',

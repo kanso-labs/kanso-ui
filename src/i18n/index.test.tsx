@@ -107,6 +107,7 @@ describe("the library's own words", () => {
           'cancel',
           'carousel',
           'characterLimitReached',
+          'codeSample',
           'confirm',
           'copied',
           'copy',

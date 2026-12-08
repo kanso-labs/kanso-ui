@@ -23,6 +23,7 @@ const messages: LocaleMessages = {
     many: (n) => `أدخل الرمز المكوّن من ${n} رقمًا`,
     other: (n) => `أدخل الرمز المكوّن من ${n} رقم`,
   }),
+  codeSample: 'نموذج تعليمات برمجية',
   confirm: 'موافق',
   copied: 'تم النسخ',
   copy: 'نسخ',

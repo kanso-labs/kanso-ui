@@ -249,6 +249,14 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   { element: <Code {...PROBE}>Label</Code>, name: 'Code' },
   {
     element: (
+      <Code {...PROBE} block>
+        Label
+      </Code>
+    ),
+    name: 'Code (block)',
+  },
+  {
+    element: (
       <ColorArea
         {...PROBE}
         defaultValue="hsl(200, 100%, 50%)"

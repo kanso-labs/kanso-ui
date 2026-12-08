@@ -29,6 +29,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Märkide piirang on täis',
   codeDigits: plural({ other: (n) => `Sisesta ${n}-kohaline kood` }),
+  codeSample: 'Koodinäide',
   confirm: 'OK',
   copied: 'Kopeeritud',
   copy: 'Kopeeri',

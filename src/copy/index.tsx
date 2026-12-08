@@ -10,9 +10,9 @@ import { useMessages } from '../i18n'
 import { copyStyles as styles } from './styles'
 
 // The copy control the library draws wherever a value is offered to be taken
-// away: CopyField's button, and the Copy button at the end of a KeyValueList
-// pair. One module, so the two cannot drift apart in what they write, what
-// they say or what they do when the clipboard refuses them.
+// away: CopyField's button, the Copy button at the end of a KeyValueList pair,
+// and a code block's Copy. One module, so they cannot drift apart in what they
+// write, what they say or what they do when the clipboard refuses them.
 //
 // Apart from `src/components` because it is shared internals rather than a
 // component: a directory there is a public component with stories, a barrel
@@ -50,8 +50,13 @@ type CopyButtonProps = {
    * value and nothing else.
    */
   selectTarget: RefObject<HTMLElement | null>
-  /** The text copied. */
-  value: string
+  /**
+   * The text copied, or a function returning it at the moment of the press,
+   * for a value whose text is whatever its element renders — a code block's
+   * highlighted spans. A function cannot be compared with what was copied,
+   * so a confirmation for one stands its whole dwell.
+   */
+  value: (() => string) | string
 }
 
 /**
@@ -92,7 +97,9 @@ function CopyButton({
     text: string
   }>(null)
   const shown: 'copied' | 'copy' | 'selected' =
-    copy?.text === value ? copy.kind : 'copy'
+    copy !== null && (typeof value === 'function' || copy.text === value)
+      ? copy.kind
+      : 'copy'
   const copied = shown === 'copied'
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const copyId = useId()
@@ -119,6 +126,7 @@ function CopyButton({
     // site's handler after it: a handler that threw used to skip the timer,
     // leaving the button on Copied for good. Its error is still the call
     // site's to see, raised on its own rather than swallowed.
+    const text = typeof value === 'function' ? value() : value
     const settle = (kind: 'copied' | 'selected') => {
       clearTimeout(timer.current)
       timer.current = setTimeout(() => {
@@ -127,12 +135,12 @@ function CopyButton({
       setCopy((current) => ({
         count: (current?.count ?? 0) + 1,
         kind,
-        text: value,
+        text,
       }))
     }
     const write = async () => {
       try {
-        await navigator.clipboard.writeText(value)
+        await navigator.clipboard.writeText(text)
       } catch (error) {
         // A clipboard write is refused outside a secure context and wherever
         // the permission is denied, neither of which the call site can fix,
@@ -147,7 +155,7 @@ function CopyButton({
         // a warning an app cannot turn off is not its to emit.
         if (selectAndCopy(selectTarget.current)) {
           settle('copied')
-          reportCopied(onCopied, value)
+          reportCopied(onCopied, text)
           return
         }
         settle('selected')
@@ -155,7 +163,7 @@ function CopyButton({
         return
       }
       settle('copied')
-      reportCopied(onCopied, value)
+      reportCopied(onCopied, text)
     }
     void write()
   }, [onCopied, onCopyFailed, selectTarget, value])

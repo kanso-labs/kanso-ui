@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'הגעת למגבלת התווים',
   codeDigits: plural({ other: (n) => `הזינו את הקוד בן ${n} הספרות` }),
+  codeSample: 'דוגמת קוד',
   confirm: 'אישור',
   copied: 'הועתק',
   copy: 'העתק',

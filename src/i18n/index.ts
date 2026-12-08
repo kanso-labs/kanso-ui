@@ -8,19 +8,20 @@ import type { LibraryMessage } from './messages'
 import { loadedMessages, loadMessages, messagesLoading } from './catalog'
 import { listSeparatorOf } from './list-separator'
 
-// The words the library writes itself, in the locale React Aria's
-// I18nProvider sets — the same locale every other name a control announces is
-// written in. Each one stands behind a prop that names it otherwise:
-// `pendingLabel`, a LoadMore's `label`, `copyLabel`, `copiedLabel` and
-// `selectedLabel`, a sheet handle's `aria-label`, `characterLimitLabel` and
-// `characterLimitReachedLabel`, the time picker's `cancelLabel`,
-// `confirmLabel`, `selectTimeLabel` and `enterTimeLabel`, the date picker's
-// `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
-// `renderEmptyState` for its empty row, a segmented meter's `valueText` and
-// `caption`, a timeline's `nowLabel`, `earlierLabel` and `earlierCount`, and
-// a reorderable list's `instructions` and `labels`, and a text field's
-// `showPasswordLabel`. A one-time code's error has no prop of its own: the
-// call site's `validate` runs before it, and its message is shown instead.
+// The words the library writes itself, in the locale React Aria's I18nProvider
+// sets — the same locale every other name a control announces is written in.
+// Each one stands behind a prop that names it otherwise: `pendingLabel`, a
+// LoadMore's `label`, `copyLabel`, `copiedLabel` and `selectedLabel`, a code
+// block's `aria-label` or `label`, a sheet handle's `aria-label`,
+// `characterLimitLabel` and `characterLimitReachedLabel`, the time picker's
+// `cancelLabel`, `confirmLabel`, `selectTimeLabel` and `enterTimeLabel`, the
+// date picker's `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a
+// collection's `renderEmptyState` for its empty row, a segmented meter's
+// `valueText` and `caption`, a timeline's `nowLabel`, `earlierLabel` and
+// `earlierCount`, and a reorderable list's `instructions` and `labels`, and a
+// text field's `showPasswordLabel`. A one-time code's error has no prop of its
+// own: the call site's `validate` runs before it, and its message is shown
+// instead.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -41,6 +42,11 @@ type LibraryMessages = {
    * "Enter the 6-digit code".
    */
   codeDigits: (count: number) => string
+  /**
+   * What a code block is called while its lines run past its edge and it is
+   * a region a keyboard scrolls, unless it has a label of its own.
+   */
+  codeSample: string
   /**
    * The time picker's and the modal date picker's action that closes it and
    * keeps the value picked.
@@ -178,6 +184,7 @@ function messagesFor(locale: string): LibraryMessages {
         count: numbers.format(count),
         rule: rules.select(count),
       }),
+    codeSample: formatter.format('codeSample'),
     confirm: formatter.format('confirm'),
     copied: formatter.format('copied'),
     copy: formatter.format('copy'),

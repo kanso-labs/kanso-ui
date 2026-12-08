@@ -2,18 +2,18 @@ import type { LocalizedString } from '@internationalized/string'
 
 // The words the library writes itself and React Aria has no message for: the
 // pending ring's name, a collection's loading-more row and its empty row,
-// CopyField's button and its announcement, a bottom sheet's drag handle, a
-// field's character limit and the announcement that it has been reached, the
-// mark after a compact field's label, a search view's back button, what a
-// carousel calls itself, its slides and its two buttons, the time picker's
-// two headlines and two actions, the date picker's modal headline, and a
-// segmented meter's count, "2 of 4", and how many of it are late, and a
-// timeline's now mark and the disclosure over its earlier part, and a
-// reorderable list's handle, its two move buttons, its instructions, a row's
-// place in it, its "moving" mark, what it says while a row moves and after,
-// and what it says to a screen reader's press on a handle, and a text field's
-// password toggle and the error under a one-time code that is not its length
-// in digits.
+// CopyField's button and its announcement, what a code block that scrolls is
+// called, a bottom sheet's drag handle, a field's character limit and the
+// announcement that it has been reached, the mark after a compact field's
+// label, a search view's back button, what a carousel calls itself, its slides
+// and its two buttons, the time picker's two headlines and two actions, the
+// date picker's modal headline, and a segmented meter's count, "2 of 4", and
+// how many of it are late, and a timeline's now mark and the disclosure over
+// its earlier part, and a reorderable list's handle, its two move buttons, its
+// instructions, a row's place in it, its "moving" mark, what it says while a
+// row moves and after, and what it says to a screen reader's press on a
+// handle, and a text field's password toggle and the error under a one-time
+// code that is not its length in digits.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings the library has to carry.
 //
@@ -37,6 +37,7 @@ type LibraryMessage =
   | 'characterLimit'
   | 'characterLimitReached'
   | 'codeDigits'
+  | 'codeSample'
   | 'confirm'
   | 'copied'
   | 'copy'

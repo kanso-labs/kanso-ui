@@ -17,6 +17,7 @@ const messages: LocaleMessages = {
   }),
   characterLimitReached: 'Dosiahnutý limit znakov',
   codeDigits: plural({ other: (n) => `Zadajte ${n}-miestny kód` }),
+  codeSample: 'Ukážka kódu',
   confirm: 'OK',
   copied: 'Skopírované',
   copy: 'Kopírovať',

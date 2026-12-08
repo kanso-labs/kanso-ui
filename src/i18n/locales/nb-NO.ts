@@ -12,6 +12,7 @@ const messages: LocaleMessages = {
   characterLimit: plural({ other: (n) => `Opptil ${n} tegn` }),
   characterLimitReached: 'Tegngrensen er nådd',
   codeDigits: plural({ other: (n) => `Skriv inn den ${n}-sifrede koden` }),
+  codeSample: 'Kodeeksempel',
   confirm: 'OK',
   copied: 'Kopiert',
   copy: 'Kopier',
