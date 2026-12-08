@@ -246,7 +246,7 @@ describe('meter', () => {
           view
             .getByRole('progressbar', { name: 'Label' })
             .getAttribute('aria-valuetext'),
-        ).toBe('第 2 项，共 4 项, 1 项逾期')
+        ).toBe('4 项中的 2 项, 1 项逾期')
       } finally {
         Object.defineProperty(Intl, 'ListFormat', {
           configurable: true,
