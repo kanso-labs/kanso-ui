@@ -483,9 +483,10 @@ class Reorder {
     }
     // A press that left focus on a lifted handle, as a screen reader's can,
     // puts that row back before this one moves, so the lift never outlives
-    // the order it was measured in.
+    // the order it was measured in. Quietly, so a reader hears the move
+    // alone rather than the lift's row going back first.
     if (this.#drag !== null) {
-      this.#end(false)
+      this.#end(false, { quiet: true })
     }
     this.#focusAfter = { id: item.id, which }
     this.#move(index, which === 'up' ? index - 1 : index + 1)
@@ -559,6 +560,9 @@ class Reorder {
         return
       }
       this.#end(false)
+      // The new row's handle has the press, so focus is not sent back to the
+      // old one, whose blur would end the lift that follows.
+      this.#focusAfter = null
     }
     const { heights, tops } = this.#measure()
     this.#set({
@@ -632,8 +636,9 @@ class Reorder {
     }
   }
 
-  // Ends a drag, moving the row where it was dropped or putting it back.
-  #end(commit: boolean) {
+  // Ends a drag, moving the row where it was dropped or putting it back, and
+  // saying where it now is unless `quiet`.
+  #end(commit: boolean, { quiet = false }: { quiet?: boolean } = {}) {
     const drag = this.#drag
     this.#unlisten?.()
     this.#pending = null
@@ -647,6 +652,9 @@ class Reorder {
     this.#set(null)
     if (commit && drag.to !== drag.index) {
       this.#move(drag.index, drag.to)
+      return
+    }
+    if (quiet) {
       return
     }
     const { labels } = this.#current
