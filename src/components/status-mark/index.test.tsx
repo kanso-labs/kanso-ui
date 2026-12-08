@@ -325,11 +325,20 @@ describe('status mark', () => {
     // 45°, so they read on screen as on the other shapes.
     it.each([
       ['late', /^repeating-linear-gradient\(90deg, /u],
-      ['missed', /^linear-gradient\(to right, /u],
+      ['missed', /^linear-gradient\(to left bottom, /u],
       ['skipped', /^linear-gradient\(to right bottom, /u],
     ] as const)('turns the %s stroke back on the diamond', (state, image) => {
       const { mark } = setup({ shape: 'diamond', state })
       expect(getComputedStyle(mark).backgroundImage).toMatch(image)
+    })
+
+    // At xl the hatch is 2px stripes 3px apart, turned back on the diamond
+    // as at md.
+    it('turns the xl hatch back on the diamond', () => {
+      const { mark } = setup({ shape: 'diamond', size: 'xl', state: 'late' })
+      const image = getComputedStyle(mark).backgroundImage
+      expect(image).toMatch(/^repeating-linear-gradient\(90deg, /u)
+      expect(image).toContain('5px')
     })
 
     it.each(['missed', 'next', 'skipped', 'late'] as const)(
@@ -377,10 +386,12 @@ describe('status mark', () => {
       },
     )
 
-    it.each(DEFAULT_GLYPHS)('draws none for %s given null', (state) => {
-      expect(
-        setup({ glyph: null, size: 'xl', state }).mark.childElementCount,
-      ).toBe(0)
+    it.each(
+      DEFAULT_GLYPHS.flatMap(([state]) =>
+        ([null, false, ''] as const).map((glyph) => [state, glyph] as const),
+      ),
+    )('draws none for %s given %j', (state, glyph) => {
+      expect(setup({ glyph, size: 'xl', state }).mark.childElementCount).toBe(0)
     })
 
     // The hatch leaves no room for one.

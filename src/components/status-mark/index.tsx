@@ -44,9 +44,11 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 //   its middle;
 // - `caution`, which needs attention without being late, is filled
 //   `caution`.
-// On the diamond the stroke, the bar and the hatch are turned back against
-// its 45°, so they read on screen as they do on the other shapes. None of
-// them mirrors in a right-to-left layout: a slash is not a direction.
+// On the diamond the bar and the hatch are turned back against its 45°, so
+// they read on screen as they do on the other shapes, and the stroke runs
+// upright, from its top corner to its bottom one: at the other shapes' angle
+// it would run parallel to two edges and read as one of late's stripes. None
+// of them mirrors in a right-to-left layout: a slash is not a direction.
 //
 // At `xl` the outlines are 2px, the hatch's gaps 3px, and the mark draws a
 // glyph, 16px in a circle or a square, 14px in the pill and 12px in the
@@ -108,12 +110,16 @@ const HATCH_XL_DIAMOND_FORCED = `repeating-linear-gradient(90deg, CanvasText 0 2
 // One 1.5px band through the middle of the mark, along the line the
 // gradient's direction is square to: `to bottom` gives a level bar, `to
 // bottom right` the line from the top right corner to the bottom left, and
-// `to right` an upright one, which is the slash on the turned diamond. The
-// directions are physical, so nothing here mirrors.
+// `to bottom left` the line from the top left corner to the bottom right.
+// The diamond's 45° turns those two corner lines level and upright: the
+// first is skipped's bar there, and the second is missed's slash, which
+// runs from the diamond's top corner to its bottom one and so reads apart
+// from both the bar and late's stripes. The directions are physical, so
+// nothing here mirrors.
 const SLASH = `linear-gradient(to bottom right, transparent calc(50% - 0.75px), ${colors.ink} calc(50% - 0.75px), ${colors.ink} calc(50% + 0.75px), transparent calc(50% + 0.75px))`
 const SLASH_FORCED = `linear-gradient(to bottom right, transparent calc(50% - 0.75px), CanvasText calc(50% - 0.75px), CanvasText calc(50% + 0.75px), transparent calc(50% + 0.75px))`
-const SLASH_DIAMOND = `linear-gradient(to right, transparent calc(50% - 0.75px), ${colors.ink} calc(50% - 0.75px), ${colors.ink} calc(50% + 0.75px), transparent calc(50% + 0.75px))`
-const SLASH_DIAMOND_FORCED = `linear-gradient(to right, transparent calc(50% - 0.75px), CanvasText calc(50% - 0.75px), CanvasText calc(50% + 0.75px), transparent calc(50% + 0.75px))`
+const SLASH_DIAMOND = `linear-gradient(to bottom left, transparent calc(50% - 0.75px), ${colors.ink} calc(50% - 0.75px), ${colors.ink} calc(50% + 0.75px), transparent calc(50% + 0.75px))`
+const SLASH_DIAMOND_FORCED = `linear-gradient(to bottom left, transparent calc(50% - 0.75px), CanvasText calc(50% - 0.75px), CanvasText calc(50% + 0.75px), transparent calc(50% + 0.75px))`
 const BAR = `linear-gradient(to bottom, transparent calc(50% - 0.75px), ${colors.inkMuted} calc(50% - 0.75px), ${colors.inkMuted} calc(50% + 0.75px), transparent calc(50% + 0.75px))`
 const BAR_FORCED = `linear-gradient(to bottom, transparent calc(50% - 0.75px), GrayText calc(50% - 0.75px), GrayText calc(50% + 0.75px), transparent calc(50% + 0.75px))`
 const BAR_DIAMOND = `linear-gradient(to bottom right, transparent calc(50% - 0.75px), ${colors.inkMuted} calc(50% - 0.75px), ${colors.inkMuted} calc(50% + 0.75px), transparent calc(50% + 0.75px))`
@@ -316,9 +322,13 @@ type StatusMarkProps = {
    * An icon, as the library's other icon props take one: drawn `1em` square
    * in `currentColor`, at 16px in a circle or a square, 14px in a pill and
    * 12px in a diamond, with a Material Symbols glyph set at weight 700 and
-   * unfilled. `null` draws none. Ignored with `late`, whose hatch leaves no
-   * room, and at `md` and `lg`. Hidden from assistive technology with the
-   * rest of the mark.
+   * unfilled. The pill and the diamond fit their glyph with some inset, so
+   * a glyph whose ink runs to the edge of its square can cross their
+   * outline. `null`, `false` or `''` draws none. Replacing or removing the
+   * glyph on `missed` or `skipped` leaves an outline that reads like `next`,
+   * and the words beside the mark tell them apart. Ignored with `late`,
+   * whose hatch leaves no room, and at `md` and `lg`. Hidden from assistive
+   * technology with the rest of the mark.
    */
   glyph?: ReactNode
   /**

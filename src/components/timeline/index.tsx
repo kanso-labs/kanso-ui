@@ -172,12 +172,12 @@ import StatusMark from '../status-mark'
 //
 // A row before now that is late, under way, still to come, missed, skipped
 // or cautioning stays in view, above the mark, since it still says something
-// the reader needs; only what is done folds away. The timeline reads each row's `time` and `state` for that, so its
-// rows are its direct children, and it does not sort them: the order is the
-// caller's, and the mark goes before the first row, in that order, at or
-// after now. Fragments among the children are flattened, so rows mapped
-// inside one still count; anything else is skipped, with a warning in
-// development, rather than taken apart.
+// the reader needs; only what is done folds away. The timeline reads each
+// row's `time` and `state` for that, so its rows are its direct children,
+// and it does not sort them: the order is the caller's, and the mark goes
+// before the first row, in that order, at or after now. Fragments among the
+// children are flattened, so rows mapped inside one still count; anything
+// else is skipped, with a warning in development, rather than taken apart.
 //
 // The timeline owns no clock. `now` is the product's, which keeps a test and
 // a server render the same as the browser's, and every time is written with
