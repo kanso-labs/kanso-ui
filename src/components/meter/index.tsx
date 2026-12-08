@@ -111,11 +111,11 @@ const MAX_SEGMENTS = 8
 type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
   /**
    * A short line under the bar, in `t-caption` and `ink-muted`, which a
-   * screen reader hears as the meter's description. With `late` set it is
-   * drawn in `caution` at weight 700, and it should say how many are late in
-   * words: left unset, it is the library's own "1 late", in the
-   * I18nProvider's locale. `null` or an empty string draws no caption at
-   * all.
+   * screen reader hears as the meter's description. While a late segment is
+   * hatched it is drawn in `caution` at weight 700, and it should say how
+   * many are late in words: left unset, it is the library's own "1 late", in
+   * the I18nProvider's locale. `null`, `false` or an empty string draws no
+   * caption at all.
    */
   caption?: ReactNode
   /** A function may compute the class from the meter's render state. */
@@ -379,8 +379,14 @@ function Meter({
     segments === undefined
       ? undefined
       : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
+  // The filled count goes through React Aria's percentage, divided by 100
+  // again, so a value exactly half a segment in rounds as that percentage
+  // does: `(1 / 6) * 3` is 0.5 and rounds up, while `(1 / 6) * 100 / 100 * 3`
+  // is just under it and rounds down.
   const filled =
-    count === undefined || total <= 0 ? 0 : Math.round((done / total) * count)
+    count === undefined || total <= 0
+      ? 0
+      : Math.round((((done / total) * 100) / 100) * count)
   const lateCount =
     count === undefined || total <= 0
       ? 0
@@ -399,7 +405,10 @@ function Meter({
   const ownCaption = caption === undefined && lateCount > 0
   const shownCaption = ownCaption ? messages.late(lateCount) : caption
   const hasCaption =
-    shownCaption !== undefined && shownCaption !== null && shownCaption !== ''
+    shownCaption !== undefined &&
+    shownCaption !== null &&
+    shownCaption !== false &&
+    shownCaption !== ''
   // The library's caption beside the library's sentence says nothing the
   // value has not — see the comment at the top.
   const describes =
