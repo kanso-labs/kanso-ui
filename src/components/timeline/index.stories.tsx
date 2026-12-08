@@ -133,6 +133,56 @@ const EarlierOpen: Story = {
   args: { defaultEarlierExpanded: true },
 }
 
+// A day that has already gone by in part: a step done, a reading plan
+// missed and a session skipped, which stay above the mark beside the late
+// build, since only what is done folds away; and a build that needs
+// attention later on. The marks say the state by shape and pattern as well
+// as colour, and the meta lines say it in words.
+const MissedAndSkipped: Story = {
+  args: {
+    children: [
+      DAY[0],
+      <Timeline.Item
+        key="missed"
+        shape="square"
+        state="missed"
+        supporting="Reading plan · missed"
+        time={at(9, 30)}
+      >
+        Second item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="skipped"
+        shape="pill"
+        state="skipped"
+        supporting="Session · skipped"
+        time={at(10, 45)}
+      >
+        Third item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="late"
+        shape="diamond"
+        state="late"
+        supporting="Build · late"
+        time={at(11, 20)}
+      >
+        Fourth item
+      </Timeline.Item>,
+      DAY[4],
+      <Timeline.Item
+        key="caution"
+        shape="diamond"
+        state="caution"
+        supporting="Build · needs attention"
+        time={at(18)}
+      >
+        Sixth item
+      </Timeline.Item>,
+    ],
+  },
+}
+
 // The same day at a phone's width.
 const OnAPhone: Story = {
   ...PHONE,
@@ -304,6 +354,7 @@ export {
   EarlierOpen,
   LongTimes,
   LongWords,
+  MissedAndSkipped,
   OnAPhone,
   OwnWords,
   ProductColour,

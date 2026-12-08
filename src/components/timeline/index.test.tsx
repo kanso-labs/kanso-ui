@@ -369,6 +369,59 @@ describe('timeline', () => {
       expect(panel?.textContent).not.toContain('Third item')
     })
 
+    // Only what is done folds away: a missed, skipped or cautioning row
+    // before now still says something the reader needs.
+    it('keeps missed, skipped and caution rows before now in view', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item state="done" time={at(8)}>
+            First item
+          </Timeline.Item>
+          <Timeline.Item shape="square" state="missed" time={at(9)}>
+            Second item
+          </Timeline.Item>
+          <Timeline.Item shape="pill" state="skipped" time={at(10)}>
+            Third item
+          </Timeline.Item>
+          <Timeline.Item shape="diamond" state="caution" time={at(11)}>
+            Fourth item
+          </Timeline.Item>
+          <Timeline.Item time={at(15)}>Fifth item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(rowsIn(screen.getAllByRole('list').at(-1)!)).toEqual([
+        'Second item',
+        'Third item',
+        'Fourth item',
+        'now',
+        'Fifth item',
+      ])
+      expect(screen.getByRole('button').textContent).toContain('1 done')
+    })
+
+    // A row's mark is StatusMark's at its default size, so the new states
+    // draw as small marks without a glyph.
+    it('draws the missed and skipped marks small, without a glyph', () => {
+      const view = render(
+        <Timeline now={NOW}>
+          <Timeline.Item shape="square" state="missed" time={at(9)}>
+            First item
+          </Timeline.Item>
+          <Timeline.Item shape="pill" state="skipped" time={at(10)}>
+            Second item
+          </Timeline.Item>
+        </Timeline>,
+      )
+      const marks = [
+        ...view.container.querySelectorAll('li [aria-hidden="true"]'),
+      ].filter((mark) => getComputedStyle(mark).borderTopStyle === 'solid')
+      expect(marks).toHaveLength(2)
+      for (const mark of marks) {
+        expect(mark.childElementCount).toBe(0)
+        expect(mark.getBoundingClientRect().height).toBeLessThanOrEqual(10)
+      }
+    })
+
     it('draws no disclosure with nothing done before now', () => {
       render(
         <Timeline now={NOW}>
@@ -1177,30 +1230,38 @@ describe.each(SCHEMES)('a timeline in %s', (_name, scheme) => {
     })
   })
 
-  it.each(['done', 'late', 'next', 'now'] as const)(
-    'draws a %s mark apart from the page',
-    (state) => {
-      drawn(
-        scheme,
-        <Timeline now={NOW}>
-          <Timeline.Item state={state} time={at(15)}>
-            First item
-          </Timeline.Item>
-        </Timeline>,
-        (root, { paper }) => {
-          const mark = root
-            .querySelector('time')!
-            .parentElement!.nextElementSibling!.querySelector(
-              '[aria-hidden="true"]',
-            )!
-          const style = getComputedStyle(mark)
-          const colour =
-            state === 'next' ? style.borderTopColor : style.backgroundColor
-          expect(contrastOf(colour, paper)).toBeGreaterThanOrEqual(GRAPHIC)
-        },
-      )
-    },
-  )
+  it.each([
+    'caution',
+    'done',
+    'late',
+    'missed',
+    'next',
+    'now',
+    'skipped',
+  ] as const)('draws a %s mark apart from the page', (state) => {
+    drawn(
+      scheme,
+      <Timeline now={NOW}>
+        <Timeline.Item state={state} time={at(15)}>
+          First item
+        </Timeline.Item>
+      </Timeline>,
+      (root, { paper }) => {
+        const mark = root
+          .querySelector('time')!
+          .parentElement!.nextElementSibling!.querySelector(
+            '[aria-hidden="true"]',
+          )!
+        const style = getComputedStyle(mark)
+        // A filled mark by its fill, an outlined or hatched one by its
+        // outline.
+        const colour = ['caution', 'done', 'now'].includes(state)
+          ? style.backgroundColor
+          : style.borderTopColor
+        expect(contrastOf(colour, paper)).toBeGreaterThanOrEqual(GRAPHIC)
+      },
+    )
+  })
 
   it("sets the disclosure's title, count and clock readably", () => {
     drawn(scheme, day(), (root, { paper }) => {

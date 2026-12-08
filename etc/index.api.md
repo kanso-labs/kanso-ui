@@ -2449,6 +2449,7 @@ export function StatusMark(input: StatusMarkProps): ReactElement<unknown, string
 // @public (undocumented)
 export type StatusMarkProps = {
     children?: ReactNode;
+    glyph?: ReactNode;
     shape?: StatusMarkShape | undefined;
     size?: StatusMarkSize | undefined;
     state?: StatusMarkState | undefined;
@@ -2458,10 +2459,10 @@ export type StatusMarkProps = {
 export type StatusMarkShape = 'circle' | 'diamond' | 'pill' | 'square';
 
 // @public (undocumented)
-export type StatusMarkSize = 'lg' | 'md';
+export type StatusMarkSize = 'lg' | 'md' | 'xl';
 
 // @public (undocumented)
-export type StatusMarkState = 'done' | 'late' | 'next' | 'now';
+export type StatusMarkState = 'caution' | 'done' | 'late' | 'missed' | 'next' | 'now' | 'skipped';
 
 // @public
 export function SupportingPane(input: SupportingPaneProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
