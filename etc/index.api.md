@@ -238,6 +238,33 @@ export type BadgeProps = RenderComponentProps<'span'> & {
 };
 
 // @public
+export function BarChart(input: BarChartProps & RefAttributes<HTMLDivElement>): ReactElement;
+
+// @public (undocumented)
+export type BarChartGoal = {
+    label: string;
+    metLabel: string;
+    value: number;
+};
+
+// @public (undocumented)
+export type BarChartItem = {
+    id?: Key;
+    isCurrent?: boolean;
+    label: string;
+    value: number;
+};
+
+// @public (undocumented)
+export type BarChartProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
+    formatValue?: (value: number) => string;
+    goal?: BarChartGoal;
+    items: readonly BarChartItem[];
+    label: string;
+    maxValue?: number;
+};
+
+// @public
 export function Breadcrumbs<T extends object = object>(props: BreadcrumbsProps<T> & RefAttributes<HTMLOListElement>): JSX;
 
 // @public (undocumented)
