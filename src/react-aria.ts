@@ -1,6 +1,8 @@
 'use client'
 
 export { useDragAndDrop } from './drag/hooks'
+export type { I18nProviderProps } from './i18n/provider'
+export { I18nProvider } from './i18n/provider'
 // The React Aria utilities a consumer reaches for around the components:
 // the providers that give them a locale and a router, the collection and
 // data hooks a list or table is fed from, the drag and drop hooks and their
@@ -26,7 +28,12 @@ export { useDragAndDrop } from './drag/hooks'
 // `src/shared-element.stories.tsx` for the two things that are easy to get
 // wrong, neither of which reports anything when you do.
 //
-// `useDragAndDrop` is the one name here that is not React Aria's own. This
+// `I18nProvider` is not React Aria's own either, though it takes its props
+// and renders it. The library's words load a locale at a time, and this one
+// starts loading its locale's as it renders and keeps the screen it had while
+// a locale it switches to loads; see src/i18n/provider.tsx.
+//
+// `useDragAndDrop` is the other name here that is not React Aria's own. This
 // package's version defaults the drop indicator and the drag preview to the
 // styled ones in `src/drag`, so a call site gets a line and a preview that
 // look like the rest of the library without wiring either. Everything it
@@ -55,7 +62,6 @@ export {
   Focusable,
   getColorChannels,
   GridLayout,
-  I18nProvider,
   isDirectoryDropItem,
   isFileDropItem,
   isTextDropItem,

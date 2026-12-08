@@ -4,11 +4,11 @@ import type { DateValue } from 'react-aria-components'
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
 import axe from 'axe-core'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import Calendar from '.'
 import { CalendarDate, getLocalTimeZone, today } from '../../date'
+import { I18nProvider } from '../../i18n/provider'
 import {
   DEMO_SCHEMES,
   drawn as drawnIn,

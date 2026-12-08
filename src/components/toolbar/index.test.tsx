@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Toolbar from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { tokensApart } from '../../styles/tokens.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 import Button from '../button'

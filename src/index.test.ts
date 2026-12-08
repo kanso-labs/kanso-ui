@@ -359,6 +359,7 @@ describe('package entry point', () => {
       'isDirectoryDropItem',
       'isFileDropItem',
       'isTextDropItem',
+      'loadMessages',
       'parseColor',
       'productRoles',
       'productThemeStyle',
@@ -610,8 +611,8 @@ describe('package entry point', () => {
   )
 
   // Every utility is React Aria's own object, not a wrapper: a consumer's
-  // `I18nProvider` from here has to be the one the components read, or the
-  // locale it sets never reaches them. Written as static property reads
+  // `RouterProvider` from here has to be the one the components read, or the
+  // router it sets never reaches them. Written as static property reads
   // rather than a name list, so a name missing from either side fails to
   // compile rather than comparing two undefineds.
   const REACT_ARIA_UTILITIES = {
@@ -623,7 +624,6 @@ describe('package entry point', () => {
     Focusable: [publicApi.Focusable, reactAria.Focusable],
     getColorChannels: [publicApi.getColorChannels, reactAria.getColorChannels],
     GridLayout: [publicApi.GridLayout, reactAria.GridLayout],
-    I18nProvider: [publicApi.I18nProvider, reactAria.I18nProvider],
     isDirectoryDropItem: [
       publicApi.isDirectoryDropItem,
       reactAria.isDirectoryDropItem,
@@ -671,9 +671,18 @@ describe('package entry point', () => {
   // already names: the package wraps React Aria's to default the drop
   // indicator and the drag preview, so it is deliberately not the same
   // reference.
+  // `I18nProvider` is the other: it renders React Aria's, which is what
+  // carries its locale to the components, and adds the loading of the
+  // library's words around it.
+  it('wraps I18nProvider rather than forwarding it', () => {
+    expect(publicApi.I18nProvider).not.toBe(reactAria.I18nProvider)
+    expect(typeof publicApi.I18nProvider).toBe('function')
+  })
+
   it('maps every utility it re-exports', () => {
     const mapped = new Set([
       ...Object.keys(REACT_ARIA_UTILITIES),
+      'I18nProvider',
       'useDragAndDrop',
     ])
     const exported = Object.keys(reactAriaModule)

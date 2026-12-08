@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 
 import { Button, Dialog, Sheet, Snackbar } from '.'
+import { I18nProvider } from '../i18n/provider'
 import { rulesReaching } from '../styles/stylesheet.testing'
 
 // The surfaces pinned to an edge of the viewport, and the device's safe area

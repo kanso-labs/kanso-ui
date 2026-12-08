@@ -8,6 +8,7 @@ import './styles.css'
 
 export * from './color-scheme'
 export * from './components'
+export { loadMessages } from './i18n/catalog'
 export * from './layout'
 export * from './product-theme'
 export * from './react-aria'

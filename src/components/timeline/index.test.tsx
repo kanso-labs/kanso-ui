@@ -2,11 +2,11 @@ import type { ComponentProps, CSSProperties } from 'react'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import Timeline from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   contrastOf,
   DEMO_SCHEMES,

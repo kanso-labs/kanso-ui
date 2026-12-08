@@ -12,7 +12,6 @@ import {
 } from '@testing-library/react'
 import axe from 'axe-core'
 import { useCallback, useState } from 'react'
-import { I18nProvider } from 'react-aria-components'
 import { clearAnnouncer } from 'react-aria/private/live-announcer/LiveAnnouncer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -24,6 +23,7 @@ import type {
 } from '.'
 
 import ReorderableList from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   contrastOf,
   DEMO_SCHEMES,

@@ -8,12 +8,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { KuiTheme } from '../../theme-scope'
 
 import FabMenu from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { pinnedScheme } from '../../styles/scheme'
 import {
   declarationsHeld,

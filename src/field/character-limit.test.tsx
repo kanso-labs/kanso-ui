@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 
 import { fireEvent, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import TextArea from '../components/text-area'
 import TextField from '../components/text-field'
+import { I18nProvider } from '../i18n/provider'
 
 /**
  * What a screen reader is handed as the field's description: the text of

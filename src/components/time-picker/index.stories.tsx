@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { I18nProvider } from 'react-aria-components'
-
 import TimePicker from '.'
 import { Time } from '../../date'
+import { I18nProvider } from '../../i18n/provider'
 
 // A fixed time, so every snapshot reads the same whenever it is taken.
 const TIME = new Time(9, 30)

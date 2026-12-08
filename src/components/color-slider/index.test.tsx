@@ -1,10 +1,10 @@
 import type { Color } from 'react-aria-components'
 
 import { fireEvent, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import ColorSlider from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 
 const BLUE = 'hsl(200, 100%, 50%)'

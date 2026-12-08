@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import Slider from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   declarationsHeld,
   reducedMotionOf,

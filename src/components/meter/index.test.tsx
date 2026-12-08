@@ -1,10 +1,10 @@
 import { composeStory } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Meter from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 import meta, { Target } from './index.stories'

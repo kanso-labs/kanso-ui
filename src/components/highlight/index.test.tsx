@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import axe from 'axe-core'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Highlight from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   contrastOf,
   DEMO_SCHEMES,

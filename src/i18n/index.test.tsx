@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 
 import { act, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { messagesFor } from '.'
@@ -11,10 +10,11 @@ import IconButton from '../components/icon-button'
 import List from '../components/list'
 import ListBox from '../components/list-box'
 import TextField from '../components/text-field'
-import { MESSAGES } from './messages'
+import { LOCALES } from './catalog'
+import { I18nProvider } from './provider'
 
 // The locales React Aria ships its own tables in, as it names them. The
-// library's table carries one entry for each, so a page React Aria localises
+// library carries a module of words for each, so a page React Aria localises
 // is not left with the library's words in English beside its own.
 const REACT_ARIA_LOCALES = [
   'ar-AE',
@@ -90,10 +90,8 @@ const SAME_AS_ENGLISH = new Set([
 
 describe("the library's own words", () => {
   describe('the table', () => {
-    it('has an entry for every locale React Aria ships', () => {
-      expect(new Set(Object.keys(MESSAGES))).toEqual(
-        new Set(REACT_ARIA_LOCALES),
-      )
+    it('has words for every locale React Aria ships', () => {
+      expect(new Set(LOCALES)).toEqual(new Set(REACT_ARIA_LOCALES))
     })
 
     // English left in place of a translation would read as a message that

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the ten things about the built package that publint and attw
+// Checks the eleven things about the built package that publint and attw
 // cannot see.
 //
 // publint reads package.json and the packed file list, so it catches an
@@ -73,10 +73,18 @@
 // Vite build lowers it anyway, the pins have to resolve in that build as well,
 // which only a browser reading the consumer's stylesheet shows. That one needs
 // Chromium, which the Build job installs for it.
+//
+// The eleventh is what the library's words cost a page. They load a locale
+// at a time, English built in and every other locale a chunk of its own
+// behind an `import()`, and nothing in the package's own tests bundles, so
+// only a consumer's bundle shows that a locale stayed out of the page and how
+// much the words it does carry weigh. Each has a budget, and a change that
+// grows one past it raises the budget in the same pull request, on purpose.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build } from 'vite'
@@ -171,8 +179,9 @@ const CONSUMER = '\0consumer'
 
 /**
  * @param {string} name the component the consumer imports
- * @returns {Promise<{ files: string[], modules: string[] }>} the names of the
- *   files the bundle emits, and the ids of every module its chunks render
+ * @returns {Promise<{ chunks: Chunk[], files: string[], modules: string[] }>}
+ *   the chunks the bundle emits, the names of every file it emits, and the ids
+ *   of every module its chunks render
  */
 async function bundleConsumer(name) {
   const result = await build({
@@ -201,6 +210,26 @@ async function bundleConsumer(name) {
   )
 
   return {
+    chunks: outputs.flatMap((file) =>
+      file.type === 'chunk'
+        ? [
+            {
+              code: file.code,
+              fileName: file.fileName,
+              imports: file.imports,
+              isEntry: file.isEntry,
+              modules: Object.fromEntries(
+                Object.entries(file.modules)
+                  .filter(([, module]) => module.renderedLength > 0)
+                  .map(([id, module]) => [
+                    id.replaceAll('\\', '/'),
+                    module.code ?? '',
+                  ]),
+              ),
+            },
+          ]
+        : [],
+    ),
     files: outputs.map((file) => file.fileName),
     // Only what renders: a module the tree-shaking emptied out is no cost.
     modules: outputs.flatMap((file) =>
@@ -214,8 +243,15 @@ async function bundleConsumer(name) {
 }
 
 /**
+ * @typedef {{ code: string, fileName: string, imports: string[], isEntry: boolean, modules: Record<string, string> }} Chunk
+ *   a chunk's code, its file, the chunks it imports statically, whether it is
+ *   the page's own, and the code each module it renders contributes to it, by
+ *   the module's id
+ */
+
+/**
  * @param {string} name
- * @returns {Promise<Error | { files: string[], modules: string[] }>}
+ * @returns {Promise<Error | { chunks: Chunk[], files: string[], modules: string[] }>}
  */
 async function bundleOf(name) {
   try {
@@ -255,6 +291,118 @@ const RAC_SELECT = /react-aria-components\/dist\/(private\/)?Select\.m?js$/
 function holdsSelect(bundle) {
   return bundle.modules.some((id) => RAC_SELECT.test(id.replaceAll('\\', '/')))
 }
+
+// The words a page carries whatever its locale, gzipped: English, the list
+// of locales and the loader, and the formatting around them, as a consumer's
+// minified bundle renders them. Measured at 3,493 bytes, and the budget is the
+// 500 after the next, since it measured within 100 bytes of 3,500.
+const BUILT_IN_WORDS_BUDGET = 4000
+
+// The most any one locale's chunk weighs, gzipped: what a page in that locale
+// fetches on top. The largest measured 1,060 bytes, rounded up to the next 500.
+const LOCALE_CHUNK_BUDGET = 1500
+
+// How many locales the package has words for besides English: one module each
+// under dist/i18n/locales, English's among them.
+const OTHER_LOCALES =
+  readdirSync(new URL('../dist/i18n/locales/', import.meta.url)).filter(
+    (name) => name.endsWith('.js'),
+  ).length - 1
+
+const WORDS_MODULE = /\/dist\/i18n\/(?!locales\/)[^/]+\.js$/u
+const LOCALE_MODULE = /\/dist\/i18n\/locales\/([A-Za-z-]+)\.js$/u
+
+/** @param {string} code */
+function gzipped(code) {
+  return gzipSync(code, { level: 9 }).length
+}
+
+check("a page carries English's words alone, and each locale's apart", () => {
+  if (consumerBundle instanceof Error) {
+    throw consumerBundle
+  }
+
+  // The entry chunk, and whatever it imports statically, is what a page loads
+  // before it renders; a chunk only an `import()` reaches is fetched on demand.
+  const byFile = new Map(
+    consumerBundle.chunks.map((chunk) => [chunk.fileName, chunk]),
+  )
+  /** @type {Set<string>} */
+  const pageFiles = new Set()
+  const queue = consumerBundle.chunks
+    .filter((chunk) => chunk.isEntry)
+    .map((chunk) => chunk.fileName)
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (!pageFiles.has(file)) {
+      pageFiles.add(file)
+      queue.push(...(byFile.get(file)?.imports ?? []))
+    }
+  }
+  const page = consumerBundle.chunks.filter((chunk) =>
+    pageFiles.has(chunk.fileName),
+  )
+  const pageIds = page.flatMap((chunk) => Object.keys(chunk.modules))
+  const words = pageIds.filter(
+    (id) => WORDS_MODULE.test(id) || LOCALE_MODULE.test(id),
+  )
+
+  if (!words.some((id) => id.endsWith('/i18n/catalog.js'))) {
+    throw new Error(
+      "the page holds no catalog module, so a Button no longer reads the library's words and this measures nothing",
+    )
+  }
+
+  const stray = words
+    .map((id) => LOCALE_MODULE.exec(id)?.[1])
+    .filter((locale) => locale !== undefined && locale !== 'en-US')
+  if (stray.length > 0) {
+    throw new Error(
+      `the page loads the words of ${stray.join(', ')} up front: a locale has to stay behind its import()`,
+    )
+  }
+
+  const builtIn = gzipped(
+    page
+      .flatMap((chunk) =>
+        Object.entries(chunk.modules)
+          .filter(([id]) => words.includes(id))
+          .map(([, code]) => code),
+      )
+      .join('\n'),
+  )
+  if (builtIn > BUILT_IN_WORDS_BUDGET) {
+    throw new Error(
+      `the words every page carries weigh ${builtIn} bytes gzipped, over the budget of ${BUILT_IN_WORDS_BUDGET}`,
+    )
+  }
+
+  const locales = consumerBundle.chunks
+    .filter((chunk) => !pageFiles.has(chunk.fileName))
+    .flatMap((chunk) =>
+      Object.keys(chunk.modules)
+        .map((id) => LOCALE_MODULE.exec(id)?.[1])
+        .filter((locale) => locale !== undefined)
+        .map((locale) => ({ locale, size: gzipped(chunk.code) })),
+    )
+  if (locales.length < OTHER_LOCALES) {
+    throw new Error(
+      `${locales.length} locales came out as chunks of their own, expected every one but English, ${OTHER_LOCALES}`,
+    )
+  }
+
+  const over = locales.filter(({ size }) => size > LOCALE_CHUNK_BUDGET)
+  if (over.length > 0) {
+    throw new Error(
+      `over the budget of ${LOCALE_CHUNK_BUDGET} bytes gzipped per locale: ${over
+        .map(({ locale, size }) => `${locale} ${size}`)
+        .join(', ')}`,
+    )
+  }
+
+  console.log(
+    `        words: ${builtIn} bytes built in, ${Math.max(...locales.map(({ size }) => size))} at most per locale`,
+  )
+})
 
 const [fieldBundle, selectBundle] = await Promise.all([
   bundleOf('TextField'),
@@ -670,6 +818,7 @@ check('every client module opens with "use client" in dist', () => {
     ...components,
     'react-aria.js',
     'drag/hooks.js',
+    'i18n/provider.js',
     'theme-scope.js',
   ].filter((path) => !isClientModule(path))
 
