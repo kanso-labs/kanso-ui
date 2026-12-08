@@ -65,7 +65,6 @@ import { isTextDropItem } from 'react-aria-components';
 import { JSX } from 'react';
 import { JSXElementConstructor } from 'react';
 import { Key } from 'react-aria-components';
-import { Key as Key_2 } from 'react';
 import { KeyboardEvent as KeyboardEvent_2 } from 'react-aria-components';
 import { LiHTMLAttributes } from 'react';
 import { LinkProps as LinkProps_2 } from 'react-aria-components';
@@ -250,7 +249,7 @@ export type BarChartGoal = {
 
 // @public (undocumented)
 export type BarChartItem = {
-    id?: Key_2;
+    id?: Key;
     isCurrent?: boolean;
     label: string;
     value: number;
