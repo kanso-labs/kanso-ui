@@ -32,6 +32,7 @@ import {
 import { ArrowDropDownGlyph, CheckGlyph, ChevronEndGlyph } from '../glyphs'
 import { focus } from '../styles/focus'
 import { iconButton } from '../styles/icon-button'
+import { GridOffsetContext } from './context'
 import { monthOffsets } from './months'
 import { calendarStyles, dateLayers, menuLayers } from './styles'
 
@@ -313,13 +314,15 @@ function CalendarMonths({
       {offsets.map((offset) => (
         <div key={offset.months} {...stylex.props(calendarStyles.month)}>
           {isStackable ? <MonthCaption offset={offset} /> : null}
-          <RACCalendarGrid
-            offset={offset}
-            {...stylex.props(calendarStyles.grid)}
-          >
-            <CalendarGridHeader />
-            <RACCalendarGridBody>{children}</RACCalendarGridBody>
-          </RACCalendarGrid>
+          <GridOffsetContext value={offset}>
+            <RACCalendarGrid
+              offset={offset}
+              {...stylex.props(calendarStyles.grid)}
+            >
+              <CalendarGridHeader />
+              <RACCalendarGridBody>{children}</RACCalendarGridBody>
+            </RACCalendarGrid>
+          </GridOffsetContext>
         </div>
       ))}
     </div>

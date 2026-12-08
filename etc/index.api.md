@@ -316,10 +316,32 @@ export type ButtonVariant = 'accent' | 'critical' | 'elevated' | 'filled' | 'out
 // @public
 export function Calendar<T extends DateValue>(input: CalendarProps<T> & RefAttributes<HTMLDivElement>): JSX;
 
+// @public
+export type CalendarMarker = {
+    date: DateValue;
+    kind: string;
+};
+
+// @public
+export type CalendarMarkerKind = {
+    label: string;
+    shape: CalendarMarkerShape;
+    tone?: CalendarMarkerTone;
+};
+
+// @public
+export type CalendarMarkerShape = 'dashes' | 'dot';
+
+// @public
+export type CalendarMarkerTone = 'caution' | 'neutral';
+
 // @public (undocumented)
 export type CalendarProps<T extends DateValue = DateValue> = {
     className?: CalendarProps_2<T>['className'];
     error?: string;
+    markerKinds?: Readonly<Record<string, CalendarMarkerKind>>;
+    markers?: readonly CalendarMarker[];
+    showMarkerLegend?: boolean;
     showMonthYearMenus?: boolean;
     style?: CalendarProps_2<T>['style'];
 } & Omit<CalendarProps_2<T>, 'children' | 'className' | 'style'>;

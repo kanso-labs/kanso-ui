@@ -32,7 +32,13 @@ export type {
 export { default as Button } from './button'
 export type { ButtonGroupProps, ButtonGroupVariant } from './button-group'
 export { default as ButtonGroup } from './button-group'
-export type { CalendarProps } from './calendar'
+export type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+  CalendarProps,
+} from './calendar'
 export { default as Calendar } from './calendar'
 export type { CardProps, CardVariant } from './card'
 export { default as Card } from './card'

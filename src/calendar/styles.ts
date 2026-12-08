@@ -605,6 +605,99 @@ const calendarStyles = stylex.create({
   },
 })
 
+// The marks Calendar draws under a marked day's number, and the legend that
+// names them. Their sizes are the component's own, named in
+// `src/components/calendar/index.tsx`: a 14 × 3px run of 3px dashes with 2px
+// gaps, and a 4px dot, 4px above the foot of the date's 40px circle.
+//
+// Each is drawn in `currentColor`, so a mark takes whatever colour its box is
+// given: the tone's on a plain date, and the date's own on a selected,
+// invalid or disabled one, which is what keeps it readable on the fill and
+// faded with the number. Under forced colours the mode would drop the dashes'
+// gradient and repaint the dot's fill, so both opt out of the mode and keep
+// drawing in `currentColor`, which the mode has already set to `CanvasText`,
+// or to the `HighlightText` the selected date names.
+const MARK_DASHES =
+  'repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px)'
+
+const markerStyles = stylex.create({
+  dashes: {
+    backgroundImage: MARK_DASHES,
+    blockSize: '3px',
+    borderRadius: '2px',
+    boxSizing: 'border-box',
+    flexShrink: 0,
+    inlineSize: '14px',
+  },
+  dot: {
+    backgroundColor: 'currentColor',
+    blockSize: '4px',
+    borderRadius: radii.circle,
+    boxSizing: 'border-box',
+    flexShrink: 0,
+    inlineSize: '4px',
+  },
+  // The legend: one entry per kind, wrapping, centred under the months, in
+  // the field's supporting type.
+  legend: {
+    alignItems: 'center',
+    boxSizing: 'border-box',
+    color: colors.onSurfaceVariant,
+    columnGap: spacing.lg,
+    display: 'flex',
+    flexWrap: 'wrap',
+    fontFamily: typography.bodySmallFont,
+    fontSize: typography.bodySmallSize,
+    fontWeight: typography.bodySmallWeight,
+    justifyContent: 'center',
+    letterSpacing: typography.bodySmallTracking,
+    lineHeight: typography.bodySmallLineHeight,
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    rowGap: spacing.xs,
+  },
+  legendEntry: {
+    alignItems: 'center',
+    boxSizing: 'border-box',
+    display: 'inline-flex',
+    gap: spacing.xs,
+    minInlineSize: 0,
+    overflowWrap: 'anywhere',
+  },
+  // The row the marks sit in, centred under the number inside the circle,
+  // so it covers neither today's outline nor the focus ring, and moves
+  // nothing in the cell.
+  marks: {
+    alignItems: 'center',
+    boxSizing: 'border-box',
+    display: 'flex',
+    forcedColorAdjust: 'none',
+    gap: '2px',
+    insetBlockEnd: '4px',
+    insetInline: 0,
+    justifyContent: 'center',
+    pointerEvents: 'none',
+    position: 'absolute',
+  },
+  // A mark drawn on its own, at the legend's start, rather than in a date.
+  marksInline: {
+    insetBlockEnd: 'auto',
+    position: 'static',
+  },
+  // The tones a mark takes on a plain date. Neutral is the calendar's own
+  // quieter text role; caution is the Kanso role a late thing takes.
+  toneCaution: {
+    color: { default: colors.caution, [FORCED_COLORS]: 'CanvasText' },
+  },
+  toneNeutral: {
+    color: {
+      default: colors.onSurfaceVariant,
+      [FORCED_COLORS]: 'CanvasText',
+    },
+  },
+})
+
 // A date's hover and pressed layers, one pair per ground it sits on: nothing,
 // the range band, the selected circle, and the invalid one. From React Aria's
 // render state rather than `:hover` and `:active`, for Button's reasons — see
@@ -670,4 +763,4 @@ const menuLayers = stylex.create({
   },
 })
 
-export { calendarStyles, dateLayers, menuLayers }
+export { calendarStyles, dateLayers, markerStyles, menuLayers }
