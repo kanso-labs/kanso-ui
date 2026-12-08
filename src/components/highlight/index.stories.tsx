@@ -83,7 +83,7 @@ const PHONE = {
 } satisfies Partial<Story>
 
 // The term marked in a line of text: the soft accent fill, its text on it,
-// a step bolder than the words around it.
+// and a thin underline, at the weight of the words around it.
 const Default: Story = {}
 
 // Case and accents are ignored through the locale: "cafe" marks "Café", and
@@ -118,9 +118,10 @@ const ProductColour: Story = {
   ),
 }
 
-// German's long compound words at a phone's width: a mark inside a word that
-// wraps keeps its corners on both lines. The dark snapshot is off, since what
-// it shows is the wrapping.
+// German's long compound words at a phone's width: each term is marked
+// inside the word it falls in, the rest of the word left plain, and the
+// words wrap whole onto lines of their own. The dark snapshot is off, since
+// what it shows is the wrapping.
 const LongWords: Story = {
   ...PHONE,
   args: {

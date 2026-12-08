@@ -1324,7 +1324,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="A searched-for term marked inside a result's title and its line under it, on the soft accent fill with its text on it, a step bolder than the text around it."
+            description="A searched-for term marked inside a result's title and its line under it, on the soft accent fill with its text on it and a thin underline, at the weight of the text around it."
             title="Highlight"
           >
             <ListItem
