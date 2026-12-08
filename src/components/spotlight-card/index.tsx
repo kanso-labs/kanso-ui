@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode, RefAttributes } from 'react'
+import type { ReactNode, RefAttributes, RefObject } from 'react'
 import type {
   ClassNameOrFunction,
   Key,
@@ -8,7 +8,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useId } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 
 import type { ButtonDOMProps, ButtonState } from '../../button'
 import type { ButtonStyles } from '../../button/context'
@@ -51,8 +51,21 @@ import Tag from '../tag'
 // - the main row, the 56px `size-avatar-lg` lead disc in the button's
 //   `spotlight-button` fill with the item's icon at 28px, then the title, a
 //   heading in the voice face at 32/38, Kanso's `t-title`, and the meta line
-//   at 15/20 in `on-spotlight-muted`. The 14px between the disc and the text
-//   is the page's own, which no spacing step matches;
+//   at 15/20 in `on-spotlight-muted`, which wraps inside a long word rather
+//   than move the disc, so only the title decides where the disc goes. The
+//   14px between the disc and the text is the page's own, which no spacing
+//   step matches. The title shares the
+//   row with the disc while its widest word fits beside it whole, wrapping
+//   between words as it needs to. Once a word does not fit there, as one
+//   long word does on a phone or at a large text size, the title takes the
+//   whole row at the size it was set in and the disc moves below it, 14px
+//   under the text, rather than the word breaking beside the disc. A word
+//   wider than the whole row too is hyphenated in the page's language, and
+//   broken between two letters only where the language has no hyphenation
+//   point left; a title that fits the row is never hyphenated. A title given
+//   as an element rather than as text moves below the disc the same way,
+//   but a word wider than the row breaks between two letters, since nothing
+//   measures it;
 // - and the actions: the main one across the card, a 56px pill in
 //   `spotlight-button`, and up to two more two-up below it at 48px, the tonal
 //   one in `spotlight-tonal` and the outlined one with a 1px `spotlight-line`
@@ -157,6 +170,12 @@ const styles = stylex.create({
     lineHeight: typography.tLabelLineHeight,
     minInlineSize: 0,
   },
+  // A word wider than the whole row, hyphenated in the page's language. Only
+  // then: hyphenating at every line end would break a word that fits whole
+  // on the next line.
+  hyphenated: {
+    hyphens: 'auto',
+  },
   lead: {
     alignItems: 'center',
     backgroundColor: colors.spotlightButton,
@@ -170,24 +189,56 @@ const styles = stylex.create({
     inlineSize: sizing.kansoAvatarLg,
     justifyContent: 'center',
   },
+  // The row wraps once the text block's narrowest width, the title's widest
+  // word whole, no longer fits beside the disc, and wraps in reverse so the
+  // title's line comes first and the disc's below it.
   main: {
     alignItems: 'center',
     display: 'flex',
+    flexWrap: 'wrap-reverse',
     gap: '14px',
     minInlineSize: 0,
   },
+  // The meta line takes the text block's width without adding to its
+  // min-content, so only the title decides whether the disc moves below: a
+  // long word in the meta wraps inside itself instead, never past the card.
   meta: {
+    boxSizing: 'border-box',
     color: colors.onSpotlightMuted,
     fontFamily: typography.tBodyFont,
     fontSize: typography.tBodySize,
     fontWeight: typography.tBodyWeight,
+    inlineSize: 0,
     letterSpacing: typography.tBodyTracking,
     lineHeight: typography.tBodyLineHeight,
     margin: 0,
+    minInlineSize: '100%',
+    overflowWrap: 'anywhere',
   },
+  // A text title again, unseen and never hyphenated, which is what sizes the
+  // text block: a word of it is never broken here, so the block's min-content
+  // width is the title's widest word whole, while the title itself is
+  // hyphenated. Hyphenation would otherwise shrink it to a fragment and pull
+  // the title back beside the disc. Where that word overflows the copy, it is
+  // wider than the row, which is what turns hyphenation on.
+  sizer: {
+    blockSize: 0,
+    hyphens: 'manual',
+    overflow: 'hidden',
+    overflowWrap: 'normal',
+    userSelect: 'none',
+    visibility: 'hidden',
+  },
+  // Based at its narrowest width and growing to fill what is left, never
+  // past the row, where a word wider than the row is hyphenated. An engine
+  // without `flex-basis: min-content` (before Chromium 94) drops it to `auto`,
+  // so any title that wraps moves the disc below: degraded, never overflowing.
   text: {
     display: 'flex',
+    flexBasis: 'min-content',
     flexDirection: 'column',
+    flexGrow: 1,
+    maxInlineSize: '100%',
     minInlineSize: 0,
   },
   title: {
@@ -197,7 +248,7 @@ const styles = stylex.create({
     letterSpacing: typography.tTitleTracking,
     lineHeight: typography.tTitleLineHeight,
     margin: 0,
-    overflowWrap: 'anywhere',
+    overflowWrap: 'break-word',
   },
   top: {
     alignItems: 'center',
@@ -397,6 +448,8 @@ function SpotlightCard({
   ...props
 }: SpotlightCardProps) {
   const titleId = useId()
+  const sizerRef = useRef<HTMLSpanElement>(null)
+  const [hyphenated, textRef] = useWiderThanRow(sizerRef)
   const Heading = `h${headingLevel}` as const
   // The two rows that fade are siblings, so each takes its own key from the
   // item's.
@@ -427,13 +480,25 @@ function SpotlightCard({
                 {icon}
               </span>
             )}
-            <div {...stylex.props(styles.text)}>
-              <Heading id={titleId} {...stylex.props(styles.title)}>
+            <div ref={textRef} {...stylex.props(styles.text)}>
+              <Heading
+                id={titleId}
+                {...stylex.props(styles.title, hyphenated && styles.hyphenated)}
+              >
                 {title}
               </Heading>
               {meta === undefined ? null : (
                 <p {...stylex.props(styles.meta)}>{meta}</p>
               )}
+              {typeof title === 'string' || typeof title === 'number' ? (
+                <span
+                  aria-hidden
+                  ref={sizerRef}
+                  {...stylex.props(styles.title, styles.sizer)}
+                >
+                  {title}
+                </span>
+              ) : null}
             </div>
           </div>
           {children === undefined ? null : (
@@ -478,6 +543,39 @@ function SpotlightCardAction({
       </ButtonStylesContext>
     </ButtonGroupItemContext>
   )
+}
+
+/**
+ * Whether the title's widest word, whole, is wider than the row: it
+ * overflows the unseen copy, which is as wide as the text block. The ref goes
+ * on the text block, which is remounted with each item, and it measures again
+ * as the block is resized — the title growing with the reader's text size
+ * included — and as web fonts load. A server render and the first render
+ * after it say not, and a title given as an element, with no copy, is never
+ * hyphenated.
+ */
+function useWiderThanRow(sizerRef: RefObject<HTMLSpanElement | null>) {
+  const [wider, setWider] = useState(false)
+  const textRef = useCallback(
+    (text: HTMLDivElement | null) => {
+      if (text === null) {
+        return undefined
+      }
+      const measure = () => {
+        const sizer = sizerRef.current
+        setWider(sizer !== null && sizer.scrollWidth > sizer.clientWidth)
+      }
+      const resize = new ResizeObserver(measure)
+      resize.observe(text)
+      document.fonts.addEventListener('loadingdone', measure)
+      return () => {
+        resize.disconnect()
+        document.fonts.removeEventListener('loadingdone', measure)
+      }
+    },
+    [sizerRef],
+  )
+  return [wider, textRef] as const
 }
 
 SpotlightCard.Action = SpotlightCardAction

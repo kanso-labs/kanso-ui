@@ -1,10 +1,11 @@
 import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useCallback, useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import SpotlightCard from '.'
+import { settle as frames } from '../../hooks/useEnlargedText.testing'
 import {
   composite,
   contrastOf,
@@ -21,6 +22,12 @@ import { ThemeScope } from '../../theme-scope'
 const ICON = <svg data-testid="icon" />
 
 const STATUS_ICON = <svg data-testid="status-icon" />
+
+// A title given as an element rather than as text.
+const ELEMENT_TITLE = <span>Headline</span>
+
+// A phone's 360px, the card's 20px padding either side leaving its rows 320.
+const PHONE = { inlineSize: '360px' }
 
 /** The alpha of a computed colour. */
 function alphaOf(colour: string) {
@@ -60,6 +67,54 @@ function channels(colour: string) {
     : parts
 }
 
+/**
+ * The title's type roles at twice their size, as a reader's enlarged text
+ * draws them, and every length left alone. Returns what puts them back.
+ */
+function enlargeTitle() {
+  const sheet = document.createElement('style')
+  sheet.textContent = `
+    :root {
+      --kui-typography-t-body-line-height: 40px;
+      --kui-typography-t-body-size: 30px;
+      --kui-typography-t-title-line-height: 76px;
+      --kui-typography-t-title-size: 64px;
+    }
+  `
+  act(() => {
+    document.head.append(sheet)
+  })
+  return () => {
+    act(() => {
+      sheet.remove()
+    })
+  }
+}
+
+/**
+ * Sizes the card's wrapper so the title's widest word, `word`, is 35px
+ * narrower than the main row and so 35px wider than the room beside the
+ * 56px disc and its 14px gap, then waits for the card to measure it.
+ */
+async function fitBetween(word: string) {
+  const heading = screen.getByRole('heading')
+  const probe = document.createElement(heading.tagName)
+  probe.className = heading.className
+  probe.textContent = word
+  probe.style.position = 'absolute'
+  probe.style.inlineSize = 'max-content'
+  document.body.append(probe)
+  const width = probe.getBoundingClientRect().width
+  probe.remove()
+  const wrapper = heading.closest('section')!.parentElement!
+  act(() => {
+    // The card's 20px padding either side, around a row 35px wider than the
+    // word.
+    wrapper.style.inlineSize = `${Math.ceil(width) + 40 + 35}px`
+  })
+  await frames()
+}
+
 function focusByKeyboard(element: HTMLElement) {
   fireEvent.keyDown(document.body, { key: 'Tab' })
   act(() => {
@@ -94,6 +149,53 @@ function Queue() {
       <SpotlightCard.Action variant="tonal">Second action</SpotlightCard.Action>
     </SpotlightCard>
   )
+}
+
+function titled(
+  title: string,
+  itemKey?: string,
+  { lang, meta = 'Supporting line' }: { lang?: string; meta?: string } = {},
+) {
+  return (
+    <div lang={lang} style={PHONE}>
+      <SpotlightCard icon={ICON} itemKey={itemKey} meta={meta} title={title} />
+    </div>
+  )
+}
+
+/**
+ * Where the title sits against the lead disc, and how many lines each of its
+ * words is drawn across: a word on more than one is broken inside itself.
+ */
+function titleLayout() {
+  const heading = screen.getByRole('heading')
+  const disc = screen.getByTestId('icon').parentElement!
+  const node = heading.firstChild!
+  const words: { lines: number; word: string }[] = []
+  let start = 0
+  for (const word of node.textContent!.split(' ')) {
+    const range = document.createRange()
+    range.setStart(node, start)
+    range.setEnd(node, start + word.length)
+    const tops = new Set(
+      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    )
+    words.push({ lines: tops.size, word })
+    start += word.length + 1
+  }
+  const title = heading.getBoundingClientRect()
+  const lead = disc.getBoundingClientRect()
+  return {
+    below: lead.top >= title.bottom,
+    // The disc beside the title: the two overlap in the block direction.
+    beside: lead.top < title.bottom && lead.bottom > title.top,
+    broken: words.filter(({ lines }) => lines > 1).map(({ word }) => word),
+    lead,
+    lines: Math.round(
+      title.height / Number.parseFloat(getComputedStyle(heading).lineHeight),
+    ),
+    row: disc.parentElement!.getBoundingClientRect(),
+  }
 }
 
 describe('SpotlightCard', () => {
@@ -323,6 +425,141 @@ describe('SpotlightCard', () => {
     })
   })
 
+  // A title's widest word, measured whole, decides whether it shares the
+  // main row with the disc: past the room beside the disc it takes the row,
+  // the disc below it, at the size it was set in. The card is sized from the
+  // word as this browser draws it, so the word is wider than the room beside
+  // the disc and narrower than the row whatever the fonts installed.
+  describe("the title's row", () => {
+    let restore: (() => void) | undefined
+
+    afterEach(() => {
+      restore?.()
+      restore = undefined
+    })
+
+    it('never shares its row with the disc while a word of it is broken, at a phone width with large text', async () => {
+      restore = enlargeTitle()
+      render(titled('Settings'))
+      await fitBetween('Settings')
+      const heading = screen.getByRole('heading')
+      expect(getComputedStyle(heading).fontSize).toBe('64px')
+      const layout = titleLayout()
+      expect(layout.broken.length > 0 && layout.beside).toBe(false)
+      expect(layout.broken).toEqual([])
+      expect(layout.below).toBe(true)
+      // The disc at the row's start edge, below the title, which fits the
+      // row and so is not hyphenated.
+      expect(layout.lead.left).toBe(layout.row.left)
+      expect(getComputedStyle(heading).hyphens).toBe('manual')
+    })
+
+    it('puts the disc at the start edge below it, right to left', async () => {
+      restore = enlargeTitle()
+      render(<div dir="rtl">{titled('Settings')}</div>)
+      await fitBetween('Settings')
+      const layout = titleLayout()
+      expect(layout.broken).toEqual([])
+      expect(layout.below).toBe(true)
+      expect(layout.lead.right).toBe(layout.row.right)
+    })
+
+    it('takes the row at 32px as well, the row wrapping with the title first', async () => {
+      render(titled('Responsibilities'))
+      await fitBetween('Responsibilities')
+      const heading = screen.getByRole('heading')
+      expect(getComputedStyle(heading).fontSize).toBe('32px')
+      const row = screen.getByTestId('icon').parentElement!.parentElement!
+      expect(getComputedStyle(row).flexWrap).toBe('wrap-reverse')
+      const layout = titleLayout()
+      expect(layout.broken).toEqual([])
+      expect(layout.below).toBe(true)
+    })
+
+    it('stays beside the disc where it only wraps between words, unhyphenated', async () => {
+      render(titled('Headline with several short words'))
+      await frames()
+      const layout = titleLayout()
+      expect(layout.lines).toBeGreaterThan(1)
+      expect(layout.broken).toEqual([])
+      expect(layout.beside).toBe(true)
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe(
+        'manual',
+      )
+    })
+
+    it('stays beside the disc on one line where it fits', async () => {
+      render(titled('Headline'))
+      await frames()
+      const layout = titleLayout()
+      expect(layout.lines).toBe(1)
+      expect(layout.beside).toBe(true)
+    })
+
+    it('hyphenates a word wider than the whole row, in the page language, rather than overflow', async () => {
+      restore = enlargeTitle()
+      render(
+        titled('Benachrichtigungseinstellungen', undefined, { lang: 'de' }),
+      )
+      await frames()
+      const heading = screen.getByRole('heading')
+      const style = getComputedStyle(heading)
+      expect(style.hyphens).toBe('auto')
+      expect(style.overflowWrap).toBe('break-word')
+      expect(style.fontSize).toBe('64px')
+      const layout = titleLayout()
+      expect(layout.below).toBe(true)
+      expect(heading.getBoundingClientRect().width).toBe(layout.row.width)
+      expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth)
+    })
+
+    it('keeps the disc beside a title that fits, whatever the meta line holds', async () => {
+      // One word wider than the whole row, in the meta rather than the title.
+      const meta = 'Benachrichtigungseinstellungsübersichtsseitenvorlage'
+      render(titled('Headline', undefined, { meta }))
+      await frames()
+      const layout = titleLayout()
+      expect(layout.beside).toBe(true)
+      const line = screen.getByText(meta)
+      expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(
+        layout.row.right,
+      )
+    })
+
+    it('measures the next item that takes the card', async () => {
+      restore = enlargeTitle()
+      const view = render(titled('Benachrichtigungseinstellungen', 'first'))
+      await frames()
+      view.rerender(titled('Headline', 'second'))
+      await frames()
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe(
+        'manual',
+      )
+      view.rerender(titled('Benachrichtigungseinstellungen', 'third'))
+      await frames()
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe('auto')
+    })
+
+    it('sizes the row by an unseen, unhyphenated copy of a text title only', () => {
+      const view = render(titled('Headline'))
+      const copy = [...view.container.querySelectorAll('[aria-hidden]')].find(
+        (element) => element.textContent === 'Headline',
+      )!
+      const style = getComputedStyle(copy)
+      expect(style.visibility).toBe('hidden')
+      expect(style.hyphens).toBe('manual')
+      expect(style.overflowWrap).toBe('normal')
+      expect(copy.getBoundingClientRect().height).toBe(0)
+      view.rerender(<SpotlightCard icon={ICON} title={ELEMENT_TITLE} />)
+      expect(
+        [...view.container.querySelectorAll('[aria-hidden]')].some(
+          (element) => element.textContent === 'Headline',
+        ),
+      ).toBe(false)
+    })
+  })
+
   describe('motion', () => {
     it('fades the next item in over 300ms, and swaps it at once when reduced', () => {
       render(card())
@@ -425,7 +662,11 @@ describe.each(SCHEMES)('SpotlightCard in %s', (_name, scheme) => {
     drawn(scheme, card(), (root) => {
       const fill = fillOf(root)
       for (const text of ['Headline', '1 of 3', 'Supporting line']) {
-        const colour = getComputedStyle(screen.getByText(text)).color
+        const element =
+          text === 'Headline'
+            ? screen.getByRole('heading')
+            : screen.getByText(text)
+        const colour = getComputedStyle(element).color
         expect(textContrast(colour, fill)).toBeGreaterThanOrEqual(4.5)
       }
     })
