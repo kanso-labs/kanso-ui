@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.65.0](https://github.com/kanso-labs/kanso-ui/compare/v0.64.0...v0.65.0) (2026-12-08)
+
+
+### Features
+
+* **reorderable-list:** rows that move by dragging or by buttons ([#2525](https://github.com/kanso-labs/kanso-ui/issues/2525)) ([b94e9e2](https://github.com/kanso-labs/kanso-ui/commit/b94e9e2d09cbedeee10d9a8fee3dce90f1298a0c))
+
+
+### Bug Fixes
+
+* **key-value-list:** treat an empty name as none, and hold the Copy button to 4.5:1 ([#2528](https://github.com/kanso-labs/kanso-ui/issues/2528)) ([df217d2](https://github.com/kanso-labs/kanso-ui/commit/df217d2b2c591b2811ec16df3617b4f570e9f6b5))
+* **reorderable-list:** one announcement when an arrow ends a lift, and no focus back to an old handle ([#2531](https://github.com/kanso-labs/kanso-ui/issues/2531)) ([fd45ee5](https://github.com/kanso-labs/kanso-ui/commit/fd45ee5100c3aa7c9168c7ce95c1cf981cdeb17f))
+
 ## [0.64.0](https://github.com/kanso-labs/kanso-ui/compare/v0.63.0...v0.64.0) (2026-12-08)
 
 
