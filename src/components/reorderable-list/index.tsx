@@ -187,6 +187,15 @@ const styles = stylex.create({
     lineHeight: typography.tBodyStrongLineHeight,
     overflowWrap: 'anywhere',
   },
+  // While a drag lasts, a row's divider follows the place it is drawn at
+  // rather than its place in the DOM: none on the row drawn first, and none
+  // on the row drawn just below the lifted one, whose edge stands in for it.
+  placedFirst: {
+    borderBlockStartWidth: 0,
+  },
+  placedLater: {
+    borderBlockStartWidth: '1px',
+  },
   position: {
     color: colors.inkMuted,
     fontFamily: typography.fontFamilyPlain,
@@ -217,8 +226,6 @@ const styles = stylex.create({
     transitionProperty: 'none',
     transitionTimingFunction: motion.easingStandard,
   },
-  // The row after the lifted one gives up its divider, which the lifted
-  // row's edge stands in for.
   rowAfterLifted: {
     borderBlockStartColor: 'transparent',
   },
@@ -932,7 +939,10 @@ function Row({
         drag !== null && styles.shifting,
         isLifted && drag.mode === 'pointer' && styles.following,
         isLifted && styles.lifted,
-        drag !== null && index === drag.index + 1 && styles.rowAfterLifted,
+        drag !== null &&
+          !isLifted &&
+          (position === 0 ? styles.placedFirst : styles.placedLater),
+        drag !== null && position === drag.to + 1 && styles.rowAfterLifted,
         offset !== 0 && dynamic.shift(`${String(offset)}px`),
       )}
     >

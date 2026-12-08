@@ -165,6 +165,10 @@ function status() {
   return screen.getByRole('status')
 }
 
+function styleOf(name: string) {
+  return getComputedStyle(rowOf(name))
+}
+
 beforeEach(() => {
   clearAnnouncer('polite')
 })
@@ -549,6 +553,21 @@ describe('reorderable list', () => {
       const slot = screen.getByTestId('leading').parentElement!
       expect(slot.getBoundingClientRect().width).toBe(24)
       expect(slot.getBoundingClientRect().height).toBe(24)
+    })
+
+    it('draws the dividers in the order a drag draws the rows', async () => {
+      setup()
+      handleOf('Second item').focus()
+      await userEvent.keyboard(' {ArrowDown}')
+      // Drawn now: First, Third, the lifted Second, Fourth, Fifth.
+      expect(styleOf('First item').borderTopWidth).toBe('0px')
+      expect(styleOf('Third item').borderTopWidth).toBe('1px')
+      expect(styleOf('Third item').borderTopColor).toBe(
+        styleOf('Fifth item').borderTopColor,
+      )
+      expect(styleOf('Fourth item').borderTopColor).toBe('rgba(0, 0, 0, 0)')
+      expect(styleOf('Fifth item').borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
+      await userEvent.keyboard('{Escape}')
     })
 
     it('lifts a row onto the surface, past the list either side', async () => {
