@@ -337,6 +337,21 @@ describe('progress ring', () => {
       )
     })
 
+    it.each([
+      ['md', 64, 14, 280],
+      ['lg', 76, 16, 340],
+    ] as const)(
+      'sets "10,000" at its style’s size at rest in %s, clear of the stroke',
+      (size, style, stroke, diameter) => {
+        const { root } = setup({ size, valueLabel: '10,000' })
+        const number = root.querySelector<HTMLElement>('[data-number]')!
+        expect(
+          Number.parseFloat(getComputedStyle(number).fontSize),
+        ).toBeCloseTo(style, 1)
+        expect(overlapOfStroke(root, stroke, diameter)).toBeLessThanOrEqual(0)
+      },
+    )
+
     it.each(['md', 'lg'] as const)(
       'sets "1:28:00" clear of the stroke at rest in %s',
       (size) => {
@@ -383,7 +398,7 @@ describe('progress ring', () => {
       const width = root.getBoundingClientRect().width
       expect(width).toBeCloseTo(343, 0)
       const number = root.querySelector<HTMLElement>('[data-number]')!
-      expect(number.getBoundingClientRect().width).toBeLessThan(width * 0.8)
+      expect(overlapOfStroke(root, 14, 280)).toBeLessThanOrEqual(0)
       expect(Number.parseFloat(getComputedStyle(number).fontSize)).toBeLessThan(
         128,
       )
