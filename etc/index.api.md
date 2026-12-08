@@ -993,6 +993,34 @@ export type FormProps = {
 
 export { getColorChannels }
 
+// @public
+export function GlyphPicker(input: GlyphPickerProps & RefAttributes<HTMLDivElement>): JSX;
+
+// @public (undocumented)
+export namespace GlyphPicker {
+    var // (undocumented)
+    Item: typeof GlyphPickerItem;
+}
+
+// @public
+export function GlyphPickerItem(input: GlyphPickerItemProps & RefAttributes<HTMLDivElement>): JSX;
+
+// @public (undocumented)
+export type GlyphPickerItemProps = Omit<RadioFieldProps, 'children' | 'className' | 'style' | 'value'> & {
+    children: ReactNode;
+    className?: RadioFieldProps['className'];
+    label: string;
+    style?: RadioFieldProps['style'];
+    value: string;
+};
+
+// @public (undocumented)
+export type GlyphPickerProps = Omit<RadioGroupProps_2, 'children' | 'className' | 'orientation' | 'style'> & {
+    children: ReactNode;
+    className?: RadioGroupProps_2['className'];
+    style?: RadioGroupProps_2['style'];
+};
+
 export { GridLayout }
 
 export { HoverEvent }
