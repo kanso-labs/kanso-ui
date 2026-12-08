@@ -514,6 +514,14 @@ places instead of being written twice.
 - React derives `onPointerLeave` and `onPointerEnter` from the bubbling
   `pointerout` and `pointerover` events. Dispatching a raw `pointerleave` does
   nothing, because it does not bubble and React never listens for it.
+- **The library's words load a locale at a time**, so a component whose locale
+  has not loaded suspends. `vitest.setup.ts` loads every locale before each file
+  and the Storybook preview's loader does the same before each story, so a test
+  or story renders in any locale at once. A test of the wait itself calls
+  `forgetMessages` and renders outside Testing Library's `render`, whose `act`
+  never retries a suspended component; `src/i18n/loading.test.tsx` shows how. A
+  new message goes into every module under `src/i18n/locales`, and
+  `npm run package:check` holds each locale's chunk to a budget.
 - **A story that replaces a global puts it back.** Stories share the preview's
   frame, so a stand-in left behind is still there on the next story a reader
   opens: CopyField's `Copied` once left every later Copy button writing to its

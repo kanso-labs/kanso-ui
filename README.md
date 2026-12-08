@@ -215,8 +215,27 @@ export default defineConfig({
 
 React Aria's strings for every other locale then build to nothing. The plugin's
 own README covers webpack, Rollup and esbuild. It reaches React Aria's tables
-alone: this package's strings are one module holding every locale, included
-whole wherever a component uses it.
+alone, and this package's own need nothing of the kind: English is built in, and
+every other locale is a chunk of its own, which a page fetches only when it
+renders in that locale.
+
+A component whose words have not arrived suspends until they do, rather than
+render a label empty or in another language, and `I18nProvider` starts loading
+its locale's words as it renders. `loadMessages` loads them ahead, so nothing
+waits:
+
+```ts
+import { loadMessages } from '@kanso-labs/kanso-ui'
+
+// Before hydrating, and before switching the provider to another locale.
+await loadMessages(locale)
+```
+
+Streaming server rendering waits for them in the stream, so the HTML carries
+them; `renderToString` cannot wait, so await `loadMessages` before it. A switch
+of `I18nProvider`'s `locale` to one not loaded keeps the screen it had until the
+words arrive. A test that renders in another locale and reads it at once awaits
+`loadMessages` first, in a `beforeAll`.
 
 ### Layout
 

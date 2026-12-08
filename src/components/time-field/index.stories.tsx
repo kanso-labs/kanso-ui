@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
-import { I18nProvider } from 'react-aria-components'
 
 import TimeField from '.'
 import { Time } from '../../date'
+import { I18nProvider } from '../../i18n/provider'
 import { spacing } from '../../tokens/design.tokens.stylex'
 
 const styles = stylex.create({

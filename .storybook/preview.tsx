@@ -2,8 +2,9 @@ import type { Preview } from '@storybook/react-vite'
 
 import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import React, { isValidElement } from 'react'
-import { I18nProvider } from 'react-aria-components'
 
+import { loadMessages, LOCALES } from '../src/i18n/catalog'
+import { I18nProvider } from '../src/i18n/provider'
 import DocumentLocale from './components/DocumentLocale'
 import StyleXLoader from './components/StyleXLoader'
 import ThemeWrapper from './components/ThemeWrapper'
@@ -192,7 +193,7 @@ const preview: Preview = {
   // The theme is a global rather than addon state so that Chromatic's modes
   // can set it — an addon holding the value privately is invisible to them.
   globalTypes: {
-    // The locale every story renders in, through React Aria's I18nProvider:
+    // The locale every story renders in, through the library's I18nProvider:
     // the names React Aria and the library give controls, the digits and
     // grouping of every number, and the direction a page runs in. A global
     // for the theme's reason — a Chromatic mode can set it. English, then a
@@ -245,6 +246,17 @@ const preview: Preview = {
     locale: 'en-US',
     theme: 'light',
   },
+  // Every locale's words are loaded before a story renders. A story renders
+  // in the toolbar's locale, and some draw a part of themselves in another
+  // through an I18nProvider of their own; with the words in, no component
+  // suspends under the test run or a Chromatic snapshot. A page reading this
+  // Storybook loads them once, and the wait itself is src/i18n's to test.
+  loaders: [
+    async () => {
+      await Promise.all(LOCALES.map(loadMessages))
+      return {}
+    },
+  ],
   parameters: {
     a11y: {
       config: {

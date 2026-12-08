@@ -20,7 +20,12 @@ const CLIENT = Object.entries({
     query: '?raw',
   }),
   ...import.meta.glob<string>(
-    ['./react-aria.ts', './drag/hooks.tsx', './theme-scope.tsx'],
+    [
+      './react-aria.ts',
+      './drag/hooks.tsx',
+      './i18n/provider.tsx',
+      './theme-scope.tsx',
+    ],
     {
       eager: true,
       import: 'default',

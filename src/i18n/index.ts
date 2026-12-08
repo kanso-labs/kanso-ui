@@ -1,11 +1,13 @@
-import {
-  LocalizedStringDictionary,
-  LocalizedStringFormatter,
-} from '@internationalized/string'
+import type { Variables } from '@internationalized/string'
+
+import { use } from 'react'
 import { useLocale } from 'react-aria-components'
 
+import type { LocaleMessages } from './catalog'
+import type { LibraryMessage } from './messages'
+
+import { loadedMessages, loadMessages, messagesLoading } from './catalog'
 import { listSeparatorOf } from './list-separator'
-import { MESSAGES } from './messages'
 
 // The words the library writes itself, in the locale React Aria's
 // I18nProvider sets — the same locale every other name a control announces is
@@ -115,21 +117,39 @@ type LibraryMessages = {
   slideLabel: (index: number, count: number) => string
 }
 
-const dictionary = new LocalizedStringDictionary(MESSAGES)
-
 // One set per locale an app renders in, built the first time a component asks
-// for it. Every string but the counts and the time is fixed for its locale, so
-// the set holds them already formatted rather than formatting them on each
-// render.
+// for it once the locale's words are in. Every string but the counts and the
+// time is fixed for its locale, so the set holds them already formatted rather
+// than formatting them on each render.
 const cache = new Map<string, LibraryMessages>()
 
+/** Writes one message of a locale's words, with what it is counted by. */
+function formatterOf(words: LocaleMessages) {
+  return {
+    format(key: LibraryMessage, variables?: Variables) {
+      const message = words[key]
+      return typeof message === 'function' ? message(variables) : message
+    },
+  }
+}
+
+/**
+ * The library's words in a locale whose words are in, as `loadedMessages`
+ * has them. A locale not loaded yet throws: `useMessages` is what waits.
+ */
 function messagesFor(locale: string): LibraryMessages {
   const cached = cache.get(locale)
   if (cached !== undefined) {
     return cached
   }
+  const words = loadedMessages(locale)
+  if (words === undefined) {
+    throw new Error(
+      `kanso-ui's words for ${locale} have not loaded: await loadMessages('${locale}') first.`,
+    )
+  }
 
-  const formatter = new LocalizedStringFormatter(locale, dictionary)
+  const formatter = formatterOf(words)
   const numbers = new Intl.NumberFormat(locale)
   const rules = new Intl.PluralRules(locale)
   const messages = {
@@ -210,11 +230,22 @@ function messagesFor(locale: string): LibraryMessages {
   return messages
 }
 
-/** The library's own words, in the I18nProvider's locale. */
+/**
+ * The library's own words, in the I18nProvider's locale. While a locale's
+ * words are still loading the component suspends, rather than render a label
+ * empty or in another language: on the server the stream waits for them, a
+ * hydrating page keeps the server's HTML, and a locale the library's
+ * I18nProvider switches to keeps the screen it had until they are in.
+ */
 function useMessages(): LibraryMessages {
-  return messagesFor(useLocale().locale)
+  const { locale } = useLocale()
+  // Called on every render, as `use()` has to be once it has waited: a
+  // locale whose words are in hands it a promise already settled, which it
+  // reads without waiting.
+  use(messagesLoading(locale))
+  return messagesFor(locale)
 }
 
 export type { LibraryMessages }
 
-export { listSeparatorOf, messagesFor, useMessages }
+export { listSeparatorOf, loadMessages, messagesFor, useMessages }

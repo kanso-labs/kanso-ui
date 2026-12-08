@@ -1113,6 +1113,42 @@ silently stops reaching these. Override the property on the right:
   of destinations goes in a `NavigationPane.Section`, and deeper pages take
   `Breadcrumbs`. It still draws as before.
 
+### 0.66.0: the library's words load a locale at a time
+
+The words the package writes itself — a pending ring's name, `CopyField`'s
+button, a `ReorderableList`'s announcements and the rest — were one module
+holding all 34 locales, which every page loaded whole. Each locale is now a
+chunk of its own, fetched when a page first renders in it. English is built in.
+
+`I18nProvider` from this package is now the package's own. It takes React Aria's
+props, renders React Aria's provider, and starts loading its locale's words as
+it renders. A component whose words have not arrived suspends until they do, so
+no label renders empty or in another language.
+
+- **An app rendering only in English** changes nothing.
+- **Streaming server rendering and prerendering** (`renderToReadableStream`,
+  `renderToPipeableStream`, `prerender`) wait for the words in the stream, so
+  the HTML carries them. Nothing changes, but to hydrate without waiting,
+  `await loadMessages(locale)` before `hydrateRoot`.
+- **`renderToString`** cannot wait for anything, so a page in a locale whose
+  words have not loaded fails to render. Call `await loadMessages(locale)`
+  before it.
+- **Switching locale at runtime** keeps the screen as it was until the new
+  locale's words arrive, then switches. `await loadMessages(locale)` before the
+  switch to make it immediate.
+- **A client-only app in a locale other than English** renders after that
+  locale's chunk arrives, with nothing of the components before it. Await
+  `loadMessages(locale)` before the first render, or put a `Suspense` boundary
+  where a fallback belongs.
+- **An app importing `I18nProvider` from `react-aria-components`** rather than
+  from this package loses the early load and the kept screen on a switch. Import
+  it from `@kanso-labs/kanso-ui`, which the README already asks.
+- **Tests** that render a component in a locale other than English and read it
+  at once: `await loadMessages(locale)` in a `beforeAll`, or query with
+  `findBy`. Testing Library's `render` wraps a render in `act`, which never
+  retries a component that suspended in it, so loading the words before the
+  render is the one that works.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

@@ -1,6 +1,8 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
 
+import { loadMessages, LOCALES } from './src/i18n/catalog'
+
 // Where the StyleX plugin serves the stylesheet it assembles from the rules it
 // collected while transforming modules.
 const STYLEX_CSS_PATH = '/virtual:stylex.css'
@@ -47,6 +49,14 @@ beforeAll(async () => {
   style.id = STYLEX_STYLE_ID
   style.textContent = css
   document.head.append(style)
+})
+
+// The library's words load a locale at a time, and a component whose locale
+// has not loaded suspends until it has. Loading every locale before the first
+// test is what lets a test render in any locale and read its words at once;
+// src/i18n/loading.test.tsx forgets them again to test the wait itself.
+beforeAll(async () => {
+  await Promise.all(LOCALES.map(loadMessages))
 })
 
 // Testing Library only auto-cleans when the runner exposes `afterEach` as a
