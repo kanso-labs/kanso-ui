@@ -367,6 +367,64 @@ describe('meter', () => {
       expect(view.queryByText('1 late')).toBeNull()
     })
 
+    it.each([
+      ['an empty string', ''],
+      ['false', false],
+    ])('draws no caption when told %s', (_, caption) => {
+      const view = setup({
+        caption,
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+      })
+      expect(view.meter.lastElementChild?.tagName).toBe('DIV')
+      expect(view.meter.getAttribute('aria-describedby')).toBeNull()
+    })
+
+    // The late count is what the bar hatches, in whole segments, so the
+    // words and the caption say how many are drawn hatched: a count wider
+    // than its segments fills fewer of them, and a value between two
+    // segments fills the nearer. A value exactly half a segment in fills
+    // what React Aria's percentage rounds to, as the app's meter does.
+    it.each([
+      [{ late: 3, maxValue: 8, segments: 4, value: 4 }, '4 of 8, 2 late', 2, 2],
+      [
+        { late: 3, maxValue: 4, segments: 4, value: 2.5 },
+        '2.5 of 4, 1 late',
+        3,
+        1,
+      ],
+      [{ late: 1, maxValue: 6, segments: 3, value: 1 }, '1 of 6, 1 late', 0, 1],
+      [{ late: 3, maxValue: 6, segments: 3, value: 1 }, '1 of 6, 3 late', 0, 3],
+      [
+        { late: 1, maxValue: 3, segments: 3, value: 0.5 },
+        '0.5 of 3, 1 late',
+        0,
+        1,
+      ],
+      [
+        { late: 1, maxValue: 9, segments: 3, value: 1.5 },
+        '1.5 of 9, 1 late',
+        0,
+        1,
+      ],
+    ])(
+      'says and captions %o as hatched, %s',
+      (props, words, filled, hatched) => {
+        const view = setup(props)
+        const hatching = trackOf(view.meter).parts.map((part) =>
+          getComputedStyle(part).backgroundImage.includes(
+            'repeating-linear-gradient',
+          ),
+        )
+        expect(hatching.indexOf(true)).toBe(filled)
+        expect(hatching.filter(Boolean)).toHaveLength(hatched)
+        expect(view.meter.getAttribute('aria-valuetext')).toBe(words)
+        expect(view.getByText(`${hatched} late`)).not.toBeNull()
+      },
+    )
+
     it('writes no late caption without any late', () => {
       const view = setup({ late: 0, maxValue: 4, segments: 4, value: 2 })
       expect(view.queryByText(/late/u)).toBeNull()
