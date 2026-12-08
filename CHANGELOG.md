@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.64.0](https://github.com/kanso-labs/kanso-ui/compare/v0.63.0...v0.64.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* Separator is now Divider (SeparatorProps to DividerProps, SeparatorInset to DividerInset, Menu.Separator to Menu.Divider, MenuSeparator to MenuDivider, MenuSeparatorProps to MenuDividerProps), and SegmentedButton is now SegmentedControl (SegmentedButton.Segment to SegmentedControl.Segment, SegmentedButtonSegment to SegmentedControlSegment, SegmentedButtonProps to SegmentedControlProps, SegmentedButtonSegmentProps to SegmentedControlSegmentProps); rename each import and call site. Their Storybook pages move to the new names.
+
+### Features
+
+* **key-value-list:** label and value pairs for details ([#2524](https://github.com/kanso-labs/kanso-ui/issues/2524)) ([6e21139](https://github.com/kanso-labs/kanso-ui/commit/6e2113974bd22f6b1e84fced5929771562494273))
+* name Divider and SegmentedControl as the design system does ([#2521](https://github.com/kanso-labs/kanso-ui/issues/2521)) ([55fc281](https://github.com/kanso-labs/kanso-ui/commit/55fc28131ac7a974c251da4e6e942178a7f861ac))
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.9 ([#2522](https://github.com/kanso-labs/kanso-ui/issues/2522)) ([c9345c4](https://github.com/kanso-labs/kanso-ui/commit/c9345c477f8a5b6a17b4bdfced595d9522e4156e))
+
 ## [0.63.0](https://github.com/kanso-labs/kanso-ui/compare/v0.62.0...v0.63.0) (2026-12-08)
 
 
