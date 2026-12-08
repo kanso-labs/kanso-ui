@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.65.1](https://github.com/kanso-labs/kanso-ui/compare/v0.65.0...v0.65.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **storybook:** restore the sidebar order and publish the story groups ([#2534](https://github.com/kanso-labs/kanso-ui/issues/2534)) ([0033911](https://github.com/kanso-labs/kanso-ui/commit/00339115f675a7ebf1b723730a09fcfced7b6b61))
+
+
+### Dependencies
+
+* update dependency vite to v8.4.2 ([#2523](https://github.com/kanso-labs/kanso-ui/issues/2523)) ([b073225](https://github.com/kanso-labs/kanso-ui/commit/b07322513fdefa3a2e39dcab6edfdcdf503f67e6))
+
 ## [0.65.0](https://github.com/kanso-labs/kanso-ui/compare/v0.64.0...v0.65.0) (2026-12-08)
 
 
