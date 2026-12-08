@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest'
+
 import * as stylex from '@stylexjs/stylex'
 import { act, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
@@ -20,8 +22,13 @@ import {
 import Tag from '../tag'
 
 const widths = stylex.create({
+  // Wide enough to keep the pairs beside each other at 200% text, past the
+  // 22em of 26px text the list stacks below.
+  larger: { inlineSize: '640px' },
   narrow: { inlineSize: '240px' },
   phone: { inlineSize: '343px' },
+  // Room for a value but not for its tag beside it.
+  tight: { inlineSize: '300px' },
   wide: { inlineSize: '560px' },
 })
 
@@ -133,6 +140,15 @@ describe('key value list', () => {
       expect(screen.queryByRole('group')).toBeNull()
     })
 
+    // An empty name names nothing, so it is no group either, rather than a
+    // group a screen reader announces with no name.
+    it('is no group with an empty name', () => {
+      const { root } = setup({ 'aria-label': '' })
+      expect(screen.queryByRole('group')).toBeNull()
+      expect(root.getAttribute('role')).toBeNull()
+      expect(root.hasAttribute('aria-label')).toBe(false)
+    })
+
     it('reads each pair as its label, then its value', () => {
       setup()
       const terms = screen.getAllByRole('term')
@@ -220,6 +236,46 @@ describe('key value list', () => {
       expect(writeText).toHaveBeenCalledWith('b7e1c04f9a2d')
       expect(screen.getByRole('button', { name: 'Copied Commit' })).toBe(button)
       expect(screen.getByRole('status').textContent).toBe('Copied')
+    })
+
+    // A refused write falls back to selecting what the pair shows, so a
+    // reader can copy it by hand: the value alone, never its tag or the
+    // button's label.
+    describe('when the clipboard refuses', () => {
+      let execCommand: MockInstance<Document['execCommand']>
+
+      beforeEach(() => {
+        writeText.mockImplementation(async () => {
+          await Promise.reject(new Error('denied'))
+        })
+        execCommand = vi.spyOn(document, 'execCommand').mockReturnValue(false)
+      })
+
+      afterEach(() => {
+        execCommand.mockRestore()
+        window.getSelection()?.removeAllRanges()
+      })
+
+      it('selects the value and only the value', async () => {
+        setup({
+          items: [
+            {
+              copyValue: 'b7e1c04f9a2d',
+              isFigure: true,
+              label: 'Commit',
+              tag: <Tag tone="caution">Label</Tag>,
+              value: 'b7e1c04',
+            },
+          ],
+        })
+        const button = screen.getByRole('button', { name: 'Copy Commit' })
+        await act(async () => {
+          button.click()
+          await Promise.resolve()
+        })
+        expect(window.getSelection()?.toString()).toBe('b7e1c04')
+        expect(screen.getByRole('status').textContent).toBe('Selected to copy')
+      })
     })
 
     it('draws no button for a pair without copyValue', () => {
@@ -333,15 +389,33 @@ describe('key value list', () => {
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
     })
 
-    it('wraps a value and its tag together', () => {
+    it('sets a value and its tag 8px apart where there is room', () => {
       const { root } = setup({ items: [ITEMS[1]] }, 'wide')
       const definition = definitionsOf(root)[0]
       const value = definition.querySelector('span > span')!
       const tag = value.nextElementSibling!
-      // Beside each other with room, 8px apart.
       expect(
         tag.getBoundingClientRect().left - value.getBoundingClientRect().right,
       ).toBe(8)
+    })
+
+    // Too narrow for both on one line: the tag goes to the next line, at the
+    // value's start, 4px under it, and neither spills out of the list.
+    it('wraps a value and its tag together', () => {
+      const { root } = setup({ items: [ITEMS[1]] }, 'tight')
+      const definition = definitionsOf(root)[0]
+      const value = definition
+        .querySelector('span > span')!
+        .getBoundingClientRect()
+      const tag = definition
+        .querySelector('span > span')!
+        .nextElementSibling!.getBoundingClientRect()
+      expect(definition.getBoundingClientRect().left).toBeGreaterThan(
+        termsOf(root)[0].getBoundingClientRect().right,
+      )
+      expect(tag.top).toBeGreaterThanOrEqual(value.bottom)
+      expect(tag.left).toBe(value.left)
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
     })
 
     // A Tag and a Copy button are taller than a line of the list's text, so
@@ -357,6 +431,51 @@ describe('key value list', () => {
         Math.abs(textBottomOf(label) - textBottomOf(value)),
       ).toBeLessThanOrEqual(1)
     })
+
+    // A value long enough to wrap, beside a tag and beside a Copy button:
+    // the label sits on the value's first line, not its last or its middle.
+    it.each([
+      ['a tag', 1],
+      ['a Copy button', 3],
+    ])(
+      'keeps a label on a wrapped value’s first line beside %s',
+      (_name, index) => {
+        const { root } = setup(
+          { items: [{ ...ITEMS[index], value: 'b7e1c04f9a2d '.repeat(6) }] },
+          'phone',
+        )
+        const label = termsOf(root)[0]
+        const value = definitionsOf(root)[0].querySelector('span > span')!
+        expect(value.getClientRects().length).toBeGreaterThan(0)
+        expect(value.getBoundingClientRect().height).toBeGreaterThan(36)
+        expect(
+          Math.abs(textBottomOf(label) - textBottomOf(value)),
+        ).toBeLessThanOrEqual(1)
+      },
+    )
+
+    // At 200% text on a list wide enough to keep the pairs beside each
+    // other, the label still sits on its value's line.
+    it.each([
+      ['a tag', 1],
+      ['a Copy button', 3],
+    ])(
+      'keeps a label on its value line at 200% text beside %s',
+      (_name, index) => {
+        restore = enlargeText()
+        const { root } = setup({ items: [ITEMS[index]] }, 'larger')
+        const label = termsOf(root)[0]
+        const definition = definitionsOf(root)[0]
+        const value = definition.querySelector('span > span')!
+        expect(getComputedStyle(label).fontSize).toBe('26px')
+        expect(definition.getBoundingClientRect().left).toBeGreaterThan(
+          label.getBoundingClientRect().right,
+        )
+        expect(
+          Math.abs(textBottomOf(label) - textBottomOf(value)),
+        ).toBeLessThanOrEqual(1)
+      },
+    )
   })
 
   describe('type', () => {
@@ -442,10 +561,12 @@ describe('key value list', () => {
   })
 })
 
-// Every label at 4.5:1 and every value at 4.5:1, on the two grounds a list
-// sits on, in every scheme the library is shown in. The labels and values
-// are counted before they are read, so a list that stopped drawing them
-// fails rather than passing on an empty list.
+// Every label, every value and the Copy button's label at 4.5:1, on the two
+// grounds a list sits on, in every scheme the library is shown in. The Copy
+// label is text in the accent, the one part of the list a product's colour
+// reaches, so it is held as words are. The marks are counted before they are
+// read, so a list that stopped drawing one fails rather than passing on an
+// empty list.
 describe.each([...SCHEMES, ...DEMO_SCHEMES])(
   'a key value list in %s',
   (_n, scheme) => {
@@ -455,12 +576,14 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])(
         const values = definitionsOf(root).map((definition) =>
           definition.querySelector('span > span')!,
         )
+        const buttons = [...root.querySelectorAll('button')]
         expect(terms).toHaveLength(4)
         expect(values).toHaveLength(4)
-        const colours = [...terms, ...values].map(
+        expect(buttons).toHaveLength(1)
+        const colours = [...terms, ...values, ...buttons].map(
           (word) => getComputedStyle(word).color,
         )
-        expect(colours).toHaveLength(8)
+        expect(colours).toHaveLength(9)
         for (const ground of [paper, surface]) {
           for (const colour of colours) {
             expect(contrastOf(colour, ground)).toBeGreaterThanOrEqual(4.5)

@@ -120,6 +120,17 @@ const Narrow: Story = {
   ),
 }
 
+// A build's details narrower than the breakpoint: each label above its
+// value, and the Copy button at the end of the commit's own line.
+const NarrowWithCopy: Story = {
+  args: { 'aria-label': 'Build details', items: BUILD },
+  render: (args) => (
+    <div {...stylex.props(styles.narrow)}>
+      <KeyValueList {...args} />
+    </div>
+  ),
+}
+
 // Under the sample product colour. The list draws in ink and ink-muted, so
 // the colour reaches only the Copy button's text. Inside a `ThemeScope`, so
 // it follows the light and dark modes as a product's pages do.
@@ -204,6 +215,7 @@ export {
   LargerText,
   LongWords,
   Narrow,
+  NarrowWithCopy,
   OnAPhone,
   ProductColour,
   RightToLeft,
