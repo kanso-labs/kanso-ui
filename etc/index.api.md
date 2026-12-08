@@ -1410,6 +1410,16 @@ export type KuiTheme = {
     readonly '--kui-typography-t-display-tracking'?: string;
     readonly '--kui-typography-t-display-weight'?: string;
     readonly '--kui-typography-t-figure-font'?: string;
+    readonly '--kui-typography-t-figure-hero-font'?: string;
+    readonly '--kui-typography-t-figure-hero-large-font'?: string;
+    readonly '--kui-typography-t-figure-hero-large-line-height'?: string;
+    readonly '--kui-typography-t-figure-hero-large-size'?: string;
+    readonly '--kui-typography-t-figure-hero-large-tracking'?: string;
+    readonly '--kui-typography-t-figure-hero-large-weight'?: string;
+    readonly '--kui-typography-t-figure-hero-line-height'?: string;
+    readonly '--kui-typography-t-figure-hero-size'?: string;
+    readonly '--kui-typography-t-figure-hero-tracking'?: string;
+    readonly '--kui-typography-t-figure-hero-weight'?: string;
     readonly '--kui-typography-t-figure-large-font'?: string;
     readonly '--kui-typography-t-figure-large-line-height'?: string;
     readonly '--kui-typography-t-figure-large-size'?: string;
