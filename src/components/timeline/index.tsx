@@ -91,6 +91,21 @@ import StatusMark from '../status-mark'
 // two lines, so its name joins them with the locale's own pause, "Earlier,
 // 5 done", rather than leaving a reader to run them together.
 //
+// That name comes from what the trigger holds, not from an `aria-label`, so
+// it holds the drawn words — WCAG 2.5.3, Label in Name — and a page
+// translator reaches all of it. The pause is the list comma `Intl.ListFormat`
+// writes, drawn after the title but unseen. It is hidden inline, at no size,
+// rather than through React Aria's VisuallyHidden: that one is positioned,
+// which makes it a block, and Chromium puts a space either side of a block in
+// a name, "Earlier , 2 done". A space the separator opens with is hidden
+// with the mark, since drawn it would be a place to break the line: Arabic's
+// " و" then wrapped a title ending near the column's edge onto a third,
+// empty line. A space it ends with stays a plain text node after the mark, at
+// the end of the line, where it draws nothing.
+// Chromium still puts a space at the break between the two drawn lines, so a
+// separator with no space of its own reads with one there: "これより前、
+// 2件完了", "سابقًا و تم إنجاز اثنين".
+//
 // A 1px `divider` hairline runs between every two rows, the fold's trigger
 // and the rows inside the open fold among them, and none touches the now
 // mark: the row after it draws none, since the mark already sets it apart.
@@ -276,6 +291,16 @@ const styles = stylex.create({
     overflow: 'clip',
     overflowClipMargin: '4px',
   },
+  // The list comma in the fold's name, which the trigger reads and never
+  // draws: inline, so it joins the title with no space of its own, at no
+  // size and no line height, so it takes no room across the line or down
+  // it, and clipped away besides. Forced colours change none of the three.
+  pause: {
+    boxSizing: 'border-box',
+    clipPath: 'inset(50%)',
+    fontSize: 0,
+    lineHeight: 0,
+  },
   // The time in the pill: Kanso's mono at 12/16 and 600, `on-accent` on
   // `accent`, at least 24px tall with 6px either side, so "12:45 PM" fits
   // the column on one line. A longer time wraps inside the column rather
@@ -357,6 +382,9 @@ const TimeWriterContext = createContext<null | TimeWriter>(null)
 // the comment at the top.
 const HairlineContext = createContext(true)
 
+// The locale's list comma, in three parts — see `pauseOf`.
+type Pause = { after: string; before: string; mark: string }
+
 type TimelineItemProps = {
   /**
    * One control at the end of the row, such as an IconButton for what the
@@ -413,7 +441,8 @@ type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   /**
    * The line beside the earlier part's title, from how many rows it holds.
    * Left unset, the library's own words, "5 done", in the I18nProvider's
-   * locale. The fold's name is the title and this, "Earlier, 5 done".
+   * locale. The fold is named by what it draws: the title, the locale's list
+   * comma, read but not drawn, and this, "Earlier, 5 done".
    */
   earlierCount?: (count: number) => string
   /**
@@ -468,16 +497,16 @@ function EarlierPart({
   defaultExpanded,
   isExpanded,
   label,
-  name,
   onExpandedChange,
+  pause,
   supporting,
 }: {
   children: ReactNode
   defaultExpanded: boolean | undefined
   isExpanded: boolean | undefined
   label: string
-  name: string
   onExpandedChange: ((isExpanded: boolean) => void) | undefined
+  pause: Pause
   supporting: string
 }) {
   // Kanso's pressed layer, the ripple a row draws. The trigger hears its own
@@ -494,7 +523,6 @@ function EarlierPart({
       {({ isExpanded: open }) => (
         <>
           <RACButton
-            aria-label={name}
             {...stylex.props(
               rowStyles.base,
               rowStyles.kanso,
@@ -513,6 +541,11 @@ function EarlierPart({
               variant="kanso"
             >
               {label}
+              <span {...stylex.props(styles.pause)}>
+                {pause.before}
+                {pause.mark}
+              </span>
+              {pause.after}
             </RowContent>
             {ripple.surface}
           </RACButton>
@@ -549,6 +582,15 @@ function leadOf(time: ReactNode, mark: ReactNode) {
       <span {...stylex.props(styles.markColumn)}>{mark}</span>
     </span>
   )
+}
+
+// The locale's list comma, split for the fold's name: the mark and the
+// space before it, drawn unseen together, and the space after it, which stays
+// plain text — see the comment at the top.
+function pauseOf(separator: string): Pause {
+  const [, before = '', mark = '', after = ''] =
+    /^(\s*)(.*?)(\s*)$/su.exec(separator) ?? []
+  return { after, before, mark }
 }
 
 // A row's: its time, written, and its StatusMark.
@@ -669,8 +711,8 @@ function Timeline({
             defaultExpanded={defaultEarlierExpanded}
             isExpanded={isEarlierExpanded}
             label={title}
-            name={`${title}${listSeparatorOf(locale)}${count}`}
             onExpandedChange={onEarlierExpandedChange}
+            pause={pauseOf(listSeparatorOf(locale))}
             supporting={count}
           >
             {runOf(earlier, true)}

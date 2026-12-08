@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import axe from 'axe-core'
 import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -24,6 +25,9 @@ const FORCED = 'forced-colors: active'
 // fresh one, which is what react-perf's no-jsx-as-prop is after.
 const PAUSE = <button type="button">Pause</button>
 const IN_UTC: Intl.DateTimeFormatOptions = { timeZone: 'UTC' }
+const NARROW = { inlineSize: 320 }
+// Where an Arabic title's last line ends a space's width from the edge.
+const TO_THE_EDGE = { inlineSize: 304 }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -86,6 +90,20 @@ function hairlines() {
       /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
       getComputedStyle(row).borderTopWidth,
     ])
+}
+
+/** Each line an element's first words take, and the box around them. */
+function linesOf(element: Element) {
+  const words = document.createRange()
+  words.selectNodeContents(element.firstChild!)
+  const { height, top, width } = element.getBoundingClientRect()
+  return {
+    box: { height, width },
+    lines: [...words.getClientRects()].map((line) => ({
+      top: line.top - top,
+      width: line.width,
+    })),
+  }
 }
 
 /** The vertical middle of a box. */
@@ -323,19 +341,91 @@ describe('timeline', () => {
     })
 
     // The title and the count are drawn on two lines; the name joins them
-    // with the locale's pause.
-    it('names the disclosure by its title and how many it holds', () => {
-      const view = setup()
-      expect(view.trigger()).toHaveAccessibleName('Earlier, 2 done')
-      expect(view.trigger().closest('h1, h2, h3, h4, h5, h6')).toBeNull()
+    // with the locale's pause, drawn unseen between them. Chromium puts a
+    // space at the break between the lines, which a separator with no space
+    // of its own reads with.
+    it.each([
+      ['en-US', 'Earlier, 2 done'],
+      ['de-DE', 'Früher, 2 erledigt'],
+      ['ar-EG', 'سابقًا و تم إنجاز اثنين'],
+      ['ja-JP', 'これより前、 2件完了'],
+    ])('names the disclosure by what it draws in %s', (locale, name) => {
+      setup({}, locale)
+      const trigger = screen.getByRole('button', { expanded: false })
+      expect(trigger).toHaveAccessibleName(name)
+      expect(trigger.hasAttribute('aria-label')).toBe(false)
+      expect(trigger.closest('h1, h2, h3, h4, h5, h6')).toBeNull()
     })
 
-    it('names the disclosure in the locale', () => {
-      setup({}, 'de-DE')
-      expect(
-        screen.getByRole('button', { name: 'Früher, 2 erledigt' }),
-      ).not.toBeNull()
-    })
+    // WCAG 2.5.3, Label in Name: the name holds the words the trigger draws.
+    it.each(['en-US', 'de-DE', 'ar-EG', 'ja-JP'])(
+      'holds its drawn words in its name in %s',
+      async (locale) => {
+        const view = setup({}, locale)
+        const results = await axe.run(view.container, {
+          rules: { 'label-content-name-mismatch': { enabled: true } },
+          runOnly: ['label-content-name-mismatch'],
+        })
+        expect(results.violations).toEqual([])
+      },
+    )
+
+    // The pause is read, never drawn: it takes no room on the title's line,
+    // so the title sets and wraps as it would alone, in forced colours too.
+    // Arabic's separator opens with a space, which would be a place to break
+    // the line if it were drawn: at 304px a title ending near the column's
+    // edge then took a third, empty line for the unseen mark.
+    it.each([
+      ['the title', 'en-US', undefined, NARROW, ',', false],
+      [
+        'a long title wrapped',
+        'en-US',
+        'Headline long enough to wrap onto lines',
+        NARROW,
+        ',',
+        true,
+      ],
+      [
+        'a long title wrapped to the edge',
+        'ar-EG',
+        'Headline long enough to wrap onto lines',
+        TO_THE_EDGE,
+        ' و',
+        true,
+      ],
+    ])(
+      'draws nothing for the pause beside %s in %s',
+      (_name, locale, earlierLabel, width, mark, wraps) => {
+        render(
+          <I18nProvider locale={locale}>
+            <div style={width}>
+              {day(earlierLabel === undefined ? {} : { earlierLabel })}
+            </div>
+          </I18nProvider>,
+        )
+        const title = screen.getByText(earlierLabel ?? 'Earlier', {
+          exact: false,
+          selector: 'button span',
+        })
+        const pause = title.lastElementChild!
+        expect(pause.textContent).toBe(mark)
+        expect(pause.getBoundingClientRect().width).toBe(0)
+        expect(getComputedStyle(pause).fontSize).toBe('0px')
+        const held = declarationsHeld(pause, FORCED)
+        expect(held.has('font-size')).toBe(false)
+        expect(held.has('clip-path')).toBe(false)
+        expect(held.has('line-height')).toBe(false)
+
+        // The same title with nothing beside it, in the same place.
+        const alone = document.createElement('span')
+        alone.className = title.className
+        alone.textContent = earlierLabel ?? 'Earlier'
+        title.after(alone)
+        expect(linesOf(title)).toEqual(linesOf(alone))
+        expect(linesOf(title).lines.length > 1).toBe(wraps)
+        alone.remove()
+      },
+    )
 
     // Closed, the panel stays in the page for find-in-page, which opens it
     // and tells a controlling call site so.
@@ -761,7 +851,7 @@ describe.each(SCHEMES)('a timeline in %s', (_name, scheme) => {
       const trigger = root.querySelector('button')!
       for (const text of ['Earlier', '2 done']) {
         const span = [...trigger.querySelectorAll('span')].find(
-          (element) => element.textContent === text,
+          (element) => element.firstChild?.textContent === text,
         )!
         expect(
           contrastOf(getComputedStyle(span).color, paper),
