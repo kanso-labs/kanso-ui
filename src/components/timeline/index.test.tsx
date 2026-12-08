@@ -42,7 +42,7 @@ const TWICE: KuiTheme = {
   '--kui-typography-t-label-line-height': '36px',
   '--kui-typography-t-label-size': '26px',
 }
-// One and a half times the time's text: a 111px column, well under a third
+// One and a half times the time's text: a 111px column, well under a quarter
 // of a 600px timeline.
 const HALF_AGAIN: KuiTheme = {
   '--kui-typography-t-figure-small-line-height': '28px',
@@ -58,12 +58,12 @@ const TIGHT: KuiTheme = {
   '--kui-typography-t-figure-small-size': `${(115 / 72) * 13}px`,
   '--kui-typography-t-figure-small-tracking': '3px',
 }
-// A phone, a tablet, and either side of three 72px columns.
+// A phone, a tablet, and either side of four 72px columns.
 const PHONE = { inlineSize: 360 }
 const TABLET = { inlineSize: 768 }
 const WIDE = { inlineSize: 600 }
-const UNDER_THREE = { inlineSize: 210 }
-const OVER_THREE = { inlineSize: 222 }
+const UNDER_FOUR = { inlineSize: 280 }
+const OVER_FOUR = { inlineSize: 296 }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -827,7 +827,7 @@ describe('timeline', () => {
     // and never narrower than 72px.
     it.each([
       ['the default size', WIDE, {}, 72],
-      ['the default size just over three columns', OVER_THREE, {}, 72],
+      ['the default size just over four columns', OVER_FOUR, {}, 72],
       ['one and a half times the size', WIDE, HALF_AGAIN, (72 * 20) / 13],
       ['twice the size on a tablet', TABLET, TWICE, 144],
     ] as const)('is as wide as %s asks', (_name, width, theme, expected) => {
@@ -889,12 +889,12 @@ describe('timeline', () => {
   })
 
   describe('stacked', () => {
-    // Once the column would pass a third of the timeline, the timeline
+    // Once the column would pass a quarter of the timeline, the timeline
     // stacks; under that, it stays side by side. At the default size that
-    // is 216px, either side of which these sit.
+    // is 288px, either side of which these sit.
     it.each([
-      ['the default size, under three columns', UNDER_THREE, {}, true],
-      ['the default size, over three columns', OVER_THREE, {}, false],
+      ['the default size, under four columns', UNDER_FOUR, {}, true],
+      ['the default size, over four columns', OVER_FOUR, {}, false],
       ['one and a half times the size, wide', WIDE, HALF_AGAIN, false],
       ['twice the size on a phone', PHONE, TWICE, true],
       ['twice the size on a tablet', TABLET, TWICE, false],

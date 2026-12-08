@@ -282,7 +282,7 @@ const TWICE_TEXT: KuiTheme = {
 }
 
 // Twice the text at a phone's width, where the time column would take more
-// than a third of the timeline, so the timeline stacks: each time above its
+// than a quarter of the timeline, so the timeline stacks: each time above its
 // title at the start, the marks in their column, the pill on the line at the
 // start of the titles, and the fold's title in line with theirs. The titles
 // keep the room the column would have taken, so none breaks inside a word.

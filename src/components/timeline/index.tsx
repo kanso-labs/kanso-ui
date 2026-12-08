@@ -69,7 +69,7 @@ import StatusMark from '../status-mark'
 // once the browser lays it out, enough to shift every mark and title off the
 // pixels they were drawn on.
 //
-// Once that column would be wider than a third of the timeline, the whole
+// Once that column would be wider than a quarter of the timeline, the whole
 // timeline stacks, every row the same way, so the title keeps room for its
 // words: the time column goes, the leading slot keeps only the mark column, and
 // the time moves above its title as the row's first line, start-aligned, still
@@ -85,9 +85,9 @@ import StatusMark from '../status-mark'
 //
 // The decision is CSS, so it holds from the first frame and after a server
 // render. The timeline is an inline-size container at the time's own font size,
-// and a container query in that `em` stacks it below three columns: 216px at
+// and a container query in that `em` stacks it below four columns: 288px at
 // the default size, so a timeline narrower than that stacks even there, and
-// three times 72/13em otherwise, so a theme or a browser's text size moves the
+// four times 72/13em otherwise, so a theme or a browser's text size moves the
 // threshold with the column. Being a container, the timeline takes its width
 // from where it is placed, as a block does, never from its rows; and nothing it
 // draws inherits its font size, since every text sets its own.
@@ -178,13 +178,13 @@ import StatusMark from '../status-mark'
 
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// Stacked: the time column would be wider than a third of the timeline. The
-// column is the larger of 72px and 72/13em of the time's size, so three of
-// it is the larger of 216px and 216/13em, and the timeline is narrower than
+// Stacked: the time column would be wider than a quarter of the timeline.
+// The column is the larger of 72px and 72/13em of the time's size, so four of
+// it is the larger of 288px and 288/13em, and the timeline is narrower than
 // that when it is narrower than either. The `em` is the timeline's own,
-// which is the time's size — see the comment at the top. 216/13 is
-// 16.61538…, written a hair under so the two halves agree at 13px.
-const STACKED = '@container (width < 216px) or (width < 16.6153em)'
+// which is the time's size — see the comment at the top. 288/13 is
+// 22.15384…, written a hair under so the two halves agree at 13px.
+const STACKED = '@container (width < 288px) or (width < 22.1538em)'
 
 // How a time is written when the call site says nothing else: the hour and
 // two-digit minutes, in the locale's own clock.
