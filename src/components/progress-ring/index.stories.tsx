@@ -9,6 +9,11 @@ import { ThemeScope } from '../../theme-scope'
 import { spacing } from '../../tokens/design.tokens.stylex'
 
 const styles = stylex.create({
+  // The narrowest container a phone gives a ring: 320px.
+  narrow: {
+    boxSizing: 'border-box',
+    inlineSize: '320px',
+  },
   row: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -150,6 +155,21 @@ const LongerNumber: Story = {
   args: { maxValue: 120, value: 32, valueLabel: '1:28:00' },
 }
 
+// The timer past an hour at twice the text size, in a 320px container: the
+// ring is held to the container's width, and the number is set to what fits
+// inside the stroke.
+const LongerNumberLargerText: Story = {
+  ...PHONE,
+  args: { maxValue: 120, value: 32, valueLabel: '1:28:00' },
+  render: (args) => (
+    <div {...stylex.props(styles.narrow)}>
+      <ThemeScope theme={LARGER_TEXT}>
+        <ProgressRing {...args} />
+      </ThemeScope>
+    </div>
+  ),
+}
+
 // German's long words at a phone's width, wrapping inside the ring. The dark
 // snapshot is off, since what it shows is the layout.
 const LongWords: Story = {
@@ -199,6 +219,7 @@ export {
   Large,
   LargerText,
   LongerNumber,
+  LongerNumberLargerText,
   LongWords,
   OnAPhone,
   ProductColour,

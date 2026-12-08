@@ -213,13 +213,16 @@ const styles = stylex.create({
 })
 
 // The number's size: the style's, capped so the number fits the share of the
-// ring's width it may take, which is the width inside the content's padding
-// less a margin, FIT of it. Roboto Mono gives every character an advance of
-// 0.6em, so the number is that times its characters wide, and the cap is
-// written from the count: "28:00" fits at rest in either size, "1:28:00"
-// is set smaller, and at 200% text in a ring held to a phone's width each is
-// set to what the ring can hold.
-const FIT = 0.72
+// ring's width it may take, FIT of it, which leaves the corners of the
+// figures clear of the stroke. Roboto Mono gives every character an advance
+// of 0.6em, so the number is that times its characters wide, and the cap is
+// written from the count: up to six characters, "28:00" or "10,000", keep
+// their style's size at rest in either size; "1:28:00" is set smaller; and
+// at 200% text in a ring held to its container each is set to what the ring
+// can hold. The advance is Roboto Mono's alone: digits it lacks, such as
+// Arabic-Indic ones, fall back to another face whose widths the cap does
+// not know, which a five-character number still fits.
+const FIT = 0.83
 const ADVANCE = 0.6
 
 const dynamic = stylex.create({
