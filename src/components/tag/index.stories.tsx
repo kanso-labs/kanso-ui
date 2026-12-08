@@ -59,6 +59,26 @@ const CLOCK = (
   </svg>
 )
 
+// Material Symbols' cloud_upload, schedule and rate_review, drawn the same
+// way: the glyphs a dashed tag and a caution tag carry in the stories below.
+const CLOUD_UPLOAD = (
+  <svg fill="currentColor" height="1em" viewBox="0 -960 960 960" width="1em">
+    <path d="M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H520q-33 0-56.5-23.5T440-240v-206l-64 62-56-56 160-160 160 160-56 56-64-62v206h220q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41h100v80H260Zm220-280Z" />
+  </svg>
+)
+
+const SCHEDULE = (
+  <svg fill="currentColor" height="1em" viewBox="0 -960 960 960" width="1em">
+    <path d="m612-292 56-56-148-148v-184h-80v216l172 172ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-400Zm0 320q133 0 226.5-93.5T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160Z" />
+  </svg>
+)
+
+const RATE_REVIEW = (
+  <svg fill="currentColor" height="1em" viewBox="0 -960 960 960" width="1em">
+    <path d="M240-400h122l200-200q9-9 13.5-20.5T580-643q0-11-5-21.5T562-684l-36-38q-9-9-20-13.5t-23-4.5q-11 0-22.5 4.5T440-722L240-522v122Zm280-243-37-37 37 37ZM300-460v-38l101-101 20 18 18 20-101 101h-38Zm121-121 18 20-38-38 20 18Zm26 181h273v-80H527l-80 80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z" />
+  </svg>
+)
+
 const meta = {
   args: {
     children: 'Label',
@@ -125,6 +145,38 @@ const WithIcon: Story = {
   },
 }
 
-export { Default, InListRow, Tones, WithIcon }
+// What is not settled yet: an outline and no fill, with a glyph saying how —
+// a cloud for something not sent, a clock for something not joined. It reads
+// by its outline and its glyph, so it takes the neutral tone alone.
+const Pending: Story = {
+  render: () => (
+    <div {...stylex.props(styles.row)}>
+      <Tag icon={CLOUD_UPLOAD} variant="dashed">
+        Not sent yet
+      </Tag>
+      <Tag icon={SCHEDULE} variant="dashed">
+        Not joined yet
+      </Tag>
+    </div>
+  ),
+}
+
+// The two quiet warnings side by side: the dashed tag for what has not
+// happened yet, and the caution tone for what needs a look. The outline, the
+// fill and the glyphs tell them apart, as much as the words do.
+const PendingBesideCaution: Story = {
+  render: () => (
+    <div {...stylex.props(styles.row)}>
+      <Tag icon={CLOUD_UPLOAD} variant="dashed">
+        Not sent yet
+      </Tag>
+      <Tag icon={RATE_REVIEW} tone="caution">
+        Needs review
+      </Tag>
+    </div>
+  ),
+}
+
+export { Default, InListRow, Pending, PendingBesideCaution, Tones, WithIcon }
 
 export default meta
