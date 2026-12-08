@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Calendar from '.'
 import { CalendarDate, getLocalTimeZone, today } from '../../date'
-import { listSeparatorOf } from '../../i18n/list-separator'
 import {
+  DEMO_SCHEMES,
   drawn as drawnIn,
   SCHEMES as SHOWN_SCHEMES,
 } from '../../styles/contrast.testing'
@@ -1467,6 +1467,18 @@ const MARKERS = [
   { date: new CalendarDate(2026, 10, 1), kind: 'session' },
 ]
 
+// The same, as a list of its own, which is what a product passes on each
+// render.
+const UNKNOWN_MARKERS_AGAIN = [
+  { date: new CalendarDate(2026, 9, 4), kind: 'unknown' },
+]
+
+// Two kinds told apart by their tone alone.
+const SHARED_SHAPE_KINDS = {
+  first: { label: 'First', shape: 'dot' },
+  second: { label: 'Second', shape: 'dot', tone: 'caution' },
+} as const
+
 // A kind nothing was given.
 const UNKNOWN_MARKERS = [
   { date: new CalendarDate(2026, 9, 4), kind: 'unknown' },
@@ -1515,24 +1527,47 @@ describe('marked days', () => {
       expect(marksOf(copy)).toHaveLength(0)
     })
 
-    it("joins the words with the locale's list comma", () => {
+    // Thai's own list joiner is a bare space, which would run the date and
+    // the kinds' words together; the name takes ", " there instead, and says
+    // the kinds after the date in `markerKinds` order.
+    it('joins with ", " where the locale joins with a space alone', () => {
       const view = render(
-        <I18nProvider locale="ar-EG">
+        <I18nProvider locale="th-TH">
           <Marked />
         </I18nProvider>,
       )
-      const marked = view.container.querySelector('td:has([aria-hidden])')
-      const name = marked?.firstElementChild?.getAttribute('aria-label') ?? ''
-      expect(name.endsWith(`${listSeparatorOf('ar-EG')}Was due`)).toBe(true)
+      const names = [
+        ...view.container.querySelectorAll('td:has([aria-hidden])'),
+      ]
+        .map((cell) => cell.firstElementChild?.getAttribute('aria-label'))
+        .filter((name) => name?.includes('Was due, Session'))
+      expect(names).toHaveLength(1)
+      expect(names[0]).toMatch(/\S, Was due, Session$/u)
     })
 
-    it('skips a kind it was not given, and says so in development', () => {
+    it('skips a kind it was not given, and says so once in development', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const view = render(<Marked markers={UNKNOWN_MARKERS} />)
       expect(
         view.getByRole('button', { name: 'Friday, September 4, 2026' }),
       ).toBeInTheDocument()
-      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/"unknown"/))
+      // A fresh list of the same markers renders again without a second
+      // warning.
+      view.rerender(<Marked markers={UNKNOWN_MARKERS_AGAIN} />)
+      expect(
+        warn.mock.calls.filter(([message]) =>
+          String(message).includes('"unknown"'),
+        ),
+      ).toHaveLength(1)
+      warn.mockRestore()
+    })
+
+    it('says in development when two kinds share a shape', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(<Marked markerKinds={SHARED_SHAPE_KINDS} />)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/"first" and "second" share the shape "dot"/),
+      )
       warn.mockRestore()
     })
   })
@@ -1678,49 +1713,62 @@ describe('marked days', () => {
     })
   })
 
-  // Read off what is drawn, in every scheme the library is shown in: each
-  // tone 3:1 against the calendar's container, a mark on the selected date
-  // 3:1 against its fill, and the legend's words 4.5:1.
-  describe.each(SHOWN_SCHEMES)('in %s', (_name, scheme) => {
-    it('draws each tone apart from the container', () => {
-      drawnIn(scheme, <Marked />, (root) => {
-        const ground = getComputedStyle(root.firstElementChild!).backgroundColor
-        for (const day of ['September 3,', 'September 9,']) {
-          for (const mark of marksOf(
-            root.querySelector(`[aria-label*="${day}"]`)!,
-          )) {
-            const style = getComputedStyle(mark)
-            const ink =
-              style.backgroundColor === 'rgba(0, 0, 0, 0)'
-                ? style.color
-                : style.backgroundColor
-            expect(contrastOf(ink, ground)).toBeGreaterThanOrEqual(3)
+  // Read off what is drawn, in every scheme the library is shown in and the
+  // demo schemes the showcase draws it under: each tone 3:1 against the
+  // calendar's container, a mark on the selected date 3:1 against its fill,
+  // and the legend's words 4.5:1.
+  describe.each([...SHOWN_SCHEMES, ...DEMO_SCHEMES])(
+    'in %s',
+    (_name, scheme) => {
+      it('draws each tone apart from the container', () => {
+        drawnIn(scheme, <Marked />, (root) => {
+          const ground = getComputedStyle(
+            root.firstElementChild!,
+          ).backgroundColor
+          for (const [day, count] of [
+            ['September 3,', 1],
+            ['September 9,', 2],
+          ] as const) {
+            const marks = marksOf(root.querySelector(`[aria-label*="${day}"]`)!)
+            // Counted first, so the test fails when the marks are gone rather
+            // than looping over none.
+            expect(marks).toHaveLength(count)
+            for (const mark of marks) {
+              const style = getComputedStyle(mark)
+              const ink =
+                style.backgroundColor === 'rgba(0, 0, 0, 0)'
+                  ? style.color
+                  : style.backgroundColor
+              expect(contrastOf(ink, ground)).toBeGreaterThanOrEqual(3)
+            }
           }
-        }
+        })
       })
-    })
 
-    it('draws a mark apart from the selected fill', () => {
-      drawnIn(scheme, <Marked />, (root) => {
-        const cell = root.querySelector('[aria-label*="September 15"]')!
-        const [dot] = marksOf(cell)
-        expect(
-          contrastOf(
-            getComputedStyle(dot).backgroundColor,
-            getComputedStyle(cell).backgroundColor,
-          ),
-        ).toBeGreaterThanOrEqual(3)
+      it('draws a mark apart from the selected fill', () => {
+        drawnIn(scheme, <Marked />, (root) => {
+          const cell = root.querySelector('[aria-label*="September 15"]')!
+          const [dot] = marksOf(cell)
+          expect(
+            contrastOf(
+              getComputedStyle(dot).backgroundColor,
+              getComputedStyle(cell).backgroundColor,
+            ),
+          ).toBeGreaterThanOrEqual(3)
+        })
       })
-    })
 
-    it("sets the legend's words readably", () => {
-      drawnIn(scheme, <Marked />, (root) => {
-        const ground = getComputedStyle(root.firstElementChild!).backgroundColor
-        const legend = root.querySelector('ul')!
-        expect(
-          contrastOf(getComputedStyle(legend).color, ground),
-        ).toBeGreaterThanOrEqual(4.5)
+      it("sets the legend's words readably", () => {
+        drawnIn(scheme, <Marked />, (root) => {
+          const ground = getComputedStyle(
+            root.firstElementChild!,
+          ).backgroundColor
+          const legend = root.querySelector('ul')!
+          expect(
+            contrastOf(getComputedStyle(legend).color, ground),
+          ).toBeGreaterThanOrEqual(4.5)
+        })
       })
-    })
-  })
+    },
+  )
 })

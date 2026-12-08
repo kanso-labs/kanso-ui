@@ -87,14 +87,23 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // - A date from the month either side carries no mark, since its own month's
 //   grid draws it.
 // - A marked day's name is React Aria's followed by each kind's words,
-//   joined by the locale's list comma — "Thursday, December 3, 2026, Was
-//   due" — and the marks are hidden, so a reader hears the kind once. React
+//   joined by the locale's list joiner — "Thursday, December 3, 2026, Was
+//   due" — and the marks are hidden, so a reader hears the kind once. Where
+//   the joiner is white space alone, as Thai's is, it is ", ", so the words
+//   do not run together; see `listSeparatorOf`. React
 //   Aria's `CalendarCell` takes no name of its own, so the date is drawn from
 //   its `useCalendarCell` hook instead, with the cell's states and data
 //   attributes kept as they were; see `DateCell`.
 // - `showMarkerLegend` lists each kind under the months, its shape then its
 //   words, in the field's supporting type. It is a list in reading order,
-//   after the grid; it takes no focus.
+//   after the grid; it takes no focus. It sits inside React Aria's calendar
+//   root, which is `role="application"`, as the error message does, so a
+//   screen reader in browse mode barely reaches it and nothing ties it to the
+//   grid. Nothing is lost by that: each marked day's name carries the same
+//   words the legend draws, so the legend is for the eye.
+// - The grid holds six weeks of room (see below), so in a five-week month an
+//   empty row sits between the grid and the legend. That is deliberate: the
+//   legend stays where it is as the month moves rather than jumping a row.
 //
 // Marks change nothing a reader can do: focus, selection and the keys are
 // the same on a marked day as on any other.
@@ -142,6 +151,10 @@ import { mergeStatefulStyles } from '../../styles/merge'
 
 /** A day that carries a kind of mark, named by its key in `markerKinds`. */
 type CalendarMarker = {
+  /**
+   * The day. A `ZonedDateTime` marks the date in its own time zone, not in
+   * the calendar's `timeZone`: 23:30 on the 10th in Tokyo marks the 10th.
+   */
   date: DateValue
   kind: string
 }
@@ -189,7 +202,9 @@ type CalendarProps<T extends DateValue = DateValue> = {
   /**
    * The kinds of mark the calendar draws, keyed by the product's own id.
    * Their order is the legend's, and the order a marked day's words are
-   * said in.
+   * said in. Kinds are told apart by their shape, and the tone only adds to
+   * it, so two kinds take two shapes: in development the calendar warns when
+   * two share one.
    * @default {}
    */
   markerKinds?: Readonly<Record<string, CalendarMarkerKind>>
@@ -235,8 +250,11 @@ type CalendarStates = {
   isReadOnly: boolean
 }
 
-/** The kinds each marked day carries, keyed by its ISO date. */
-type MarkedDays = ReadonlyMap<string, readonly CalendarMarkerKind[]>
+/** The kinds each marked day carries, with their ids, keyed by its ISO date. */
+type MarkedDays = ReadonlyMap<
+  string,
+  readonly { id: string; kind: CalendarMarkerKind }[]
+>
 
 /**
  * A month calendar for picking a date. The value is React Aria's: pass
@@ -268,7 +286,10 @@ function Calendar<T extends DateValue>({
   ...props
 }: CalendarProps<T> & RefAttributes<HTMLDivElement>) {
   const marked = markedDays(markerKinds, markers)
-  const legend = showMarkerLegend ? Object.values(markerKinds ?? {}) : []
+  const legend = showMarkerLegend ? Object.entries(markerKinds ?? {}) : []
+  if (process.env.NODE_ENV !== 'production') {
+    warnOnSharedShapes(markerKinds)
+  }
 
   return (
     <RACCalendar<T>
@@ -290,11 +311,8 @@ function Calendar<T extends DateValue>({
           </MarkedDaysContext>
           {legend.length > 0 ? (
             <ul {...stylex.props(markerStyles.legend)}>
-              {legend.map((kind) => (
-                <li
-                  key={`${kind.shape} ${kind.label}`}
-                  {...stylex.props(markerStyles.legendEntry)}
-                >
+              {legend.map(([id, kind]) => (
+                <li key={id} {...stylex.props(markerStyles.legendEntry)}>
                   <MarkRow inline>
                     <Mark kind={kind} toned />
                   </MarkRow>
@@ -376,7 +394,7 @@ function cellClassName(
  * One date, drawn from React Aria's `useCalendarCell` rather than its
  * `CalendarCell`, which takes no name of its own: a marked day's name is
  * React Aria's followed by each kind's words, "Thursday, December 3, 2026,
- * Was due", joined by the locale's list comma. Everything else is React
+ * Was due", joined by the locale's list joiner. Everything else is React
  * Aria's cell as it stands — the same `<td>`, the same button inside it with
  * the same keys and data attributes, and the same states handed to the
  * classes.
@@ -429,9 +447,10 @@ function DateCell({
   const kinds = isOutsideMonth ? [] : (marked.get(dayKey(date)) ?? [])
   const name =
     kinds.length > 0
-      ? [buttonProps['aria-label'], ...kinds.map((kind) => kind.label)].join(
-          listSeparatorOf(locale),
-        )
+      ? [
+          buttonProps['aria-label'],
+          ...kinds.map(({ kind }) => kind.label),
+        ].join(listSeparatorOf(locale))
       : buttonProps['aria-label']
 
   const isToned =
@@ -483,12 +502,8 @@ function DateCell({
         {states.formattedDate}
         {kinds.length > 0 ? (
           <MarkRow>
-            {kinds.map((kind) => (
-              <Mark
-                key={`${kind.shape} ${kind.label}`}
-                kind={kind}
-                toned={isToned}
-              />
+            {kinds.map(({ id, kind }) => (
+              <Mark key={id} kind={kind} toned={isToned} />
             ))}
           </MarkRow>
         ) : null}
@@ -566,7 +581,7 @@ function markedDays(
   for (const { date, kind } of markers) {
     if (!Object.hasOwn(kinds, kind)) {
       if (process.env.NODE_ENV !== 'production') {
-        console.warn(
+        warnOnce(
           `Calendar: the marker kind "${kind}" is not in markerKinds, so its day is drawn without it.`,
         )
       }
@@ -580,7 +595,9 @@ function markedDays(
   return new Map(
     [...byDay].map(([day, held]) => [
       day,
-      order.filter((key) => held.has(key)).map((key) => kinds[key]),
+      order
+        .filter((key) => held.has(key))
+        .map((key) => ({ id: key, kind: kinds[key] })),
     ]),
   )
 }
@@ -627,6 +644,33 @@ function StatefulDateCell({
 }): null | ReactElement {
   const state = useContext(CalendarStateContext)
   return state === null ? null : <DateCell date={date} state={state} />
+}
+
+// Warns when two kinds share a shape, which leaves them told apart by colour
+// alone. Once per pair, like the warning for an unknown kind.
+function warnOnSharedShapes(kinds: CalendarProps['markerKinds']) {
+  const byShape = new Map<CalendarMarkerShape, string>()
+  for (const [id, { shape }] of Object.entries(kinds ?? {})) {
+    const first = byShape.get(shape)
+    if (first === undefined) {
+      byShape.set(shape, id)
+    } else {
+      warnOnce(
+        `Calendar: the marker kinds "${first}" and "${id}" share the shape "${shape}", so only their tone tells them apart. Give each kind its own shape.`,
+      )
+    }
+  }
+}
+
+// Development warnings already given, so a calendar that renders again with
+// fresh `markers` says each thing once rather than on every render.
+const warned = new Set<string>()
+
+function warnOnce(message: string) {
+  if (!warned.has(message)) {
+    warned.add(message)
+    console.warn(message)
+  }
 }
 
 export type {
