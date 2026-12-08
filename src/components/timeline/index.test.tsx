@@ -127,7 +127,7 @@ describe('timeline', () => {
       const rows = [...main.children].map((row) =>
         row.querySelector('time') === null
           ? 'now'
-          : /\w+ item/u.exec(row.textContent)?.[0],
+          : /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
       )
       expect(rows).toEqual([
         'Third item',
@@ -274,7 +274,7 @@ describe('timeline', () => {
           </Timeline>
         </I18nProvider>,
       )
-      expect(screen.getByText('12:00 PM')).not.toBeNull()
+      expect(screen.getByText('12:00 PM', { selector: 'time' })).not.toBeNull()
     })
 
     it("draws the product's own words in the time column", () => {
@@ -398,7 +398,7 @@ describe('timeline', () => {
     it('snaps the panel and the chevron under reduced motion', () => {
       const view = setup()
       const track = trackOf(view.trigger())
-      const chevron = view.trigger().querySelector('svg:last-of-type')!
+      const chevron = [...view.trigger().querySelectorAll('svg')].at(-1)!
       for (const element of [track, chevron]) {
         expect(getComputedStyle(element).transitionDuration).not.toBe('0s')
         expect(
