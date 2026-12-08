@@ -14,6 +14,7 @@ import {
   SCHEMES,
 } from '../../styles/contrast.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { type KuiTheme, ThemeScope } from '../../theme-scope'
 
 // A day fixed in local time, so every run places and writes it the same.
 const at = (hours: number, minutes = 0) => new Date(2026, 0, 5, hours, minutes)
@@ -28,6 +29,17 @@ const IN_UTC: Intl.DateTimeFormatOptions = { timeZone: 'UTC' }
 const NARROW = { inlineSize: 320 }
 // Where an Arabic title's last line ends a space's width from the edge.
 const TO_THE_EDGE = { inlineSize: 304 }
+// Twice the text size: the two roles a time is drawn in at double their
+// default 13/18 and 12/16.
+const TWICE: KuiTheme = {
+  '--kui-typography-t-caption-line-height': '32px',
+  '--kui-typography-t-caption-size': '24px',
+  '--kui-typography-t-figure-small-line-height': '36px',
+  '--kui-typography-t-figure-small-size': '26px',
+}
+const WIDE = { inlineSize: 600 }
+const NARROWEST = { inlineSize: 120 }
+const CAPPED = { inlineSize: 200 }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -152,6 +164,32 @@ function setup(props: Props = {}, locale = 'en-US') {
   return { ...view, trigger }
 }
 
+/**
+ * A timeline at a width, its now mark and one row both at 11:20 AM, with
+ * every time role as `theme` sets it.
+ */
+function timesAt(width: { inlineSize: number }, theme: KuiTheme = {}) {
+  render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={theme}>
+        <div style={width}>
+          <Timeline now={at(11, 20)}>
+            <Timeline.Item time={at(11, 20)}>First item</Timeline.Item>
+          </Timeline>
+        </div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+  const time = screen.getByText('11:20 AM', { selector: 'time' })
+  const { pill } = nowParts()
+  return {
+    column: time.parentElement!.getBoundingClientRect().width,
+    pill,
+    pillColumn: pill.parentElement!.getBoundingClientRect().width,
+    time,
+  }
+}
+
 /** The grid after the disclosure's trigger, which opens the panel. */
 function trackOf(trigger: HTMLElement) {
   const track = trigger.nextElementSibling
@@ -159,6 +197,31 @@ function trackOf(trigger: HTMLElement) {
     throw new Error('expected the track after the trigger')
   }
   return track
+}
+
+/**
+ * The words on each line an element draws, top to bottom, each line's
+ * characters joined with its spaces left out — "11:20 AM" broken at its
+ * space is `['11:20', 'AM']`, broken inside its number `['11:2', '0AM']`.
+ */
+function wordsByLine(element: Element) {
+  const lines = new Map<number, string>()
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent ?? ''
+    for (let index = 0; index < text.length; index += 1) {
+      if (/\s/u.test(text.charAt(index))) {
+        continue
+      }
+      range.setStart(node, index)
+      range.setEnd(node, index + 1)
+      const top = Math.round(range.getBoundingClientRect().top)
+      lines.set(top, (lines.get(top) ?? '') + text.charAt(index))
+    }
+  }
+  // Read in document order, which is top to bottom.
+  return [...lines.values()]
 }
 
 describe('timeline', () => {
@@ -684,6 +747,42 @@ describe('timeline', () => {
       expect(box.left).toBeGreaterThanOrEqual(column.left - 0.5)
       expect(box.left).toBeGreaterThanOrEqual(row.left)
       expect(middle(dot.getBoundingClientRect())).toBeCloseTo(middle(box), 0)
+    })
+  })
+
+  describe('the time column', () => {
+    // 72px at the default size, in proportion to the time's text otherwise,
+    // up to half the timeline's width — but never below 72px for that cap.
+    it.each([
+      ['the default size', WIDE, {}, 72],
+      ['the default size on a narrow timeline', NARROWEST, {}, 72],
+      ['twice the size', WIDE, TWICE, 144],
+      ['twice the size, capped at half the width', CAPPED, TWICE, 100],
+    ] as const)('is as wide as %s asks', (_name, width, theme, expected) => {
+      const { column, pillColumn } = timesAt(width, theme)
+      expect(column).toBeCloseTo(expected, 0)
+      expect(pillColumn).toBeCloseTo(expected, 0)
+    })
+
+    // At the default size a time is one line, in a row and in the pill.
+    it('draws a time on one line at the default size', () => {
+      const { pill, time } = timesAt(WIDE)
+      expect(wordsByLine(time)).toEqual(['11:20AM'])
+      expect(wordsByLine(pill)).toEqual(['11:20AM'])
+    })
+
+    // Past the cap a time wraps, and only between its words, in a row and
+    // in the pill: "11:20" over "AM", never inside the number.
+    it('breaks a time only between its words', () => {
+      const { pill, time } = timesAt(CAPPED, TWICE)
+      expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
+      expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
+      expect(time.textContent).toBe(
+        new Intl.DateTimeFormat('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+        }).format(at(11, 20)),
+      )
     })
   })
 

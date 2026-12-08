@@ -62,17 +62,33 @@ import StatusMark from '../status-mark'
 // a locale writes; a longer one wraps inside the column rather than pushing
 // the marks out of line.
 //
-// The mark for now is a row on the same columns, 32px tall: in the time
-// column, the time in a 24px pill of `accent` with `on-accent` text, mono at
-// 12/16 and 600; across the rest, a 10px `accent` dot centred on the mark
-// column and a 2px `accent` line from it to the end. The pill's inline
-// padding is 6px rather than the 8px a Kanso pill takes, which is what holds
-// "12:45 PM" on one line inside the 72px column. A longer time — a long
-// locale's, a `dayPeriod` written out, large text — wraps inside the column
+// The column grows with the time's text. It is set in `em` of the time's own
+// size, 72/13 of it, so it is 72px at `t-figure-small`'s 13px and twice that
+// when a theme or a large-text setting doubles the role. It grows up to half
+// the timeline's width, `50cqi` of the timeline, which is an inline-size
+// container for it — so the timeline takes its width from where it is placed,
+// as a block does, never from its rows — and never shrinks below 72px for that
+// cap, so a narrow timeline at the default size draws what it always did. Past
+// the cap the time wraps, and only between its words: `Intl.DateTimeFormat`
+// joins "11:20" to "AM" with a no-break space, so the timeline puts a break
+// opportunity, `<wbr>`, before each one it writes. "11:20 AM" then breaks as
+// "11:20" over "AM", never inside the number, and the space opens the second
+// line, where the end alignment leaves it unseen. `overflow-wrap: anywhere`
+// stays as the last resort, for one word wider than the column, such as a long
+// day period.
+//
+// The mark for now is a row on the same columns, 32px tall: in the time column,
+// the time in a 24px pill of `accent` with `on-accent` text, mono at 12/16 and
+// 600; across the rest, a 10px `accent` dot centred on the mark column and a
+// 2px `accent` line from it to the end. The pill's inline padding is 6px rather
+// than the 8px a Kanso pill takes, which is what holds "12:45 PM" on one line
+// inside the 72px column. Its widest is the column's, so it grows with it, and
+// breaks where a row's time does. A longer time — a long locale's, a
+// `dayPeriod` written out, text past the column's cap — wraps inside the column
 // instead, the pill growing from its 24px and the dot and the line staying
-// centred on it, so it never reaches past the timeline's edge. Kanso's pattern draws
-// the accent in one place a screen, and on a timeline that place is now. A
-// screen reader meets it as a list item in its place among the rows, reading
+// centred on it, so it never reaches past the timeline's edge. Kanso's pattern
+// draws the accent in one place a screen, and on a timeline that place is now.
+// A screen reader meets it as a list item in its place among the rows, reading
 // `nowLabel`, "Now, 2:15 pm", while the drawn time is hidden from it so it is
 // not read twice. It is not a control and takes no focus, so Tab passes it.
 //
@@ -175,6 +191,10 @@ function formatOf(
     ? options
     : { ...DEFAULT_FORMAT, ...options }
 }
+
+// A break opportunity before each no-break space a written time holds — see
+// the comment at the top.
+const NO_BREAK_SPACE = /(?=[\u00a0\u202f])/u
 
 const styles = stylex.create({
   // Points at what the fold opens, and turns a quarter to point down once it
@@ -327,17 +347,29 @@ const styles = stylex.create({
     paddingInline: '6px',
     textAlign: 'center',
   },
+  // The pill's words, one flex item, so they wrap as one run of text rather
+  // than as a row of items either side of each `<wbr>`.
+  pillText: {
+    boxSizing: 'border-box',
+    minInlineSize: 0,
+  },
+  // The timeline, a size container for its time column's cap.
   root: {
     boxSizing: 'border-box',
+    containerType: 'inline-size',
     display: 'flex',
     flexDirection: 'column',
   },
-  // The time column, 72px, its time at the end so the minutes align.
+  // The time column, its time at the end so the minutes align: 72px at the
+  // time's default 13px and in proportion to it otherwise, up to half the
+  // timeline's width but never below 72px for that — see the comment at the
+  // top. Its font size is the time's, which is what its `em` reads.
   timeColumn: {
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
-    inlineSize: '72px',
+    fontSize: typography.tFigureSmallSize,
+    inlineSize: 'min(calc(72em / 13), max(72px, 50cqi))',
     justifyContent: 'flex-end',
   },
   // The time as a row draws it, `t-figure-small` in `ink-muted`.
@@ -480,6 +512,22 @@ type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   onEarlierExpandedChange?: (isExpanded: boolean) => void
 }
 
+// A written time with a break opportunity before each no-break space, so it
+// wraps between its words and never inside a number — see the comment at the
+// top. Anything but a string, a product's own `timeLabel`, is drawn as given.
+function breakable(time: ReactNode): ReactNode {
+  if (typeof time !== 'string') {
+    return time
+  }
+  return time.split(NO_BREAK_SPACE).map((word, index) => (
+    // oxlint-disable-next-line react/no-array-index-key -- the words of one fixed string, in order
+    <Fragment key={index}>
+      {index > 0 ? <wbr /> : null}
+      {word}
+    </Fragment>
+  ))
+}
+
 // The fold's chevron, turned or not.
 function chevronFor(isExpanded: boolean) {
   return (
@@ -602,7 +650,7 @@ function rowLead(
 ) {
   return leadOf(
     <time dateTime={time.toISOString()} {...stylex.props(styles.timeText)}>
-      {label}
+      {breakable(label)}
     </time>,
     <StatusMark shape={shape} state={state} />,
   )
@@ -725,7 +773,11 @@ function Timeline({
               {nowLabel ?? messages.now(nowTime)}
             </VisuallyHidden>
             <span aria-hidden="true" {...stylex.props(styles.timeColumn)}>
-              <span {...stylex.props(styles.pill)}>{nowTime}</span>
+              <span {...stylex.props(styles.pill)}>
+                <span {...stylex.props(styles.pillText)}>
+                  {breakable(nowTime)}
+                </span>
+              </span>
             </span>
             <span aria-hidden="true" {...stylex.props(styles.nowTrack)}>
               <span {...stylex.props(styles.dot)} />
