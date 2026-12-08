@@ -53,8 +53,12 @@ import IconButton from '../icon-button'
 // - Each row is at least 64px tall, the canvas's, with a 1px `divider` above
 //   it from the second on. In order, 4px (`xs`) apart: the handle, the row's
 //   glyph at 24px, its name in `t-body-strong` with its position under it in
-//   the meta line's 13/18 `ink-muted`, and the move up and move down buttons.
-//   The library's 60px row is for a static one; this one holds three buttons.
+//   the meta line's 13/18 `ink-muted`, and the move up and move down buttons,
+//   8px (`sm`) apart so their 48px targets do not overlap. The library's 60px
+//   row is for a static one; this one holds three buttons.
+// - Every row's border is 1px, the first row's transparent, so a drag that
+//   draws the dividers in a new order changes colours and never a row's
+//   height.
 // - The handle and the arrows are the standard IconButton at `md`, a 40px
 //   circle with a 48px target. The canvas draws 48px circles; the target is
 //   the one it asks for, and the circle is the one every other icon button
@@ -90,7 +94,14 @@ import IconButton from '../icon-button'
 // and Escape puts it back; focus leaving the handle puts it back too. A
 // focusable button named "Drag to reorder" that did nothing from the keyboard
 // would be a trap. The up and down buttons are the single-pointer
-// alternative WCAG 2.2 asks for, and what a screen reader on touch uses.
+// alternative WCAG 2.2 asks for, and what a screen reader on touch uses. A
+// screen reader's own press on the handle does not pick the row up, since a
+// reader on touch, or in a browse mode that keeps the arrow keys, could
+// neither move it nor drop it; the list says to use the arrows instead.
+// Escape while a row is lifted puts it back and goes no further, so a dialog,
+// sheet or popover holding the list stays open. Each keyboard step scrolls
+// the place the row is drawn at into view, as a pointer's drag scrolls at the
+// edge.
 //
 // **Focus after a move** stays on the button that moved the row, put back
 // after the product's new order renders, since React may have moved the row
@@ -110,9 +121,9 @@ import IconButton from '../icon-button'
 // length. Under `prefers-reduced-motion` that duration is `0s`, which the
 // slide reads off the row, so nothing slides.
 //
-// Right to left, the row mirrors through logical properties. The up and down
-// glyphs do not, since up and down do not flip, and the handle's and the
-// status line's glyphs are symmetric.
+// Right to left, the row mirrors through logical properties. None of its
+// glyphs mirror: the up and down arrows and the status line's pair of them,
+// since up and down do not flip, and the handle's dots, which are symmetric.
 
 const FORCED_COLORS = '@media (forced-colors: active)'
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
@@ -128,6 +139,13 @@ const SCROLL_EDGE = 48
 const SCROLL_STEP = 16
 
 const styles = stylex.create({
+  // The two arrows, 8px apart: each one's 48px target reaches 4px past its
+  // 40px circle, so at 4px the two targets would overlap.
+  arrows: {
+    display: 'flex',
+    flexShrink: 0,
+    gap: spacing.kansoSm,
+  },
   // Each row's position as the drag draws it; see `dynamic.shift`.
   following: {
     transitionProperty: 'none',
@@ -191,10 +209,10 @@ const styles = stylex.create({
   // rather than its place in the DOM: none on the row drawn first, and none
   // on the row drawn just below the lifted one, whose edge stands in for it.
   placedFirst: {
-    borderBlockStartWidth: 0,
+    borderBlockStartColor: 'transparent',
   },
   placedLater: {
-    borderBlockStartWidth: '1px',
+    borderBlockStartColor: colors.divider,
   },
   position: {
     color: colors.inkMuted,
@@ -211,9 +229,12 @@ const styles = stylex.create({
   },
   row: {
     alignItems: 'center',
-    borderBlockStartColor: colors.divider,
+    borderBlockStartColor: {
+      ':first-child': 'transparent',
+      default: colors.divider,
+    },
     borderBlockStartStyle: 'solid',
-    borderBlockStartWidth: { ':first-child': 0, default: '1px' },
+    borderBlockStartWidth: '1px',
     boxSizing: 'border-box',
     display: 'flex',
     gap: spacing.kansoXs,
@@ -288,12 +309,13 @@ type Focus = { id: Key; which: 'down' | 'handle' | 'up' }
 
 type Part = keyof RowParts
 
+/** One row of a reorderable list: its identity, its name and its glyph. */
 type ReorderableListItem = {
   /** The row's identity, the same across moves. */
   id: Key
   /**
    * The row's name, drawn in `t-body-strong`, and the name every button and
-   * announcement of the row says: "Move Weather up".
+   * announcement of the row says: "Move First item up".
    */
   label: string
   /**
@@ -309,13 +331,13 @@ type ReorderableListItem = {
  * name, and its position as `position` writes it, where it takes them.
  */
 type ReorderableListLabels = {
-  /** The handle's name, "Drag to reorder Weather". */
+  /** The handle's name, "Drag to reorder First item". */
   handle: (name: string) => string
-  /** What is announced once a row has moved or gone back, "Weather: now 3 of 5." */
+  /** What is announced once a row has moved or gone back, "First item: now 3 of 5." */
   moved: (name: string, position: string) => string
-  /** The down button's name, "Move Weather down". */
+  /** The down button's name, "Move First item down". */
   moveDown: (name: string) => string
-  /** The up button's name, "Move Weather up". */
+  /** The up button's name, "Move First item up". */
   moveUp: (name: string) => string
   /** The word after a lifted row's position, "moving". */
   moving: string
@@ -325,6 +347,12 @@ type ReorderableListLabels = {
   statusKeyboard: (name: string, position: string) => string
   /** The status line while a pointer drags a row. */
   statusPointer: (name: string, position: string) => string
+  /**
+   * What is announced when a screen reader presses a handle, which does not
+   * pick the row up: "To move First item, use the up and down arrows beside
+   * it."
+   */
+  useArrows: (name: string) => string
 }
 
 /** A move the list asks the product to make. */
@@ -339,6 +367,7 @@ type ReorderableListMove = {
   to: number
 }
 
+/** The props of a reorderable list: its rows, its name and what a move calls. */
 type ReorderableListProps = Omit<
   ComponentPropsWithoutRef<'div'>,
   'aria-label' | 'aria-labelledby' | 'children'
@@ -452,6 +481,12 @@ class Reorder {
     if (item === undefined) {
       return
     }
+    // A press that left focus on a lifted handle, as a screen reader's can,
+    // puts that row back before this one moves, so the lift never outlives
+    // the order it was measured in.
+    if (this.#drag !== null) {
+      this.#end(false)
+    }
     this.#focusAfter = { id: item.id, which }
     this.#move(index, which === 'up' ? index - 1 : index + 1)
   }
@@ -475,8 +510,11 @@ class Reorder {
     if (drag?.mode !== 'keyboard') {
       return
     }
+    // The keys the lift answers go no further, so Escape puts the row back
+    // without also closing a dialog, sheet or popover around the list.
     if (event.key === 'Escape') {
       event.preventDefault()
+      event.stopPropagation()
       this.#end(false)
       return
     }
@@ -486,24 +524,41 @@ class Reorder {
       return
     }
     event.preventDefault()
-    this.#set({ ...drag, offset: slotOf(drag, to), to })
+    event.stopPropagation()
+    const next = { ...drag, offset: slotOf(drag, to), to }
+    this.#set(next)
+    this.#reveal(next)
   }
 
   /**
-   * Space or Enter on the handle, from the keyboard or a screen reader's own
-   * press: picks the row up, or drops it. A pointer's press is a drag or
-   * nothing, never a pick-up.
+   * Space or Enter on the handle picks the row up, or drops it. A pointer's
+   * press is a drag or nothing, never a pick-up, and a screen reader's own
+   * press says to use the arrows: a reader on touch, or in a browse mode
+   * that keeps the arrow keys, could neither move a lifted row nor drop it.
    */
   handlePress(index: number, event: PressEvent) {
-    if (event.pointerType !== 'keyboard' && event.pointerType !== 'virtual') {
+    if (event.pointerType === 'virtual') {
+      const item = this.#current.items.at(index)
+      if (item !== undefined) {
+        announce(this.#current.labels.useArrows(item.label), 'polite')
+      }
+      return
+    }
+    if (event.pointerType !== 'keyboard') {
       return
     }
     const drag = this.#drag
     if (drag !== null) {
-      if (drag.mode === 'keyboard') {
-        this.#end(true)
+      if (drag.mode !== 'keyboard') {
+        return
       }
-      return
+      // Only the lifted row's own handle drops it. Another handle's press
+      // puts the lifted row back, and picks its own row up.
+      if (drag.index === index) {
+        this.#end(true)
+        return
+      }
+      this.#end(false)
     }
     const { heights, tops } = this.#measure()
     this.#set({
@@ -536,22 +591,25 @@ class Reorder {
         this.#end(ended.type === 'pointerup')
       }
     }
+    // Escape is caught on its way down, before an overlay around the list
+    // hears it, and stopped there, so it cancels the drag and nothing else.
     const key = (pressed: globalThis.KeyboardEvent) => {
       if (pressed.key === 'Escape' && this.#drag?.mode === 'pointer') {
         pressed.preventDefault()
+        pressed.stopPropagation()
         this.#end(false)
       }
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
-    window.addEventListener('keydown', key)
+    window.addEventListener('keydown', key, true)
     this.#unlisten = () => {
       cancelAnimationFrame(this.#frame)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('keydown', key, true)
       this.#unlisten = null
     }
   }
@@ -676,6 +734,30 @@ class Reorder {
     this.#follow()
   }
 
+  // Brings the place a keyboard step draws the lifted row at into view in
+  // the nearest scroller, or the page, by as little as it takes.
+  #reveal(drag: Drag) {
+    const list = this.#list
+    if (list === null) {
+      return
+    }
+    const top =
+      list.getBoundingClientRect().top + drag.tops[drag.index] + drag.offset
+    const page = document.scrollingElement
+    const target = scrollerOf(list) ?? page
+    if (target === null) {
+      return
+    }
+    const box =
+      target === page
+        ? { bottom: window.innerHeight, top: 0 }
+        : target.getBoundingClientRect()
+    const by = revealBy(top, top + drag.heights[drag.index], box)
+    if (by !== 0) {
+      target.scrollBy({ top: by })
+    }
+  }
+
   // Scrolls the nearest scroller while the pointer is near its edge.
   #scroll() {
     if (this.#drag?.mode !== 'pointer') {
@@ -783,9 +865,10 @@ function ReorderableList({
       moveDown: messages.moveDown,
       moveUp: messages.moveUp,
       moving: messages.reorderMoving,
-      position: messages.countOf,
+      position: messages.reorderPosition,
       statusKeyboard: messages.reorderStatusKeyboard,
       statusPointer: messages.reorderStatusPointer,
+      useArrows: messages.reorderUseArrows,
       ...ownLabels,
     }),
     [messages, ownLabels],
@@ -861,6 +944,24 @@ function ReorderableList({
       </p>
     </div>
   )
+}
+
+/**
+ * How far to scroll a scroller's box for the span from `top` to `bottom` to
+ * show: none where it already does, and otherwise to the nearer edge.
+ */
+function revealBy(
+  top: number,
+  bottom: number,
+  box: { bottom: number; top: number },
+) {
+  if (top < box.top) {
+    return top - box.top
+  }
+  if (bottom > box.bottom) {
+    return Math.min(bottom - box.bottom, top - box.top)
+  }
+  return 0
 }
 
 /** One row: its handle, its glyph, its name and place, and its arrows. */
@@ -967,22 +1068,24 @@ function Row({
           {isLifted ? `${written} · ${labels.moving}` : written}
         </span>
       </span>
-      <IconButton
-        aria-label={labels.moveUp(item.label)}
-        isDisabled={index === 0}
-        onPress={onUp}
-        ref={setUp}
-      >
-        <ArrowUpwardGlyph {...stylex.props(styles.glyph)} />
-      </IconButton>
-      <IconButton
-        aria-label={labels.moveDown(item.label)}
-        isDisabled={index === count - 1}
-        onPress={onDown}
-        ref={setDown}
-      >
-        <ArrowDownwardGlyph {...stylex.props(styles.glyph)} />
-      </IconButton>
+      <span {...stylex.props(styles.arrows)}>
+        <IconButton
+          aria-label={labels.moveUp(item.label)}
+          isDisabled={index === 0}
+          onPress={onUp}
+          ref={setUp}
+        >
+          <ArrowUpwardGlyph {...stylex.props(styles.glyph)} />
+        </IconButton>
+        <IconButton
+          aria-label={labels.moveDown(item.label)}
+          isDisabled={index === count - 1}
+          onPress={onDown}
+          ref={setDown}
+        >
+          <ArrowDownwardGlyph {...stylex.props(styles.glyph)} />
+        </IconButton>
+      </span>
     </li>
   )
 }

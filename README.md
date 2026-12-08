@@ -166,8 +166,8 @@ same locales React Aria ships, among them:
 - the ring a pending `Button` or `IconButton` shows,
 - a collection's loading-more row,
 - `CopyField`'s button and what it announces once it has copied,
-- a `ReorderableList`'s handle, arrows and instructions, and what it says as a
-  row moves,
+- a `ReorderableList`'s handle, arrows and instructions, a row's place, and what
+  it says as a row moves,
 - and a field's character limit.
 
 These translations are the package's own, and a wrong one is worth an issue.

@@ -2,7 +2,14 @@ import type { Key } from 'react-aria-components'
 import type { MockInstance } from 'vitest'
 
 import * as stylex from '@stylexjs/stylex'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import axe from 'axe-core'
 import { useCallback, useState } from 'react'
 import { I18nProvider } from 'react-aria-components'
@@ -27,6 +34,12 @@ import {
   declarationsHeld,
   reducedMotionOf,
 } from '../../styles/stylesheet.testing'
+import Button from '../button'
+import Dialog from '../dialog'
+
+const scroller = stylex.create({
+  box: { blockSize: '160px', overflowY: 'auto' },
+})
 
 const widths = stylex.create({
   phone: { inlineSize: '343px' },
@@ -74,6 +87,24 @@ function announced() {
 
 function handleOf(name: string) {
   return screen.getByRole('button', { name: `Drag to reorder ${name}` })
+}
+
+// The list inside an open dialog, as a product puts one in a sheet of its
+// settings.
+function inDialog() {
+  const onMove = vi.fn<(move: ReorderableListMove) => void>()
+  render(
+    <Dialog defaultOpen>
+      <Button>Open</Button>
+      <Dialog.Content>
+        <Dialog.Title>Headline</Dialog.Title>
+        <Dialog.Body>
+          <ReorderableList aria-label="Order" items={ITEMS} onMove={onMove} />
+        </Dialog.Body>
+      </Dialog.Content>
+    </Dialog>,
+  )
+  return { onMove }
 }
 
 function nameIn(row: Element) {
@@ -153,6 +184,22 @@ function positionOf(row: Element) {
 
 function rowOf(name: string) {
   return handleOf(name).closest('li')!
+}
+
+/** How far a `scrollBy` spy's call asked to scroll, down being positive. */
+function scrolledBy(spy: MockInstance, call: number) {
+  const options: unknown = spy.mock.calls[call].at(0)
+  return typeof options === 'object' && options !== null && 'top' in options
+    ? options.top
+    : undefined
+}
+
+// Lets a dialog's animations end and React Aria unmount what closed.
+async function settle() {
+  for (const animation of document.getAnimations()) {
+    animation.finish()
+  }
+  await act(async () => {})
 }
 
 function setup(props: Partial<ReorderableListProps> = {}) {
@@ -424,6 +471,144 @@ describe('reorderable list', () => {
       expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
       expect(onMove).not.toHaveBeenCalled()
     })
+
+    // A screen reader's own press arrives as a click with no pointer before
+    // it, which React Aria calls virtual. A reader on touch, or in a browse
+    // mode, could not move a lifted row, so the list points at the arrows.
+    it("points a screen reader's press at the arrows", async () => {
+      const { onMove } = setup()
+      act(() => {
+        handleOf('Second item').click()
+      })
+      expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
+      expect(status().textContent).toBe('')
+      expect(onMove).not.toHaveBeenCalled()
+      await waitFor(() => {
+        expect(announced()).toBe(
+          'To move Second item, use the up and down arrows beside it.',
+        )
+      })
+    })
+
+    // A press that leaves focus where it was, as a screen reader's can, must
+    // not let a lift outlive the order it was measured in.
+    it('puts a lifted row back before an arrow moves a row', async () => {
+      const { onMove } = setup()
+      handleOf('Second item').focus()
+      await userEvent.keyboard(' {ArrowDown}')
+      // A press that leaves focus on the lifted handle, so no blur puts the
+      // row back first, on an arrow whose move shifts the lifted row's index.
+      const arrow = screen.getByRole('button', { name: 'Move First item down' })
+      fireEvent.keyDown(arrow, { code: 'Enter', key: 'Enter' })
+      fireEvent.keyUp(arrow, { code: 'Enter', key: 'Enter' })
+      expect(onMove).toHaveBeenCalledOnce()
+      expect(onMove).toHaveBeenCalledWith(
+        expect.objectContaining({ from: 0, id: 'a', to: 1 }),
+      )
+      expect(document.querySelector('[data-lifted]')).toBeNull()
+      expect(status().textContent).toBe('')
+      expect(namesInOrder()).toEqual([
+        'Second item',
+        'First item',
+        'Third item',
+        'Fourth item',
+        'Fifth item',
+      ])
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Move First item down' }),
+      )
+    })
+
+    it('drops a row only from its own handle', async () => {
+      const { onMove } = setup()
+      handleOf('Second item').focus()
+      await userEvent.keyboard(' {ArrowDown}')
+      // Another handle's press, with focus still on the lifted one.
+      fireEvent.keyDown(handleOf('Fourth item'), { code: 'Space', key: ' ' })
+      fireEvent.keyUp(handleOf('Fourth item'), { code: 'Space', key: ' ' })
+      expect(onMove).not.toHaveBeenCalled()
+      expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
+      expect(rowOf('Fourth item').hasAttribute('data-lifted')).toBe(true)
+      fireEvent.keyDown(handleOf('Fourth item'), { key: 'Escape' })
+    })
+
+    // Each step brings the place the row is drawn at into view in the
+    // scroller around the list, as a pointer's drag scrolls at the edge.
+    it('scrolls the place a step draws the row at into view', async () => {
+      const onMove = vi.fn<(move: ReorderableListMove) => void>()
+      render(
+        <div data-testid="scroller" {...stylex.props(scroller.box)}>
+          <ReorderableList
+            aria-label="Scrolled"
+            items={ITEMS}
+            onMove={onMove}
+          />
+        </div>,
+      )
+      const box = screen.getByTestId('scroller')
+      const scrollBy = vi.spyOn(box, 'scrollBy')
+      const handle = within(box).getByRole('button', {
+        name: 'Drag to reorder First item',
+      })
+      handle.focus()
+      await userEvent.keyboard(' {ArrowDown}')
+      // Second place is still in view, so nothing scrolls.
+      expect(scrollBy).not.toHaveBeenCalled()
+      await userEvent.keyboard('{End}')
+      expect(scrollBy).toHaveBeenCalledOnce()
+      expect(scrolledBy(scrollBy, 0)).toBeGreaterThan(0)
+      expect(box.scrollTop).toBeGreaterThan(0)
+      await userEvent.keyboard('{Home}')
+      expect(scrollBy).toHaveBeenCalledTimes(2)
+      expect(scrolledBy(scrollBy, 1)).toBeLessThan(0)
+      expect(box.scrollTop).toBe(0)
+      await userEvent.keyboard('{Escape}')
+    })
+  })
+
+  // Escape that puts a lifted row back is the list's alone: the dialog
+  // around it stays open, from the keyboard and from a pointer's drag.
+  describe('inside a dialog', () => {
+    it('keeps the dialog open when Escape puts a lifted row back', async () => {
+      const { onMove } = inDialog()
+      await settle()
+      handleOf('Second item').focus()
+      await userEvent.keyboard(' {ArrowDown}{Escape}')
+      await settle()
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      expect(onMove).not.toHaveBeenCalled()
+      expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
+      expect(namesInOrder()).toEqual(NAMES)
+    })
+
+    it('keeps the dialog open when Escape cancels a drag', async () => {
+      const { onMove } = inDialog()
+      await settle()
+      const handle = handleOf('Second item')
+      const drag = pointer(handle)
+      drag.down()
+      drag.move(80)
+      expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(true)
+      fireEvent.keyDown(handle, { key: 'Escape' })
+      await settle()
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      expect(rowOf('Second item').hasAttribute('data-lifted')).toBe(false)
+      drag.up(80)
+      expect(onMove).not.toHaveBeenCalled()
+    })
+
+    // The same press with no row lifted still closes it, so the two cases
+    // above are the list's doing rather than a dialog that ignores Escape.
+    it('leaves Escape to the dialog when no row is lifted', async () => {
+      inDialog()
+      await settle()
+      handleOf('Second item').focus()
+      await userEvent.keyboard('{Escape}')
+      await settle()
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+    })
   })
 
   describe('the handle, dragged by a pointer', () => {
@@ -520,8 +705,14 @@ describe('reorderable list', () => {
       for (const row of rows) {
         expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(64)
       }
-      expect(getComputedStyle(rows[0]).borderTopWidth).toBe('0px')
+      // The first row's border is there but clear, so a drag that draws
+      // another row first changes a colour rather than a height.
+      expect(getComputedStyle(rows[0]).borderTopWidth).toBe('1px')
+      expect(getComputedStyle(rows[0]).borderTopColor).toBe('rgba(0, 0, 0, 0)')
       expect(getComputedStyle(rows[1]).borderTopWidth).toBe('1px')
+      expect(getComputedStyle(rows[1]).borderTopColor).not.toBe(
+        'rgba(0, 0, 0, 0)',
+      )
     })
 
     it('puts the handle, the name and the arrows in that order', () => {
@@ -537,7 +728,7 @@ describe('reorderable list', () => {
         .getBoundingClientRect()
       expect(handle.right).toBeLessThanOrEqual(name.left)
       expect(name.right).toBeLessThanOrEqual(up.left)
-      expect(up.right).toBeLessThanOrEqual(down.left)
+      expect(down.left - up.right).toBe(8)
       expect(handle.width).toBe(40)
       expect(up.width).toBe(40)
     })
@@ -560,8 +751,11 @@ describe('reorderable list', () => {
       handleOf('Second item').focus()
       await userEvent.keyboard(' {ArrowDown}')
       // Drawn now: First, Third, the lifted Second, Fourth, Fifth.
-      expect(styleOf('First item').borderTopWidth).toBe('0px')
-      expect(styleOf('Third item').borderTopWidth).toBe('1px')
+      // Every row keeps its 1px border, so the drag changes no height.
+      for (const name of NAMES) {
+        expect(styleOf(name).borderTopWidth).toBe('1px')
+      }
+      expect(styleOf('First item').borderTopColor).toBe('rgba(0, 0, 0, 0)')
       expect(styleOf('Third item').borderTopColor).toBe(
         styleOf('Fifth item').borderTopColor,
       )
@@ -712,14 +906,13 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])(
     it('draws its glyphs at 3:1 and its words at 4.5:1', () => {
       drawn(scheme, list, (root, { paper, surface }) => {
         const glyphs = [...root.querySelectorAll('button:not([disabled]) svg')]
-        const words = [
-          ...root.querySelectorAll('li > span:last-of-type > span'),
-          ...root.querySelectorAll('[role="status"]'),
-        ]
-        // Three handles and four working arrows; three names, three
-        // positions and the status line.
+        const words = [...root.querySelectorAll('[data-position]')].flatMap(
+          (position) => [position.previousElementSibling!, position],
+        )
+        // Three handles and four working arrows; three names and three
+        // positions. The status line is read where it has words, below.
         expect(glyphs).toHaveLength(7)
-        expect(words).toHaveLength(7)
+        expect(words).toHaveLength(6)
         for (const ground of [paper, surface]) {
           for (const glyph of glyphs) {
             expect(
@@ -735,7 +928,7 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])(
       })
     })
 
-    it('outlines the lifted row at 3:1', () => {
+    it('outlines the lifted row at 3:1, and says where it is at 4.5:1', () => {
       drawn(scheme, list, (root, { paper, surface }) => {
         const handle = root.querySelector<HTMLElement>('li button')!
         act(() => {
@@ -747,10 +940,15 @@ describe.each([...SCHEMES, ...DEMO_SCHEMES])(
         expect(lifted).toHaveLength(1)
         const style = getComputedStyle(lifted[0])
         expect(style.backgroundColor).toBe(surface)
+        const line = root.querySelector('[role="status"]')!
+        expect(line.textContent).not.toBe('')
         for (const ground of [paper, surface]) {
           expect(contrastOf(style.outlineColor, ground)).toBeGreaterThanOrEqual(
             3,
           )
+          expect(
+            contrastOf(getComputedStyle(line).color, ground),
+          ).toBeGreaterThanOrEqual(4.5)
         }
         fireEvent.keyDown(handle, { code: 'Escape', key: 'Escape' })
       })

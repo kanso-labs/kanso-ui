@@ -85,15 +85,26 @@ type LibraryMessages = {
   reorderInstructions: string
   /**
    * What a reorderable list announces once a row has moved, or gone back,
-   * for its name and its position written as `countOf` writes it.
+   * for its name and its position written as `reorderPosition` writes it.
    */
   reorderMoved: (name: string, position: string) => string
   /** The word after a lifted row's position, "3 of 5 · moving". */
   reorderMoving: string
+  /**
+   * A row's place in a reorderable list, "3 of 5". Its own message rather
+   * than a meter's `countOf`, which four locales write as a quantity, "3
+   * items out of 5", where a row's place wants an ordinal, "the 3rd of 5".
+   */
+  reorderPosition: (position: number, count: number) => string
   /** A reorderable list's status line while the keyboard moves a row. */
   reorderStatusKeyboard: (name: string, position: string) => string
   /** A reorderable list's status line while a pointer drags a row. */
   reorderStatusPointer: (name: string, position: string) => string
+  /**
+   * What a reorderable list says to a screen reader's own press on a handle,
+   * which does not pick the row up, for the row's name.
+   */
+  reorderUseArrows: (name: string) => string
   /** The modal date picker's supporting text, above the date it holds. */
   selectDate: string
   /** The time picker's headline while it shows the dial. */
@@ -174,10 +185,18 @@ function messagesFor(locale: string): LibraryMessages {
     reorderMoved: (name: string, position: string) =>
       formatter.format('reorderMoved', { name, position }),
     reorderMoving: formatter.format('reorderMoving'),
+    reorderPosition: (position: number, count: number) =>
+      formatter.format('reorderPosition', {
+        count: numbers.format(count),
+        part: numbers.format(position),
+        whole: count,
+      }),
     reorderStatusKeyboard: (name: string, position: string) =>
       formatter.format('reorderStatusKeyboard', { name, position }),
     reorderStatusPointer: (name: string, position: string) =>
       formatter.format('reorderStatusPointer', { name, position }),
+    reorderUseArrows: (name: string) =>
+      formatter.format('reorderUseArrows', { name }),
     selectDate: formatter.format('selectDate'),
     selectTime: formatter.format('selectTime'),
     slide: formatter.format('slide'),
