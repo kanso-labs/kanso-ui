@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `${args?.name}を移動するには、横にある上下の矢印を使います。`,
   selectDate: '日付を選択',
   selectTime: '時刻を選択',
+  showPassword: 'パスワードを表示',
   slide: 'スライド',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

@@ -49,6 +49,7 @@ const messages: LocaleMessages = {
     `${args?.name} öğesini taşımak için yanındaki yukarı ve aşağı oklarını kullanın.`,
   selectDate: 'Tarihi seçin',
   selectTime: 'Saati seçin',
+  showPassword: 'Şifreyi göster',
   slide: 'slayt',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

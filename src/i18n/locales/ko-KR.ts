@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `옆에 있는 위아래 화살표로 ${args?.name} 항목을 이동하세요.`,
   selectDate: '날짜 선택',
   selectTime: '시간 선택',
+  showPassword: '비밀번호 표시',
   slide: '슬라이드',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

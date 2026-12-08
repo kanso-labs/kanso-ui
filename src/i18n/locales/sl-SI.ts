@@ -60,6 +60,7 @@ const messages: LocaleMessages = {
     `Če želite premakniti ${args?.name}, uporabite puščici gor in dol ob njem.`,
   selectDate: 'Izberite datum',
   selectTime: 'Izberite čas',
+  showPassword: 'Pokaži geslo',
   slide: 'diapozitiv',
   slideLabel: (args) => `${args?.index} od ${args?.count}`,
 }

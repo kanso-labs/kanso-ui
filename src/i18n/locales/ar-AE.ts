@@ -69,6 +69,7 @@ const messages: LocaleMessages = {
     `لنقل ${args?.name}، استخدم سهمَي الأعلى والأسفل بجانبه.`,
   selectDate: 'اختر التاريخ',
   selectTime: 'اختر الوقت',
+  showPassword: 'إظهار كلمة المرور',
   slide: 'شريحة',
   slideLabel: (args) => `${args?.index} من ${args?.count}`,
 }

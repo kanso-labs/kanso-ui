@@ -56,6 +56,7 @@ const messages: LocaleMessages = {
     `Pentru a muta ${args?.name}, folosiți săgețile sus și jos de lângă el.`,
   selectDate: 'Selectați data',
   selectTime: 'Selectați ora',
+  showPassword: 'Afișează parola',
   slide: 'diapozitiv',
   slideLabel: (args) => `${args?.index} din ${args?.count}`,
 }

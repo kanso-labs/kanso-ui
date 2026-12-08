@@ -56,6 +56,7 @@ const messages: LocaleMessages = {
     `Za premještanje stavke ${args?.name} upotrijebite strelice gore i dolje pokraj nje.`,
   selectDate: 'Odaberite datum',
   selectTime: 'Odaberite vrijeme',
+  showPassword: 'Prikaži lozinku',
   slide: 'slajd',
   slideLabel: (args) => `${args?.index} od ${args?.count}`,
 }

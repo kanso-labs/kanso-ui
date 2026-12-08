@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
     `Gebruik de pijlen omhoog en omlaag ernaast om ${args?.name} te verplaatsen.`,
   selectDate: 'Datum selecteren',
   selectTime: 'Tijd selecteren',
+  showPassword: 'Wachtwoord tonen',
   slide: 'dia',
   slideLabel: (args) => `${args?.index} van ${args?.count}`,
 }

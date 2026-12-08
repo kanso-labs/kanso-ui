@@ -11,7 +11,8 @@ import type { LocalizedString } from '@internationalized/string'
 // timeline's now mark and the disclosure over its earlier part, and a
 // reorderable list's handle, its two move buttons, its instructions, a row's
 // place in it, its "moving" mark, what it says while a row moves and after,
-// and what it says to a screen reader's press on a handle.
+// and what it says to a screen reader's press on a handle, and a text field's
+// password toggle.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings the library has to carry.
 //
@@ -63,6 +64,7 @@ type LibraryMessage =
   | 'reorderUseArrows'
   | 'selectDate'
   | 'selectTime'
+  | 'showPassword'
   | 'slide'
   | 'slideLabel'
 

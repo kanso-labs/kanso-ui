@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `要移動${args?.name}，請使用旁邊的上移和下移箭頭。`,
   selectDate: '選取日期',
   selectTime: '選取時間',
+  showPassword: '顯示密碼',
   slide: '投影片',
   slideLabel: (args) => `第 ${args?.index} 項，共 ${args?.count} 項`,
 }

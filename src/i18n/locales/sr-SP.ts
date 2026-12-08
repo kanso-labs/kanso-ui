@@ -56,6 +56,7 @@ const messages: LocaleMessages = {
     `Da biste pomerili ${args?.name}, koristite strelice gore i dole pored.`,
   selectDate: 'Izaberite datum',
   selectTime: 'Izaberite vreme',
+  showPassword: 'Prikaži lozinku',
   slide: 'slajd',
   slideLabel: (args) => `${args?.index} od ${args?.count}`,
 }

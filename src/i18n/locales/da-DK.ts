@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `Brug pilene op og ned ved siden af ${args?.name} for at flytte den.`,
   selectDate: 'Vælg dato',
   selectTime: 'Vælg tidspunkt',
+  showPassword: 'Vis adgangskode',
   slide: 'dias',
   slideLabel: (args) => `${args?.index} af ${args?.count}`,
 }

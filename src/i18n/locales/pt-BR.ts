@@ -53,6 +53,7 @@ const messages: LocaleMessages = {
     `Para mover ${args?.name}, use as setas para cima e para baixo ao lado.`,
   selectDate: 'Selecione a data',
   selectTime: 'Selecione o horário',
+  showPassword: 'Mostrar senha',
   slide: 'slide',
   slideLabel: (args) => `${args?.index} de ${args?.count}`,
 }

@@ -18,7 +18,8 @@ import { listSeparatorOf } from './list-separator'
 // `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
 // `renderEmptyState` for its empty row, a segmented meter's `valueText` and
 // `caption`, a timeline's `nowLabel`, `earlierLabel` and `earlierCount`, and
-// a reorderable list's `instructions` and `labels`.
+// a reorderable list's `instructions` and `labels`, and a text field's
+// `showPasswordLabel`.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -110,6 +111,11 @@ type LibraryMessages = {
   selectDate: string
   /** The time picker's headline while it shows the dial. */
   selectTime: string
+  /**
+   * What a text field's password toggle is called. The name stays as the
+   * toggle turns on and off, since its `aria-pressed` is what says which.
+   */
+  showPassword: string
   /** What a carousel calls one of its slides, as its role description. */
   slide: string
   /** A slide's name: which of how many it is, as "2 of 6". */
@@ -218,6 +224,7 @@ function messagesFor(locale: string): LibraryMessages {
       formatter.format('reorderUseArrows', { name }),
     selectDate: formatter.format('selectDate'),
     selectTime: formatter.format('selectTime'),
+    showPassword: formatter.format('showPassword'),
     slide: formatter.format('slide'),
     slideLabel: (index: number, count: number) =>
       formatter.format('slideLabel', {

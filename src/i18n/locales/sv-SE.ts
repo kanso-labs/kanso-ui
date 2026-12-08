@@ -50,6 +50,7 @@ const messages: LocaleMessages = {
     `Flytta ${args?.name} med pilarna upp och ned bredvid.`,
   selectDate: 'Välj datum',
   selectTime: 'Välj tid',
+  showPassword: 'Visa lösenord',
   slide: 'bild',
   slideLabel: (args) => `${args?.index} av ${args?.count}`,
 }

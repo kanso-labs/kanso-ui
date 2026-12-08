@@ -64,6 +64,7 @@ const messages: LocaleMessages = {
     `Siirrä kohdetta ${args?.name} sen vieressä olevilla ylä- ja alanuolilla.`,
   selectDate: 'Valitse päivämäärä',
   selectTime: 'Valitse aika',
+  showPassword: 'Näytä salasana',
   slide: 'dia',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

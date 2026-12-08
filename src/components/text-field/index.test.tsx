@@ -1,8 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import TextField from '.'
+import { loadMessages } from '../../i18n'
+import { I18nProvider } from '../../i18n/provider'
 import { rulesReaching, valueIn } from '../../styles/stylesheet.testing'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
 
@@ -47,6 +50,17 @@ function boxOf(label: HTMLElement) {
 
 function hasClasses(element: HTMLElement, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
+}
+
+// A password field with its toggle, holding a value to select in.
+function password(props: Partial<Parameters<typeof TextField>[0]> = {}) {
+  const view = setup({
+    autoComplete: 'current-password',
+    defaultValue: 'first second',
+    passwordToggle: true,
+    ...props,
+  })
+  return { ...view, toggle: view.getByRole('button') }
 }
 
 function setup(props: Partial<Parameters<typeof TextField>[0]> = {}) {
@@ -428,6 +442,192 @@ describe('text field', () => {
         )
       expect(displayOf('-webkit-search-cancel-button')).toBe('none')
       expect(displayOf('-webkit-search-decoration')).toBe('none')
+    })
+  })
+
+  describe('password toggle', () => {
+    beforeAll(async () => {
+      await loadMessages('de-DE')
+    })
+
+    it('hides the password until the toggle is pressed, and hides it again', async () => {
+      const { input, toggle } = password()
+      expect(input).toHaveProperty('type', 'password')
+      expect(toggle.getAttribute('aria-pressed')).toBe('false')
+      await userEvent.click(toggle)
+      expect(input).toHaveProperty('type', 'text')
+      expect(toggle.getAttribute('aria-pressed')).toBe('true')
+      await userEvent.click(toggle)
+      expect(input).toHaveProperty('type', 'password')
+      expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    })
+
+    // The name stays put as the state changes: aria-pressed says which.
+    it('names the toggle "Show password" in either state', async () => {
+      const { toggle } = password()
+      expect(toggle.getAttribute('aria-label')).toBe('Show password')
+      await userEvent.click(toggle)
+      expect(toggle.getAttribute('aria-label')).toBe('Show password')
+    })
+
+    it('keeps focus, the caret and the selection in the input through a pointer press', async () => {
+      const { input, toggle } = password()
+      if (!(input instanceof HTMLInputElement)) {
+        throw new TypeError('expected the control to be an input')
+      }
+      input.focus()
+      input.setSelectionRange(2, 7)
+      await userEvent.click(toggle)
+      expect(input.type).toBe('text')
+      expect(document.activeElement).toBe(input)
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 7])
+      await userEvent.click(toggle)
+      expect(input.type).toBe('password')
+      expect(document.activeElement).toBe(input)
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 7])
+    })
+
+    // A keyboard reaches the toggle by Tab and keeps it, so pressing it
+    // again turns it back.
+    it('is a Tab stop after the input that Enter and Space turn', async () => {
+      const { input, toggle } = password()
+      input.focus()
+      await userEvent.tab()
+      expect(document.activeElement).toBe(toggle)
+      await userEvent.keyboard('{Enter}')
+      expect(input).toHaveProperty('type', 'text')
+      expect(document.activeElement).toBe(toggle)
+      await userEvent.keyboard(' ')
+      expect(input).toHaveProperty('type', 'password')
+      expect(document.activeElement).toBe(toggle)
+      expect(input).toHaveProperty('value', 'first second')
+    })
+
+    it('passes autoComplete through, shown or hidden', async () => {
+      const { input, toggle } = password({ autoComplete: 'new-password' })
+      expect(input.getAttribute('autocomplete')).toBe('new-password')
+      await userEvent.click(toggle)
+      expect(input.getAttribute('autocomplete')).toBe('new-password')
+    })
+
+    // Shown, the password is plain text, which a browser would spellcheck.
+    it('turns spellcheck, autocorrect and capitals off', () => {
+      const { input } = password()
+      expect(input.getAttribute('spellcheck')).toBe('false')
+      expect(input.getAttribute('autocorrect')).toBe('off')
+      expect(input.getAttribute('autocapitalize')).toBe('none')
+    })
+
+    it("names the toggle in the I18nProvider's locale", () => {
+      const view = render(
+        <I18nProvider locale="de-DE">
+          <TextField label="Label" passwordToggle />
+        </I18nProvider>,
+      )
+      expect(view.getByRole('button').getAttribute('aria-label')).toBe(
+        'Passwort anzeigen',
+      )
+    })
+
+    it('takes its name from showPasswordLabel where there is one', () => {
+      const { toggle } = password({ showPasswordLabel: 'Reveal' })
+      expect(toggle.getAttribute('aria-label')).toBe('Reveal')
+    })
+
+    it('is disabled with the field', () => {
+      const { toggle } = password({ isDisabled: true })
+      expect(toggle).toHaveProperty('disabled', true)
+    })
+
+    // The slot is at the box's inline end, so under right-to-left it is at
+    // the left, before the value.
+    it('sits at the inline end, which is the left in right to left', () => {
+      const view = render(
+        <div dir="rtl">
+          <TextField label="Label" passwordToggle />
+        </div>,
+      )
+      const input = view.getByLabelText('Label').getBoundingClientRect()
+      const toggle = view.getByRole('button').getBoundingClientRect()
+      expect(toggle.right).toBeLessThanOrEqual(input.left)
+    })
+
+    it('draws the toggle in place of a trailing icon, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = render(
+        <TextField label="Label" passwordToggle trailingIcon={ICON} />,
+      )
+      expect(view.queryByTestId('icon')).toBeNull()
+      expect(view.getByRole('button')).toBeTruthy()
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('trailingIcon is not drawn'),
+      )
+      warn.mockRestore()
+    })
+
+    it('is a password field whatever type says, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { input } = setup({ passwordToggle: true, type: 'email' })
+      expect(input).toHaveProperty('type', 'password')
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('makes it a password field'),
+      )
+      warn.mockRestore()
+    })
+  })
+
+  describe('one-time code', () => {
+    it('sets the input up for a code of its length', () => {
+      const { input } = setup({ oneTimeCode: 6 })
+      expect(input.getAttribute('autocomplete')).toBe('one-time-code')
+      expect(input.getAttribute('inputmode')).toBe('numeric')
+      expect(input.getAttribute('maxlength')).toBe('6')
+      expect(input.getAttribute('minlength')).toBe('6')
+      expect(input.getAttribute('pattern')).toBe('[0-9]{6}')
+      expect(input).toHaveProperty('type', 'text')
+    })
+
+    it('takes no more than the code', async () => {
+      const { input } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '12345678')
+      expect(input).toHaveProperty('value', '123456')
+    })
+
+    it('reports a short code through the input’s own validity', async () => {
+      const { input } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '123')
+      if (!(input instanceof HTMLInputElement)) {
+        throw new TypeError('expected the control to be an input')
+      }
+      expect(input.validity.tooShort).toBe(true)
+    })
+
+    it('draws the digits in the mono face, left to right in any direction', () => {
+      const view = render(
+        <div dir="rtl">
+          <TextField label="Label" oneTimeCode={6} />
+        </div>,
+      )
+      const input = view.getByLabelText('Label')
+      expect(hasClasses(input, CLASSES.mono)).toBe(true)
+      expect(getComputedStyle(input).direction).toBe('ltr')
+    })
+
+    it('leaves what the call site writes in place', () => {
+      const { input } = setup({ autoComplete: 'off', oneTimeCode: 6 })
+      expect(input.getAttribute('autocomplete')).toBe('off')
+    })
+
+    it('is ignored on a password field, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { input } = setup({ oneTimeCode: 6, type: 'password' })
+      expect(input.getAttribute('autocomplete')).toBeNull()
+      expect(input.getAttribute('maxlength')).toBeNull()
+      expect(input).toHaveProperty('type', 'password')
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('ignored on a password field'),
+      )
+      warn.mockRestore()
     })
   })
 

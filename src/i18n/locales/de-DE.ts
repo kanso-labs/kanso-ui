@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `Um ${args?.name} zu verschieben, nutze die Pfeile nach oben und unten daneben.`,
   selectDate: 'Datum auswählen',
   selectTime: 'Uhrzeit auswählen',
+  showPassword: 'Passwort anzeigen',
   slide: 'Folie',
   slideLabel: (args) => `${args?.index} von ${args?.count}`,
 }

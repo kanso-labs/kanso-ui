@@ -53,6 +53,7 @@ const messages: LocaleMessages = {
     `Για να μετακινήσετε το ${args?.name}, χρησιμοποιήστε τα βέλη πάνω και κάτω δίπλα του.`,
   selectDate: 'Επιλογή ημερομηνίας',
   selectTime: 'Επιλογή ώρας',
+  showPassword: 'Εμφάνιση κωδικού πρόσβασης',
   slide: 'διαφάνεια',
   slideLabel: (args) => `${args?.index} από ${args?.count}`,
 }

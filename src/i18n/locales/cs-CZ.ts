@@ -59,6 +59,7 @@ const messages: LocaleMessages = {
     `Chcete-li přesunout ${args?.name}, použijte šipky nahoru a dolů vedle něj.`,
   selectDate: 'Vyberte datum',
   selectTime: 'Vyberte čas',
+  showPassword: 'Zobrazit heslo',
   slide: 'snímek',
   slideLabel: (args) => `${args?.index} z ${args?.count}`,
 }

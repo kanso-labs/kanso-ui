@@ -61,6 +61,7 @@ const messages: LocaleMessages = {
     `${args?.name} liigutamiseks kasuta selle kõrval olevaid üles- ja allanoolt.`,
   selectDate: 'Vali kuupäev',
   selectTime: 'Vali kellaaeg',
+  showPassword: 'Kuva parool',
   slide: 'slaid',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

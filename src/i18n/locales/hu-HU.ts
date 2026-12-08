@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
     `${args?.name} áthelyezéséhez használja a mellette lévő fel és le nyilat.`,
   selectDate: 'Dátum kiválasztása',
   selectTime: 'Időpont kiválasztása',
+  showPassword: 'Jelszó megjelenítése',
   slide: 'dia',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

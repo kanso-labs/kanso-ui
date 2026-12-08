@@ -51,6 +51,7 @@ const messages: LocaleMessages = {
     `כדי להזיז את ${args?.name}, השתמשו בחצים למעלה ולמטה שלידו.`,
   selectDate: 'בחירת תאריך',
   selectTime: 'בחירת שעה',
+  showPassword: 'הצגת הסיסמה',
   slide: 'שקופית',
   slideLabel: (args) => `${args?.index} מתוך ${args?.count}`,
 }

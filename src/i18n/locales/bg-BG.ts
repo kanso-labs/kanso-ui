@@ -53,6 +53,7 @@ const messages: LocaleMessages = {
     `За да преместите ${args?.name}, използвайте стрелките нагоре и надолу до него.`,
   selectDate: 'Изберете дата',
   selectTime: 'Изберете час',
+  showPassword: 'Показване на паролата',
   slide: 'слайд',
   slideLabel: (args) => `${args?.index} от ${args?.count}`,
 }

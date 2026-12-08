@@ -1,13 +1,22 @@
 'use client'
 
-import type { ReactNode, Ref, RefAttributes } from 'react'
+import type {
+  MouseEvent,
+  ReactNode,
+  Ref,
+  RefAttributes,
+  RefObject,
+} from 'react'
 import type { TextFieldProps as RACTextFieldProps } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useRef, useState } from 'react'
 import { TextField as RACTextField } from 'react-aria-components'
+import { flushSync } from 'react-dom'
 
 import type { FieldVariant } from '../../field'
 
+import { warnOnce } from '../../deprecation'
 import { FieldBox, FieldInput, FieldMessage } from '../../field'
 import { warnFieldDeprecations } from '../../field/deprecated'
 import {
@@ -15,7 +24,33 @@ import {
   invalidFrom,
   useFieldValidationBehavior,
 } from '../../field/root'
+import { VisibilityGlyph, VisibilityOffGlyph } from '../../glyphs'
+import { useMessages } from '../../i18n'
+import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles } from '../../styles/merge'
+import { sizing } from '../../tokens/design.tokens.stylex'
+import IconButton from '../icon-button'
+
+const styles = stylex.create({
+  // The `xs` button is 32px around its 20px icon, 6px more on each side than
+  // the icon alone, so it reaches 6px into the gap before it and the padding
+  // after it, and its icon lands where a bare trailing icon sits — see
+  // `trailingIcon`.
+  toggle: {
+    marginInline: `calc((${sizing.kansoIconMd} - ${sizing.kansoControlSm}) / 2)`,
+  },
+  // The guard around the toggle draws nothing: it is there for the press.
+  toggleGuard: {
+    display: 'contents',
+  },
+})
+
+type PasswordToggleProps = {
+  isDisabled: boolean
+  label: string | undefined
+  onChange: (shown: boolean) => void
+  shown: boolean
+}
 
 type TextFieldProps = Omit<
   RACTextFieldProps,
@@ -100,6 +135,39 @@ type TextFieldProps = Omit<
    */
   numeric?: boolean
   /**
+   * Makes the field a one-time code of this many digits, the code a site
+   * sends by text message or email to confirm a sign-in. The input takes
+   * `autoComplete="one-time-code"`, which lets the phone offer a code it has
+   * just received above its keyboard, the digit keypad, a `minLength` and
+   * `maxLength` of the length and a `pattern` of that many digits, and the
+   * `numeric` look, so the digits are mono, tabular and left to right in any
+   * locale. Any of those the call site writes itself wins.
+   *
+   * It is ignored on a password field: a code is read back, not kept
+   * secret.
+   */
+  oneTimeCode?: number
+  /**
+   * Makes the field a password field with a button at its end that shows
+   * and hides what was typed, as the text fields page's password field
+   * draws it: an `xs` toggle whose eye is struck through while the password
+   * is hidden. The toggle's `aria-pressed` says whether the password shows;
+   * its name stays the same, `showPasswordLabel`.
+   *
+   * A pointer's press on it leaves focus, the caret and the selection in the
+   * input, so a reader checking what they typed carries on typing. A
+   * keyboard reaches it by Tab, after the input. While the password shows,
+   * the input is plain text with spellcheck and autocorrect off, so what it
+   * holds is not sent to a spelling service. `autoComplete` passes through
+   * as written: `current-password` to sign in, `new-password` to set one.
+   *
+   * The button takes the trailing slot, so a `trailingIcon` beside it is not
+   * drawn, and the field is a password field whatever `type` says; both warn
+   * in development.
+   * @default false
+   */
+  passwordToggle?: boolean
+  /**
    * An example value, shown in `ink-muted` while the field is empty, as
    * Kanso's page draws it — "Ada Lovelace", say. It never stands in for the
    * label, which stays above the box: it vanishes at the first keystroke and
@@ -109,6 +177,12 @@ type TextFieldProps = Omit<
   placeholder?: string
   /** Text before the value on its line, in `ink-muted`. */
   prefix?: ReactNode
+  /**
+   * The name of the `passwordToggle` button, for a screen reader. Left out,
+   * it is the words for it in the I18nProvider's locale — "Show password"
+   * in English.
+   */
+  showPasswordLabel?: string
   /** Text after the value on its line, in `ink-muted`. */
   suffix?: ReactNode
   /**
@@ -130,6 +204,76 @@ type TextFieldProps = Omit<
    */
   // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop and the warning about it name the deprecated type
   variant?: FieldVariant
+}
+
+// Holds a pointer's press down on the toggle, so the browser does not move
+// focus to it and away from the input: the caret, the selection and the
+// on-screen keyboard all stay where they were. In the capture phase, since
+// React Aria stops the press's propagation at the button. A keyboard reaches
+// the button by Tab as it would any other, and keeps it.
+function keepsFocus(event: MouseEvent) {
+  event.preventDefault()
+}
+
+// What a one-time code puts on the input, for a code of `length` digits: the
+// platform's own autofill for a code sent by text message, the digit keypad,
+// and the length held both ways, so the browser's own validity says a short
+// code is short and the field takes no more than the code.
+function oneTimeCodeInput(length: number) {
+  return {
+    autoComplete: 'one-time-code',
+    inputMode: 'numeric',
+    maxLength: length,
+    minLength: length,
+    pattern: `[0-9]{${String(length)}}`,
+  } as const
+}
+
+// The button that shows and hides a password: an `xs` standard toggle in the
+// trailing slot, the eye struck through while the password is hidden and
+// open while it shows. One name, whichever it is — "Show password" — with
+// `aria-pressed` saying whether it is on, which is how a toggle's state is
+// told; a name that changed with it would say the opposite of `aria-pressed`
+// half the time.
+function PasswordToggle({
+  isDisabled,
+  label,
+  onChange,
+  shown,
+}: PasswordToggleProps) {
+  const messages = useMessages()
+  return (
+    <span onMouseDownCapture={keepsFocus} {...stylex.props(styles.toggleGuard)}>
+      <IconButton
+        aria-label={label ?? messages.showPassword}
+        isDisabled={isDisabled}
+        isSelected={shown}
+        onChange={onChange}
+        size="xs"
+        {...stylex.props(styles.toggle)}
+      >
+        {shown ? <VisibilityGlyph /> : <VisibilityOffGlyph />}
+      </IconButton>
+    </span>
+  )
+}
+
+// The toggle for the trailing slot. Built by a call rather than written at
+// the prop, which is what react-perf's no-jsx-as-prop is after.
+function passwordToggleOf(
+  isDisabled: boolean,
+  label: string | undefined,
+  onChange: (shown: boolean) => void,
+  shown: boolean,
+) {
+  return (
+    <PasswordToggle
+      isDisabled={isDisabled}
+      label={label}
+      onChange={onChange}
+      shown={shown}
+    />
+  )
 }
 
 /**
@@ -169,6 +313,15 @@ type TextFieldProps = Omit<
  * />
  * ```
  *
+ * A password field takes `passwordToggle`, which draws that button for
+ * itself, a show and hide toggle; a one-time code takes `oneTimeCode`, its
+ * length, which sets up the input for a code sent by message:
+ *
+ * ```tsx
+ * <TextField autoComplete="current-password" label="Password" passwordToggle />
+ * <TextField label="Code" oneTimeCode={6} />
+ * ```
+ *
  * The box, label, input and message are drawn as every field in the library
  * draws them; this component is what React Aria's `TextField` puts around
  * them.
@@ -186,8 +339,11 @@ function TextField({
   label,
   leadingIcon,
   numeric = false,
+  oneTimeCode,
+  passwordToggle = false,
   placeholder,
   prefix,
+  showPasswordLabel,
   suffix,
   trailingIcon,
   // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
@@ -196,6 +352,14 @@ function TextField({
 }: RefAttributes<HTMLDivElement> & TextFieldProps) {
   const validationBehavior = useFieldValidationBehavior()
   warnFieldDeprecations('TextField', floatingLabel, variant)
+  warnConflicts(passwordToggle, oneTimeCode, trailingIcon, props.type)
+  const input = useRef<HTMLInputElement>(null)
+  const [shown, setShown] = usePasswordShown(input)
+  const code =
+    oneTimeCode === undefined || passwordToggle || props.type === 'password'
+      ? undefined
+      : oneTimeCodeInput(oneTimeCode)
+  const looksNumeric = numeric || code !== undefined
 
   return (
     <RACTextField
@@ -205,7 +369,12 @@ function TextField({
       isDisabled={isDisabled}
       isInvalid={invalidFrom(error)}
       validationBehavior={validationBehavior}
+      // A one-time code's input, under whatever the call site writes.
+      {...code}
       {...props}
+      // A password toggle's field is a password field, shown as text while
+      // the toggle is on.
+      {...(passwordToggle ? { type: shown ? 'text' : 'password' } : null)}
       {...mergeStatefulStyles(stylex.props(fieldStyles.root), props)}
     >
       <FieldBox
@@ -213,15 +382,24 @@ function TextField({
         isRequired={props.isRequired}
         label={label}
         leading={leadingIcon}
-        trailing={trailingIcon}
+        trailing={
+          passwordToggle
+            ? passwordToggleOf(isDisabled, showPasswordLabel, setShown, shown)
+            : trailingIcon
+        }
       >
         <FieldInput
-          leftToRight={numeric}
-          numeric={numeric}
+          leftToRight={looksNumeric}
+          numeric={looksNumeric}
           placeholder={placeholder}
           prefix={prefix}
-          ref={inputRef}
+          ref={mergeRefs(input, inputRef ?? undefined)}
           suffix={suffix}
+          // A shown password is plain text, which a browser would otherwise
+          // spellcheck, and its enhanced spellcheck sends to a server.
+          {...(passwordToggle
+            ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }
+            : null)}
         />
       </FieldBox>
       <FieldMessage
@@ -231,10 +409,74 @@ function TextField({
         description={description}
         error={error}
         isDisabled={isDisabled}
-        maxLength={props.maxLength}
+        maxLength={props.maxLength ?? code?.maxLength}
       />
     </RACTextField>
   )
+}
+
+/**
+ * Whether the password shows, and the change of it. Changing an input's
+ * `type` is not promised to keep its selection: Chromium keeps it, which is
+ * where the tests run, so they cannot tell this apart from a browser doing it
+ * itself. So the selection is read as the toggle turns and put back once the
+ * input has its new type, where the input holds focus: a pointer's press
+ * leaves it there, and the caret should be where the reader left it. The
+ * change is flushed at once, rather than left to the next render, so the
+ * selection goes back before anything else is painted.
+ */
+function usePasswordShown(input: RefObject<HTMLInputElement | null>) {
+  const [shown, setShown] = useState(false)
+
+  const change = (next: boolean) => {
+    const element = input.current
+    const start = element?.selectionStart ?? null
+    const end = element?.selectionEnd ?? null
+    const direction = element?.selectionDirection ?? 'none'
+    flushSync(() => {
+      setShown(next)
+    })
+    if (
+      element !== null &&
+      start !== null &&
+      end !== null &&
+      element.ownerDocument.activeElement === element
+    ) {
+      element.setSelectionRange(start, end, direction)
+    }
+  }
+
+  return [shown, change] as const
+}
+
+// The combinations the two presets refuse. Each still draws something: the
+// toggle wins over a trailing icon, since the slot holds one control, and a
+// one-time code is left out of a password field, since a code is read back
+// rather than kept secret.
+function warnConflicts(
+  passwordToggle: boolean,
+  oneTimeCode: number | undefined,
+  trailingIcon: ReactNode,
+  type: string | undefined,
+) {
+  if (passwordToggle && trailingIcon !== undefined) {
+    warnOnce(
+      'TextField:passwordToggle:trailingIcon',
+      "TextField's passwordToggle takes the trailing slot, so its trailingIcon is not drawn; pass one or the other",
+    )
+  }
+  if (passwordToggle && type !== undefined && type !== 'password') {
+    warnOnce(
+      'TextField:passwordToggle:type',
+      `TextField's passwordToggle makes it a password field, so its type "${type}" is not used; leave type out`,
+    )
+  }
+  if (oneTimeCode !== undefined && (passwordToggle || type === 'password')) {
+    warnOnce(
+      'TextField:oneTimeCode:password',
+      "TextField's oneTimeCode is for a code read back from a message, not a password, so it is ignored on a password field",
+    )
+  }
 }
 
 export type { TextFieldProps }

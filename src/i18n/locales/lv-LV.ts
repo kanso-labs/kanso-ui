@@ -52,6 +52,7 @@ const messages: LocaleMessages = {
     `Lai pārvietotu ${args?.name}, izmantojiet blakus esošās bultiņas uz augšu un uz leju.`,
   selectDate: 'Izvēlieties datumu',
   selectTime: 'Izvēlieties laiku',
+  showPassword: 'Rādīt paroli',
   slide: 'slaids',
   slideLabel: (args) => `${args?.index} no ${args?.count}`,
 }

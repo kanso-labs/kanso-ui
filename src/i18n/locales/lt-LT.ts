@@ -54,6 +54,7 @@ const messages: LocaleMessages = {
     `Norėdami perkelti ${args?.name}, naudokite šalia esančias rodykles aukštyn ir žemyn.`,
   selectDate: 'Pasirinkite datą',
   selectTime: 'Pasirinkite laiką',
+  showPassword: 'Rodyti slaptažodį',
   slide: 'skaidrė',
   slideLabel: (args) => `${args?.index} iš ${args?.count}`,
 }
