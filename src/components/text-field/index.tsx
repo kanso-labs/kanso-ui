@@ -144,8 +144,8 @@ type TextFieldProps = Omit<
    * `numeric` look, so the digits are mono, tabular and left to right in any
    * locale. Any of those the call site writes itself wins.
    *
-   * What goes in is the code's digits: a space or a hyphen typed or pasted
-   * with them, as in "123 456" or "123-456", is dropped, so a code pasted
+   * What is typed or pasted goes in as the code's digits: a space or a
+   * hyphen with them, as in "123 456" or "123-456", is dropped, so a code pasted
    * with its separator is not cut short by `maxLength` into the wrong one.
    * Anything else goes in as written. Once the reader has left the field, a
    * value that is not the code's length in digits shows "Enter the 6-digit
@@ -295,7 +295,9 @@ function isError(result: ValidateResult) {
 // the length still allows, since `setRangeText` does not hold to
 // `maxLength`, and an `input` event tells React and React Aria the value
 // changed. Anything else is left to the browser, so the field's validation
-// still says it is not a code.
+// still says it is not a code. A normalised insert puts nothing on the
+// browser's undo history and leaves what was there behind it, so undo
+// stops at it.
 function normalisesCode(event: InputEvent) {
   const input = event.target
   if (
@@ -310,6 +312,8 @@ function normalisesCode(event: InputEvent) {
     return
   }
   event.preventDefault()
+  // A replacement goes where the selection is: a text control exposes no
+  // target ranges, so `getTargetRanges()` has nothing to say where else.
   const start = input.selectionStart ?? input.value.length
   const end = input.selectionEnd ?? start
   const room =
@@ -471,6 +475,14 @@ function TextField({
     setLeft(true)
     props.onBlur?.(event)
   }
+  // Emptying it starts it over, so a fresh code is not called short while
+  // the reader types it, in the field's live region.
+  const changes = (value: string) => {
+    if (value === '') {
+      setLeft(false)
+    }
+    props.onChange?.(value)
+  }
 
   return (
     <RACTextField
@@ -487,6 +499,7 @@ function TextField({
         ? null
         : {
             onBlur: leaves,
+            onChange: changes,
             validate: codeValidation(
               length,
               messages.codeDigits(length),
