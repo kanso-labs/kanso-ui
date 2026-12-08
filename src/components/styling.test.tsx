@@ -65,6 +65,7 @@ import {
   Popover,
   ProductIcon,
   ProgressIndicator,
+  ProgressRing,
   Radio,
   RadioGroup,
   RangeCalendar,
@@ -701,6 +702,10 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   {
     element: <ProgressIndicator {...PROBE} label="Label" value={40} />,
     name: 'ProgressIndicator',
+  },
+  {
+    element: <ProgressRing {...PROBE} label="Label" valueLabel="01" />,
+    name: 'ProgressRing',
   },
   {
     element: (

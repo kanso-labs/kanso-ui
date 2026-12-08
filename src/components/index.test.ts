@@ -112,6 +112,10 @@ import type {
   ProgressIndicatorShape,
   ProgressIndicatorTone,
   ProgressIndicatorVariant,
+  ProgressRingKind,
+  ProgressRingProps,
+  ProgressRingSize,
+  ProgressRingStatus,
   RadioGroupProps,
   RadioProps,
   RangeCalendarProps,
@@ -325,6 +329,7 @@ import PopoverDefault, {
 } from './popover'
 import ProductIconDefault from './product-icon'
 import ProgressIndicatorDefault from './progress-indicator'
+import ProgressRingDefault from './progress-ring'
 import RadioGroupDefault, { Radio } from './radio-group'
 import RangeCalendarDefault from './range-calendar'
 import SearchFieldDefault from './search-field'
@@ -537,6 +542,7 @@ describe('components barrel', () => {
       'PopoverTitle',
       'ProductIcon',
       'ProgressIndicator',
+      'ProgressRing',
       'Radio',
       'RadioGroup',
       'RangeCalendar',
@@ -717,6 +723,7 @@ describe('components barrel', () => {
     PopoverTitle: [components.PopoverTitle, PopoverTitle],
     ProductIcon: [components.ProductIcon, ProductIconDefault],
     ProgressIndicator: [components.ProgressIndicator, ProgressIndicatorDefault],
+    ProgressRing: [components.ProgressRing, ProgressRingDefault],
     Radio: [components.Radio, Radio],
     RadioGroup: [components.RadioGroup, RadioGroupDefault],
     RangeCalendar: [components.RangeCalendar, RangeCalendarDefault],
@@ -1881,6 +1888,20 @@ describe('components barrel', () => {
   it('re-exports the TimelineItemProps type', () => {
     const props: TimelineItemProps = { children: 'test', time: new Date(0) }
     expect(props.children).toBe('test')
+  })
+
+  it('re-exports the ProgressRing types', () => {
+    const kind: ProgressRingKind = 'timer'
+    const size: ProgressRingSize = 'lg'
+    const status: ProgressRingStatus = 'paused'
+    const props: ProgressRingProps = {
+      kind,
+      label: 'Label',
+      size,
+      status,
+      valueLabel: '01',
+    }
+    expect(props.valueLabel).toBe('01')
   })
 
   it('re-exports the TimePickerMode type', () => {
