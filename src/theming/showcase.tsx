@@ -69,6 +69,7 @@ import FabMenu from '../components/fab-menu'
 import Feed from '../components/feed'
 import Figure from '../components/figure'
 import Form from '../components/form'
+import GlyphPicker from '../components/glyph-picker'
 import IconButton from '../components/icon-button'
 import InlineAlert from '../components/inline-alert'
 import Keycap from '../components/keycap'
@@ -1299,6 +1300,26 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 />
               </Stack>
             </Form>
+          </Section>
+
+          <Section
+            description="Glyphs to choose one from, in rows of 48px cells: the chosen one carries an ink ring inside its edge, a disabled one fades, and a focused one takes the focus ring outside it."
+            title="GlyphPicker"
+          >
+            <GlyphPicker aria-label="Glyph" defaultValue="circle">
+              <GlyphPicker.Item label="Circle" value="circle">
+                <CircleIcon />
+              </GlyphPicker.Item>
+              <GlyphPicker.Item label="Plus" value="plus">
+                <PlusIcon />
+              </GlyphPicker.Item>
+              <GlyphPicker.Item label="Menu" value="menu">
+                <MenuIcon />
+              </GlyphPicker.Item>
+              <GlyphPicker.Item isDisabled label="More" value="more">
+                <MoreIcon />
+              </GlyphPicker.Item>
+            </GlyphPicker>
           </Section>
 
           <Section

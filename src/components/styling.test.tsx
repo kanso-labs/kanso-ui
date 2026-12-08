@@ -44,6 +44,7 @@ import {
   Feed,
   Figure,
   Form,
+  GlyphPicker,
   IconButton,
   InlineAlert,
   Keycap,
@@ -403,6 +404,26 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   },
   { element: <Figure {...PROBE} value={1} />, name: 'Figure' },
   { element: <Form {...PROBE}>Label</Form>, name: 'Form' },
+  {
+    element: (
+      <GlyphPicker {...PROBE} aria-label="Label">
+        <GlyphPicker.Item label="Label" value="first">
+          A
+        </GlyphPicker.Item>
+      </GlyphPicker>
+    ),
+    name: 'GlyphPicker',
+  },
+  {
+    element: (
+      <GlyphPicker aria-label="Label">
+        <GlyphPicker.Item {...PROBE} label="Label" value="first">
+          A
+        </GlyphPicker.Item>
+      </GlyphPicker>
+    ),
+    name: 'GlyphPicker.Item',
+  },
   {
     element: (
       <IconButton {...PROBE} aria-label="Label">

@@ -179,6 +179,7 @@ import type {
 import type { FabProps } from './fab'
 import type { FabMenuItemProps, FabMenuProps } from './fab-menu'
 import type { FigureProps, FigureTone, FigureVariant } from './figure'
+import type { GlyphPickerItemProps, GlyphPickerProps } from './glyph-picker'
 import type {
   InlineAlertAction,
   InlineAlertProps,
@@ -278,6 +279,7 @@ import FabMenuDefault, { FabMenuItem } from './fab-menu'
 import FeedDefault from './feed'
 import FigureDefault from './figure'
 import FormDefault from './form'
+import GlyphPickerDefault, { GlyphPickerItem } from './glyph-picker'
 import IconButtonDefault from './icon-button'
 import InlineAlertDefault from './inline-alert'
 import KeycapDefault from './keycap'
@@ -489,6 +491,8 @@ describe('components barrel', () => {
       'Figure',
       'FileTrigger',
       'Form',
+      'GlyphPicker',
+      'GlyphPickerItem',
       'IconButton',
       'InlineAlert',
       'Keycap',
@@ -658,6 +662,8 @@ describe('components barrel', () => {
     Figure: [components.Figure, FigureDefault],
     FileTrigger: [components.FileTrigger, FileTriggerNamed],
     Form: [components.Form, FormDefault],
+    GlyphPicker: [components.GlyphPicker, GlyphPickerDefault],
+    GlyphPickerItem: [components.GlyphPickerItem, GlyphPickerItem],
     IconButton: [components.IconButton, IconButtonDefault],
     InlineAlert: [components.InlineAlert, InlineAlertDefault],
     Keycap: [components.Keycap, KeycapDefault],
@@ -1066,6 +1072,20 @@ describe('components barrel', () => {
 
   it('re-exports the TextAreaProps type', () => {
     const props: TextAreaProps = { label: 'Label' }
+    expect(props.label).toBe('Label')
+  })
+
+  it('re-exports the GlyphPickerProps type', () => {
+    const props: GlyphPickerProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the GlyphPickerItemProps type', () => {
+    const props: GlyphPickerItemProps = {
+      children: 'test',
+      label: 'Label',
+      value: 'test',
+    }
     expect(props.label).toBe('Label')
   })
 
