@@ -237,18 +237,19 @@ const styles = stylex.create({
   row: {
     display: 'contents',
   },
-  // A row's label, which wraps where the words do not fit; the measure reads
-  // the copy inside it, on one line.
+  // A row's label or value, which wraps where the words do not fit; the
+  // measure reads the copy inside it, on one line.
   rowLabel: {
     overflowWrap: 'anywhere',
     position: 'relative',
   },
-  // The label's column takes what its words ask for, up to 40% of the row.
+  // The label's column takes what its words ask for, up to 40% of the row,
+  // and the value's up to 30%; past those they wrap.
   rows: {
     alignItems: 'center',
     columnGap: spacing.kansoMd,
     display: 'grid',
-    gridTemplateColumns: 'fit-content(40%) minmax(0, 1fr) max-content',
+    gridTemplateColumns: 'fit-content(40%) minmax(0, 1fr) fit-content(30%)',
   },
   // Holds that copy without letting it take room or widen what scrolls.
   ruler: {
@@ -281,8 +282,8 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     gap: `${CHECK_GAP}px`,
-    minBlockSize: '32px',
-    paddingBlock: '4px',
+    minBlockSize: spacing.kanso3xl,
+    paddingBlock: spacing.kansoXs,
     position: 'relative',
   },
   // The share of the track the bar takes in a row, leaving room for the
@@ -327,7 +328,11 @@ type BarChartGoal = {
    * that met it.
    */
   metLabel: string
-  /** Where the rule is drawn. An item at or past it has met the goal. */
+  /**
+   * Where the rule is drawn. An item at or past it has met the goal. A goal
+   * below zero is drawn as zero, and one that is not a number or infinite
+   * is left out, each with a warning in development.
+   */
   value: number
 }
 
@@ -413,7 +418,7 @@ type Form = 'columns' | 'rows'
  */
 function BarChart({
   formatValue,
-  goal,
+  goal: goalAsked,
   items,
   label,
   maxValue,
@@ -427,7 +432,25 @@ function BarChart({
   const stage = useRef<HTMLDivElement>(null)
   const count = items.length
 
+  // A goal that is not a number or infinite is left out, as though none were
+  // given; one below zero is a goal of zero, which every item meets.
+  const goal =
+    goalAsked === undefined || !Number.isFinite(goalAsked.value)
+      ? undefined
+      : { ...goalAsked, value: Math.max(0, goalAsked.value) }
+
   if (isDevelopment()) {
+    if (goalAsked !== undefined && !Number.isFinite(goalAsked.value)) {
+      warnOnce(
+        `BarChart:goal:${String(goalAsked.value)}`,
+        `BarChart's goal ${String(goalAsked.value)} is not a number the chart can draw, so the chart draws no goal.`,
+      )
+    } else if (goalAsked !== undefined && goalAsked.value < 0) {
+      warnOnce(
+        `BarChart:goal:${String(goalAsked.value)}`,
+        `BarChart's goal ${String(goalAsked.value)} is below zero, so it is drawn as zero and every item meets it.`,
+      )
+    }
     for (const item of items) {
       if (!(Number.isFinite(item.value) && item.value >= 0)) {
         warnOnce(
@@ -525,12 +548,17 @@ function BarChart({
 
   const check = <CheckGlyph {...stylex.props(styles.check)} />
 
-  const valueOf = (item: BarChartItem, isRow: boolean) => (
-    <span
-      data-fit=""
-      {...stylex.props(styles.text, styles.value, isRow && styles.valueRow)}
-    >
+  const valueOf = (item: BarChartItem) => (
+    <span data-fit="" {...stylex.props(styles.text, styles.value)}>
       {write(drawnValue(item.value))}
+    </span>
+  )
+
+  // A row's value wraps as its label does, measured the same way.
+  const rowValueOf = (item: BarChartItem) => (
+    <span {...stylex.props(styles.value, styles.valueRow, styles.rowLabel)}>
+      {write(drawnValue(item.value))}
+      <span {...stylex.props(styles.ruler)}>{valueOf(item)}</span>
     </span>
   )
 
@@ -583,7 +611,7 @@ function BarChart({
                   )}
                 />
               </div>
-              {valueOf(item, false)}
+              {valueOf(item)}
               {labelOf(item)}
             </div>
           )
@@ -636,7 +664,7 @@ function BarChart({
                 />
               )}
             </div>
-            {valueOf(item, true)}
+            {rowValueOf(item)}
           </div>
         ))}
       </div>

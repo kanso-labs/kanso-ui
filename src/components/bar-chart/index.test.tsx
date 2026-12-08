@@ -360,6 +360,36 @@ describe('bar chart', () => {
       },
     )
 
+    it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+      'leaves out a goal of %s, draws the bars to scale, and warns',
+      (value) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const { root } = setup({ goal: { ...GOAL, value } })
+        const heights = barsOf(root).map(
+          (bar) => bar.getBoundingClientRect().height,
+        )
+        expect(heights[2]).toBe(120)
+        expect(heights[1]).toBe(96)
+        expect(root.querySelector('[data-goal]')).toBeNull()
+        expect(root.querySelector('[data-legend]')).toBeNull()
+        expect(checksOf(root)).toHaveLength(0)
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
+      },
+    )
+
+    it('draws a goal below zero as zero, met by every item, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { root } = setup({ goal: { ...GOAL, value: -5 } })
+      expect(checksOf(root)).toHaveLength(7)
+      const rule = root.querySelector<HTMLElement>('[data-goal]')!
+      const plot = barsOf(root)[0].parentElement!.getBoundingClientRect()
+      // The rule is centred on the foot of the plot.
+      expect(rule.getBoundingClientRect().top).toBeCloseTo(plot.bottom - 1, 0)
+      expect(warn).toHaveBeenCalledTimes(1)
+      warn.mockRestore()
+    })
+
     it('ignores a maxValue that is not above zero, and warns', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { root } = setup({ goal: undefined, maxValue: 0 })
@@ -407,6 +437,22 @@ describe('bar chart', () => {
       for (const word of root.querySelectorAll<HTMLElement>('[data-fit]')) {
         expect(word.scrollWidth).toBeLessThanOrEqual(word.clientWidth + 1)
       }
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+    })
+
+    it('wraps a value wider than its share rather than spilling out', async () => {
+      const { root } = setup(
+        {
+          formatValue: (value) => `${String(value)} units of a long measure`,
+          items: [
+            { label: 'First item', value: 1 },
+            { label: 'Second item', value: 2 },
+          ],
+        },
+        'narrow',
+      )
+      await measured()
+      expect(root.dataset.form).toBe('rows')
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
     })
 
