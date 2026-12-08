@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: '결과 없음',
   now: (args) => `지금, ${args?.time}`,
   previousSlide: '이전 슬라이드',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `${args?.name} 순서를 바꾸려면 드래그`,
   reorderInstructions:
     '행의 핸들을 드래그하거나 화살표로 이동하세요. 핸들에서 스페이스 키로 행을 들고 화살표 키로 이동합니다.',

@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
   noResults: 'Nenhum resultado',
   now: (args) => `Agora, ${args?.time}`,
   previousSlide: 'Slide anterior',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Arraste para reordenar ${args?.name}`,
   reorderInstructions:
     'Arraste uma linha pela alça ou mova-a com as setas. Na alça, a barra de espaço levanta a linha e as teclas de seta a movem.',

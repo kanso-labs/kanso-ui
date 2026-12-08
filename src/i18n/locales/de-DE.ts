@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: 'Keine Ergebnisse',
   now: (args) => `Jetzt, ${args?.time}`,
   previousSlide: 'Vorherige Folie',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Ziehen, um ${args?.name} zu verschieben`,
   reorderInstructions:
     'Ziehe eine Zeile an ihrem Ziehpunkt oder verschiebe sie mit den Pfeilen. Auf dem Ziehpunkt hebt die Leertaste eine Zeile an, und die Pfeiltasten verschieben sie.',

@@ -93,6 +93,12 @@ type LibraryMessages = {
   now: (time: string) => string
   /** What a carousel's previous button is called. */
   previousSlide: string
+  /**
+   * The mark between an unavailable button's label and the reason it gives,
+   * with the locale's own spacing: the " · " in "Search · Needs a
+   * connection".
+   */
+  reasonSeparator: string
   /** What a reorderable list's drag handle is called, for a row's name. */
   reorderHandle: (name: string) => string
   /** What every handle of a reorderable list is described by. */
@@ -222,6 +228,7 @@ function messagesFor(locale: string): LibraryMessages {
     noResults: formatter.format('noResults'),
     now: (time: string) => formatter.format('now', { time }),
     previousSlide: formatter.format('previousSlide'),
+    reasonSeparator: formatter.format('reasonSeparator'),
     reorderHandle: (name: string) =>
       formatter.format('reorderHandle', { name }),
     reorderInstructions: formatter.format('reorderInstructions'),

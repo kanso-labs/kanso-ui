@@ -810,7 +810,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           <GroupHeading title="Actions" />
 
           <Section
-            description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
+            description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once, and an unavailable one draws its dashed edge in the outline role and its label and reason in ink-muted. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
             title="Button"
           >
             <div {...stylex.props(styles.row)}>
@@ -831,6 +831,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               </Button>
               <Button isDisabled>Label</Button>
               <Button isPending>Label</Button>
+              <Button unavailableReason="Supporting line">Label</Button>
             </div>
           </Section>
 
@@ -893,7 +894,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The button's variants again at the icon's own size, then disabled, then each as a toggle off and on, then the three sizes on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, or lifts to the surface inside an ink edge, and rests at a corner off Kanso's radius steps."
+            description="The button's variants again at the icon's own size, then disabled, then unavailable inside a dashed ring in the outline role, then each as a toggle off and on, then the three sizes on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, or lifts to the surface inside an ink edge, and rests at a corner off Kanso's radius steps."
             title="IconButton"
           >
             <Stack gap="sm">
@@ -911,6 +912,12 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                   defaultSelected
                   isDisabled
                   variant="outlined"
+                >
+                  <PlusIcon />
+                </IconButton>
+                <IconButton
+                  aria-label="Add"
+                  unavailableReason="Supporting line"
                 >
                   <PlusIcon />
                 </IconButton>

@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: '結果がありません',
   now: (args) => `現在 ${args?.time}`,
   previousSlide: '前のスライド',
+  reasonSeparator: '・',
   reorderHandle: (args) => `ドラッグして${args?.name}を並べ替え`,
   reorderInstructions:
     '行はハンドルでドラッグするか、矢印で移動します。ハンドル上では、スペースキーで行を持ち上げ、矢印キーで移動します。',

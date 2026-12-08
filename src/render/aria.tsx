@@ -32,9 +32,20 @@ const LABELLING = new Set([
  */
 interface ElementProps {
   aria: AriaAttributes
+  /**
+   * Whether the control is unavailable: reached and read, but taking no
+   * press. See {@link withoutInteractions}.
+   */
+  isUnavailable?: boolean
   onKeyDown?: KeyboardEventHandler<HTMLElement> | undefined
   onKeyUp?: KeyboardEventHandler<HTMLElement> | undefined
 }
+
+// The events an unavailable control keeps: focus, so it is reached and
+// ringed, and hover, so a tooltip over it still opens. React Aria's own list
+// for a pending button.
+const KEPT_EVENTS =
+  /Focus|Blur|Hover|Pointer(Enter|Leave|Over|Out)|Mouse(Enter|Leave|Over|Out)/
 
 /** The `aria-*` props React Aria would drop, collected for {@link ElementProps}. */
 function ariaAttributesOf(props: object): AriaAttributes {
@@ -86,6 +97,15 @@ function chain<Event>(
 }
 
 /**
+ * The ids an element is described or labelled by, joined in order, the call
+ * site's first, with the empty ones left out — so a component adding its own
+ * description keeps the one a call site passed rather than replacing it.
+ */
+function joinIds(...ids: (string | undefined)[]) {
+  return ids.filter((id) => id !== undefined && id !== '').join(' ')
+}
+
+/**
  * The same for a React Aria `Link`, handed on to the call site's own `render`
  * when there is one. React Aria expects an anchor while the link is enabled
  * and has somewhere to go, and a span in every other case — a disabled anchor
@@ -133,6 +153,9 @@ function withElementProps<Props extends object>(
   domProps: Props,
   element: ElementProps,
 ) {
+  if (element.isUnavailable === true) {
+    return { ...withoutInteractions(domProps), ...element.aria }
+  }
   const dom = domProps as Props & {
     onKeyDown?: KeyboardEventHandler<HTMLElement>
     onKeyUp?: KeyboardEventHandler<HTMLElement>
@@ -145,6 +168,36 @@ function withElementProps<Props extends object>(
   }
 }
 
+/**
+ * An unavailable control's props: every handler but focus and hover taken
+ * off, so no pointer, key or click presses it, and a submit button made a
+ * plain one, so neither a click nor Enter in a field submits its form. Done
+ * here, on the props React Aria hands its `render`, rather than on the call
+ * site's: those are the element's whole set, a trigger's press from a
+ * parent's context included, so a `DialogTrigger` or `MenuTrigger` around an
+ * unavailable button opens nothing either. React Aria does the same for a
+ * pending button, which this is not: a pending button draws a ring and says
+ * it is busy.
+ */
+function withoutInteractions<Props extends object>(domProps: Props): Props {
+  const props = { ...domProps }
+  for (const key of Object.keys(props)) {
+    if (/^on[A-Z]/.test(key) && !KEPT_EVENTS.test(key)) {
+      Reflect.set(props, key, undefined)
+    }
+  }
+  if ('type' in props && props.type === 'submit') {
+    Reflect.set(props, 'type', 'button')
+  }
+  return props
+}
+
 export type { ElementProps }
 
-export { ariaAttributesOf, buttonRenderer, linkRenderer, toggleButtonRenderer }
+export {
+  ariaAttributesOf,
+  buttonRenderer,
+  joinIds,
+  linkRenderer,
+  toggleButtonRenderer,
+}

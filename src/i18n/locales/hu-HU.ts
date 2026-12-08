@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: 'Nincs találat',
   now: (args) => `Most, ${args?.time}`,
   previousSlide: 'Előző dia',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Húzza az átrendezéshez: ${args?.name}`,
   reorderInstructions:
     'Húzzon egy sort a fogantyújánál, vagy mozgassa a nyilakkal. A fogantyún a szóköz felemeli a sort, a nyílbillentyűk pedig mozgatják.',

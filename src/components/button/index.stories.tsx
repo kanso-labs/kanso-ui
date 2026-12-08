@@ -68,6 +68,27 @@ const styles = stylex.create({
   },
 })
 
+// A cloud struck through, the shape of Material Symbols' `cloud_off`, drawn
+// as PlusIcon is.
+function CloudOffIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="1em"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+      width="1em"
+    >
+      <path d="M7 18h10.5a3.5 3.5 0 0 0 1.6-6.6A6 6 0 0 0 9.2 7.4M5.6 9.6A4.3 4.3 0 0 0 7 18" />
+      <path d="M3 3l18 18" />
+    </svg>
+  )
+}
+
 // A plain shape rather than an icon set, so the stories show the button
 // alone. Drawn `1em` square in `currentColor`, as the README asks of every
 // icon, so it takes the size and colour the button's slot sets.
@@ -90,6 +111,8 @@ function PlusIcon() {
 
 // Hoisted so it is one stable element per render, which is what react-perf's
 // no-jsx-as-prop is after.
+const CLOUD_OFF = <CloudOffIcon />
+
 const PLUS = <PlusIcon />
 
 const SIZES = ['xs', 'md', 'lg'] as const
@@ -312,6 +335,30 @@ const Disabled: Story = {
 
 // The three sizes, 32px to 56px, round over square, each at its own height,
 // padding, type and corner.
+// Unavailable rather than disabled: each button says why after its label,
+// stays in the tab order and is read with the reason as its description, and
+// takes no press. One look for every variant, over no fill inside a dashed
+// edge, so the state does not rest on colour; the first carries a glyph, as
+// an action that needs a connection does.
+const Unavailable: Story = {
+  render: () => (
+    <div {...stylex.props(styles.inline)}>
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+      {VARIANTS.map((variant) => (
+        <Button
+          key={variant}
+          unavailableReason="Needs a connection"
+          variant={variant}
+        >
+          Save
+        </Button>
+      ))}
+    </div>
+  ),
+}
+
 const Sizes: Story = {
   render: () => (
     <div {...stylex.props(styles.inline)}>
@@ -357,6 +404,7 @@ export {
   Sizes,
   Square,
   Toggle,
+  Unavailable,
   Variants,
   WithIcon,
 }

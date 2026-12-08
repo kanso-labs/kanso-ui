@@ -7,10 +7,11 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext } from 'react'
+import { useContext, useId } from 'react'
 import { ToggleGroupStateContext } from 'react-aria-components'
 
 import type {
+  ButtonAvailability,
   ButtonClassesState,
   ButtonDOMProps,
   ButtonLinkForm,
@@ -30,6 +31,8 @@ import { groupPressHandlers } from '../../button/group'
 import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
+import { useMessages } from '../../i18n'
+import { joinIds } from '../../render/aria'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
@@ -111,6 +114,22 @@ import {
 // pseudo-class. Kanso asks for the reason beside a disabled button, which is
 // the call site's to write.
 //
+// **Unavailable is a button that says why in words.** Given
+// `unavailableReason` the button is reached and read but takes no press —
+// see src/button — and draws the reason after its label, joined by the
+// locale's mark, " · " in English: "Search · Needs a connection". Every
+// variant draws it one way, over no fill inside a 1px dashed `outline` edge,
+// with its label and icon in `ink-muted` and the not-allowed cursor, so the
+// state rests on the edge's dashes as well as on colour; under forced
+// colours the dashes stay and the label and edge take `GrayText`, as a
+// disabled button's do. The edge takes its width from the padding, as an
+// outlined button's does, so the button keeps its height and inset. The
+// reason is hidden from the button's name and describes it instead, so a
+// screen reader reads "Search, button, Needs a connection" rather than the
+// two as one name. In a selecting ButtonGroup, whose buttons are React
+// Aria's toggles, a button with a reason is disabled instead, and still
+// draws the reason.
+//
 // **A toggle is the same button reporting a state.** Given `isSelected`,
 // `defaultSelected` or `onChange` it is React Aria's `ToggleButton`, which
 // announces the state through `aria-pressed`, as IconButton's toggle does.
@@ -171,6 +190,11 @@ const TARGET_SIZE = '48px'
 const FORCED_COLORS = '@media (forced-colors: active)'
 
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
+
+// The width of an edged button's edge, Kanso's 1px at every size: an
+// outlined button's, a tonal toggle's and an unavailable button's — see
+// `edgedSizes`.
+const EDGE_WIDTH = '1px'
 
 const styles = stylex.create({
   accent: {
@@ -269,6 +293,12 @@ const styles = stylex.create({
   pending: {
     cursor: 'progress',
   },
+  // The reason after an unavailable button's label, and the mark before it,
+  // in one run of text with the label — see the header. Inline, so a long
+  // reason wraps with the label rather than beside it.
+  reasoned: {
+    display: 'inline',
+  },
   // The label of a button that can be selected, as two copies in one grid
   // cell: the one read and seen, and beside it a hidden copy in bold, which
   // holds the cell at the bold width. So the label's weight changes as the
@@ -346,6 +376,19 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderWidth: '1px',
   },
+  // An unavailable button, of any variant — see the header. After the
+  // variant and the layers, so it replaces the fill, the edge and the image
+  // they draw.
+  unavailable: {
+    backgroundColor: 'transparent',
+    backgroundImage: 'none',
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'GrayText' },
+    borderStyle: 'dashed',
+    borderWidth: EDGE_WIDTH,
+    boxShadow: 'none',
+    color: { default: colors.inkMuted, [FORCED_COLORS]: 'GrayText' },
+    cursor: 'not-allowed',
+  },
 })
 
 // The layers are Kanso's, shared with the rest of the family — see
@@ -421,13 +464,12 @@ const sizes = stylex.create({
   },
 })
 
-// An edged button — outlined, or a tonal toggle — draws its 1px edge inside
-// the width the other variants take: the padding gives up what the border
-// takes, so an outlined and a filled button with one label are one width,
-// and a group mixing them lines up. Kanso's edge is 1px at every size. The
-// height needs nothing, since it is a floor the border already counts
-// towards.
-const EDGE = '1px'
+// An edged button — outlined, a tonal toggle, or any unavailable one — draws
+// its 1px edge inside the width the other variants take: the padding gives
+// up what the border takes, so an outlined and a filled button with one
+// label are one width, and a group mixing them lines up. The height needs
+// nothing, since it is a floor the border already counts towards.
+const EDGE = EDGE_WIDTH
 
 const edgedSizes = stylex.create({
   lg: { paddingInline: `calc(${spacing.kanso3xl} - ${EDGE})` },
@@ -504,7 +546,8 @@ const toggleContainers = {
   tonal: { selected: styles.selectedLifted, unselected: styles.tonal },
 } as const
 
-type ButtonProps = ButtonDOMProps &
+type ButtonProps = ButtonAvailability &
+  ButtonDOMProps &
   (
     | ButtonLinkForm
     | ButtonPressForm
@@ -608,6 +651,16 @@ type ToggleVariant = Exclude<ButtonVariant, 'accent' | 'critical' | 'text'>
  *   Label
  * </Button>
  * ```
+ *
+ * Given `unavailableReason` it is unavailable rather than disabled: it stays
+ * reachable and is read with the reason as its description, takes no press,
+ * and draws the reason after its label inside a dashed edge.
+ *
+ * ```tsx
+ * <Button icon={<CloudOffIcon />} unavailableReason="Needs a connection">
+ *   Search
+ * </Button>
+ * ```
  */
 function Button({
   children,
@@ -622,9 +675,13 @@ function Button({
   shape = 'round',
   size: ownSize,
   target,
+  unavailableReason,
   variant = 'filled',
   ...props
 }: ButtonProps & RefAttributes<HTMLAnchorElement | HTMLButtonElement>) {
+  const messages = useMessages()
+  const reasonId = useId()
+  const isUnavailable = unavailableReason !== undefined
   // A ButtonGroup or a SplitButton around the button hands it a size, its
   // shape at the group's inner edges and the press interaction; see
   // src/button/context.ts. A size named here still wins.
@@ -658,7 +715,10 @@ function Button({
   // The types keep them off a `text` button; the check here keeps a call
   // site that slipped past them a plain button, as it always was.
   const toggleVariant = isToggleVariant(variant) ? variant : null
+  // An unavailable button is never a toggle — the types refuse the two
+  // together, and one that slips past them is the unavailable button.
   const isToggle =
+    !isUnavailable &&
     toggleVariant !== null &&
     (defaultSelected !== undefined ||
       isSelected !== undefined ||
@@ -679,15 +739,34 @@ function Button({
       children
     )
 
+  // An unavailable button's reason follows its label in one run of text,
+  // hidden from the name and describing the button instead — see the
+  // header. A reason hidden this way is still read as the description, since
+  // `aria-describedby` reads what it points at whether or not it is hidden.
+  const reasoned = isUnavailable ? (
+    <span {...stylex.props(styles.reasoned)}>
+      {label}
+      <span aria-hidden="true">{messages.reasonSeparator}</span>
+      <span aria-hidden="true" id={reasonId}>
+        {unavailableReason}
+      </span>
+    </span>
+  ) : (
+    label
+  )
+  const describedBy = isUnavailable
+    ? joinIds(props['aria-describedby'], reasonId)
+    : props['aria-describedby']
+
   // The icon goes in with the label, inside what ButtonBase hides while the
   // button is pending, so the ring takes the place of both.
   const content =
     icon === undefined ? (
-      label
+      reasoned
     ) : (
       <>
         <span {...stylex.props(styles.icon, iconSizes[size])}>{icon}</span>
-        {label}
+        {reasoned}
       </>
     )
 
@@ -700,11 +779,15 @@ function Button({
       <ToggleButtonBase
         {...props}
         {...press}
+        aria-describedby={describedBy}
         classes={
           isToggleVariant(variant)
             ? toggleClasses(shape, size, variant, group, ripples)
             : buttonClasses(shape, size, variant, group, ripples, own)
         }
+        // A selecting group's toggle takes no unavailable state — see the
+        // header.
+        isDisabled={isUnavailable || props.isDisabled}
         isPending={isPending}
       >
         {content}
@@ -716,6 +799,7 @@ function Button({
     <ButtonBase
       {...props}
       {...press}
+      aria-describedby={describedBy}
       classes={
         isToggle
           ? toggleClasses(shape, size, toggleVariant, group, ripples)
@@ -727,6 +811,7 @@ function Button({
       href={href}
       isPending={isPending}
       isSelected={isToggle ? selection.selected : undefined}
+      isUnavailable={isUnavailable}
       onPress={
         isToggle ? pressThen(props.onPress, selection.toggle) : props.onPress
       }
@@ -768,8 +853,10 @@ function buttonClasses(
       state.isFocusVisible && stateLayers.focused,
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && pressedShapes[size],
+      state.isUnavailable === true && edgedSizes[size],
       groupStyles(group, size, variant === 'outlined', state),
       own?.(state),
+      state.isUnavailable === true && styles.unavailable,
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && kansoDisabled.backgroundContainerClear,

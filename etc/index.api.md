@@ -311,13 +311,14 @@ export type ButtonGroupProps = Omit<ToggleButtonGroupProps, 'children' | 'classN
 // @public (undocumented)
 export type ButtonGroupVariant = 'connected' | 'standard';
 
+// Warning: (ae-forgotten-export) The symbol "ButtonAvailability" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "ButtonDOMProps" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "ButtonLinkForm" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "ButtonPressForm" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "ButtonToggleForm" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type ButtonProps = ButtonDOMProps & (ButtonLinkForm | ButtonPressForm | (ButtonToggleForm & {
+export type ButtonProps = ButtonAvailability & ButtonDOMProps & (ButtonLinkForm | ButtonPressForm | (ButtonToggleForm & {
     variant?: Exclude<ButtonVariant, 'accent' | 'critical' | 'text'>;
 })) & {
     children?: ReactNode;
@@ -1150,7 +1151,7 @@ export type IconButtonProps = {
     size?: IconButtonSize;
     style?: StyleOrFunction<IconButtonState>;
     variant?: IconButtonVariant;
-} & ButtonForm & Omit<ButtonDOMProps, 'aria-label' | 'render'>;
+} & ButtonAvailability & ButtonForm & Omit<ButtonDOMProps, 'aria-label' | 'render'>;
 
 // @public (undocumented)
 export type IconButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl';

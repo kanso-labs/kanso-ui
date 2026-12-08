@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
   noResults: 'Ni rezultatov',
   now: (args) => `Zdaj, ${args?.time}`,
   previousSlide: 'Prejšnji diapozitiv',
+  reasonSeparator: ' · ',
   reorderHandle: (args) =>
     `Povlecite za spremembo vrstnega reda: ${args?.name}`,
   reorderInstructions:

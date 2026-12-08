@@ -41,6 +41,7 @@ const messages: LocaleMessages = {
   noResults: 'Aucun résultat',
   now: (args) => `Maintenant, ${args?.time}`,
   previousSlide: 'Diapositive précédente',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Faire glisser pour réordonner ${args?.name}`,
   reorderInstructions:
     'Faites glisser une ligne par sa poignée, ou déplacez-la avec les flèches. Sur la poignée, Espace saisit la ligne et les touches fléchées la déplacent.',

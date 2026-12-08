@@ -37,6 +37,7 @@ const messages: LocaleMessages = {
   noResults: 'Sonuç yok',
   now: (args) => `Şimdi, ${args?.time}`,
   previousSlide: 'Önceki slayt',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Yeniden sıralamak için sürükleyin: ${args?.name}`,
   reorderInstructions:
     'Bir satırı tutamacından sürükleyin veya oklarla taşıyın. Tutamaçta Boşluk tuşu satırı kaldırır, ok tuşları onu taşır.',

@@ -41,6 +41,7 @@ const messages: LocaleMessages = {
   noResults: 'No hay resultados',
   now: (args) => `Ahora, ${args?.time}`,
   previousSlide: 'Diapositiva anterior',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Arrastra para reordenar ${args?.name}`,
   reorderInstructions:
     'Arrastra una fila por su asa o muévela con las flechas. En el asa, la barra espaciadora levanta la fila y las teclas de flecha la mueven.',

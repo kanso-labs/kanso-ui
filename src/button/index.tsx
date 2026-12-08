@@ -52,10 +52,55 @@ import { buttonBaseStyles } from './styles'
 // site's own `className` and `style` functions are handed React Aria's state
 // unchanged, as is its `data-pressed`.
 //
+// **An unavailable button is reached and read, and takes no press.** It is
+// a button an action cannot be taken with for now, for a reason the
+// component draws in words — Button beside its label, IconButton in its
+// tooltip. Unlike a disabled button it stays enabled to React Aria, so it
+// keeps its place in the tab order and is read with its name, and its
+// element says `aria-disabled="true"`. What would press it is taken off the
+// element — see `withoutInteractions` in src/render/aria.tsx — and a link
+// loses its `href`, so it is React Aria's link with nowhere to go: a
+// focusable `<span>` with the role of a link, which nothing can follow. The
+// ripple stays off, and the component's classes are told, through
+// `isUnavailable`, so they can draw it.
+//
 // One module rather than a copy in each, since the copies had already drifted
 // once: IconButton read `ButtonContext` for a parent's disabled state and
 // Button did not. Not a component of the library's own and not exported from
 // the package; see `src/row` for the same arrangement around a list's row.
+
+/**
+ * Whether a button is unavailable, and why. Written apart from the three
+ * forms, which it crosses: a plain button and a link may be unavailable, and
+ * a toggle may not. Each branch names what the other refuses, so a reason
+ * beside `isDisabled`, `isPending` or a toggle's props is a compile error
+ * rather than two states drawn at once. The reason may be `undefined`, so a
+ * call site can pass one only while it holds — `offline ? reason :
+ * undefined`.
+ */
+type ButtonAvailability =
+  | {
+      defaultSelected?: never
+      /** Refused beside `unavailableReason`: a button is one or the other. */
+      isDisabled?: false
+      /** Refused beside `unavailableReason`: a button is one or the other. */
+      isPending?: false
+      isSelected?: never
+      onChange?: never
+      /**
+       * Why the button cannot be used for now, in words, such as "Needs a
+       * connection". Given one, the button is unavailable rather than
+       * disabled: it stays in the tab order and is read, with the reason as
+       * its description, and it takes no press — no `onPress`, no click and
+       * no submit, and a link goes nowhere. It is drawn over no fill inside
+       * a dashed 1px edge, with its label in `ink-muted` and the
+       * not-allowed cursor, so the state does not rest on colour.
+       *
+       * Refused beside `isDisabled`, `isPending` and a toggle's props.
+       */
+      unavailableReason?: string
+    }
+  | { unavailableReason?: undefined }
 
 type ButtonBaseProps = {
   children?: ReactNode
@@ -73,6 +118,11 @@ type ButtonBaseProps = {
    * render state, so the classes can draw it.
    */
   isSelected?: boolean
+  /**
+   * Whether the button is unavailable — see the header. The component draws
+   * the reason and describes the button by it.
+   */
+  isUnavailable?: boolean
   pendingLabel?: string
   rel?: string
   style?: StyleOrFunction<ButtonState>
@@ -85,8 +135,12 @@ type ButtonBaseProps = {
 // Aria's `Button` reports that and its `Link` and `ToggleButton` do not, so
 // it is optional — a link, and a toggle in a selecting group, are never
 // pending — and it stays out of ButtonState, which a call site's own
-// `className` and `style` are written against.
-type ButtonClassesState = ButtonState & { isPending?: boolean }
+// `className` and `style` are written against. `isUnavailable` is
+// ButtonBase's own, for the same classes — see the header.
+type ButtonClassesState = ButtonState & {
+  isPending?: boolean
+  isUnavailable?: boolean
+}
 
 // The props a button hands React Aria. React Aria types the global DOM events
 // — pointer, mouse, touch, wheel and the rest — against the element each
@@ -218,6 +272,7 @@ function ButtonBase({
   href,
   isPending = false,
   isSelected,
+  isUnavailable = false,
   pendingLabel,
   rel,
   render,
@@ -225,11 +280,13 @@ function ButtonBase({
   ...input
 }: ButtonBaseProps) {
   const messages = useMessages()
-  const base = useButtonBase(input, isPending)
+  // The second argument keeps the ripple off, which an unavailable button
+  // wants as a pending one does.
+  const base = useButtonBase(input, isPending || isUnavailable)
   const { disabled, props, ref, ripple } = base
   const press = useOwnPress(props.onPressChange)
   const merged = mergeStatefulStyles(
-    pressedByPress(classes, press.isPressing),
+    pressedByPress(classes, press.isPressing, isUnavailable),
     props,
   )
 
@@ -238,13 +295,15 @@ function ButtonBase({
   // into every function of the render state from here. Being the same
   // component as the plain button is what keeps a button the same element
   // when it becomes a toggle — `isSelected` arriving once its data loads.
-  const element =
+  const element = unavailableElement(
     isSelected === undefined
       ? base.element
       : {
           ...base.element,
           aria: { ...base.element.aria, 'aria-pressed': isSelected },
-        }
+        },
+    isUnavailable,
+  )
   const styleProps =
     isSelected === undefined
       ? merged
@@ -258,12 +317,13 @@ function ButtonBase({
   if (href !== undefined) {
     return (
       <RACLink
-        href={href}
+        // An unavailable link has nowhere to go — see the header.
+        href={isUnavailable ? undefined : href}
         isDisabled={disabled}
         ref={ref}
-        rel={rel}
+        rel={isUnavailable ? undefined : rel}
         render={linkRenderer(element)}
-        target={target}
+        target={isUnavailable ? undefined : target}
         {...ripple.handlers}
         {...props}
         onPressChange={press.onPressChange}
@@ -350,9 +410,14 @@ function buttonContent(
 function pressedByPress(
   classes: ButtonBaseProps['classes'],
   isPressing: boolean,
+  isUnavailable: boolean,
 ) {
   return (state: ButtonClassesState) =>
-    classes({ ...state, isPressed: state.isPressed && isPressing })
+    classes({
+      ...state,
+      isPressed: state.isPressed && isPressing,
+      isUnavailable,
+    })
 }
 
 // A toggle drawn through ButtonBase hands a call site's `render` the state of
@@ -447,7 +512,21 @@ function toggleRender(
   return (props, state) => render(props, { ...state, isPending: false })
 }
 
+// An unavailable button's element: marked `aria-disabled`, over whatever the
+// call site wrote there, and stripped of what would press it — see the
+// header.
+function unavailableElement(element: ElementProps, isUnavailable: boolean) {
+  return isUnavailable
+    ? {
+        ...element,
+        aria: { ...element.aria, 'aria-disabled': true },
+        isUnavailable,
+      }
+    : element
+}
+
 export type {
+  ButtonAvailability,
   ButtonClassesState,
   ButtonDOMProps,
   ButtonForm,

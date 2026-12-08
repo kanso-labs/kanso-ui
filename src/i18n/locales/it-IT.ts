@@ -41,6 +41,7 @@ const messages: LocaleMessages = {
   noResults: 'Nessun risultato',
   now: (args) => `Ora, ${args?.time}`,
   previousSlide: 'Diapositiva precedente',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Trascina per riordinare ${args?.name}`,
   reorderInstructions:
     'Trascina una riga dalla maniglia, o spostala con le frecce. Sulla maniglia, la barra spaziatrice solleva la riga e i tasti freccia la spostano.',

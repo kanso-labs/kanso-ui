@@ -271,6 +271,28 @@ const StandardToggleGlyphs: Story = {
 }
 
 // Given `href`, the button is a link drawn the same way, as Button's is.
+// Unavailable rather than disabled: each button stays in the tab order, is
+// read with the reason as its description, and takes no press, and its own
+// tooltip shows its name and the reason on hover or keyboard focus. One look
+// for every variant, over no fill inside a dashed ring, so the state does
+// not rest on colour.
+const Unavailable: Story = {
+  render: () => (
+    <div {...stylex.props(styles.row)}>
+      {VARIANTS.map((variant) => (
+        <IconButton
+          aria-label="Add"
+          key={variant}
+          unavailableReason="Needs a connection"
+          variant={variant}
+        >
+          <PlusIcon />
+        </IconButton>
+      ))}
+    </div>
+  ),
+}
+
 const Link: Story = {
   args: { href: '#add', variant: 'filled' },
 }
@@ -287,6 +309,7 @@ export {
   TogglePending,
   ToggleSelected,
   ToggleVariants,
+  Unavailable,
   Variants,
 }
 
