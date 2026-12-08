@@ -28,7 +28,9 @@ import StatusMark from '../status-mark'
 //
 // - `md` is the canvas's phone ring: 280px across with a 14px stroke and the
 //   number at 64/72. `lg` is its wide-window ring: 340px with a 16px stroke
-//   and the number at 76/84. The stroke sits inside the box.
+//   and the number at 76/84. The stroke sits inside the box and flush with
+//   it, where the canvas insets it 5px: the box is the ring, so a call site
+//   sizing or placing it places the ring itself.
 // - The track is the whole circle in `container`; the arc runs over it from
 //   twelve o'clock, clockwise, for the value's share of the scale.
 // - Inside, centred and stacked 4px apart: the eyebrow in `t-label` and
@@ -77,9 +79,10 @@ import StatusMark from '../status-mark'
 // Enlarged text enlarges the ring with it. Its diameter is written in `em` of
 // the number's size, 280/64 and 340/76, so a text zoom that doubles the
 // number doubles the ring around it and nothing inside clips. It never grows
-// past its container's width; there the number's size is capped at the share
-// of the ring's own width it takes at rest, in container query units, so it
-// still fits.
+// past its container's width. The number's size is capped, in container
+// query units, at what fits the ring's width for its count of characters,
+// and its line height with it, so a longer number, or one in a ring held to
+// its container, is set smaller rather than running into the stroke.
 
 const FORCED_COLORS = '@media (forced-colors: active)'
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
@@ -105,7 +108,13 @@ const styles = stylex.create({
   arcInk: {
     stroke: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
   },
+  // What every span and circle inside sets, since the library ships no
+  // reset.
+  boxed: {
+    boxSizing: 'border-box',
+  },
   caption: {
+    boxSizing: 'border-box',
     color: colors.inkMuted,
     fontFamily: typography.tBodySmallFont,
     fontSize: typography.tBodySmallSize,
@@ -140,6 +149,7 @@ const styles = stylex.create({
   },
   eyebrow: {
     alignItems: 'center',
+    boxSizing: 'border-box',
     color: colors.inkMuted,
     display: 'inline-flex',
     fontFamily: typography.tLabelFont,
@@ -152,25 +162,24 @@ const styles = stylex.create({
   glyph: {
     blockSize: '18px',
     boxSizing: 'border-box',
-    color: colors.ink,
+    color: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
     flexShrink: 0,
     inlineSize: '18px',
   },
+  // The line height is the style's, held to the same share of the number's
+  // own size, so a number capped below its style keeps the stack tight.
   number: {
+    boxSizing: 'border-box',
     color: colors.ink,
     fontVariantNumeric: 'tabular-nums',
     letterSpacing: typography.tFigureHeroTracking,
-    lineHeight: typography.tFigureHeroLineHeight,
+    lineHeight: `min(${typography.tFigureHeroLineHeight}, ${String(72 / 64)}em)`,
     whiteSpace: 'nowrap',
   },
-  // The ring's own font size, capped at the share of its width the number
-  // takes at rest, so a ring held to its container's width still holds it.
   numberLg: {
-    fontSize: 'min(1em, calc(100cqi * 76 / 340))',
     letterSpacing: typography.tFigureHeroLargeTracking,
-    lineHeight: typography.tFigureHeroLargeLineHeight,
+    lineHeight: `min(${typography.tFigureHeroLargeLineHeight}, ${String(84 / 76)}em)`,
   },
-  numberMd: { fontSize: 'min(1em, calc(100cqi * 64 / 280))' },
   root: {
     aspectRatio: '1',
     boxSizing: 'border-box',
@@ -197,16 +206,33 @@ const styles = stylex.create({
     stroke: { default: colors.container, [FORCED_COLORS]: 'GrayText' },
   },
   word: {
+    boxSizing: 'border-box',
     color: colors.ink,
     fontWeight: 600,
   },
+})
+
+// The number's size: the style's, capped so the number fits the share of the
+// ring's width it may take, which is the width inside the content's padding
+// less a margin, FIT of it. Roboto Mono gives every character an advance of
+// 0.6em, so the number is that times its characters wide, and the cap is
+// written from the count: "28:00" fits at rest in either size, "1:28:00"
+// is set smaller, and at 200% text in a ring held to a phone's width each is
+// set to what the ring can hold.
+const FIT = 0.72
+const ADVANCE = 0.6
+
+const dynamic = stylex.create({
+  number: (characters: number) => ({
+    fontSize: `min(1em, calc(100cqi * ${String(FIT / (Math.max(1, characters) * ADVANCE))}))`,
+  }),
 })
 
 type ProgressRingKind = 'amount' | 'timer'
 
 type ProgressRingProps = Omit<
   ComponentPropsWithoutRef<'div'>,
-  'aria-label' | 'children' | 'role'
+  'aria-label' | 'aria-labelledby' | 'children' | 'role'
 > & {
   /** The one line under the number, such as "Ends 3:00 pm". */
   caption?: string
@@ -376,7 +402,7 @@ function ProgressRing({
           data-track=""
           r={radius}
           strokeWidth={stroke}
-          {...stylex.props(styles.track)}
+          {...stylex.props(styles.boxed, styles.track)}
         />
         {share > 0 ? (
           <circle
@@ -388,7 +414,11 @@ function ProgressRing({
             strokeDasharray={`${String(share * 100)} 100`}
             strokeLinecap={status === 'done' ? 'butt' : 'round'}
             strokeWidth={stroke}
-            {...stylex.props(styles.arc, status !== 'active' && styles.arcInk)}
+            {...stylex.props(
+              styles.boxed,
+              styles.arc,
+              status !== 'active' && styles.arcInk,
+            )}
           />
         ) : null}
       </svg>
@@ -396,7 +426,12 @@ function ProgressRing({
         {statusLabel === undefined ? null : (
           <span {...stylex.props(styles.eyebrow)}>
             {opening}
-            <span {...stylex.props(status !== 'active' && styles.word)}>
+            <span
+              {...stylex.props(
+                styles.boxed,
+                status !== 'active' && styles.word,
+              )}
+            >
               {statusLabel}
             </span>
           </span>
@@ -405,7 +440,8 @@ function ProgressRing({
           data-number=""
           {...stylex.props(
             styles.number,
-            size === 'lg' ? styles.numberLg : styles.numberMd,
+            size === 'lg' && styles.numberLg,
+            dynamic.number(valueLabel.length),
           )}
         >
           {valueLabel}

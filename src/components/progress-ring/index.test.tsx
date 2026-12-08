@@ -1,8 +1,9 @@
+import robotoMono from '@fontsource-variable/roboto-mono/files/roboto-mono-latin-wght-normal.woff2'
 import * as stylex from '@stylexjs/stylex'
 import { render, screen, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { I18nProvider } from 'react-aria-components'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { ProgressRingProps } from '.'
 
@@ -21,6 +22,7 @@ import {
 import { ThemeScope } from '../../theme-scope'
 
 const widths = stylex.create({
+  narrow: { inlineSize: '320px' },
   phone: { inlineSize: '343px' },
   wide: { inlineSize: '600px' },
 })
@@ -87,14 +89,67 @@ function trackOf(root: Element) {
 // declared, so the scope re-declares them.
 const ENLARGED = {
   '96px': { '--kui-typography-t-figure-hero-size': '96px' },
-  '128px': { '--kui-typography-t-figure-hero-size': '128px' },
+  '128px': {
+    '--kui-typography-t-figure-hero-line-height': '144px',
+    '--kui-typography-t-figure-hero-size': '128px',
+  },
 }
 
-function enlarged(size: keyof typeof ENLARGED, width: keyof typeof widths) {
+function enlarged(
+  size: keyof typeof ENLARGED,
+  width: keyof typeof widths,
+  props: Partial<ProgressRingProps> = {},
+) {
   return render(
-    <ThemeScope theme={ENLARGED[size]}>{ring({}, width)}</ThemeScope>,
+    <ThemeScope theme={ENLARGED[size]}>{ring(props, width)}</ThemeScope>,
   ).getByTestId('ring')
 }
+
+/**
+ * How far the number's farthest corner reaches past the inside edge of the
+ * stroke, in pixels: zero or less is clear of it.
+ */
+function overlapOfStroke(root: HTMLElement, stroke: number, diameter: number) {
+  const box = root.getBoundingClientRect()
+  const number = root.querySelector('[data-number]')!.getBoundingClientRect()
+  const scale = box.width / diameter
+  const inner = box.width / 2 - stroke * scale
+  const centreX = box.left + box.width / 2
+  const centreY = box.top + box.height / 2
+  const corners = [
+    [number.left, number.top],
+    [number.right, number.top],
+    [number.left, number.bottom],
+    [number.right, number.bottom],
+  ]
+  // The line box is taller than the figures; the glyphs sit in its middle
+  // 70%, which is what can meet the stroke.
+  const inset = number.height * 0.15
+  return Math.max(
+    ...corners.map(
+      ([x, y]) =>
+        Math.hypot(
+          x - centreX,
+          (y < centreY ? y + inset : y - inset) - centreY,
+        ) - inner,
+    ),
+  )
+}
+
+// The number is measured in the face the tokens name, the one Storybook
+// loads, rather than a fallback whose advance differs.
+const MONO = new FontFace('Roboto Mono', `url(${robotoMono}) format('woff2')`, {
+  weight: '100 700',
+})
+
+beforeAll(async () => {
+  document.fonts.add(MONO)
+  await MONO.load()
+})
+
+afterAll(() => {
+  document.fonts.delete(MONO)
+})
 
 describe('progress ring', () => {
   describe('as a timer', () => {
@@ -272,6 +327,27 @@ describe('progress ring', () => {
     })
   })
 
+  describe('a longer number', () => {
+    it('sets "28:00" at its style’s size at rest', () => {
+      const { root } = setup()
+      const number = root.querySelector<HTMLElement>('[data-number]')!
+      expect(Number.parseFloat(getComputedStyle(number).fontSize)).toBeCloseTo(
+        64,
+        1,
+      )
+    })
+
+    it.each(['md', 'lg'] as const)(
+      'sets "1:28:00" clear of the stroke at rest in %s',
+      (size) => {
+        const { root } = setup({ size, valueLabel: '1:28:00' })
+        const [stroke, diameter] = size === 'md' ? [14, 280] : [16, 340]
+        expect(root.getBoundingClientRect().width).toBeCloseTo(diameter, 0)
+        expect(overlapOfStroke(root, stroke, diameter)).toBeLessThanOrEqual(0)
+      },
+    )
+  })
+
   describe('enlarged text', () => {
     it('grows with its number, up to its container', () => {
       expect(
@@ -283,6 +359,23 @@ describe('progress ring', () => {
       expect(
         enlarged('128px', 'wide').getBoundingClientRect().width,
       ).toBeCloseTo(560, 0)
+    })
+
+    it('keeps the line height to the number’s capped size', () => {
+      const number = enlarged('128px', 'phone').querySelector<HTMLElement>(
+        '[data-number]',
+      )!
+      const style = getComputedStyle(number)
+      expect(Number.parseFloat(style.lineHeight)).toBeCloseTo(
+        Number.parseFloat(style.fontSize) * (72 / 64),
+        0,
+      )
+    })
+
+    it('sets "1:28:00" clear of the stroke at 200% in a 320px ring', () => {
+      const root = enlarged('128px', 'narrow', { valueLabel: '1:28:00' })
+      expect(root.getBoundingClientRect().width).toBeCloseTo(320, 0)
+      expect(overlapOfStroke(root, 14, 280)).toBeLessThanOrEqual(0)
     })
 
     it('holds the number to the ring’s width at a phone’s', () => {
@@ -314,6 +407,16 @@ describe('progress ring', () => {
 
   describe('forced colours', () => {
     const FORCED = 'forced-colors: active'
+
+    it.each(['paused', 'done'] as const)(
+      'draws the %s glyph in CanvasText',
+      (status) => {
+        const { root } = setup({ status })
+        const glyph = root.querySelector<SVGElement>('[aria-hidden] span svg')
+        expect(glyph).not.toBeNull()
+        expect(declarationsHeld(glyph!, FORCED).get('color')).toBe('canvastext')
+      },
+    )
 
     it('keeps the arc and the track in distinct system colours', () => {
       const { rerender, root } = setup()

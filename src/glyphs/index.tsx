@@ -41,7 +41,8 @@ import { glyphStyles } from './styles'
 // and the filled error and check circles. The package is a devDependency, so
 // the build writes them into dist. Three are drawn here instead, the filled
 // info circle and the filled warning triangle an inline alert draws and the
-// pause a progress ring draws, until kanso-ui-core carries them — see `INFO_PATH` and `WARNING_PATH`. They are
+// pause a progress ring draws, until kanso-ui-core carries them — see
+// `INFO_PATH`, `WARNING_PATH` and `PAUSE_PATH`. They are
 // Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
 // picker and time picker pages at 24 — the date picker's menu buttons draw

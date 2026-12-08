@@ -144,12 +144,18 @@ const LargerText: Story = {
   ),
 }
 
+// A timer past an hour, whose seven characters are set smaller than
+// "28:00" so they stay clear of the stroke.
+const LongerNumber: Story = {
+  args: { maxValue: 120, value: 32, valueLabel: '1:28:00' },
+}
+
 // German's long words at a phone's width, wrapping inside the ring. The dark
 // snapshot is off, since what it shows is the layout.
 const LongWords: Story = {
   ...PHONE,
   args: {
-    caption: 'Endet um 15:00 Uhr nach der Konzentrationsphase',
+    caption: 'Endet um 15:00 Uhr nach der Übungseinheit',
     label: 'Übungseinheit',
     statusLabel: 'Läuft',
     valueText: '28 Minuten übrig',
@@ -192,6 +198,7 @@ export {
   Default,
   Large,
   LargerText,
+  LongerNumber,
   LongWords,
   OnAPhone,
   ProductColour,

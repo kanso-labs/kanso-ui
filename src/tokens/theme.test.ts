@@ -179,8 +179,9 @@ describe('the StyleX theme', () => {
   // the `t-*` type styles, the `voice` family and the light and semibold
   // weights, 349 from 0.9.0, which added the `ring` colour role, and 359
   // from 0.10.0, which added the five properties of each of `t-figure-hero`
-  // and `t-figure-hero-large`. A count that moves is a token added or dropped upstream, and worth a look before
-  // the number here is moved with it.
+  // and `t-figure-hero-large`. A count that moves is a token added or
+  // dropped upstream, and worth a look before the number here is moved with
+  // it.
   it('reads every property tokens.css declares, and nothing else', () => {
     const declared = propertiesIn(blockAt(':root {'), DECLARATION)
     const read = propertiesIn(theme, /var\((--kui-[\w-]+),/gu)
