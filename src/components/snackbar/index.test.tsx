@@ -6,13 +6,13 @@ import {
   render,
   waitFor,
 } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
 import type { SnackbarOptions } from '.'
 
 import Snackbar from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { reducedMotionOf } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 import Button from '../button'

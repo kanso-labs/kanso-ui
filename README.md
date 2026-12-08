@@ -234,8 +234,25 @@ await loadMessages(locale)
 Streaming server rendering waits for them in the stream, so the HTML carries
 them; `renderToString` cannot wait, so await `loadMessages` before it. A switch
 of `I18nProvider`'s `locale` to one not loaded keeps the screen it had until the
-words arrive. A test that renders in another locale and reads it at once awaits
-`loadMessages` first, in a `beforeAll`.
+words arrive. An app rendering only in English pins it with
+`<I18nProvider locale="en-US">`: with no `locale`, the browser's language
+applies once the page has hydrated, and its words load then. A test that renders
+in another locale awaits `loadMessages` first, in a `beforeAll`.
+
+A locale's chunk can fail to load, as any chunk can offline. A component whose
+words failed throws the failure, once, to the nearest error boundary, and
+nothing tries again on its own. Retrying is the app's: await `loadMessages` and
+then reset the boundary.
+
+```tsx
+function retry(reset: () => void) {
+  window.addEventListener(
+    'online',
+    () => void loadMessages(locale).then(reset),
+    { once: true },
+  )
+}
+```
 
 ### Layout
 

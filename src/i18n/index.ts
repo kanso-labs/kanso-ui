@@ -1,6 +1,5 @@
 import type { Variables } from '@internationalized/string'
 
-import { use } from 'react'
 import { useLocale } from 'react-aria-components'
 
 import type { LocaleMessages } from './catalog'
@@ -239,10 +238,20 @@ function messagesFor(locale: string): LibraryMessages {
  */
 function useMessages(): LibraryMessages {
   const { locale } = useLocale()
-  // Called on every render, as `use()` has to be once it has waited: a
-  // locale whose words are in hands it a promise already settled, which it
-  // reads without waiting.
-  use(messagesLoading(locale))
+  // Suspends while the words are on their way by throwing the promise, as
+  // Suspense has always allowed, rather than through `use()`: under a test's
+  // `act`, React counts every `use()` as a wait, even of a promise already
+  // settled, so a synchronous render stopped committing at once and a
+  // ComboBox's chosen option was missing from it. A throw is made only when
+  // there is something to wait for, so a loaded locale is a plain read.
+  const words = messagesLoading(locale)
+  if (words.status === 'rejected') {
+    throw words.reason
+  }
+  if (words.status === 'pending') {
+    // oxlint-disable-next-line only-throw-error -- Suspense's protocol.
+    throw words
+  }
   return messagesFor(locale)
 }
 

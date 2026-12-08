@@ -215,6 +215,8 @@ async function bundleConsumer(name) {
         ? [
             {
               code: file.code,
+              fileName: file.fileName,
+              imports: file.imports,
               isEntry: file.isEntry,
               modules: Object.fromEntries(
                 Object.entries(file.modules)
@@ -241,9 +243,10 @@ async function bundleConsumer(name) {
 }
 
 /**
- * @typedef {{ code: string, isEntry: boolean, modules: Record<string, string> }} Chunk
- *   a chunk's code, whether it is the page's own, and the code each module it
- *   renders contributes to it, by the module's id
+ * @typedef {{ code: string, fileName: string, imports: string[], isEntry: boolean, modules: Record<string, string> }} Chunk
+ *   a chunk's code, its file, the chunks it imports statically, whether it is
+ *   the page's own, and the code each module it renders contributes to it, by
+ *   the module's id
  */
 
 /**
@@ -299,6 +302,13 @@ const BUILT_IN_WORDS_BUDGET = 4000
 // fetches on top. The largest measured 1,060 bytes, rounded up to the next 500.
 const LOCALE_CHUNK_BUDGET = 1500
 
+// How many locales the package has words for besides English: one module each
+// under dist/i18n/locales, English's among them.
+const OTHER_LOCALES =
+  readdirSync(new URL('../dist/i18n/locales/', import.meta.url)).filter(
+    (name) => name.endsWith('.js'),
+  ).length - 1
+
 const WORDS_MODULE = /\/dist\/i18n\/(?!locales\/)[^/]+\.js$/u
 const LOCALE_MODULE = /\/dist\/i18n\/locales\/([A-Za-z-]+)\.js$/u
 
@@ -314,7 +324,23 @@ check("a page carries English's words alone, and each locale's apart", () => {
 
   // The entry chunk, and whatever it imports statically, is what a page loads
   // before it renders; a chunk only an `import()` reaches is fetched on demand.
-  const page = consumerBundle.chunks.filter((chunk) => chunk.isEntry)
+  const byFile = new Map(
+    consumerBundle.chunks.map((chunk) => [chunk.fileName, chunk]),
+  )
+  /** @type {Set<string>} */
+  const pageFiles = new Set()
+  const queue = consumerBundle.chunks
+    .filter((chunk) => chunk.isEntry)
+    .map((chunk) => chunk.fileName)
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (!pageFiles.has(file)) {
+      pageFiles.add(file)
+      queue.push(...(byFile.get(file)?.imports ?? []))
+    }
+  }
+  const page = consumerBundle.chunks.filter((chunk) =>
+    pageFiles.has(chunk.fileName),
+  )
   const pageIds = page.flatMap((chunk) => Object.keys(chunk.modules))
   const words = pageIds.filter(
     (id) => WORDS_MODULE.test(id) || LOCALE_MODULE.test(id),
@@ -351,16 +377,16 @@ check("a page carries English's words alone, and each locale's apart", () => {
   }
 
   const locales = consumerBundle.chunks
-    .filter((chunk) => !chunk.isEntry)
+    .filter((chunk) => !pageFiles.has(chunk.fileName))
     .flatMap((chunk) =>
       Object.keys(chunk.modules)
         .map((id) => LOCALE_MODULE.exec(id)?.[1])
         .filter((locale) => locale !== undefined)
         .map((locale) => ({ locale, size: gzipped(chunk.code) })),
     )
-  if (locales.length < 33) {
+  if (locales.length < OTHER_LOCALES) {
     throw new Error(
-      `${locales.length} locales came out as chunks of their own, expected every one but English`,
+      `${locales.length} locales came out as chunks of their own, expected every one but English, ${OTHER_LOCALES}`,
     )
   }
 

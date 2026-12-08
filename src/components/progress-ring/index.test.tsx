@@ -2,12 +2,12 @@ import robotoMono from '@fontsource-variable/roboto-mono/files/roboto-mono-latin
 import * as stylex from '@stylexjs/stylex'
 import { render, screen, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
-import { I18nProvider } from 'react-aria-components'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { ProgressRingProps } from '.'
 
 import ProgressRing from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   contrastOf,
   DEMO_SCHEMES,

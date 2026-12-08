@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { render, waitFor } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Avatar from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { colors, typography } from '../../tokens/design.tokens.stylex'
 
 // Compared against elements styled straight from the tokens rather than hex

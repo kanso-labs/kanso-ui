@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react'
 
 import { act, render, waitFor } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
+import { I18nProvider } from '../i18n/provider'
 import ChipGroup from './chip-group'
 import ColorPicker from './color-picker'
 import DatePicker from './date-picker'

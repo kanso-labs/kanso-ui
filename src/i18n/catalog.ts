@@ -1,4 +1,8 @@
-import type { FulfilledReactPromise, PendingReactPromise } from 'react'
+import type {
+  FulfilledReactPromise,
+  PendingReactPromise,
+  RejectedReactPromise,
+} from 'react'
 
 import type { LocaleMessages } from './messages'
 
@@ -63,14 +67,17 @@ const DEFAULT_LOCALE = 'en-US'
 const LOCALES: readonly string[] = Object.keys(LOADERS)
 
 /**
- * A locale's words as a promise `use()` reads: once they are in, it carries
- * React's `status` and `value`, which `use()` reads before waiting, so a
- * component whose words are in renders at once rather than suspending for a
- * promise it has not seen settle.
+ * A locale's words as a promise, stamped with React's `status` and `value`,
+ * or `reason`, as it settles. `useMessages` reads the stamp: a component whose
+ * words are in renders at once, one whose words are on their way suspends on
+ * the promise, and one whose words failed to load throws the failure, once,
+ * to the nearest error boundary, rather than wait on a promise that will
+ * never resolve.
  */
 type Words = (
   | FulfilledReactPromise<LocaleMessages>
   | PendingReactPromise<LocaleMessages>
+  | RejectedReactPromise<LocaleMessages>
 ) &
   Promise<LocaleMessages>
 
@@ -83,9 +90,15 @@ function settled(messages: LocaleMessages): Words {
 }
 
 // One promise per locale, kept for the life of the page, so that every render
-// in a locale hands `use()` the same one: the one it waited on while the words
-// were loading is the one it reads once they are in.
+// in a locale reads the same one: the one it waited on while the words
+// were loading is the one it reads once they are in. A failed load stays too,
+// rejected, so no render starts it again on its own; `loadMessages` is what
+// tries again.
 const words = new Map<string, Words>([[DEFAULT_LOCALE, settled(enUS)]])
+
+// What the tests swap a locale's loader for, to make one fail. Empty outside
+// them.
+const replaced = new Map<string, Loader>()
 
 /**
  * Forgets every locale but English, so a test can render one that has not
@@ -100,7 +113,9 @@ function forgetMessages() {
 }
 
 /** A locale's words, once they are in; English's always are. */
-function loadedMessages(locale: string): LocaleMessages | undefined {
+function loadedMessages(
+  locale: string | undefined,
+): LocaleMessages | undefined {
   const promise = words.get(wordsLocaleOf(locale))
   return promise?.status === 'fulfilled' ? promise.value : undefined
 }
@@ -111,37 +126,46 @@ function loadedMessages(locale: string): LocaleMessages | undefined {
  * `renderToString`, before hydrating, and before switching an app to another
  * locale. English is built in and resolves at once, as does a locale already
  * loaded.
+ *
+ * A load that failed — the chunk could not be fetched — is tried again here,
+ * and only here: a component whose words failed throws the failure to its
+ * error boundary, and an app retries by awaiting this and then resetting the
+ * boundary.
  */
 async function loadMessages(locale: string): Promise<void> {
+  const key = wordsLocaleOf(locale)
+  if (words.get(key)?.status === 'rejected') {
+    words.delete(key)
+  }
   await messagesLoading(locale)
 }
 
 /**
- * A locale's words, for `use()`: the same promise for the life of the page,
- * settled once they are in. A chunk that fails to load is forgotten, so the
- * next render asks for it again.
+ * A locale's words, for `useMessages`: the same promise for the life of the page,
+ * settled once they are in, or rejected once they have failed. It starts a
+ * load only for a locale that has none.
  */
-function messagesLoading(locale: string): Words {
+function messagesLoading(locale: string | undefined): Words {
   const key = wordsLocaleOf(locale)
   const known = words.get(key)
   if (known !== undefined) {
     return known
   }
-  const load = LOADERS[key]
+  const load = replaced.get(key) ?? LOADERS[key]
   // wordsLocaleOf returns English, which is always known, or a key LOADERS has.
   if (load === undefined) {
     throw new Error(`kanso-ui has no words for ${key}.`)
   }
+  // Each outcome is stamped here, as React stamps a promise it has seen
+  // settle, so every render after it reads the outcome without waiting.
   const promise: Words = Object.assign(
     load().then(
       ({ messages }) => {
-        // What React itself stamps on a promise it has seen settle, stamped
-        // here so a render after this one reads it without waiting.
         void Object.assign(promise, { status: 'fulfilled', value: messages })
         return messages
       },
       (error: unknown) => {
-        words.delete(key)
+        void Object.assign(promise, { reason: error, status: 'rejected' })
         throw error
       },
     ),
@@ -152,19 +176,38 @@ function messagesLoading(locale: string): Words {
 }
 
 /**
+ * Loads a locale's words through `loader` instead of its chunk, until the
+ * function it returns is called, so a test can make a load fail. Nothing
+ * outside the tests calls it.
+ */
+function replaceLoader(locale: string, loader: Loader): () => void {
+  replaced.set(locale, loader)
+  return () => {
+    replaced.delete(locale)
+  }
+}
+
+/**
  * The locale whose words a locale reads, as React Aria's dictionary picks it:
  * the locale itself, or else the first locale of its language, or else
  * English. `fr-CA` reads `fr-FR`, `pt` reads `pt-BR`, and `th-TH` reads
- * `en-US`.
+ * `en-US`. No locale, an empty one or a tag that is not one reads English.
  */
-function wordsLocaleOf(locale: string): string {
+function wordsLocaleOf(locale: string | undefined): string {
+  if (!locale) {
+    return DEFAULT_LOCALE
+  }
   if (LOCALES.includes(locale)) {
     return locale
   }
-  const language =
-    typeof Intl.Locale === 'function'
-      ? new Intl.Locale(locale).language
-      : locale.split('-')[0]
+  let language = locale.split('-')[0]
+  if (typeof Intl.Locale === 'function') {
+    try {
+      language = new Intl.Locale(locale).language
+    } catch {
+      return DEFAULT_LOCALE
+    }
+  }
   return (
     LOCALES.find((known) => known.startsWith(`${language}-`)) ?? DEFAULT_LOCALE
   )
@@ -178,5 +221,6 @@ export {
   loadMessages,
   LOCALES,
   messagesLoading,
+  replaceLoader,
   wordsLocaleOf,
 }

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Figure from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
 import {
   declarationsHeld,

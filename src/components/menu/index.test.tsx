@@ -4,7 +4,6 @@ import type { PopoverRenderProps } from 'react-aria-components'
 import { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
@@ -17,6 +16,7 @@ import {
   installFakeAnimate,
   isPressed,
 } from '../../hooks/useRipple.testing'
+import { I18nProvider } from '../../i18n/provider'
 import {
   disabledContentOpacity,
   opacityWithin,

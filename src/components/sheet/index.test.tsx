@@ -3,13 +3,13 @@ import type { ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
 import type { SheetContentProps } from '.'
 
 import Sheet from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { colors, shadows } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import IconButton from '../icon-button'

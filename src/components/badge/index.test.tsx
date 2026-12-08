@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
 import Badge from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 import IconButton from '../icon-button'

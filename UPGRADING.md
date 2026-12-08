@@ -1125,7 +1125,14 @@ props, renders React Aria's provider, and starts loading its locale's words as
 it renders. A component whose words have not arrived suspends until they do, so
 no label renders empty or in another language.
 
-- **An app rendering only in English** changes nothing.
+- **An app rendering only in English** pins it, and then changes nothing:
+  `<I18nProvider locale="en-US">` around the app. English is built in, so it
+  never waits.
+- **With no `I18nProvider`, or one with no `locale`**, the locale is the
+  browser's language, which React Aria reads once the page has hydrated, so a
+  reader whose browser is not in English fetches that locale's words after
+  hydration. Pin a locale, or `await loadMessages(navigator.language)` before
+  hydrating. An empty `locale` counts as none, as it does for React Aria.
 - **Streaming server rendering and prerendering** (`renderToReadableStream`,
   `renderToPipeableStream`, `prerender`) wait for the words in the stream, so
   the HTML carries them. Nothing changes, but to hydrate without waiting,
@@ -1143,11 +1150,16 @@ no label renders empty or in another language.
 - **An app importing `I18nProvider` from `react-aria-components`** rather than
   from this package loses the early load and the kept screen on a switch. Import
   it from `@kanso-labs/kanso-ui`, which the README already asks.
-- **Tests** that render a component in a locale other than English and read it
-  at once: `await loadMessages(locale)` in a `beforeAll`, or query with
-  `findBy`. Testing Library's `render` wraps a render in `act`, which never
-  retries a component that suspended in it, so loading the words before the
-  render is the one that works.
+- **A locale's chunk can fail to load**, as any chunk can offline. A component
+  whose words failed throws the failure to the nearest error boundary, once, and
+  nothing tries again on its own; on the server the nearest `Suspense` boundary
+  hands that part to the client. Put an error boundary around the localised
+  tree, and retry by awaiting `loadMessages(locale)` and then resetting the
+  boundary, from its "try again" or from an `online` listener. The words never
+  fall back to English in their place.
+- **Tests** that render a component in a locale other than English:
+  `await loadMessages(locale)` in a `beforeAll`, so the component renders at
+  once.
 
 ### Changes that shipped without a breaking mark
 

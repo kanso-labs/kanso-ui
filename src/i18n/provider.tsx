@@ -3,7 +3,10 @@
 import type { ReactNode } from 'react'
 
 import { useDeferredValue } from 'react'
-import { I18nProvider as AriaI18nProvider } from 'react-aria-components'
+import {
+  I18nProvider as AriaI18nProvider,
+  useLocale,
+} from 'react-aria-components'
 
 import { loadedMessages, messagesLoading } from './catalog'
 
@@ -11,8 +14,9 @@ type I18nProviderProps = {
   /** What renders in the locale. */
   children: ReactNode
   /**
-   * The locale, as a BCP 47 tag. Without one, the browser's language, as React
-   * Aria's own provider reads it.
+   * The locale, as a BCP 47 tag. Without one, or with an empty one, the
+   * locale around it: an enclosing provider's, or else the browser's
+   * language, which React Aria reads once the page has hydrated.
    */
   locale?: string
 }
@@ -41,12 +45,21 @@ type I18nProviderProps = {
  * ```
  */
 function I18nProvider({ children, locale }: I18nProviderProps) {
-  const deferred = useDeferredValue(locale)
-  const ready = locale === undefined || loadedMessages(locale) !== undefined
+  // With no locale, or an empty one, the one around it: React Aria's default,
+  // the browser's language once the page has hydrated, or an enclosing
+  // provider's. Resolved here rather than left to React Aria, so a default
+  // that changes — the browser's language arriving after hydration — is
+  // deferred like a locale passed in.
+  const around = useLocale().locale
+  const requested = locale === undefined || locale === '' ? around : locale
+  const deferred = useDeferredValue(requested)
+  const ready = loadedMessages(requested) !== undefined
   if (!ready) {
-    // Starts the fetch now rather than when the first component asks; a
-    // failure surfaces there, through `use()`, rather than here.
-    messagesLoading(locale).catch(() => undefined)
+    // Starts the fetch now rather than when the first component asks. A load
+    // already started, or one that failed, is left as it is: a failure
+    // surfaces where a component asks for the words, and `loadMessages` is
+    // what tries again.
+    messagesLoading(requested).catch(() => undefined)
   }
 
   // A locale whose words are in renders at once. One still loading renders
@@ -54,7 +67,7 @@ function I18nProvider({ children, locale }: I18nProviderProps) {
   // and keeps it there until the words arrive. On the first render there is
   // no locale before it, so the components that need the words wait.
   return (
-    <AriaI18nProvider locale={ready ? locale : deferred}>
+    <AriaI18nProvider locale={ready ? requested : deferred}>
       {children}
     </AriaI18nProvider>
   )

@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex'
 import { fireEvent, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import TimeField from '.'
 import { Time } from '../../date'
+import { I18nProvider } from '../../i18n/provider'
 import { crowdedSegments } from '../../segments/spacing.testing'
 import { colors } from '../../tokens/design.tokens.stylex'
 

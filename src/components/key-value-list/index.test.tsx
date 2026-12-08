@@ -3,12 +3,12 @@ import type { MockInstance } from 'vitest'
 import * as stylex from '@stylexjs/stylex'
 import { act, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KeyValueListItem, KeyValueListProps } from '.'
 
 import KeyValueList from '.'
+import { I18nProvider } from '../../i18n/provider'
 import {
   contrastOf,
   DEMO_SCHEMES,

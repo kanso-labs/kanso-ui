@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 
 import { act, render } from '@testing-library/react'
-import { I18nProvider } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { messagesFor } from '.'
@@ -12,6 +11,7 @@ import List from '../components/list'
 import ListBox from '../components/list-box'
 import TextField from '../components/text-field'
 import { LOCALES } from './catalog'
+import { I18nProvider } from './provider'
 
 // The locales React Aria ships its own tables in, as it names them. The
 // library carries a module of words for each, so a page React Aria localises
