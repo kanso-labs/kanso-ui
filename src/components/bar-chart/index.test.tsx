@@ -1,8 +1,18 @@
+import robotoFlex from '@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2'
+import robotoMono from '@fontsource-variable/roboto-mono/files/roboto-mono-latin-wght-normal.woff2'
 import * as stylex from '@stylexjs/stylex'
 import { act, render, screen, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { I18nProvider } from 'react-aria-components'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
 import type { BarChartProps } from '.'
 
@@ -82,6 +92,32 @@ function setup(
   const root = view.getByTestId('chart')
   return { ...view, root }
 }
+
+// Whether the columns fit is measured on the words, so the tests measure
+// them in the faces the tokens name, the ones Storybook loads, rather than
+// in whatever fallback the browser image has: the unit tests load no font
+// of their own. Registered for this file and taken away after it.
+const FACES = [
+  new FontFace('Roboto Flex', `url(${robotoFlex}) format('woff2')`, {
+    weight: '100 1000',
+  }),
+  new FontFace('Roboto Mono', `url(${robotoMono}) format('woff2')`, {
+    weight: '100 700',
+  }),
+]
+
+beforeAll(async () => {
+  for (const face of FACES) {
+    document.fonts.add(face)
+  }
+  await Promise.all(FACES.map(async (face) => face.load()))
+})
+
+afterAll(() => {
+  for (const face of FACES) {
+    document.fonts.delete(face)
+  }
+})
 
 describe('bar chart', () => {
   describe('the table a screen reader reads', () => {
@@ -291,20 +327,53 @@ describe('bar chart', () => {
       expect(style.fontVariantNumeric).toBe('tabular-nums')
     })
 
-    it('draws a negative value as zero, and warns once', () => {
+    it('draws and writes a negative value as zero, and warns once', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const items = [{ label: 'Negative item', value: -3 }]
       const { rerender, root } = setup({ items })
       rerender(chart({ items }))
       expect(barsOf(root)[0].getBoundingClientRect().height).toBe(2)
+      expect(screen.getByRole('cell').textContent).toBe('0')
       expect(warn).toHaveBeenCalledTimes(1)
       warn.mockRestore()
     })
 
-    it('draws nothing but the table for an empty series', () => {
+    it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+      'draws %s as zero, and the other bars to scale',
+      (value) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const { root } = setup({
+          goal: undefined,
+          items: [
+            { label: 'First item', value },
+            { label: 'Second item', value: 50 },
+            { label: 'Third item', value: 100 },
+          ],
+        })
+        const heights = barsOf(root).map(
+          (bar) => bar.getBoundingClientRect().height,
+        )
+        expect(heights).toEqual([2, 60, 120])
+        expect(screen.getAllByRole('cell')[0].textContent).toBe('0')
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
+      },
+    )
+
+    it('ignores a maxValue that is not above zero, and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { root } = setup({ goal: undefined, maxValue: 0 })
+      expect(barsOf(root)[2].getBoundingClientRect().height).toBe(120)
+      expect(warn).toHaveBeenCalledTimes(1)
+      warn.mockRestore()
+    })
+
+    it('draws neither rule nor legend for an empty series with a goal', () => {
       const { root } = setup({ items: [] })
       expect(barsOf(root)).toHaveLength(0)
       expect(screen.queryAllByRole('row')).toHaveLength(0)
+      expect(root.querySelector('[data-goal]')).toBeNull()
+      expect(root.querySelector('[data-legend]')).toBeNull()
     })
   })
 
@@ -334,12 +403,29 @@ describe('bar chart', () => {
       const { root } = setup({}, 'phone')
       await measured()
       expect(root.dataset.form).toBe('rows')
-      // Nothing is cut short: every word is as wide as it asks to be.
+      // Nothing is cut short, and nothing passes the chart's edge.
       for (const word of root.querySelectorAll<HTMLElement>('[data-fit]')) {
         expect(word.scrollWidth).toBeLessThanOrEqual(word.clientWidth + 1)
-        expect(word.getBoundingClientRect().right).toBeLessThanOrEqual(
-          root.getBoundingClientRect().right + 1,
-        )
+      }
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+    })
+
+    it('wraps a label wider than the chart rather than spilling out', async () => {
+      const { root } = setup(
+        {
+          items: [
+            { label: 'A label far wider than the chart it sits in', value: 1 },
+            { label: 'Second item', value: 2 },
+          ],
+        },
+        'narrow',
+      )
+      await measured()
+      expect(root.dataset.form).toBe('rows')
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+      const right = root.getBoundingClientRect().right
+      for (const bar of barsOf(root)) {
+        expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(right)
       }
     })
 

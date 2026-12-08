@@ -2,28 +2,31 @@
 
 import type {
   ComponentPropsWithoutRef,
-  Key,
   ReactElement,
   RefAttributes,
 } from 'react'
+import type { Key } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocale, VisuallyHidden } from 'react-aria-components'
 
+import { isDevelopment, warnOnce } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
 import { listSeparatorOf } from '../../i18n'
 import { mergeStyles } from '../../styles/merge'
-import { colors, typography } from '../../tokens/design.tokens.stylex'
+import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 
 // A small series drawn as bars: the last seven days, a few weeks, a handful
 // of builds. Kanso has no chart page, and Material Design none for a chart
 // of this size, so the measurements are the ones Kanso's design canvas draws
 // its week of bars at, and the type and colour roles are Kanso's.
 //
-// - One column per item, sharing the width equally, 8px apart. A column holds
-//   a plot 140px tall, with the bar standing at its foot, and under it the
-//   value and then the label.
+// - One column per item, sharing the width equally, Kanso's `sm` step apart.
+//   A column holds a plot 140px tall, with the bar standing at its foot, and
+//   under it the value and then the label, `xs` apart. The canvas draws that
+//   last gap at 6px, between two steps of the scale; the library takes the
+//   step, so a scheme that moves the spacing moves it too.
 // - The bar is up to 28px wide, with 6px corners at its top and 2px at its
 //   foot, in `ink`. Its height is its share of the scale across 120px; the
 //   20px above that is room for the check over a full bar. A value of zero
@@ -40,13 +43,20 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 //   plain one, both at `t-caption`'s 12/16 at 500; the value in `ink`, the
 //   label in `ink-muted`.
 // - The legend under the bars names the dashed rule and the check, in
-//   `t-caption` and `ink-muted`.
+//   `t-caption` and `ink-muted`, `md` below them and `lg` between its two
+//   entries, where the canvas draws 14px.
+// - A value that is not a number, infinite or below zero is drawn and
+//   written as zero, with a warning in development, so one bad value cannot
+//   collapse the scale every other bar is drawn against. The table writes
+//   what the drawing shows.
 //
 // Where the columns cannot hold their words — a three-digit value at 200%
 // text in a phone's width, a long label, a long series — the chart turns into
 // rows rather than clipping them: one row per item, the label at its start,
 // the bar growing from the start along the rest of the row with the check
-// past its end, and the value at the row's end. The goal is then a dashed
+// past its end, and the value at the row's end. A label takes at most 40% of
+// a row and wraps past that, so a long one breaks over lines rather than
+// pushing the bar and the value out of the chart. The goal is then a dashed
 // rule down the rows. What decides it is a measure, so it is the same rule for
 // every cause: the widest value or label against a column's width. A server
 // render and the first render draw columns, and the chart measures itself
@@ -74,14 +84,14 @@ import { colors, typography } from '../../tokens/design.tokens.stylex'
 // `Highlight`; its bold label still tells it without the colour.
 
 // The plot's measurements, from the canvas: the room a full bar stands in,
-// the room above it for the check, the bar's widest, the stub a zero value
-// draws, and the gap between columns.
+// the room above it for the check and the gap under the check, the bar's
+// widest, and the stub a zero value draws. The gap between columns is a
+// spacing token, which the measure reads off the drawing.
 const PLOT = 120
 const CHECK = 14
 const CHECK_GAP = 6
 const BAR = 28
 const STUB = 2
-const GAP = 8
 
 const FORCED_COLORS = '@media (forced-colors: active)'
 
@@ -127,13 +137,14 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px',
+    gap: spacing.kansoXs,
     minInlineSize: 0,
   },
+  // The gap is the stage's, which the measure reads.
   columns: {
     alignItems: 'end',
+    columnGap: 'inherit',
     display: 'grid',
-    gap: `${GAP}px`,
   },
   // The dashed rule across the columns, centred on the goal's height.
   goalAcross: {
@@ -174,13 +185,13 @@ const styles = stylex.create({
   },
   labelCurrent: {
     color: colors.ink,
-    fontWeight: 700,
+    fontWeight: typography.weightBold,
   },
   legend: {
     alignItems: 'center',
     boxSizing: 'border-box',
     color: colors.inkMuted,
-    columnGap: '16px',
+    columnGap: spacing.kansoLg,
     display: 'flex',
     flexWrap: 'wrap',
     fontFamily: typography.tCaptionFont,
@@ -188,13 +199,13 @@ const styles = stylex.create({
     fontWeight: typography.tCaptionWeight,
     letterSpacing: typography.tCaptionTracking,
     lineHeight: typography.tCaptionLineHeight,
-    marginBlockStart: '12px',
-    rowGap: '4px',
+    marginBlockStart: spacing.kansoMd,
+    rowGap: spacing.kansoXs,
   },
   legendEntry: {
     alignItems: 'center',
     display: 'inline-flex',
-    gap: '6px',
+    gap: spacing.kansoXs,
   },
   legendRule: {
     borderBlockStartColor: {
@@ -226,16 +237,34 @@ const styles = stylex.create({
   row: {
     display: 'contents',
   },
+  // A row's label, which wraps where the words do not fit; the measure reads
+  // the copy inside it, on one line.
+  rowLabel: {
+    overflowWrap: 'anywhere',
+    position: 'relative',
+  },
+  // The label's column takes what its words ask for, up to 40% of the row.
   rows: {
     alignItems: 'center',
-    columnGap: '12px',
+    columnGap: spacing.kansoMd,
     display: 'grid',
-    gridTemplateColumns: 'max-content minmax(0, 1fr) max-content',
+    gridTemplateColumns: 'fit-content(40%) minmax(0, 1fr) max-content',
+  },
+  // Holds that copy without letting it take room or widen what scrolls.
+  ruler: {
+    blockSize: 0,
+    inlineSize: 0,
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    visibility: 'hidden',
   },
   // Wraps the columns or the rows, so the rule across can be placed over
   // them.
   stage: {
     boxSizing: 'border-box',
+    columnGap: spacing.kansoSm,
     position: 'relative',
   },
   // What the widths are measured on: the words at their own width, on one
@@ -319,7 +348,10 @@ type BarChartItem = {
    * table a screen reader reads.
    */
   label: string
-  /** The item's value, zero and up. A negative value is drawn as zero. */
+  /**
+   * The item's value, zero and up. A value below zero, not a number or
+   * infinite is drawn and written as zero, with a warning in development.
+   */
   value: number
 }
 
@@ -338,8 +370,9 @@ type BarChartProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   goal?: BarChartGoal
   /**
    * The bars, in reading order. A chart is for a small series, up to a
-   * couple of weeks; past about fourteen items it turns into rows, and a
-   * longer series wants another kind of chart.
+   * couple of weeks; a longer series wants another kind of chart. Whether
+   * it draws columns or rows is decided by its width and its words, not by
+   * the count.
    */
   items: readonly BarChartItem[]
   /**
@@ -350,7 +383,9 @@ type BarChartProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   label: string
   /**
    * The value a full-height bar stands for, so two charts can share a
-   * scale. Defaults to the largest of the values and the goal.
+   * scale. Defaults to the largest of the values and the goal. A bar past
+   * it, and the goal's rule, are drawn at full height. One that is not
+   * above zero, or not finite, is ignored with a warning in development.
    */
   maxValue?: number
 }
@@ -392,13 +427,23 @@ function BarChart({
   const stage = useRef<HTMLDivElement>(null)
   const count = items.length
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (isDevelopment()) {
     for (const item of items) {
-      if (item.value < 0) {
+      if (!(Number.isFinite(item.value) && item.value >= 0)) {
         warnOnce(
-          `BarChart: the item "${item.label}" has the negative value ${String(item.value)}, which is drawn as zero.`,
+          `BarChart:value:${item.label}:${String(item.value)}`,
+          `BarChart's item "${item.label}" has the value ${String(item.value)}, which is drawn and written as zero.`,
         )
       }
+    }
+    if (
+      maxValue !== undefined &&
+      !(Number.isFinite(maxValue) && maxValue > 0)
+    ) {
+      warnOnce(
+        `BarChart:maxValue:${String(maxValue)}`,
+        `BarChart's maxValue ${String(maxValue)} is not above zero, so the chart scales to its values instead.`,
+      )
     }
   }
 
@@ -408,7 +453,9 @@ function BarChart({
   // It runs after every render, since new words can be wider with the same
   // count, and again whenever the drawing or one of its words changes size,
   // which a narrower container and enlarged text do. A form that changes
-  // renders again, which measures the words it now draws.
+  // renders again, which measures the words it now draws. It takes no
+  // dependencies on purpose: the words are new elements whenever the items
+  // or the form change, so each render observes the ones it drew.
   useLayoutEffect(() => {
     const element = stage.current
     if (element === null || count === 0) {
@@ -416,7 +463,8 @@ function BarChart({
     }
     const words = [...element.querySelectorAll('[data-fit]')]
     const measure = () => {
-      const column = (element.clientWidth - GAP * (count - 1)) / count
+      const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 0
+      const column = (element.clientWidth - gap * (count - 1)) / count
       const widest = Math.max(
         ...words.map((word) => word.getBoundingClientRect().width),
       )
@@ -433,11 +481,17 @@ function BarChart({
     }
   })
 
-  const values = items.map((item) => Math.max(0, item.value))
-  const scale = maxValue ?? Math.max(goal?.value ?? 0, ...values)
+  const values = items.map((item) => drawnValue(item.value))
+  const scale =
+    maxValue !== undefined && Number.isFinite(maxValue) && maxValue > 0
+      ? maxValue
+      : Math.max(goal?.value ?? 0, ...values)
   const shareOf = (value: number) =>
-    scale > 0 ? Math.min(1, Math.max(0, value) / scale) : 0
-  const hasMet = (value: number) => goal !== undefined && value >= goal.value
+    scale > 0 && Number.isFinite(scale)
+      ? Math.min(1, drawnValue(value) / scale)
+      : 0
+  const hasMet = (value: number) =>
+    goal !== undefined && drawnValue(value) >= goal.value
 
   const caption =
     goal === undefined ? label : [label, goal.label].join(separator)
@@ -457,8 +511,10 @@ function BarChart({
               </th>
               <td>
                 {hasMet(item.value)
-                  ? [write(item.value), goal?.metLabel].join(separator)
-                  : write(item.value)}
+                  ? [write(drawnValue(item.value)), goal?.metLabel].join(
+                      separator,
+                    )
+                  : write(drawnValue(item.value))}
               </td>
             </tr>
           ))}
@@ -474,7 +530,7 @@ function BarChart({
       data-fit=""
       {...stylex.props(styles.text, styles.value, isRow && styles.valueRow)}
     >
-      {write(item.value)}
+      {write(drawnValue(item.value))}
     </span>
   )
 
@@ -488,6 +544,20 @@ function BarChart({
       )}
     >
       {item.label}
+    </span>
+  )
+
+  // A row's label wraps, so the measure reads a copy on one line inside it.
+  const rowLabelOf = (item: BarChartItem) => (
+    <span
+      {...stylex.props(
+        styles.label,
+        styles.rowLabel,
+        item.isCurrent === true && styles.labelCurrent,
+      )}
+    >
+      {item.label}
+      <span {...stylex.props(styles.ruler)}>{labelOf(item)}</span>
     </span>
   )
 
@@ -518,7 +588,7 @@ function BarChart({
             </div>
           )
         })}
-        {goal === undefined ? null : (
+        {goal === undefined || count === 0 ? null : (
           <span
             data-goal=""
             {...stylex.props(
@@ -534,7 +604,7 @@ function BarChart({
       <div {...stylex.props(styles.rows)}>
         {items.map((item, index) => (
           <div key={item.id ?? index} {...stylex.props(styles.row)}>
-            {labelOf(item)}
+            {rowLabelOf(item)}
             <div {...stylex.props(styles.track)}>
               <span
                 {...stylex.props(
@@ -582,8 +652,8 @@ function BarChart({
       <div aria-hidden="true" ref={stage} {...stylex.props(styles.stage)}>
         {drawing}
       </div>
-      {goal === undefined ? null : (
-        <div aria-hidden="true" {...stylex.props(styles.legend)}>
+      {goal === undefined || count === 0 ? null : (
+        <div aria-hidden="true" data-legend="" {...stylex.props(styles.legend)}>
           <span {...stylex.props(styles.legendEntry)}>
             <span data-goal="" {...stylex.props(styles.legendRule)} />
             {goal.label}
@@ -598,15 +668,10 @@ function BarChart({
   )
 }
 
-// Development warnings already given, so a chart that renders again with
-// fresh `items` says each thing once rather than on every render.
-const warned = new Set<string>()
-
-function warnOnce(message: string) {
-  if (!warned.has(message)) {
-    warned.add(message)
-    console.warn(message)
-  }
+// The value an item is drawn and written at: its own where it is a number
+// of zero or more, zero otherwise.
+function drawnValue(value: number) {
+  return Number.isFinite(value) && value > 0 ? value : 0
 }
 
 export type { BarChartGoal, BarChartItem, BarChartProps }
