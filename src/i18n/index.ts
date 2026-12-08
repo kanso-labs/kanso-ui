@@ -14,7 +14,8 @@ import { MESSAGES } from './messages'
 // `characterLimitReachedLabel`, the time picker's `cancelLabel`,
 // `confirmLabel`, `selectTimeLabel` and `enterTimeLabel`, the date picker's
 // `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
-// `renderEmptyState` for its empty row.
+// `renderEmptyState` for its empty row, and a segmented meter's `valueText`
+// and `caption`.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -42,6 +43,8 @@ type LibraryMessages = {
    * been selected for the reader to copy themselves.
    */
   copySelected: string
+  /** How many of a count there are, as a segmented meter says "2 of 4". */
+  countOf: (part: number, count: number) => string
   /**
    * What a bottom sheet's drag handle is called, while it is a button that
    * moves the sheet between its snap points.
@@ -54,6 +57,8 @@ type LibraryMessages = {
    * the colon in "Sort: Newest", in the locale's own spacing and width.
    */
   labelSeparator: string
+  /** How many are late, as a segmented meter says "1 late". */
+  late: (count: number) => string
   loading: string
   loadingMore: string
   /** What a carousel's next button is called. */
@@ -75,7 +80,7 @@ type LibraryMessages = {
 const dictionary = new LocalizedStringDictionary(MESSAGES)
 
 // One set per locale an app renders in, built the first time a component asks
-// for it. Every string but the limit is fixed for its locale, so the set holds
+// for it. Every string but the counts is fixed for its locale, so the set holds
 // them already formatted rather than formatting them on each render.
 const cache = new Map<string, LibraryMessages>()
 
@@ -102,9 +107,25 @@ function messagesFor(locale: string): LibraryMessages {
     copied: formatter.format('copied'),
     copy: formatter.format('copy'),
     copySelected: formatter.format('copySelected'),
+    // A part out of a count in words, "2 of 4", for a meter's value. It is
+    // its own message rather than the carousel's "2 of 6", which six locales
+    // write in figures, "2/6", a form a screen reader reads as a fraction or
+    // a date. `whole` is the count as a number, for the locales that look up
+    // a case of it — see `outOf` in messages.ts.
+    countOf: (part: number, count: number) =>
+      formatter.format('countOf', {
+        count: numbers.format(count),
+        part: numbers.format(part),
+        whole: count,
+      }),
     dragHandle: formatter.format('dragHandle'),
     enterTime: formatter.format('enterTime'),
     labelSeparator: formatter.format('labelSeparator'),
+    late: (count: number) =>
+      formatter.format('late', {
+        count: numbers.format(count),
+        rule: rules.select(count),
+      }),
     loading: formatter.format('loading'),
     loadingMore: formatter.format('loadingMore'),
     nextSlide: formatter.format('nextSlide'),

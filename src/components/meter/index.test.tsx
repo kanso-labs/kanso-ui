@@ -1,6 +1,7 @@
 import { composeStory } from '@storybook/react-vite'
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
+import { I18nProvider } from 'react-aria-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Meter from '.'
@@ -159,23 +160,122 @@ describe('meter', () => {
       expect(spoken).toMatch(/target 50%/i)
     })
 
-    // A segmented meter counts items, so its value reads as Kanso writes
-    // it unless the call site says otherwise.
-    it('reads a segmented value as done out of the count', () => {
+    // A segmented meter counts items, so its value is drawn as Kanso writes
+    // it, in figures, and heard in words, which a screen reader cannot
+    // mistake for a fraction or a date.
+    it('draws a segmented value in figures and says it in words', () => {
       const view = setup({ maxValue: 4, segments: 4, value: 2 })
-      expect(view.meter.getAttribute('aria-valuetext')).toBe('2/4')
+      expect(view.meter.getAttribute('aria-valuetext')).toBe('2 of 4')
       expect(view.getByText('2/4')).not.toBeNull()
     })
 
+    it('says how many are late after the count', () => {
+      const view = setup({ late: 1, maxValue: 4, segments: 4, value: 2 })
+      expect(view.meter.getAttribute('aria-valuetext')).toBe('2 of 4, 1 late')
+    })
+
     // The count is done out of the range, so it starts from `minValue` and
-    // stops at the range's end, as the bar and `aria-valuenow` do.
+    // stops at the range's end, as the bar and `aria-valuenow` do; the late
+    // ones are as many as the range leaves room for after the done ones.
     it.each([
-      [{ maxValue: 4, segments: 4, value: 5 }, '4/4'],
-      [{ maxValue: 4, segments: 4, value: -1 }, '0/4'],
-      [{ maxValue: 5, minValue: 1, segments: 4, value: 3 }, '2/4'],
-    ])('counts %o as %s', (props, expected) => {
+      [{ maxValue: 4, segments: 4, value: 5 }, '4/4', '4 of 4'],
+      [{ maxValue: 4, segments: 4, value: -1 }, '0/4', '0 of 4'],
+      [{ maxValue: 5, minValue: 1, segments: 4, value: 3 }, '2/4', '2 of 4'],
+      [
+        { late: 3, maxValue: 4, segments: 4, value: 2 },
+        '2/4',
+        '2 of 4, 2 late',
+      ],
+      [{ late: -1, maxValue: 4, segments: 4, value: 2 }, '2/4', '2 of 4'],
+    ])('counts %o as %s, said %s', (props, figures, words) => {
       const view = setup(props)
-      expect(view.meter.getAttribute('aria-valuetext')).toBe(expected)
+      expect(view.getByText(figures)).not.toBeNull()
+      expect(view.meter.getAttribute('aria-valuetext')).toBe(words)
+    })
+
+    // The library's words are the I18nProvider's locale's: its digits, its
+    // plural forms and its list comma.
+    it.each([
+      ['de-DE', 2, 1, '2 von 4, 1 verspätet'],
+      ['ru-RU', 1, 3, '1 из 4, 3 просрочено'],
+      ['ar-EG', 2, 1, '٢ من ٤ ومتأخر واحد'],
+      ['ja-JP', 2, 1, '4件中2件、1件遅れ'],
+      ['ko-KR', 2, 1, '4개 중 2개, 1개 지연'],
+      ['hu-HU', 2, 1, '4 közül 2, 1 késésben'],
+      ['fi-FI', 2, 1, '2 neljästä, 1 myöhässä'],
+      ['et-EE', 3, 0, '3 neljast'],
+      ['tr-TR', 1, 2, 'dörtte 1, 2 gecikmiş'],
+    ])('says the count in %s', (locale, value, late, expected) => {
+      const view = render(
+        <I18nProvider locale={locale}>
+          <Meter
+            label="Label"
+            late={late}
+            maxValue={4}
+            segments={4}
+            value={value}
+          />
+        </I18nProvider>,
+      )
+      expect(
+        view
+          .getByRole('progressbar', { name: 'Label' })
+          .getAttribute('aria-valuetext'),
+      ).toBe(expected)
+    })
+
+    // A runtime without Intl.ListFormat — an older engine, or Hermes as
+    // React Native's copy of this meter runs on — still renders, and joins
+    // with a plain comma. zh-CN is a locale no other test here renders, so
+    // the separator kept per locale cannot answer from a run that had the
+    // formatter; its own list comma is "、", so ", " is the fallback.
+    it('joins with a comma where Intl.ListFormat is missing', () => {
+      const original = Intl.ListFormat
+      Object.defineProperty(Intl, 'ListFormat', {
+        configurable: true,
+        value: undefined,
+        writable: true,
+      })
+      try {
+        const view = render(
+          <I18nProvider locale="zh-CN">
+            <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
+          </I18nProvider>,
+        )
+        expect(
+          view
+            .getByRole('progressbar', { name: 'Label' })
+            .getAttribute('aria-valuetext'),
+        ).toBe('4 项中的 2 项, 1 项逾期')
+      } finally {
+        Object.defineProperty(Intl, 'ListFormat', {
+          configurable: true,
+          value: original,
+          writable: true,
+        })
+      }
+    })
+
+    // The product's own words, heard in place of the library's, while the
+    // figures stay drawn.
+    it('says valueText in place of the count, and draws the figures', () => {
+      const view = setup({
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+        valueText: '2 of 4 steps, 1 late',
+      })
+      expect(view.meter.getAttribute('aria-valuetext')).toBe(
+        '2 of 4 steps, 1 late',
+      )
+      expect(view.getByText('2/4')).not.toBeNull()
+    })
+
+    it('says valueText on a continuous meter too', () => {
+      const view = setup({ valueText: 'Forty percent' })
+      expect(view.meter.getAttribute('aria-valuetext')).toBe('Forty percent')
+      expect(view.getByText('40%')).not.toBeNull()
     })
 
     it('keeps a segmented meter its own value label', () => {
@@ -215,6 +315,61 @@ describe('meter', () => {
     it('is described by its caption', () => {
       const view = setup({ caption: 'Supporting line' })
       expect(view.meter).toHaveAccessibleDescription('Supporting line')
+    })
+
+    // A hatch is never drawn without its word: the meter writes the
+    // library's own caption when the call site gives none. Its value
+    // already says how many are late, so that caption is drawn and not
+    // heard a second time.
+    it('writes its own late caption, drawn and not heard twice', () => {
+      const view = setup({ late: 1, maxValue: 4, segments: 4, value: 2 })
+      const caption = view.getByText('1 late')
+      expect(caption.getAttribute('aria-hidden')).toBe('true')
+      expect(view.meter).toHaveAccessibleDescription('')
+    })
+
+    // Beside the product's own value text, which may not say it, the
+    // library's caption describes the meter as any caption does.
+    it.each([
+      [{ valueText: '2 of 4 steps' }],
+      [{ valueLabel: '2 of 4 steps' }],
+    ])('describes the meter by its own late caption beside %o', (props) => {
+      const view = setup({
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+        ...props,
+      })
+      expect(view.meter).toHaveAccessibleDescription('1 late')
+    })
+
+    it("draws the call site's caption in place of its own", () => {
+      const view = setup({
+        caption: 'One behind',
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+      })
+      expect(view.queryByText('1 late')).toBeNull()
+      expect(view.meter).toHaveAccessibleDescription('One behind')
+    })
+
+    it('draws no caption when told null', () => {
+      const view = setup({
+        caption: null,
+        late: 1,
+        maxValue: 4,
+        segments: 4,
+        value: 2,
+      })
+      expect(view.queryByText('1 late')).toBeNull()
+    })
+
+    it('writes no late caption without any late', () => {
+      const view = setup({ late: 0, maxValue: 4, segments: 4, value: 2 })
+      expect(view.queryByText(/late/u)).toBeNull()
     })
 
     // After the spread, so a wrapper forwarding an unset description still
@@ -420,6 +575,64 @@ describe('meter', () => {
     ])('draws %f segments as %i', (segments, drawn) => {
       const { meter } = setup({ segments })
       expect(trackOf(meter).parts).toHaveLength(drawn)
+    })
+
+    // The done ones start at the inline start, so right to left they are
+    // the rightmost, with the late one after them to their left.
+    it('draws the done ones from the inline start, right to left', () => {
+      const view = render(
+        <div dir="rtl">
+          <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
+        </div>,
+      )
+      const { parts } = trackOf(
+        view.getByRole('progressbar', { name: 'Label' }),
+      )
+      const [first, second, late, empty] = parts.map((part) =>
+        part.getBoundingClientRect(),
+      )
+      expect(first.left).toBeGreaterThan(second.left)
+      expect(second.left).toBeGreaterThan(late.left)
+      expect(late.left).toBeGreaterThan(empty.left)
+      expect(hasClasses(parts[0], CLASSES.accent)).toBe(true)
+      expect(getComputedStyle(parts[2]).backgroundImage).toContain(
+        'repeating-linear-gradient',
+      )
+    })
+
+    // Nothing on a segmented meter moves, as on a continuous one, so
+    // reduced motion has nothing to stop.
+    it('animates no segment', () => {
+      const { parts } = segmentsOf({ late: 1 })
+      for (const part of parts) {
+        expect(getComputedStyle(part).transitionDuration).toBe('0s')
+        expect(getComputedStyle(part).animationName).toBe('none')
+      }
+    })
+
+    // A forced palette paints every background in a system colour, so the
+    // done ones are `Highlight` and the ones not done keep an edge, which
+    // is what tells them apart there.
+    it('tells done from not done under forced colours', () => {
+      const { parts } = segmentsOf({})
+      expect(
+        declarationsHeld(parts[0], FORCED)
+          .get('background-color')
+          ?.toLowerCase(),
+      ).toBe('highlight')
+      const edge = declarationsHeld(parts[3], FORCED)
+      expect(edge.get('outline-color')?.toLowerCase()).toBe('canvastext')
+      expect(edge.get('outline-style')).toBe('solid')
+    })
+
+    // A meter reports a value and is not a control: nothing in it takes
+    // focus, so Tab passes it by.
+    it('is not a focus stop', () => {
+      const { meter } = setup({ late: 1, maxValue: 4, segments: 4, value: 2 })
+      expect(meter.hasAttribute('tabindex')).toBe(false)
+      expect(
+        meter.querySelectorAll('a, button, input, [tabindex]'),
+      ).toHaveLength(0)
     })
 
     // A hatch is a background image, which a forced palette would drop; it

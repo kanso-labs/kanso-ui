@@ -112,6 +112,55 @@ describe.each(SCHEMES)('the status family in %s', (_name, scheme) => {
     },
   )
 
+  // A done segment says how far a count has come, so it stands apart from
+  // an empty one beside it and from the ground, on the page or on a card.
+  it.each(['accent', 'ink', 'negative', 'positive'] as const)(
+    'draws a done %s segment apart from an empty one and its ground',
+    (tone) => {
+      drawn(
+        scheme,
+        <Meter label="Label" maxValue={4} segments={4} tone={tone} value={2} />,
+        (root, { paper, surface }) => {
+          const [done, , , empty] = [...trackOf(root).children]
+          const fill = fillOf(done)
+          expect(contrastOf(fill, fillOf(empty))).toBeGreaterThanOrEqual(
+            GRAPHIC,
+          )
+          expect(contrastOf(fill, paper)).toBeGreaterThanOrEqual(GRAPHIC)
+          expect(contrastOf(fill, surface)).toBeGreaterThanOrEqual(GRAPHIC)
+        },
+      )
+    },
+  )
+
+  // The library's own late caption, and the figures it is beside, are text
+  // on the page or on a card.
+  it("sets a segmented meter's figures and its own late caption readably", () => {
+    drawn(
+      scheme,
+      <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
+      (root, { paper, surface }) => {
+        for (const text of ['2/4', '1 late']) {
+          const element = [...root.querySelectorAll('span')].find(
+            (span) => span.textContent === text,
+          )
+          if (element === undefined) {
+            throw new Error(`expected ${text}`)
+          }
+          const colour = getComputedStyle(element).color
+          expect({ paper: contrastOf(colour, paper) >= TEXT, text }).toEqual({
+            paper: true,
+            text,
+          })
+          expect({
+            surface: contrastOf(colour, surface) >= TEXT,
+            text,
+          }).toEqual({ surface: true, text })
+        }
+      },
+    )
+  })
+
   it.each(['negative', 'positive'] as const)(
     'draws the %s glyph apart from the page',
     (tone) => {

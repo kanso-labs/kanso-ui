@@ -137,6 +137,18 @@ describe("the library's own words", () => {
           expect(limit).not.toBe('')
           expect(limit).not.toContain('undefined')
           expect(limit).not.toBe(english.characterLimit(count))
+          const late = messages.late(count)
+          expect(late).not.toBe('')
+          expect(late).not.toContain('undefined')
+          expect(late).not.toBe(english.late(count))
+        }
+        // A meter's count in words in every locale, never the figures a
+        // screen reader reads as a fraction or a date, for every count of
+        // segments a meter draws.
+        for (let whole = 1; whole <= 8; whole++) {
+          const count = messages.countOf(1, whole)
+          expect(count).not.toContain('undefined')
+          expect(count).not.toContain('/')
         }
       },
     )
@@ -152,6 +164,40 @@ describe("the library's own words", () => {
         'Up to 1,200 characters',
       )
       expect(messagesFor('ru-RU').characterLimit(3)).toBe('Не более 3 символов')
+    })
+
+    // A segmented meter's words: a part out of a count, and how many are
+    // late, in the plural form the count takes.
+    it('writes a count and how many are late', () => {
+      expect(messagesFor('en-US').countOf(2, 4)).toBe('2 of 4')
+      expect(messagesFor('en-US').late(1)).toBe('1 late')
+      expect(messagesFor('pl-PL').late(1)).toBe('1 spóźniony')
+      expect(messagesFor('pl-PL').late(5)).toBe('5 spóźnionych')
+      expect(messagesFor('fr-FR').countOf(1200, 4000)).toMatch(
+        /^1\s200 sur 4\s000$/u,
+      )
+    })
+
+    // The six locales whose carousel writes "2/6": a meter's count says
+    // them in words, a postposition or a counter where the language has one
+    // and the case of the whole where it does not, with figures only past
+    // the eight segments a meter draws.
+    it.each([
+      ['et-EE', '2 neljast'],
+      ['fi-FI', '2 neljästä'],
+      ['hu-HU', '4 közül 2'],
+      ['ja-JP', '4件中2件'],
+      ['ko-KR', '4개 중 2개'],
+      ['tr-TR', 'dörtte 2'],
+    ])('says a count in words in %s', (locale, expected) => {
+      expect(messagesFor(locale).countOf(2, 4)).toBe(expected)
+      expect(messagesFor(locale).slideLabel(2, 4)).toBe('2/4')
+    })
+
+    it('falls back to figures past eight where the whole takes a case', () => {
+      expect(messagesFor('fi-FI').countOf(2, 9)).toBe('2/9')
+      expect(messagesFor('fi-FI').countOf(1, 8)).toBe('1 kahdeksasta')
+      expect(messagesFor('tr-TR').countOf(3, 6)).toBe('altıda 3')
     })
   })
 
