@@ -5,10 +5,10 @@
 //
 // A component story's title is `<group>/<Component>`, with the group at the
 // top level of the sidebar, and `STORY_SECTIONS` is the order every top-level
-// entry takes there. Both are spelled out again where they cannot be imported
-// from here — a story's `title` has to be a literal for Storybook's indexer,
-// and `storySort` in `.storybook/preview.tsx` is eval()d with nothing in
-// scope — so `src/story-groups.test.ts` holds each copy to this one.
+// entry takes there, through `sortStories`, which `.storybook/main.ts` hands
+// Storybook as its `storySorts`. A story's `title` spells its group out again,
+// since Storybook's indexer needs it as a literal, so `src/story-groups.test.ts`
+// holds each title to this list.
 
 /** The groups a component can belong to, in the sidebar's order. */
 const COMPONENT_GROUPS = [
@@ -139,6 +139,46 @@ const COMPONENT_GROUP: Readonly<Partial<Record<string, ComponentGroup>>> = {
   Tree: 'Content',
 }
 
-export type { ComponentGroup }
+/** What `sortStories` reads of a story index entry. */
+type StoryEntry = { name: string; title: string }
 
-export { COMPONENT_GROUP, COMPONENT_GROUPS, STORY_SECTIONS }
+function rank(title: string) {
+  const at = (STORY_SECTIONS as readonly string[]).indexOf(
+    title.split('/')[0] ?? '',
+  )
+  return at === -1 ? STORY_SECTIONS.length : at
+}
+
+/**
+ * The sidebar's order: by section, in `STORY_SECTIONS`' order, then by title,
+ * so components sit by name inside their group — Button before ButtonGroup,
+ * which glob order would reverse, since a directory's `-` sorts before the `/`
+ * after its base name. Code-unit order, as the showcase lists its sections.
+ *
+ * Inside a component its Overview page leads, then its Default story, and the
+ * rest stay where they are: the default order is the order the stories are
+ * exported in, which lint already sorts. The Overview page is Storybook's Docs
+ * page, under the name `docs.defaultName` in `.storybook/main.ts` gives it.
+ * Default leads the stories because the Overview page opens on the first of
+ * them, drawn with its Controls beside it, and Default is the story built on
+ * the meta's args, which is what those Controls drive.
+ *
+ * Without the section order every group would land where its first file is
+ * found, and the glob walks src/components and src/tokens before the files at
+ * the root of src, so Getting started, the one page meant to be read first,
+ * would sit at the bottom of the sidebar.
+ */
+function sortStories(a: StoryEntry, b: StoryEntry) {
+  if (a.title !== b.title) {
+    return rank(a.title) - rank(b.title) || (a.title < b.title ? -1 : 1)
+  }
+  for (const name of ['Overview', 'Default']) {
+    if (a.name === name) return -1
+    if (b.name === name) return 1
+  }
+  return 0
+}
+
+export type { ComponentGroup, StoryEntry }
+
+export { COMPONENT_GROUP, COMPONENT_GROUPS, sortStories, STORY_SECTIONS }

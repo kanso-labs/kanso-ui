@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest'
 import {
   COMPONENT_GROUP,
   COMPONENT_GROUPS,
+  sortStories,
   STORY_SECTIONS,
 } from './story-groups'
 
-// The sidebar files every component under the design system's groups, and
-// three places have to agree on them that cannot share one copy: the list in
-// story-groups.ts, each story's `title`, which Storybook's indexer needs as a
-// literal, and the order in `storySort`, which is eval()d with nothing in
-// scope. This holds the last two to the first, without building Storybook.
+// The sidebar files every component under the design system's groups. The
+// list in story-groups.ts is the one copy, and two things have to follow it:
+// each story's `title`, which Storybook's indexer needs as a literal, and the
+// sort `.storybook/main.ts` hands Storybook. This holds both to the list,
+// without building Storybook.
 //
 // Read as source rather than as modules, so no story is evaluated and nothing
 // renders — the title is what the indexer reads, and it reads it as text too.
@@ -23,8 +24,8 @@ const STORY_FILES: Partial<Record<string, string>> = import.meta.glob<string>(
   },
 )
 
-const PREVIEW = Object.values(
-  import.meta.glob<string>('../.storybook/preview.tsx', {
+const MAIN = Object.values(
+  import.meta.glob<string>('../.storybook/main.ts', {
     eager: true,
     import: 'default',
     query: '?raw',
@@ -42,9 +43,6 @@ const COMPONENTS = Object.keys(import.meta.glob('./components/*/index.tsx'))
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(''),
   }))
-
-// What storySort compares: an index entry's title and story name.
-type StoryEntry = { name: string; title: string }
 
 const GROUPS = COMPONENT_GROUPS.join(', ')
 const SECTIONS = STORY_SECTIONS.join(', ')
@@ -139,23 +137,12 @@ describe('the story groups', () => {
   })
 
   it('sorts components by name inside their group', () => {
-    // The function as Storybook runs it: cut out of the file as text and
-    // evaluated with nothing in scope.
-    const source = /storySort: (\(a, b\) => \{[\s\S]*?\n {6}\}),\n/.exec(
-      PREVIEW ?? '',
-    )?.[1]
-    // oxlint-disable-next-line typescript/no-implied-eval, typescript/no-unsafe-call, typescript/no-unsafe-type-assertion -- what Storybook's indexer does with it, and untyped for the same reason
-    const storySort = new Function(`return ${source ?? 'undefined'}`)() as (
-      a: StoryEntry,
-      b: StoryEntry,
-    ) => number
-
     const titles = COMPONENTS.map(
       ({ name }) => `${COMPONENT_GROUP[name] ?? ''}/${name}`,
     )
     const entries = titles.map((title) => ({ name: 'Default', title }))
     // oxlint-disable-next-line unicorn/no-array-sort -- the map is the copy
-    entries.sort(storySort)
+    entries.sort(sortStories)
     const sorted = entries.map(({ title }) => title)
 
     const expected: string[] = []
@@ -171,18 +158,44 @@ describe('the story groups', () => {
     expect(sorted).toEqual(expected)
   })
 
-  it('sorts the sidebar in the same order', () => {
-    const literal =
-      /storySort: \(a, b\) => \{\s*const sections = \[([^\]]*)\]/.exec(
-        PREVIEW ?? '',
-      )?.[1]
-    const order = [...(literal ?? '').matchAll(/'([^']+)'/g)].map(
-      (match) => match[1],
-    )
+  it('sorts the sidebar in the order of its sections', () => {
+    // One entry per section, handed over back to front.
+    const entries = STORY_SECTIONS.map((section) => ({
+      name: 'Default',
+      title: `${section}/Page`,
+    }))
+    // oxlint-disable-next-line unicorn/no-array-reverse -- the map is the copy
+    entries.reverse()
+    // oxlint-disable-next-line unicorn/no-array-sort -- the map is the copy
+    entries.sort(sortStories)
 
+    expect(entries.map(({ title }) => title.split('/')[0])).toEqual([
+      ...STORY_SECTIONS,
+    ])
+  })
+
+  it('leads a component with its Overview page, then its Default story', () => {
+    const entries = ['Alpha', 'Default', 'Overview', 'Zeta'].map((name) => ({
+      name,
+      title: 'Actions/Button',
+    }))
+    // oxlint-disable-next-line unicorn/no-array-sort -- the map is the copy
+    entries.sort(sortStories)
+
+    expect(entries.map(({ name }) => name)).toEqual([
+      'Overview',
+      'Default',
+      'Alpha',
+      'Zeta',
+    ])
+  })
+
+  it('hands Storybook the sort', () => {
+    // Storybook reads the order from main.ts's `storySorts` alone, and drops
+    // a `storySort` among the preview's parameters without a word.
     expect(
-      order,
-      'storySort in .storybook/preview.tsx spells out STORY_SECTIONS from src/story-groups.ts, in its order',
-    ).toEqual([...STORY_SECTIONS])
+      MAIN,
+      '.storybook/main.ts passes sortStories from src/story-groups.ts as storySorts',
+    ).toMatch(/^ {2}storySorts: \[sortStories\],$/m)
   })
 })

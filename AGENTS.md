@@ -120,9 +120,9 @@ Specific to this repository:
   never a move of its directory, so folders, exports and import paths stay as
   they are. `src/story-groups.test.ts` fails a story whose title starts with
   anything but a section that list names, a component story outside its group, a
-  component the list does not group, and a `storySort` that has drifted from it,
-  and its message names the groups allowed. A new group is the design system
-  owner's call, not a story author's.
+  component the list does not group, and a sort that puts the sidebar out of its
+  order, and its message names the groups allowed. A new group is the design
+  system owner's call, not a story author's.
 - **Every component's `index.tsx` opens with `'use client'`**, which is what
   lets a server component render it — see "Server components" in the README. The
   scaffold writes it, `src/client-boundary.test.ts` fails a component without
@@ -732,30 +732,31 @@ is preconfigured in `.claude/launch.json`; other agents can just run
 
 **The sidebar's top level is `STORY_SECTIONS` in `src/story-groups.ts`, in that
 order:** Getting started, Foundations, the component groups, Theming and
-Privacy. `storySort` in `.storybook/preview.tsx` ranks each entry by the first
-segment of its title against a copy of that list, then by title, so components
-sit by name inside their group — Button before ButtonGroup, in the order the
-showcase lists them. `src/story-groups.test.ts` runs the function itself over
-the story titles and fails a sidebar out of that order.
+Privacy. `sortStories` beside it ranks each entry by the first segment of its
+title against that list, then by title, so components sit by name inside their
+group — Button before ButtonGroup, in the order the showcase lists them.
+`.storybook/main.ts` hands it to Storybook as `storySorts`, and that is the only
+place Storybook reads an order from: since Storybook 11 a `storySort` among the
+preview's parameters is ignored without a warning, which is how the sidebar sat
+in glob order while one was still there. `src/story-groups.test.ts` runs the
+function over the story titles, fails a sidebar out of that order, and fails a
+`main.ts` that stops passing it.
 
 **The sidebar opens on `Getting started`, and two separate things put it
 there.** The page is `src/getting-started.stories.tsx` — a story rather than an
 `.mdx` doc, so it is built from the library's own components, snapshotted in
-both themes, and run as a smoke test like every other page here. `storySort` in
-`.storybook/preview.tsx` ranks its title first, since the story glob walks
-`src/components` and `src/tokens` before the files sitting at the root of `src`
-and would otherwise leave the one page meant to be read first at the bottom of
-the sidebar. Its story is then exported as `GettingStarted`, after the title,
-because Storybook folds a component holding a single story of the same name into
-one sidebar leaf — give it any other name and the first page anyone opens
-acquires a disclosure triangle with one child.
+both themes, and run as a smoke test like every other page here. `sortStories`
+ranks its title first, since the story glob walks `src/components` and
+`src/tokens` before the files sitting at the root of `src` and would otherwise
+leave the one page meant to be read first at the bottom of the sidebar. Its
+story is then exported as `GettingStarted`, after the title, because Storybook
+folds a component holding a single story of the same name into one sidebar leaf
+— give it any other name and the first page anyone opens acquires a disclosure
+triangle with one child.
 
-Renaming that page, or any top-level section, means editing both halves. The
-order is spelled out inside `storySort`, which is `eval`d with nothing else in
-scope, so it cannot read `STORY_SECTIONS` — change `src/story-groups.ts` first,
-then the copy in `storySort`, which `src/story-groups.test.ts` holds equal to
-it. A title whose first segment the copy lacks drops to the bottom of the
-sidebar.
+Renaming that page, or any top-level section, means editing both halves: the
+story's title and `STORY_SECTIONS`. A title whose first segment the list lacks
+drops to the bottom of the sidebar, and `src/story-groups.test.ts` fails it.
 
 **Every component opens on an Overview page, from `tags: ['autodocs']` in
 `.storybook/preview.tsx`.** It is Storybook's Docs page, under the name
@@ -763,7 +764,7 @@ sidebar.
 JSDoc — its description and any `tsx` usage example — then the component's
 `Default` story, then the props table Storybook's docgen server builds from its
 types, whose controls drive that story's args, then every story with its source.
-`Default` is the story it opens on because `storySort` puts it first among a
+`Default` is the story it opens on because `sortStories` puts it first among a
 component's stories; left to the alphabet, a story such as `AlertDialog` would
 take its place. The JSDoc has to sit directly on the component's function: a
 constant declared between the two leaves the page with no description, which is
@@ -854,8 +855,8 @@ its banner asks before gtag.js loads, and granted elsewhere, where a notice
 offers to opt out. It sends nothing from a host outside kansolabs.org, so a
 local Storybook, Chromatic's and the test runner's count nothing.
 `src/privacy.stories.tsx` is the note the banner links to, and the switch that
-stays within reach in the sidebar, where `storySort` puts it last; it reads the
-setting from the manager, its parent frame.
+stays within reach in the sidebar, where `sortStories` puts it last; it reads
+the setting from the manager, its parent frame.
 
 The port is 6006 unless `PORT` says otherwise, which is what lets two agents
 preview the repo at once — `.claude/launch.json` sets `autoPort`, so a second
