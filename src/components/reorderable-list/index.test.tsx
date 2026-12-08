@@ -1,4 +1,5 @@
 import type { Key } from 'react-aria-components'
+import type { MockInstance } from 'vitest'
 
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -633,7 +634,7 @@ describe('reorderable list', () => {
   })
 
   describe('reduced motion', () => {
-    let animate: ReturnType<typeof vi.spyOn<Element, 'animate'>>
+    let animate: MockInstance<Element['animate']>
 
     beforeEach(() => {
       animate = vi.spyOn(Element.prototype, 'animate')
