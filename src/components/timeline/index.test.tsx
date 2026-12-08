@@ -673,10 +673,8 @@ describe('timeline', () => {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(60)
       const time = screen.getByText('3:00 PM')
       expect(getComputedStyle(time).fontVariantNumeric).toBe('tabular-nums')
-      expect(time.parentElement!.getBoundingClientRect().width).toBeCloseTo(
-        72,
-        0,
-      )
+      // Exactly, since a 64th of a pixel off moves every mark and title.
+      expect(time.parentElement!.getBoundingClientRect().width).toBe(72)
     })
 
     it('draws the now mark as a pill, a dot and a line', () => {
@@ -753,8 +751,8 @@ describe('timeline', () => {
   })
 
   describe('the time column', () => {
-    // 72px at the default size, in proportion to the time's text otherwise,
-    // up to half the timeline's width — but never below 72px for that cap.
+    // 72px at the default size, growing in proportion to the time's text,
+    // up to half the timeline's width — and never narrower than 72px.
     it.each([
       ['the default size', WIDE, {}, 72],
       ['the default size on a narrow timeline', NARROWEST, {}, 72],

@@ -67,9 +67,11 @@ import StatusMark from '../status-mark'
 // when a theme or a large-text setting doubles the role. It grows up to half
 // the timeline's width, `50cqi` of the timeline, which is an inline-size
 // container for it — so the timeline takes its width from where it is placed,
-// as a block does, never from its rows — and never shrinks below 72px for that
-// cap, so a narrow timeline at the default size draws what it always did. Past
-// the cap the time wraps, and only between its words, "11:20" over "AM", never
+// as a block does, never from its rows. And it is never narrower than 72px:
+// not for the cap, so a narrow timeline at the default size draws what it
+// always did, and not for a smaller time, which leaves 72/13em a 64th of a
+// pixel short of 72px at 13px once the browser lays it out, enough to shift
+// every mark and title off the pixels they were drawn on. Past the cap the time wraps, and only between its words, "11:20" over "AM", never
 // inside the number. A browser's `Intl.DateTimeFormat` joins the two with a
 // plain space, where the line breaks; Node's, which writes a server render,
 // joins them with CLDR's no-break space, U+202F, where it cannot. So before
@@ -364,15 +366,15 @@ const styles = stylex.create({
     flexDirection: 'column',
   },
   // The time column, its time at the end so the minutes align: 72px at the
-  // time's default 13px and in proportion to it otherwise, up to half the
-  // timeline's width but never below 72px for that — see the comment at the
+  // time's default 13px, growing in proportion to it, up to half the
+  // timeline's width, and never narrower than 72px — see the comment at the
   // top. Its font size is the time's, which is what its `em` reads.
   timeColumn: {
     boxSizing: 'border-box',
     display: 'flex',
     flexShrink: 0,
     fontSize: typography.tFigureSmallSize,
-    inlineSize: 'min(calc(72em / 13), max(72px, 50cqi))',
+    inlineSize: 'max(72px, min(calc(72em / 13), 50cqi))',
     justifyContent: 'flex-end',
   },
   // The time as a row draws it, `t-figure-small` in `ink-muted`.

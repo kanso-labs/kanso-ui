@@ -249,10 +249,12 @@ const LARGE_TEXT: KuiTheme = {
 }
 
 // A long locale's times at large text: Greek's "μ.μ." with every role at
-// about one and a half times its size, so the times wrap inside their column and the now
-// pill wraps with them, growing from its 24px with the dot and the line
-// centred on it, and nothing reaches past the timeline's edge. The dark
-// snapshot is off, since what it shows is the wrapping, not the theme.
+// about one and a half times its size. The time column grows with the text,
+// so a short time stays on one line; a longer one, and the now pill with it,
+// wraps between its words and never inside its number, the pill growing from
+// its 24px with the dot and the line centred on it, and nothing reaches past
+// the timeline's edge. The dark snapshot is off, since what it shows is the
+// wrapping, not the theme.
 const LongTimes: Story = {
   args: { now: at(12, 45) },
   globals: { locale: 'el-GR' },
