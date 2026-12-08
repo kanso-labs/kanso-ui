@@ -675,6 +675,31 @@ describe('text field', () => {
       expect(input).toHaveProperty('value', '123456')
     })
 
+    // A code the platform offers, or an autocorrection, arrives as a
+    // replacement carrying its text in a DataTransfer rather than in `data`.
+    it('takes a replacement of "123-456" as the six digits', () => {
+      const onChange = vi.fn<(value: string) => void>()
+      const { input } = setup({ onChange, oneTimeCode: 6 })
+      if (!(input instanceof HTMLInputElement)) {
+        throw new TypeError('expected the control to be an input')
+      }
+      input.focus()
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('text/plain', '123-456')
+      const event = new InputEvent('beforeinput', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        inputType: 'insertReplacementText',
+      })
+      act(() => {
+        input.dispatchEvent(event)
+      })
+      expect(event.defaultPrevented).toBe(true)
+      expect(input).toHaveProperty('value', '123456')
+      expect(onChange).toHaveBeenLastCalledWith('123456')
+    })
+
     it('lets what is not a code in, for its validation to catch', async () => {
       const { input } = setup({ oneTimeCode: 6 })
       await userEvent.type(input, '12a')
@@ -692,6 +717,24 @@ describe('text field', () => {
       input.focus()
       await userEvent.type(input, '456')
       expect(input.getAttribute('aria-invalid')).toBeNull()
+    })
+
+    // The error sits in the field's live region, so bringing it back at the
+    // first digit of a fresh code would read it out mid-typing.
+    it('starts over once the field is emptied', async () => {
+      const { container, input, ...view } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '12')
+      await userEvent.tab()
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      await userEvent.clear(input)
+      await userEvent.type(input, '1')
+      expect(input.getAttribute('aria-invalid')).toBeNull()
+      expect(view.queryByText('Enter the 6-digit code')).toBeNull()
+      const live = container.querySelector('[aria-live]')
+      expect(live).not.toBeNull()
+      expect(live?.textContent).not.toContain('Enter the 6-digit code')
+      await userEvent.tab()
+      expect(input.getAttribute('aria-invalid')).toBe('true')
     })
 
     it('says a code that is not digits is not the code', async () => {
