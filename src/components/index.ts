@@ -165,6 +165,8 @@ export type {
   InlineAlertTone,
 } from './inline-alert'
 export { default as InlineAlert } from './inline-alert'
+export type { KeyValueListItem, KeyValueListProps } from './key-value-list'
+export { default as KeyValueList } from './key-value-list'
 export type { KeycapProps } from './keycap'
 export { default as Keycap } from './keycap'
 export type { LinkProps, LinkTone, LinkUnderline } from './link'
