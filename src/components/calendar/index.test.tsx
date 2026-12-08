@@ -1,9 +1,19 @@
+import type { ComponentProps } from 'react'
+import type { DateValue } from 'react-aria-components'
+
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
+import axe from 'axe-core'
+import { I18nProvider } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 
 import Calendar from '.'
 import { CalendarDate, getLocalTimeZone, today } from '../../date'
+import { listSeparatorOf } from '../../i18n/list-separator'
+import {
+  drawn as drawnIn,
+  SCHEMES as SHOWN_SCHEMES,
+} from '../../styles/contrast.testing'
 import { pinnedScheme } from '../../styles/scheme'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import {
@@ -1419,6 +1429,298 @@ describe('calendar', () => {
       expect(
         view.queryByRole('button', { name: 'Sep month' }),
       ).not.toBeInTheDocument()
+    })
+  })
+})
+
+function Marked(props: Partial<ComponentProps<typeof Calendar>>) {
+  return (
+    <Calendar
+      aria-label="Label"
+      defaultValue={SEPTEMBER}
+      markerKinds={KINDS}
+      markers={MARKERS}
+      showMarkerLegend
+      {...props}
+    />
+  )
+}
+
+function marksOf(cell: Element) {
+  return [...cell.querySelectorAll('[aria-hidden] > span')]
+}
+
+// Marked days: the product's kinds, each drawn by its shape under the
+// number and said in the day's name, with a legend naming each kind.
+const KINDS = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+} as const
+const MARKERS = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 15), kind: 'session' },
+  // October's first, which September's grid draws as a copy in its last
+  // week.
+  { date: new CalendarDate(2026, 10, 1), kind: 'session' },
+]
+
+// A kind nothing was given.
+const UNKNOWN_MARKERS = [
+  { date: new CalendarDate(2026, 9, 4), kind: 'unknown' },
+]
+
+describe('marked days', () => {
+  describe('names', () => {
+    it("adds the kind's words to a marked day's name", () => {
+      const view = render(<Marked />)
+      expect(
+        view.getByRole('button', {
+          name: 'Thursday, September 3, 2026, Was due',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it("says a day's kinds in the order the kinds are given, each once", () => {
+      const view = render(<Marked />)
+      expect(
+        view.getByRole('button', {
+          name: 'Wednesday, September 9, 2026, Was due, Session',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it("keeps React Aria's own words where it puts them", () => {
+      const view = render(<Marked />)
+      expect(
+        view.getByRole('button', {
+          name: 'Tuesday, September 15, 2026 selected, Session',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('leaves an unmarked day as React Aria names it', () => {
+      const view = render(<Marked />)
+      expect(
+        view.getByRole('button', { name: 'Friday, September 4, 2026' }),
+      ).toBeInTheDocument()
+    })
+
+    it("draws and names no mark on a neighbouring month's copy", () => {
+      const view = render(<Marked />)
+      const copy = view.container.querySelector('[data-outside-month]')!
+      expect(copy.getAttribute('aria-label')).not.toMatch(/Session/)
+      expect(marksOf(copy)).toHaveLength(0)
+    })
+
+    it("joins the words with the locale's list comma", () => {
+      const view = render(
+        <I18nProvider locale="ar-EG">
+          <Marked />
+        </I18nProvider>,
+      )
+      const marked = view.container.querySelector('td:has([aria-hidden])')
+      const name = marked?.firstElementChild?.getAttribute('aria-label') ?? ''
+      expect(name.endsWith(`${listSeparatorOf('ar-EG')}Was due`)).toBe(true)
+    })
+
+    it('skips a kind it was not given, and says so in development', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const view = render(<Marked markers={UNKNOWN_MARKERS} />)
+      expect(
+        view.getByRole('button', { name: 'Friday, September 4, 2026' }),
+      ).toBeInTheDocument()
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/"unknown"/))
+      warn.mockRestore()
+    })
+  })
+
+  describe('drawing', () => {
+    it('draws each kind by its shape, hidden from assistive technology', () => {
+      const view = render(<Marked />)
+      const cell = cellFor(view, 'September 9')
+      const row = cell.querySelector('[aria-hidden]')!
+      expect(row.getAttribute('aria-hidden')).toBe('true')
+      const [dashes, dot] = marksOf(cell).map((mark) =>
+        mark.getBoundingClientRect(),
+      )
+      expect([dashes.width, dashes.height]).toEqual([14, 3])
+      expect([dot.width, dot.height]).toEqual([4, 4])
+      expect(dot.left - dashes.right).toBe(2)
+    })
+
+    it('keeps the marks inside the circle, centred, 4px from its foot', () => {
+      const view = render(<Marked />)
+      const cell = cellFor(view, 'September 3,')
+      const circle = cell.getBoundingClientRect()
+      const mark = marksOf(cell)[0].getBoundingClientRect()
+      expect([circle.width, circle.height]).toEqual([40, 40])
+      expect(circle.bottom - mark.bottom).toBe(4)
+      expect(mark.left - circle.left).toBe(circle.right - mark.right)
+    })
+
+    it('moves nothing in the grid', () => {
+      const plain = render(
+        <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+      )
+      const before = plain.getByRole('grid').getBoundingClientRect()
+      plain.unmount()
+      const marked = render(<Marked showMarkerLegend={false} />)
+      const after = marked.getByRole('grid').getBoundingClientRect()
+      expect([after.width, after.height]).toEqual([before.width, before.height])
+    })
+
+    it("draws a marked day's marks in its own colour once it is selected", () => {
+      const view = render(<Marked />)
+      const cell = cellFor(view, 'September 15')
+      const [dot] = marksOf(cell)
+      expect(getComputedStyle(dot).backgroundColor).toBe(
+        getComputedStyle(cell).color,
+      )
+    })
+
+    it('fades the marks with the number on a disabled day', () => {
+      const view = render(<Marked minValue={new CalendarDate(2026, 9, 5)} />)
+      const cell = cellFor(view, 'September 3,')
+      const [dashes] = marksOf(cell)
+      expect(getComputedStyle(dashes).color).toBe(getComputedStyle(cell).color)
+    })
+  })
+
+  describe('legend', () => {
+    it('lists each kind in order, its words read and its shape hidden', () => {
+      const view = render(<Marked />)
+      const legend = view.getByRole('list')
+      const entries = [...legend.querySelectorAll('li')]
+      expect(entries.map((entry) => entry.textContent)).toEqual([
+        'Was due',
+        'Session',
+      ])
+      for (const entry of entries) {
+        expect(entry.querySelector('[aria-hidden="true"]')).not.toBeNull()
+      }
+    })
+
+    it('comes after the grid in reading order', () => {
+      const view = render(<Marked />)
+      const grid = view.getByRole('grid')
+      const legend = view.getByRole('list')
+      expect(
+        grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('is not drawn unless asked for', () => {
+      const view = render(<Marked showMarkerLegend={false} />)
+      expect(view.queryByRole('list')).toBeNull()
+    })
+  })
+
+  describe('keyboard', () => {
+    it('moves onto a marked day and chooses it as any other', () => {
+      const onChange = vi.fn<(value: DateValue) => void>()
+      const view = render(<Marked onChange={onChange} />)
+      const before = cellFor(view, 'September 8')
+      act(() => {
+        before.focus()
+      })
+      fireEvent.keyDown(before, { key: 'ArrowRight' })
+      const marked = cellFor(view, 'September 9')
+      expect(document.activeElement).toBe(marked)
+      fireEvent.keyDown(marked, { key: 'Enter' })
+      fireEvent.keyUp(marked, { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledWith(new CalendarDate(2026, 9, 9))
+    })
+  })
+
+  describe('forced colours', () => {
+    it('keeps drawing the marks, in the colour the mode gives', () => {
+      const view = render(<Marked />)
+      const cell = cellFor(view, 'September 3,')
+      const row = cell.querySelector('[aria-hidden]')!
+      const [dashes] = marksOf(cell)
+      expect(getComputedStyle(row).forcedColorAdjust).toBe('none')
+      expect(
+        declarationsHeld(dashes, FORCED_COLORS).get('color')?.toLowerCase(),
+      ).toBe('canvastext')
+    })
+  })
+
+  describe('right to left', () => {
+    it('keeps the marks centred and the legend at the inline start', () => {
+      const view = render(
+        <I18nProvider locale="ar-EG">
+          <div dir="rtl">
+            <Marked />
+          </div>
+        </I18nProvider>,
+      )
+      const cell = view.container.querySelector(
+        'td:has([aria-hidden])',
+      )!.firstElementChild!
+      const circle = cell.getBoundingClientRect()
+      const row = cell.querySelector('[aria-hidden]')!.getBoundingClientRect()
+      expect(row.left - circle.left).toBe(circle.right - row.right)
+      const [first, second] = [...view.getByRole('list').children].map(
+        (entry) => entry.getBoundingClientRect(),
+      )
+      expect(first.left).toBeGreaterThan(second.left)
+    })
+  })
+
+  describe('axe', () => {
+    it('finds nothing to report', async () => {
+      const view = render(<Marked />)
+      const results = await axe.run(view.container)
+      expect(results.violations).toEqual([])
+    })
+  })
+
+  // Read off what is drawn, in every scheme the library is shown in: each
+  // tone 3:1 against the calendar's container, a mark on the selected date
+  // 3:1 against its fill, and the legend's words 4.5:1.
+  describe.each(SHOWN_SCHEMES)('in %s', (_name, scheme) => {
+    it('draws each tone apart from the container', () => {
+      drawnIn(scheme, <Marked />, (root) => {
+        const ground = getComputedStyle(root.firstElementChild!).backgroundColor
+        for (const day of ['September 3,', 'September 9,']) {
+          for (const mark of marksOf(
+            root.querySelector(`[aria-label*="${day}"]`)!,
+          )) {
+            const style = getComputedStyle(mark)
+            const ink =
+              style.backgroundColor === 'rgba(0, 0, 0, 0)'
+                ? style.color
+                : style.backgroundColor
+            expect(contrastOf(ink, ground)).toBeGreaterThanOrEqual(3)
+          }
+        }
+      })
+    })
+
+    it('draws a mark apart from the selected fill', () => {
+      drawnIn(scheme, <Marked />, (root) => {
+        const cell = root.querySelector('[aria-label*="September 15"]')!
+        const [dot] = marksOf(cell)
+        expect(
+          contrastOf(
+            getComputedStyle(dot).backgroundColor,
+            getComputedStyle(cell).backgroundColor,
+          ),
+        ).toBeGreaterThanOrEqual(3)
+      })
+    })
+
+    it("sets the legend's words readably", () => {
+      drawnIn(scheme, <Marked />, (root) => {
+        const ground = getComputedStyle(root.firstElementChild!).backgroundColor
+        const legend = root.querySelector('ul')!
+        expect(
+          contrastOf(getComputedStyle(legend).color, ground),
+        ).toBeGreaterThanOrEqual(4.5)
+      })
     })
   })
 })

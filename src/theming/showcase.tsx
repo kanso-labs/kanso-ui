@@ -491,6 +491,18 @@ const SHOWCASE_NOW = new Date(2026, 8, 8, 14, 15)
 const SHOWCASE_EARLIER = new Date(2026, 8, 8, 9, 10)
 const SHOWCASE_LATE = new Date(2026, 8, 8, 11, 20)
 const SHOWCASE_NEXT = new Date(2026, 8, 8, 15, 0)
+// Two kinds of mark on the calendar, told apart by shape: dashes in the
+// caution role, and a dot in the calendar's quieter text role, one of them
+// on the chosen day.
+const SHOWCASE_MARKER_KINDS = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+} as const
+const SHOWCASE_MARKERS = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 15), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 22), kind: 'session' },
+]
 const SHOWCASE_RANGE = {
   end: new CalendarDate(2026, 9, 15),
   start: new CalendarDate(2026, 9, 8),
@@ -821,10 +833,16 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role."
+            description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role. A marked day's dashes take the caution role and its dot on surface variant, and the legend body small."
             title="Calendar"
           >
-            <Calendar aria-label="Label" defaultValue={SHOWCASE_DATE} />
+            <Calendar
+              aria-label="Label"
+              defaultValue={SHOWCASE_DATE}
+              markerKinds={SHOWCASE_MARKER_KINDS}
+              markers={SHOWCASE_MARKERS}
+              showMarkerLegend
+            />
           </Section>
 
           <Section

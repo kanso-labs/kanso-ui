@@ -1,7 +1,7 @@
 'use client'
 
 import type { CalendarDate } from '@internationalized/date'
-import type { ReactElement, RefAttributes } from 'react'
+import type { ContextType, ReactElement, ReactNode, RefAttributes } from 'react'
 import type {
   CalendarCellRenderProps,
   CalendarRenderProps,
@@ -9,20 +9,28 @@ import type {
   CalendarProps as RACCalendarProps,
 } from 'react-aria-components'
 
-import { isSameDay } from '@internationalized/date'
+import {
+  isSameDay,
+  isSameMonth,
+  isToday,
+  toCalendarDate,
+} from '@internationalized/date'
 import * as stylex from '@stylexjs/stylex'
-import { useContext } from 'react'
+import { createContext, useContext, useRef } from 'react'
+import { mergeProps, useCalendarCell, useFocusRing, useHover } from 'react-aria'
 import {
   CalendarStateContext,
   Calendar as RACCalendar,
-  CalendarCell as RACCalendarCell,
   Text as RACText,
+  useLocale,
 } from 'react-aria-components'
 
 import { CalendarFrame, CalendarMonths } from '../../calendar'
-import { calendarStyles, dateLayers } from '../../calendar/styles'
+import { GridOffsetContext } from '../../calendar/context'
+import { calendarStyles, dateLayers, markerStyles } from '../../calendar/styles'
 import { invalidFrom } from '../../field/root'
 import { fieldChromeStyles } from '../../field/styles'
+import { listSeparatorOf } from '../../i18n/list-separator'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 
@@ -60,6 +68,36 @@ import { mergeStatefulStyles } from '../../styles/merge'
 //   `error` writes the reason under the months in the field's supporting
 //   type and error colour. Each date React Aria marks invalid points
 //   `aria-describedby` at it, so a screen reader hears why as well as that.
+//
+// Marked days are the library's own too: the page draws a date only as
+// plain, today, selected or disabled. A product passes the kinds of mark it
+// uses, each with its words and a shape, and the days that carry them. The
+// shape is what tells kinds apart, never the colour alone, which only
+// supports it:
+//
+// - **Dashes** are a 14 × 3px run of 3px dashes with 2px gaps, rounded at
+//   their ends; a **dot** is a 4px circle. Both sit 4px above the foot of the
+//   date's 40dp circle, centred, inside it — so they cover neither today's
+//   outline, the selected fill, nor the focus ring, and the cell keeps its
+//   48dp pitch. A day with both draws them side by side, 2px apart.
+// - On a plain date a mark takes its kind's tone: on surface variant, or the
+//   caution role. A selected, invalid or disabled date draws it in its own
+//   text colour instead, which keeps it 3:1 on the fill and fades it with
+//   the number; the shape still says which kind it is.
+// - A date from the month either side carries no mark, since its own month's
+//   grid draws it.
+// - A marked day's name is React Aria's followed by each kind's words,
+//   joined by the locale's list comma — "Thursday, December 3, 2026, Was
+//   due" — and the marks are hidden, so a reader hears the kind once. React
+//   Aria's `CalendarCell` takes no name of its own, so the date is drawn from
+//   its `useCalendarCell` hook instead, with the cell's states and data
+//   attributes kept as they were; see `DateCell`.
+// - `showMarkerLegend` lists each kind under the months, its shape then its
+//   words, in the field's supporting type. It is a list in reading order,
+//   after the grid; it takes no focus.
+//
+// Marks change nothing a reader can do: focus, selection and the keys are
+// the same on a marked day as on any other.
 //
 // Five things are this component's own.
 //
@@ -102,6 +140,42 @@ import { mergeStatefulStyles } from '../../styles/merge'
 // the slot would put two buttons where the page draws one. The chevrons take
 // the standard icon button's 40dp square and its state layer instead.
 
+/** A day that carries a kind of mark, named by its key in `markerKinds`. */
+type CalendarMarker = {
+  date: DateValue
+  kind: string
+}
+
+/** One kind of mark, in the product's words. */
+type CalendarMarkerKind = {
+  /**
+   * The product's words for the kind, "Was due". Drawn in the legend, and
+   * added to the name of every day that carries the kind.
+   */
+  label: string
+  /**
+   * What is drawn under the day's number. The shape is what tells kinds
+   * apart, so two kinds in one calendar take two shapes.
+   */
+  shape: CalendarMarkerShape
+  /**
+   * The colour on a plain date. A selected, invalid or disabled date draws
+   * its marks in its own text colour, whatever the tone.
+   * @default 'neutral'
+   */
+  tone?: CalendarMarkerTone
+}
+
+/** What a marked day's mark looks like: a run of dashes, or a dot. */
+type CalendarMarkerShape = 'dashes' | 'dot'
+
+/**
+ * The colour a mark takes on a plain date, which only supports its shape.
+ * `neutral` is the calendar's quieter text role; `caution` is the role a
+ * late thing takes.
+ */
+type CalendarMarkerTone = 'caution' | 'neutral'
+
 type CalendarProps<T extends DateValue = DateValue> = {
   /** A function may compute the class from the calendar's render state. */
   className?: RACCalendarProps<T>['className']
@@ -112,6 +186,26 @@ type CalendarProps<T extends DateValue = DateValue> = {
    * marks the date with no message.
    */
   error?: string
+  /**
+   * The kinds of mark the calendar draws, keyed by the product's own id.
+   * Their order is the legend's, and the order a marked day's words are
+   * said in.
+   * @default {}
+   */
+  markerKinds?: Readonly<Record<string, CalendarMarkerKind>>
+  /**
+   * The marked days. A day may carry several kinds, each drawn and named
+   * once; a kind missing from `markerKinds` is skipped. Marks change nothing
+   * a reader can do: focus, selection and the keys are the same on a marked
+   * day as on any other.
+   * @default []
+   */
+  markers?: readonly CalendarMarker[]
+  /**
+   * Draws the legend under the months: each kind's shape, then its `label`.
+   * @default false
+   */
+  showMarkerLegend?: boolean
   /**
    * Whether the header draws the month and the year as menu buttons, each
    * opening a list of them in the grid's place, as the docked date picker's
@@ -141,6 +235,9 @@ type CalendarStates = {
   isReadOnly: boolean
 }
 
+/** The kinds each marked day carries, keyed by its ISO date. */
+type MarkedDays = ReadonlyMap<string, readonly CalendarMarkerKind[]>
+
 /**
  * A month calendar for picking a date. The value is React Aria's: pass
  * `value` with `onChange` to control it, or `defaultValue` to let it keep its
@@ -164,9 +261,15 @@ type CalendarStates = {
  */
 function Calendar<T extends DateValue>({
   error,
+  markerKinds,
+  markers,
+  showMarkerLegend = false,
   showMonthYearMenus = false,
   ...props
 }: CalendarProps<T> & RefAttributes<HTMLDivElement>) {
+  const marked = markedDays(markerKinds, markers)
+  const legend = showMarkerLegend ? Object.values(markerKinds ?? {}) : []
+
   return (
     <RACCalendar<T>
       isInvalid={invalidFrom(error)}
@@ -175,14 +278,31 @@ function Calendar<T extends DateValue>({
     >
       {({ isInvalid }: CalendarRenderProps) => (
         <>
-          <CalendarFrame
-            months={props.visibleDuration?.months ?? 1}
-            showMonthYearMenus={showMonthYearMenus}
-          >
-            <CalendarMonths months={props.visibleDuration?.months ?? 1}>
-              {gridCell}
-            </CalendarMonths>
-          </CalendarFrame>
+          <MarkedDaysContext value={marked}>
+            <CalendarFrame
+              months={props.visibleDuration?.months ?? 1}
+              showMonthYearMenus={showMonthYearMenus}
+            >
+              <CalendarMonths months={props.visibleDuration?.months ?? 1}>
+                {gridCell}
+              </CalendarMonths>
+            </CalendarFrame>
+          </MarkedDaysContext>
+          {legend.length > 0 ? (
+            <ul {...stylex.props(markerStyles.legend)}>
+              {legend.map((kind) => (
+                <li
+                  key={`${kind.shape} ${kind.label}`}
+                  {...stylex.props(markerStyles.legendEntry)}
+                >
+                  <MarkRow inline>
+                    <Mark kind={kind} toned />
+                  </MarkRow>
+                  {kind.label}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {/*
            * Through React Aria's error slot, which gives it the id an
            * invalid date's `aria-describedby` names. Drawn only while the
@@ -205,6 +325,16 @@ function Calendar<T extends DateValue>({
     </RACCalendar>
   )
 }
+
+const NO_MARKS: MarkedDays = new Map()
+
+// What a date's cell reads its marks from. A context rather than a prop,
+// since React Aria calls the cell from inside its grid, where nothing of the
+// calendar's own props reaches.
+const MarkedDaysContext = createContext<MarkedDays>(NO_MARKS)
+
+/** React Aria's state for a calendar of one date, as its context holds it. */
+type CalendarStateValue = NonNullable<ContextType<typeof CalendarStateContext>>
 
 // A date's classes, from React Aria's render state and the calendar's.
 // StyleX cannot target `[data-selected]` on the element it is styling, so the
@@ -242,51 +372,137 @@ function cellClassName(
   )
 }
 
-// The calendar's part of a date's classes, bound once per date. Built by a
-// call rather than written inline at the prop, which is what react-perf's
-// no-new-function-as-prop is after.
-function cellClassNameIn(calendar: CalendarStates) {
-  return (state: CalendarCellRenderProps) => cellClassName(state, calendar)
-}
-
 /**
- * One date. React Aria's cell, with what its classes need from the calendar
- * read from React Aria's calendar state: whether it is read-only, and the
- * date it holds, which React Aria hides from the cell itself once the
- * calendar is disabled.
+ * One date, drawn from React Aria's `useCalendarCell` rather than its
+ * `CalendarCell`, which takes no name of its own: a marked day's name is
+ * React Aria's followed by each kind's words, "Thursday, December 3, 2026,
+ * Was due", joined by the locale's list comma. Everything else is React
+ * Aria's cell as it stands — the same `<td>`, the same button inside it with
+ * the same keys and data attributes, and the same states handed to the
+ * classes.
+ *
+ * What its classes need from the calendar is read from React Aria's calendar
+ * state: whether it is read-only, and the date it holds, which React Aria
+ * hides from the cell itself once the calendar is disabled.
  *
  * Held means what React Aria would have called selected with the calendar
  * enabled: the value, inside the bounds, and in its own month's grid rather
  * than a neighbour's, which the classes check.
  *
- * Every cell of the month renders again on each focus move, and the React
- * Compiler's memoisation of this one does not hold. React Aria's grid builds
- * a new `CalendarDate` for every cell on every render, so `date` is a new
- * prop each time, and `CalendarStateContext` changes with each move, which
- * React Aria's own cell reads as well as this one. Rendering only the cells a
- * move changes would take a copy of React Aria's `CalendarCell`.
+ * Every cell of the month renders again on each focus move. React Aria's
+ * grid builds a new `CalendarDate` for every cell on every render, so `date`
+ * is a new prop each time, and `CalendarStateContext` changes with each move.
  */
-function DateCell({ date }: { date: CalendarDate }): ReactElement {
-  const calendar = useContext(CalendarStateContext)
+function DateCell({
+  date,
+  state,
+}: {
+  date: CalendarDate
+  state: CalendarStateValue
+}): ReactElement {
+  const offset = useContext(GridOffsetContext)
+  const marked = useContext(MarkedDaysContext)
+  const { locale } = useLocale()
+  const buttonRef = useRef<HTMLDivElement>(null)
+
+  const isOutsideMonth =
+    state.visibleDuration.days !== undefined ||
+    state.visibleDuration.weeks !== undefined
+      ? false
+      : !isSameMonth(state.visibleRange.start.add(offset), date)
+  const { buttonProps, cellProps, ...states } = useCalendarCell(
+    { date, isOutsideMonth },
+    state,
+    buttonRef,
+  )
+  const { hoverProps, isHovered } = useHover({
+    isDisabled: states.isDisabled || states.isUnavailable,
+  })
+  const { focusProps, isFocusVisible: isRingVisible } = useFocusRing()
+  const isFocusVisible = isRingVisible && states.isFocused
+  const isDateToday = isToday(date, state.timeZone)
   const isHeldWhileDisabled =
-    calendar !== null &&
-    calendar.isDisabled &&
-    !calendar.isInvalid(date) &&
-    holds(calendar.value, date)
+    state.isDisabled && !state.isInvalid(date) && holds(state.value, date)
+
+  // A copy of a neighbouring month's date carries no marks: its own month's
+  // grid draws them.
+  const kinds = isOutsideMonth ? [] : (marked.get(dayKey(date)) ?? [])
+  const name =
+    kinds.length > 0
+      ? [buttonProps['aria-label'], ...kinds.map((kind) => kind.label)].join(
+          listSeparatorOf(locale),
+        )
+      : buttonProps['aria-label']
+
+  const isToned =
+    !states.isSelected &&
+    !states.isInvalid &&
+    !states.isDisabled &&
+    !isHeldWhileDisabled
+
+  const renderState: CalendarCellRenderProps = {
+    date,
+    formattedDate: states.formattedDate,
+    isDisabled: states.isDisabled,
+    isFocused: states.isFocused,
+    isFocusVisible,
+    isHovered,
+    isInvalid: states.isInvalid,
+    isOutsideMonth,
+    isOutsideVisibleRange: states.isOutsideVisibleRange,
+    isPressed: states.isPressed,
+    isSelected: states.isSelected,
+    isSelectionEnd: false,
+    isSelectionStart: false,
+    isToday: isDateToday,
+    isUnavailable: states.isUnavailable,
+  }
 
   return (
-    <RACCalendarCell
-      className={cellClassNameIn({
-        isHeldWhileDisabled,
-        isReadOnly: calendar?.isReadOnly ?? false,
-      })}
-      date={date}
-    />
+    <td {...cellProps}>
+      <div
+        {...mergeProps(buttonProps, focusProps, hoverProps)}
+        aria-label={name}
+        className={cellClassName(renderState, {
+          isHeldWhileDisabled,
+          isReadOnly: state.isReadOnly,
+        })}
+        data-disabled={states.isDisabled || undefined}
+        data-focus-visible={isFocusVisible || undefined}
+        data-focused={states.isFocused || undefined}
+        data-hovered={isHovered || undefined}
+        data-invalid={states.isInvalid || undefined}
+        data-outside-month={isOutsideMonth || undefined}
+        data-outside-visible-range={states.isOutsideVisibleRange || undefined}
+        data-pressed={states.isPressed || undefined}
+        data-selected={states.isSelected || undefined}
+        data-today={isDateToday || undefined}
+        data-unavailable={states.isUnavailable || undefined}
+        ref={buttonRef}
+      >
+        {states.formattedDate}
+        {kinds.length > 0 ? (
+          <MarkRow>
+            {kinds.map((kind) => (
+              <Mark
+                key={`${kind.shape} ${kind.label}`}
+                kind={kind}
+                toned={isToned}
+              />
+            ))}
+          </MarkRow>
+        ) : null}
+      </div>
+    </td>
   )
 }
 
+function dayKey(date: DateValue) {
+  return toCalendarDate(date).toString()
+}
+
 function gridCell(date: CalendarDate): ReactElement {
-  return <DateCell date={date} />
+  return <StatefulDateCell date={date} />
 }
 
 // Whether a calendar's value includes a date: one date, or several where the
@@ -308,6 +524,89 @@ function hoveredLayer(state: CalendarCellRenderProps) {
     : dateLayers.selectedHovered
 }
 
+/**
+ * One kind's mark. `toned` draws it in its kind's tone; without it, it takes
+ * the colour of what it sits in, which is how a selected, invalid or
+ * disabled date keeps it readable on its own ground.
+ */
+function Mark({
+  kind,
+  toned,
+}: {
+  kind: CalendarMarkerKind
+  toned: boolean
+}): ReactElement {
+  return (
+    <span
+      {...stylex.props(
+        kind.shape === 'dot' ? markerStyles.dot : markerStyles.dashes,
+        toned &&
+          (kind.tone === 'caution'
+            ? markerStyles.toneCaution
+            : markerStyles.toneNeutral),
+      )}
+    />
+  )
+}
+
+// The marked days as a lookup by date, each day's kinds in `markerKinds`
+// order and each kind once. Keyed by the date in the Gregorian calendar,
+// which is what `toString` writes whatever calendar the value was made in,
+// so a day passed in one calendar system is found in a grid drawn in
+// another.
+function markedDays(
+  kinds: CalendarProps['markerKinds'],
+  markers: CalendarProps['markers'],
+): MarkedDays {
+  if (kinds === undefined || markers === undefined || markers.length === 0) {
+    return NO_MARKS
+  }
+  const order = Object.keys(kinds)
+  const byDay = new Map<string, Set<string>>()
+  for (const { date, kind } of markers) {
+    if (!Object.hasOwn(kinds, kind)) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(
+          `Calendar: the marker kind "${kind}" is not in markerKinds, so its day is drawn without it.`,
+        )
+      }
+      continue
+    }
+    const day = dayKey(date)
+    const held = byDay.get(day) ?? new Set<string>()
+    held.add(kind)
+    byDay.set(day, held)
+  }
+  return new Map(
+    [...byDay].map(([day, held]) => [
+      day,
+      order.filter((key) => held.has(key)).map((key) => kinds[key]),
+    ]),
+  )
+}
+
+/**
+ * The marks of a date's kinds, side by side under its number, or one kind's
+ * at the start of a legend entry. Hidden from assistive technology, which
+ * hears the kinds' words in the date's name and the legend's text instead.
+ */
+function MarkRow({
+  children,
+  inline = false,
+}: {
+  children: ReactNode
+  inline?: boolean
+}): ReactElement {
+  return (
+    <span
+      aria-hidden
+      {...stylex.props(markerStyles.marks, inline && markerStyles.marksInline)}
+    >
+      {children}
+    </span>
+  )
+}
+
 function pressedLayer(state: CalendarCellRenderProps) {
   if (!state.isSelected) {
     return dateLayers.plainPressed
@@ -317,6 +616,25 @@ function pressedLayer(state: CalendarCellRenderProps) {
     : dateLayers.selectedPressed
 }
 
-export type { CalendarProps }
+/**
+ * The cell React Aria's grid asks for, once the calendar's state is there to
+ * hand it. React Aria provides it above the grid, so it always is inside one.
+ */
+function StatefulDateCell({
+  date,
+}: {
+  date: CalendarDate
+}): null | ReactElement {
+  const state = useContext(CalendarStateContext)
+  return state === null ? null : <DateCell date={date} state={state} />
+}
+
+export type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+  CalendarProps,
+}
 
 export default Calendar

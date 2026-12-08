@@ -18,6 +18,10 @@ import type {
   ButtonProps,
   ButtonSize,
   ButtonVariant,
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
   CalendarProps,
   CardProps,
   CardVariant,
@@ -1162,6 +1166,22 @@ describe('components barrel', () => {
     const bare: CalendarProps = { 'aria-label': 'Label' }
     expect(props['aria-label']).toBe('Label')
     expect(bare).toEqual(props)
+  })
+
+  it('re-exports the calendar marker types', () => {
+    const shape: CalendarMarkerShape = 'dashes'
+    const tone: CalendarMarkerTone = 'caution'
+    const kind: CalendarMarkerKind = { label: 'Label', shape, tone }
+    const marker: CalendarMarker = {
+      date: new CalendarDate(2026, 9, 3),
+      kind: 'first',
+    }
+    const props: CalendarProps = {
+      'aria-label': 'Label',
+      markerKinds: { first: kind },
+      markers: [marker],
+    }
+    expect(props.markerKinds?.first.shape).toBe('dashes')
   })
 
   it('re-exports the RangeCalendarProps type', () => {

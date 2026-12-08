@@ -1,11 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { DateValue } from 'react-aria-components'
 
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
 import * as stylex from '@stylexjs/stylex'
 import { expect } from 'storybook/test'
 
+import type { CalendarMarker, CalendarMarkerKind } from '.'
+
 import Calendar from '.'
+import { docsFrameWidth } from '../../../.storybook/decorators'
 import { CalendarDate, getLocalTimeZone, today } from '../../date'
+import { ThemeScope } from '../../theme-scope'
 
 // Fixed months, so every snapshot reads the same whenever it is taken. The
 // calendar outlines today wherever it falls in view, so a fixed view holds
@@ -179,6 +184,116 @@ const RightToLeft: Story = {
   },
 }
 
+// Two kinds of mark, told apart by shape: the dashes a step that was due
+// takes, in the caution tone, and the dot a session takes. The 9th carries
+// both, the 15th is the date held, and the 1st of October's copy in the last
+// week draws nothing, since October's own grid draws it.
+const MARKER_KINDS: Record<string, CalendarMarkerKind> = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+}
+
+const MARKERS: CalendarMarker[] = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 15), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 22), kind: 'session' },
+  { date: new CalendarDate(2026, 10, 1), kind: 'session' },
+]
+
+const MARKED = {
+  markerKinds: MARKER_KINDS,
+  markers: MARKERS,
+  showMarkerLegend: true,
+}
+
+// A phone's width. Sizes the frame in Storybook itself, and tells Chromatic
+// the width through its modes, keeping the project's two mode names — see
+// sheet/index.stories.tsx. The Overview page draws it in a frame of its own,
+// narrowed to the same width.
+const PHONE = {
+  decorators: [docsFrameWidth('375px')],
+  globals: { viewport: { isRotated: false, value: 'mobile1' } },
+  parameters: {
+    chromatic: {
+      modes: {
+        dark: { theme: 'dark', viewport: { height: 700, width: 375 } },
+        light: { theme: 'light', viewport: { height: 700, width: 375 } },
+      },
+    },
+    docs: { story: { height: '560px', inline: false } },
+  },
+} satisfies Partial<Story>
+
+// Marked days with their legend. Each kind is drawn by its shape under the
+// number, inside the date's circle, so today's outline, the selected fill and
+// the focus ring all stay whole; a marked day's name adds the kind's words,
+// "Wednesday, September 9, 2026, Was due, Session".
+const Marked: Story = {
+  args: MARKED,
+}
+
+// The same marks at a phone's width, where the columns narrow and the marks
+// keep their size.
+const MarkedOnAPhone: Story = {
+  ...PHONE,
+  args: MARKED,
+}
+
+// Under the sample product colour, which the selected date's fill follows;
+// the mark on it takes the date's own colour, so it stays apart from the
+// fill. Inside a `ThemeScope`, so it follows the light and dark modes as a
+// product's pages do.
+const MarkedProductColour: Story = {
+  args: MARKED,
+  render: (args) => (
+    <ThemeScope productTheme={demoProductThemes.violet.productTheme}>
+      <Calendar {...args} />
+    </ThemeScope>
+  ),
+}
+
+// German's long compound words in the legend, at a phone's width: the
+// entries wrap onto rows of their own and nothing leaves the calendar. The
+// dark snapshot is off, since what it shows is the wrapping.
+const MarkedLongWords: Story = {
+  ...PHONE,
+  args: {
+    ...MARKED,
+    markerKinds: {
+      late: {
+        label: 'Überschrittener Fälligkeitstermin',
+        shape: 'dashes',
+        tone: 'caution',
+      },
+      session: { label: 'Wiederholungsveranstaltung', shape: 'dot' },
+    },
+  },
+  globals: { ...PHONE.globals, locale: 'de-DE' },
+  parameters: {
+    ...PHONE.parameters,
+    chromatic: {
+      modes: {
+        dark: { disable: true },
+        light: PHONE.parameters.chromatic.modes.light,
+      },
+    },
+  },
+}
+
+// Marked days under a right-to-left locale: the grid turned over, the marks
+// still centred under their numbers, and the legend running from the right.
+// Pinned and framed as `RightToLeft` is, for the same reasons.
+const MarkedRightToLeft: Story = {
+  args: MARKED,
+  globals: { locale: 'ar-EG' },
+  parameters: {
+    chromatic: { modes: { dark: { disable: true } } },
+    docs: { story: { height: '540px', inline: false } },
+  },
+}
+
 function isWeekend(date: DateValue) {
   const day = date.toDate(getLocalTimeZone()).getDay()
   return day === 0 || day === 6
@@ -190,6 +305,11 @@ export {
   Default,
   Disabled,
   Invalid,
+  Marked,
+  MarkedLongWords,
+  MarkedOnAPhone,
+  MarkedProductColour,
+  MarkedRightToLeft,
   MonthAndYearMenus,
   MonthList,
   ReadOnly,
