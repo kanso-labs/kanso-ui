@@ -2211,7 +2211,7 @@ export type RangeCalendarProps<T extends DateValue = DateValue> = {
 // @public
 export function ReorderableList(input: RefAttributes<HTMLDivElement> & ReorderableListProps): ReactElement;
 
-// @public (undocumented)
+// @public
 export type ReorderableListItem = {
     id: Key;
     label: string;
@@ -2228,6 +2228,7 @@ export type ReorderableListLabels = {
     position: (position: number, count: number) => string;
     statusKeyboard: (name: string, position: string) => string;
     statusPointer: (name: string, position: string) => string;
+    useArrows: (name: string) => string;
 };
 
 // @public
@@ -2238,7 +2239,7 @@ export type ReorderableListMove = {
     to: number;
 };
 
-// @public (undocumented)
+// @public
 export type ReorderableListProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'aria-labelledby' | 'children'> & {
     'aria-label'?: string;
     'aria-labelledby'?: string;
