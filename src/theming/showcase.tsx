@@ -408,6 +408,7 @@ const SHOWCASE_PAIRS = [
     tag: <Tag tone="caution">Label</Tag>,
     value: 'Supporting line',
   },
+  { copyValue: '01', isFigure: true, label: 'Fourth item', value: '01' },
 ]
 
 // The inline alert's action, which the page shows rather than runs.
@@ -1489,7 +1490,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="Labels in ink-muted beside values in ink, a figure in the mono face, and a caution tag after a value, so a scheme that moves ink, ink-muted or the caution pair moves the list."
+            description="Labels in ink-muted beside values in ink, a figure in the mono face, a caution tag after a value, and a Copy button in the accent, so a scheme that moves ink, ink-muted, the caution pair or the product's colour moves the list."
             title="KeyValueList"
           >
             <KeyValueList items={SHOWCASE_PAIRS} />

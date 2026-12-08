@@ -224,12 +224,15 @@ function KeyValueList({
   ...props
 }: KeyValueListProps & RefAttributes<HTMLDivElement>): ReactElement {
   // A group only when it has a name: an unnamed group says nothing a reader
-  // needs, and the root is otherwise a plain box.
-  const named = ariaLabel !== undefined || ariaLabelledBy !== undefined
+  // needs, and the root is otherwise a plain box. An empty string names
+  // nothing, so it counts as no name and is not written.
+  const label = ariaLabel === '' ? undefined : ariaLabel
+  const labelledBy = ariaLabelledBy === '' ? undefined : ariaLabelledBy
+  const named = label !== undefined || labelledBy !== undefined
   return (
     <div
-      aria-label={ariaLabel}
-      aria-labelledby={ariaLabelledBy}
+      aria-label={label}
+      aria-labelledby={labelledBy}
       role={named ? 'group' : undefined}
       {...props}
       {...mergeStyles(stylex.props(styles.root), props)}
