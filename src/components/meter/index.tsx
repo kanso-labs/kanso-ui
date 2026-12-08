@@ -68,8 +68,11 @@ import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 // date, so with neither prop it says the count in the library's own words
 // instead, "2 of 4, 1 late", the page's sentence. Every locale says its
 // count in words — "4件中2件" in Japanese, "4 közül 2" in Hungarian, "2
-// neljästä" in Finnish — joined to the late count by the locale's own list
-// comma. React Aria's `Meter` writes
+// neljästä" in Finnish — joined to the late count by the locale's list
+// separator: its comma, or the joining word where it has no comma, as Arabic
+// joins the two with "و". The late count is the segments the bar hatches,
+// in whole segments, so the words never say more or fewer than are drawn.
+// React Aria's `Meter` writes
 // `meter` after everything it is handed, so the role and the spoken value go
 // on through its `render`, which receives the element's props last and
 // returns the element they make.
@@ -111,7 +114,8 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
    * screen reader hears as the meter's description. With `late` set it is
    * drawn in `caution` at weight 700, and it should say how many are late in
    * words: left unset, it is the library's own "1 late", in the
-   * I18nProvider's locale. `null` draws no caption at all.
+   * I18nProvider's locale. `null` or an empty string draws no caption at
+   * all.
    */
   caption?: ReactNode
   /** A function may compute the class from the meter's render state. */
@@ -367,12 +371,20 @@ function Meter({
   const counted = ownWords
     ? `${numbers.format(done)}/${numbers.format(total)}`
     : valueLabel
-  // How many are late, as many as the count leaves room for after the done
-  // ones, which is as many as the bar can hatch.
-  const lateCount =
+  // The segments drawn, how many of them the value fills, and how many are
+  // late: as many as the drawn segments leave after the filled ones, which is
+  // what the bar hatches. The words and the caption say this count, so they
+  // match the drawing in whole segments rather than the value's units.
+  const count =
     segments === undefined
+      ? undefined
+      : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
+  const filled =
+    count === undefined || total <= 0 ? 0 : Math.round((done / total) * count)
+  const lateCount =
+    count === undefined || total <= 0
       ? 0
-      : Math.min(Math.max(0, Math.round(late ?? 0)), Math.max(0, total - done))
+      : Math.min(Math.max(0, Math.round(late ?? 0)), count - filled)
   // What a screen reader hears — see the comment at the top.
   const spoken =
     valueText ??
@@ -386,7 +398,8 @@ function Meter({
   const captionId = useId()
   const ownCaption = caption === undefined && lateCount > 0
   const shownCaption = ownCaption ? messages.late(lateCount) : caption
-  const hasCaption = shownCaption !== undefined && shownCaption !== null
+  const hasCaption =
+    shownCaption !== undefined && shownCaption !== null && shownCaption !== ''
   // The library's caption beside the library's sentence says nothing the
   // value has not — see the comment at the top.
   const describes =
@@ -418,9 +431,10 @@ function Meter({
         caption: hasCaption ? shownCaption : undefined,
         captionHidden: hasCaption && !describes,
         captionId,
+        count,
+        filled,
         label,
-        late,
-        segments,
+        lateCount,
         showValue,
         size,
         targetShare,
@@ -438,9 +452,10 @@ function meterContent({
   caption,
   captionHidden,
   captionId,
+  count,
+  filled,
   label,
-  late,
-  segments,
+  lateCount,
   showValue,
   size,
   targetShare,
@@ -449,87 +464,75 @@ function meterContent({
   caption: ReactNode
   captionHidden: boolean
   captionId: string
+  count: number | undefined
+  filled: number
   label: ReactNode
-  late: number | undefined
-  segments: number | undefined
+  lateCount: number
   showValue: boolean
   size: MeterSize
   targetShare: number | undefined
   tone: DrawnTone
 }) {
-  const count =
-    segments === undefined
-      ? undefined
-      : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
-  const lateCount = count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
-
-  return (state: MeterRenderProps) => {
-    const done =
-      count === undefined ? 0 : Math.round((state.percentage / 100) * count)
-    return (
-      <>
-        <IndicatorLabels
-          label={label}
-          status={statusOf(tone)}
-          value={showValue ? state.valueText : undefined}
-        />
-        <div
-          {...stylex.props(
-            styles.track,
-            size === 'lg' && styles.trackLg,
-            count === undefined && styles.empty,
-          )}
-        >
-          {count === undefined ? (
-            <>
-              <span
-                {...stylex.props(
-                  styles.fill,
-                  styles.fillAt(state.percentage),
-                  FILLS[tone],
-                )}
-              />
-              {targetShare === undefined ? null : (
-                <span
-                  {...stylex.props(
-                    styles.marker,
-                    styles.markerAt(targetShare),
-                    targetShare <= state.percentage && MARKERS_ON_FILL[tone],
-                  )}
-                />
-              )}
-            </>
-          ) : (
-            Array.from({ length: count }, (_, index) => (
-              <span
-                key={index}
-                {...stylex.props(
-                  styles.segment,
-                  index < done
-                    ? [styles.fill, FILLS[tone]]
-                    : index < done + lateCount
-                      ? styles.late
-                      : styles.empty,
-                )}
-              />
-            ))
-          )}
-        </div>
-        {caption === undefined ? null : (
-          <span
-            aria-hidden={captionHidden || undefined}
-            id={captionId}
-            {...stylex.props(
-              styles.caption,
-              lateCount > 0 && styles.captionLate,
-            )}
-          >
-            {caption}
-          </span>
+  return (state: MeterRenderProps) => (
+    <>
+      <IndicatorLabels
+        label={label}
+        status={statusOf(tone)}
+        value={showValue ? state.valueText : undefined}
+      />
+      <div
+        {...stylex.props(
+          styles.track,
+          size === 'lg' && styles.trackLg,
+          count === undefined && styles.empty,
         )}
-      </>
-    )
-  }
+      >
+        {count === undefined ? (
+          <>
+            <span
+              {...stylex.props(
+                styles.fill,
+                styles.fillAt(state.percentage),
+                FILLS[tone],
+              )}
+            />
+            {targetShare === undefined ? null : (
+              <span
+                {...stylex.props(
+                  styles.marker,
+                  styles.markerAt(targetShare),
+                  targetShare <= state.percentage && MARKERS_ON_FILL[tone],
+                )}
+              />
+            )}
+          </>
+        ) : (
+          Array.from({ length: count }, (_, index) => (
+            <span
+              key={index}
+              {...stylex.props(
+                styles.segment,
+                index < filled
+                  ? [styles.fill, FILLS[tone]]
+                  : index < filled + lateCount
+                    ? styles.late
+                    : styles.empty,
+              )}
+            />
+          ))
+        )}
+      </div>
+      {caption === undefined ? null : (
+        <span
+          aria-hidden={captionHidden || undefined}
+          id={captionId}
+          {...stylex.props(styles.caption, lateCount > 0 && styles.captionLate)}
+        >
+          {caption}
+        </span>
+      )}
+    </>
+  )
 }
 
 // The element React Aria renders, with `progressbar` written last, over the
