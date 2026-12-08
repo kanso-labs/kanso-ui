@@ -16,6 +16,10 @@ const messages: LocaleMessages = {
     other: (n) => `Ne daugiau kaip ${n} simbolių`,
   }),
   characterLimitReached: 'Pasiektas simbolių limitas',
+  codeDigits: plural({
+    one: (n) => `Įveskite ${n} skaitmens kodą`,
+    other: (n) => `Įveskite ${n} skaitmenų kodą`,
+  }),
   confirm: 'Gerai',
   copied: 'Nukopijuota',
   copy: 'Kopijuoti',
@@ -54,6 +58,7 @@ const messages: LocaleMessages = {
     `Norėdami perkelti ${args?.name}, naudokite šalia esančias rodykles aukštyn ir žemyn.`,
   selectDate: 'Pasirinkite datą',
   selectTime: 'Pasirinkite laiką',
+  showPassword: 'Rodyti slaptažodį',
   slide: 'skaidrė',
   slideLabel: (args) => `${args?.index} iš ${args?.count}`,
 }

@@ -15,6 +15,11 @@ const messages: LocaleMessages = {
     other: (n) => `Najviše ${n} znakova`,
   }),
   characterLimitReached: 'Dosegnuto je ograničenje znakova',
+  codeDigits: plural({
+    few: (n) => `Unesite kôd od ${n} znamenke`,
+    one: (n) => `Unesite kôd od ${n} znamenke`,
+    other: (n) => `Unesite kôd od ${n} znamenki`,
+  }),
   confirm: 'U redu',
   copied: 'Kopirano',
   copy: 'Kopiraj',
@@ -56,6 +61,7 @@ const messages: LocaleMessages = {
     `Za premještanje stavke ${args?.name} upotrijebite strelice gore i dolje pokraj nje.`,
   selectDate: 'Odaberite datum',
   selectTime: 'Odaberite vrijeme',
+  showPassword: 'Prikaži lozinku',
   slide: 'slajd',
   slideLabel: (args) => `${args?.index} od ${args?.count}`,
 }

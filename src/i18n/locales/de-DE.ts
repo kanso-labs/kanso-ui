@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: 'Karussell',
   characterLimit: plural({ other: (n) => `Bis zu ${n} Zeichen` }),
   characterLimitReached: 'Zeichenlimit erreicht',
+  codeDigits: plural({ other: (n) => `Gib den ${n}-stelligen Code ein` }),
   confirm: 'OK',
   copied: 'Kopiert',
   copy: 'Kopieren',
@@ -44,6 +45,7 @@ const messages: LocaleMessages = {
     `Um ${args?.name} zu verschieben, nutze die Pfeile nach oben und unten daneben.`,
   selectDate: 'Datum auswählen',
   selectTime: 'Uhrzeit auswählen',
+  showPassword: 'Passwort anzeigen',
   slide: 'Folie',
   slideLabel: (args) => `${args?.index} von ${args?.count}`,
 }

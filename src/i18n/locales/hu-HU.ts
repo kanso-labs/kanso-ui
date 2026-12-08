@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: 'körhinta',
   characterLimit: plural({ other: (n) => `Legfeljebb ${n} karakter` }),
   characterLimitReached: 'Elérte a karakterkorlátot',
+  codeDigits: plural({ other: (n) => `Adja meg a ${n} jegyű kódot` }),
   confirm: 'OK',
   copied: 'Másolva',
   copy: 'Másolás',
@@ -44,6 +45,7 @@ const messages: LocaleMessages = {
     `${args?.name} áthelyezéséhez használja a mellette lévő fel és le nyilat.`,
   selectDate: 'Dátum kiválasztása',
   selectTime: 'Időpont kiválasztása',
+  showPassword: 'Jelszó megjelenítése',
   slide: 'dia',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

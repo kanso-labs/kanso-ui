@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
   carousel: 'karusel',
   characterLimit: plural({ other: (n) => `En fazla ${n} karakter` }),
   characterLimitReached: 'Karakter sınırına ulaşıldı',
+  codeDigits: plural({ other: (n) => `${n} haneli kodu girin` }),
   confirm: 'Tamam',
   copied: 'Kopyalandı',
   copy: 'Kopyala',
@@ -49,6 +50,7 @@ const messages: LocaleMessages = {
     `${args?.name} öğesini taşımak için yanındaki yukarı ve aşağı oklarını kullanın.`,
   selectDate: 'Tarihi seçin',
   selectTime: 'Saati seçin',
+  showPassword: 'Şifreyi göster',
   slide: 'slayt',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

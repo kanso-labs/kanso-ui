@@ -15,6 +15,11 @@ const messages: LocaleMessages = {
     other: (n) => `Maximum ${n} de caractere`,
   }),
   characterLimitReached: 'Limita de caractere a fost atinsă',
+  codeDigits: plural({
+    few: (n) => `Introduceți codul de ${n} cifre`,
+    one: (n) => `Introduceți codul de ${n} cifră`,
+    other: (n) => `Introduceți codul de ${n} de cifre`,
+  }),
   confirm: 'OK',
   copied: 'Copiat',
   copy: 'Copiați',
@@ -56,6 +61,7 @@ const messages: LocaleMessages = {
     `Pentru a muta ${args?.name}, folosiți săgețile sus și jos de lângă el.`,
   selectDate: 'Selectați data',
   selectTime: 'Selectați ora',
+  showPassword: 'Afișează parola',
   slide: 'diapozitiv',
   slideLabel: (args) => `${args?.index} din ${args?.count}`,
 }

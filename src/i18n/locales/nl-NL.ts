@@ -14,6 +14,7 @@ const messages: LocaleMessages = {
     other: (n) => `Maximaal ${n} tekens`,
   }),
   characterLimitReached: 'Tekenlimiet bereikt',
+  codeDigits: plural({ other: (n) => `Voer de ${n}-cijferige code in` }),
   confirm: 'OK',
   copied: 'Gekopieerd',
   copy: 'Kopiëren',
@@ -47,6 +48,7 @@ const messages: LocaleMessages = {
     `Gebruik de pijlen omhoog en omlaag ernaast om ${args?.name} te verplaatsen.`,
   selectDate: 'Datum selecteren',
   selectTime: 'Tijd selecteren',
+  showPassword: 'Wachtwoord tonen',
   slide: 'dia',
   slideLabel: (args) => `${args?.index} van ${args?.count}`,
 }

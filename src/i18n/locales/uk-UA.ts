@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
     other: (n) => `Не більше ${n} символу`,
   }),
   characterLimitReached: 'Досягнуто ліміту символів',
+  codeDigits: plural({ other: (n) => `Введіть ${n}-значний код` }),
   confirm: 'Гаразд',
   copied: 'Скопійовано',
   copy: 'Копіювати',
@@ -59,6 +60,7 @@ const messages: LocaleMessages = {
     `Щоб перемістити ${args?.name}, використовуйте стрілки вгору й униз поруч.`,
   selectDate: 'Виберіть дату',
   selectTime: 'Виберіть час',
+  showPassword: 'Показати пароль',
   slide: 'слайд',
   slideLabel: (args) => `${args?.index} з ${args?.count}`,
 }

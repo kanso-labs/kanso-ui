@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: '轮播',
   characterLimit: plural({ other: (n) => `最多 ${n} 个字符` }),
   characterLimitReached: '已达到字符数上限',
+  codeDigits: plural({ other: (n) => `请输入 ${n} 位验证码` }),
   confirm: '确定',
   copied: '已复制',
   copy: '复制',
@@ -44,6 +45,7 @@ const messages: LocaleMessages = {
     `要移动${args?.name}，请使用旁边的上移和下移箭头。`,
   selectDate: '选择日期',
   selectTime: '选择时间',
+  showPassword: '显示密码',
   slide: '幻灯片',
   slideLabel: (args) => `第 ${args?.index} 项，共 ${args?.count} 项`,
 }

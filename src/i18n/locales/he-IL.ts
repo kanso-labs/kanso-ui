@@ -15,6 +15,7 @@ const messages: LocaleMessages = {
     two: () => 'עד שני תווים',
   }),
   characterLimitReached: 'הגעת למגבלת התווים',
+  codeDigits: plural({ other: (n) => `הזינו את הקוד בן ${n} הספרות` }),
   confirm: 'אישור',
   copied: 'הועתק',
   copy: 'העתק',
@@ -51,6 +52,7 @@ const messages: LocaleMessages = {
     `כדי להזיז את ${args?.name}, השתמשו בחצים למעלה ולמטה שלידו.`,
   selectDate: 'בחירת תאריך',
   selectTime: 'בחירת שעה',
+  showPassword: 'הצגת הסיסמה',
   slide: 'שקופית',
   slideLabel: (args) => `${args?.index} מתוך ${args?.count}`,
 }

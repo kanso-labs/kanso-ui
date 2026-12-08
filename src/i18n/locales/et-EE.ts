@@ -28,6 +28,7 @@ const messages: LocaleMessages = {
     other: (n) => `Kuni ${n} märki`,
   }),
   characterLimitReached: 'Märkide piirang on täis',
+  codeDigits: plural({ other: (n) => `Sisesta ${n}-kohaline kood` }),
   confirm: 'OK',
   copied: 'Kopeeritud',
   copy: 'Kopeeri',
@@ -61,6 +62,7 @@ const messages: LocaleMessages = {
     `${args?.name} liigutamiseks kasuta selle kõrval olevaid üles- ja allanoolt.`,
   selectDate: 'Vali kuupäev',
   selectTime: 'Vali kellaaeg',
+  showPassword: 'Kuva parool',
   slide: 'slaid',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

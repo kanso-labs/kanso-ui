@@ -41,10 +41,11 @@ import { glyphStyles } from './styles'
 // and the filled error and check circles. The package is a devDependency, so
 // the build writes them into dist. Five are drawn here instead, the filled
 // info circle and the filled warning triangle an inline alert draws, the
-// pause a progress ring draws, and the drag indicator and swap arrows a
-// reorderable list draws, until kanso-ui-core carries them — see
-// `INFO_PATH`, `WARNING_PATH`, `PAUSE_PATH`, `DRAG_INDICATOR_PATH` and
-// `SWAP_VERT_PATH`. They are
+// pause a progress ring draws, the drag indicator and swap arrows a
+// reorderable list draws, and the open and struck-through eye a text field's
+// password toggle draws, until kanso-ui-core carries them — see
+// `INFO_PATH`, `WARNING_PATH`, `PAUSE_PATH`, `DRAG_INDICATOR_PATH`,
+// `SWAP_VERT_PATH`, `VISIBILITY_PATH` and `VISIBILITY_OFF_PATH`. They are
 // Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
 // picker and time picker pages at 24 — the date picker's menu buttons draw
@@ -302,6 +303,34 @@ function SwapVertGlyph(props: GlyphProps) {
   )
 }
 
+// What a text field's password toggle draws while the password shows: the
+// open eye, Material Symbols' `visibility`. Neither eye mirrors under a
+// right-to-left writing mode; the stroke through the closed one is the
+// symbol's own, as Material Symbols draws it in either direction.
+const VISIBILITY_PATH =
+  'M12 16q1.875 0 3.188-1.312T16.5 11.5t-1.312-3.187T12 7T8.813 8.313T7.5 11.5t1.313 3.188T12 16m0-1.8q-1.125 0-1.912-.788T9.3 11.5t.788-1.912T12 8.8t1.913.788t.787 1.912t-.787 1.913T12 14.2m0 4.8q-3.65 0-6.65-2.037T1 11.5q1.35-3.425 4.35-5.462T12 4t6.65 2.038T23 11.5q-1.35 3.425-4.35 5.463T12 19m0-2q2.825 0 5.188-1.487T20.8 11.5q-1.25-2.525-3.613-4.012T12 6T6.813 7.488T3.2 11.5q1.25 2.525 3.613 4.013T12 17'
+
+function VisibilityGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={VISIBILITY_PATH} />
+    </Glyph>
+  )
+}
+
+// What the same toggle draws while the password is hidden: the eye struck
+// through, Material Symbols' `visibility_off`.
+const VISIBILITY_OFF_PATH =
+  'm16.1 13.3l-1.45-1.45q.225-1.175-.675-2.2t-2.325-.8L10.2 7.4q.425-.2.863-.3T12 7q1.875 0 3.188 1.313T16.5 11.5q0 .5-.1.938t-.3.862m3.2 3.15l-1.45-1.4q.95-.725 1.688-1.587T20.8 11.5q-1.25-2.525-3.588-4.012T12 6q-.725 0-1.425.1T9.2 6.4L7.65 4.85q1.025-.425 2.1-.638T12 4q3.775 0 6.725 2.087T23 11.5q-.575 1.475-1.513 2.738T19.3 16.45m.5 6.15l-4.2-4.15q-.875.275-1.762.413T12 19q-3.775 0-6.725-2.087T1 11.5q.525-1.325 1.325-2.463T4.15 7L1.4 4.2l1.4-1.4l18.4 18.4zM5.55 8.4q-.725.65-1.325 1.425T3.2 11.5q1.25 2.525 3.588 4.013T12 17q.5 0 .975-.062t.975-.138l-.9-.95q-.275.075-.525.113T12 16q-1.875 0-3.187-1.312T7.5 11.5q0-.275.038-.525t.112-.525zm4.2 4.2'
+
+function VisibilityOffGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={VISIBILITY_OFF_PATH} />
+    </Glyph>
+  )
+}
+
 function WarningGlyph(props: GlyphProps) {
   return (
     <Glyph {...props}>
@@ -333,5 +362,7 @@ export {
   PlusGlyph,
   SearchGlyph,
   SwapVertGlyph,
+  VisibilityGlyph,
+  VisibilityOffGlyph,
   WarningGlyph,
 }

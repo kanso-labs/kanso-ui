@@ -138,6 +138,50 @@ const NumericRightToLeft: Story = {
   globals: { locale: 'ar-EG' },
 }
 
+// A password field with its show and hide toggle, the password hidden: the
+// eye struck through and the toggle off. The toggle is the field's own, so
+// nothing goes in the trailing slot.
+const Password: Story = {
+  args: {
+    autoComplete: 'current-password',
+    description: 'Supporting line',
+    label: 'Password',
+    passwordToggle: true,
+  },
+}
+
+// The toggle pressed: the password reads as text, and the eye is open and
+// turns from `ink-muted` to `ink`, so the state is told by the glyph as well
+// as the colour. Its name is the same, "Show password"; `aria-pressed` is
+// what says it is on.
+const PasswordShown: Story = {
+  args: Password.args,
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole('button')
+    await userEvent.click(toggle)
+    // The click leaves its pointer over the toggle; moved away, the story
+    // shows the toggle at rest rather than under its hover layer.
+    await userEvent.unhover(toggle)
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(canvas.getByLabelText('Password')).toHaveAttribute(
+      'type',
+      'text',
+    )
+  },
+}
+
+// A code of six digits sent by message: the phone offers a code it has just
+// received above its digit keypad, the field takes six digits and no more,
+// and they are drawn mono and tabular, left to right in any locale.
+const OneTimeCode: Story = {
+  args: {
+    defaultValue: '012345',
+    description: 'Supporting line',
+    label: 'Code',
+    oneTimeCode: 6,
+  },
+}
+
 // A leading icon, and a trailing one that is a control: an icon button that
 // clears the field and hands focus back to the input.
 const WithIcons: Story = {
@@ -240,6 +284,9 @@ export {
   LongLabels,
   Numeric,
   NumericRightToLeft,
+  OneTimeCode,
+  Password,
+  PasswordShown,
   ReadOnly,
   Search,
   WithCharacterCount,

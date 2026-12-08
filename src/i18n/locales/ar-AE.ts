@@ -18,6 +18,11 @@ const messages: LocaleMessages = {
     zero: (n) => `حتى ${n} حرف`,
   }),
   characterLimitReached: 'تم بلوغ الحد الأقصى للأحرف',
+  codeDigits: plural({
+    few: (n) => `أدخل الرمز المكوّن من ${n} أرقام`,
+    many: (n) => `أدخل الرمز المكوّن من ${n} رقمًا`,
+    other: (n) => `أدخل الرمز المكوّن من ${n} رقم`,
+  }),
   confirm: 'موافق',
   copied: 'تم النسخ',
   copy: 'نسخ',
@@ -69,6 +74,7 @@ const messages: LocaleMessages = {
     `لنقل ${args?.name}، استخدم سهمَي الأعلى والأسفل بجانبه.`,
   selectDate: 'اختر التاريخ',
   selectTime: 'اختر الوقت',
+  showPassword: 'إظهار كلمة المرور',
   slide: 'شريحة',
   slideLabel: (args) => `${args?.index} من ${args?.count}`,
 }

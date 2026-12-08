@@ -18,7 +18,9 @@ import { listSeparatorOf } from './list-separator'
 // `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
 // `renderEmptyState` for its empty row, a segmented meter's `valueText` and
 // `caption`, a timeline's `nowLabel`, `earlierLabel` and `earlierCount`, and
-// a reorderable list's `instructions` and `labels`.
+// a reorderable list's `instructions` and `labels`, and a text field's
+// `showPasswordLabel`. A one-time code's error has no prop of its own: the
+// call site's `validate` runs before it, and its message is shown instead.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -34,6 +36,11 @@ type LibraryMessages = {
   characterLimit: (count: number) => string
   /** What a field announces once its length reaches its limit. */
   characterLimitReached: string
+  /**
+   * The error under a one-time code that is not yet its length in digits,
+   * "Enter the 6-digit code".
+   */
+  codeDigits: (count: number) => string
   /**
    * The time picker's and the modal date picker's action that closes it and
    * keeps the value picked.
@@ -110,6 +117,11 @@ type LibraryMessages = {
   selectDate: string
   /** The time picker's headline while it shows the dial. */
   selectTime: string
+  /**
+   * What a text field's password toggle is called. The name stays as the
+   * toggle turns on and off, since its `aria-pressed` is what says which.
+   */
+  showPassword: string
   /** What a carousel calls one of its slides, as its role description. */
   slide: string
   /** A slide's name: which of how many it is, as "2 of 6". */
@@ -161,6 +173,11 @@ function messagesFor(locale: string): LibraryMessages {
         rule: rules.select(count),
       }),
     characterLimitReached: formatter.format('characterLimitReached'),
+    codeDigits: (count: number) =>
+      formatter.format('codeDigits', {
+        count: numbers.format(count),
+        rule: rules.select(count),
+      }),
     confirm: formatter.format('confirm'),
     copied: formatter.format('copied'),
     copy: formatter.format('copy'),
@@ -218,6 +235,7 @@ function messagesFor(locale: string): LibraryMessages {
       formatter.format('reorderUseArrows', { name }),
     selectDate: formatter.format('selectDate'),
     selectTime: formatter.format('selectTime'),
+    showPassword: formatter.format('showPassword'),
     slide: formatter.format('slide'),
     slideLabel: (index: number, count: number) =>
       formatter.format('slideLabel', {

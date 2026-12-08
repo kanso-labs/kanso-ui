@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
     two: (n) => `Največ ${n} znaka`,
   }),
   characterLimitReached: 'Doseženo je največje število znakov',
+  codeDigits: plural({ other: (n) => `Vnesite ${n}-mestno kodo` }),
   confirm: 'V redu',
   copied: 'Kopirano',
   copy: 'Kopiraj',
@@ -60,6 +61,7 @@ const messages: LocaleMessages = {
     `Če želite premakniti ${args?.name}, uporabite puščici gor in dol ob njem.`,
   selectDate: 'Izberite datum',
   selectTime: 'Izberite čas',
+  showPassword: 'Pokaži geslo',
   slide: 'diapozitiv',
   slideLabel: (args) => `${args?.index} od ${args?.count}`,
 }

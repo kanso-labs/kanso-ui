@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
     other: (n) => `Najviac ${n} znakov`,
   }),
   characterLimitReached: 'Dosiahnutý limit znakov',
+  codeDigits: plural({ other: (n) => `Zadajte ${n}-miestny kód` }),
   confirm: 'OK',
   copied: 'Skopírované',
   copy: 'Kopírovať',
@@ -59,6 +60,7 @@ const messages: LocaleMessages = {
     `Ak chcete presunúť ${args?.name}, použite šípky nahor a nadol vedľa.`,
   selectDate: 'Vyberte dátum',
   selectTime: 'Vyberte čas',
+  showPassword: 'Zobraziť heslo',
   slide: 'snímka',
   slideLabel: (args) => `${args?.index} z ${args?.count}`,
 }

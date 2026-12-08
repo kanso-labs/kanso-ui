@@ -2900,8 +2900,11 @@ export type TextFieldProps = Omit<TextFieldProps_2, 'children' | 'isInvalid' | '
     label: string;
     leadingIcon?: ReactNode;
     numeric?: boolean;
+    oneTimeCode?: number;
+    passwordToggle?: boolean;
     placeholder?: string;
     prefix?: ReactNode;
+    showPasswordLabel?: string;
     suffix?: ReactNode;
     trailingIcon?: ReactNode;
     variant?: FieldVariant;

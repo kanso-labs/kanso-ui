@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: '캐러셀',
   characterLimit: plural({ other: (n) => `최대 ${n}자` }),
   characterLimitReached: '글자 수 제한에 도달했습니다',
+  codeDigits: plural({ other: (n) => `${n}자리 코드를 입력하세요` }),
   confirm: '확인',
   copied: '복사됨',
   copy: '복사',
@@ -44,6 +45,7 @@ const messages: LocaleMessages = {
     `옆에 있는 위아래 화살표로 ${args?.name} 항목을 이동하세요.`,
   selectDate: '날짜 선택',
   selectTime: '시간 선택',
+  showPassword: '비밀번호 표시',
   slide: '슬라이드',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }

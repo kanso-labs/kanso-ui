@@ -14,6 +14,10 @@ const messages: LocaleMessages = {
     other: (n) => `Até ${n} caracteres`,
   }),
   characterLimitReached: 'Limite de caracteres atingido',
+  codeDigits: plural({
+    one: (n) => `Digite o código de ${n} dígito`,
+    other: (n) => `Digite o código de ${n} dígitos`,
+  }),
   confirm: 'OK',
   copied: 'Copiado',
   copy: 'Copiar',
@@ -53,6 +57,7 @@ const messages: LocaleMessages = {
     `Para mover ${args?.name}, use as setas para cima e para baixo ao lado.`,
   selectDate: 'Selecione a data',
   selectTime: 'Selecione o horário',
+  showPassword: 'Mostrar senha',
   slide: 'slide',
   slideLabel: (args) => `${args?.index} de ${args?.count}`,
 }

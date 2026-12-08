@@ -28,6 +28,7 @@ const messages: LocaleMessages = {
     other: (n) => `Enintään ${n} merkkiä`,
   }),
   characterLimitReached: 'Merkkiraja saavutettu',
+  codeDigits: plural({ other: (n) => `Anna ${n}-numeroinen koodi` }),
   confirm: 'OK',
   copied: 'Kopioitu',
   copy: 'Kopioi',
@@ -64,6 +65,7 @@ const messages: LocaleMessages = {
     `Siirrä kohdetta ${args?.name} sen vieressä olevilla ylä- ja alanuolilla.`,
   selectDate: 'Valitse päivämäärä',
   selectTime: 'Valitse aika',
+  showPassword: 'Näytä salasana',
   slide: 'dia',
   slideLabel: (args) => `${args?.index}/${args?.count}`,
 }
