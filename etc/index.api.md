@@ -2687,6 +2687,30 @@ export type StatusMarkSize = 'lg' | 'md' | 'xl';
 export type StatusMarkState = 'caution' | 'done' | 'late' | 'missed' | 'next' | 'now' | 'skipped';
 
 // @public
+export function StepList(input: StepListProps): JSX;
+
+// @public (undocumented)
+export namespace StepList {
+    var // (undocumented)
+    Item: typeof StepListItem;
+}
+
+// @public
+export function StepListItem(input: StepListItemProps): JSX;
+
+// @public (undocumented)
+export type StepListItemProps = Omit<ComponentPropsWithRef<'li'>, 'children' | 'title' | 'value'> & {
+    children?: ReactNode;
+    title: ReactNode;
+};
+
+// @public (undocumented)
+export type StepListProps = Omit<ComponentPropsWithRef<'ol'>, 'children' | 'reversed' | 'start' | 'type'> & {
+    children?: ReactNode;
+    start?: number;
+};
+
+// @public
 export function SupportingPane(input: SupportingPaneProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
 // @public (undocumented)

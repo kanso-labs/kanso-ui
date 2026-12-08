@@ -122,6 +122,7 @@ const COMPONENT_GROUP: Readonly<Partial<Record<string, ComponentGroup>>> = {
   SpotlightCard: 'Content',
   Stack: 'Layout',
   StatusMark: 'Status',
+  StepList: 'Content',
   SupportingPane: 'Layout',
   Switch: 'Selection',
   Table: 'Content',

@@ -113,6 +113,7 @@ import SplitButton from '../components/split-button'
 import SpotlightCard from '../components/spotlight-card'
 import Stack from '../components/stack'
 import StatusMark from '../components/status-mark'
+import StepList from '../components/step-list'
 import SupportingPane from '../components/supporting-pane'
 import Switch from '../components/switch'
 import Table from '../components/table'
@@ -1823,6 +1824,17 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 </SpotlightCard.Action>
               </SpotlightCard>
             </div>
+          </Section>
+
+          <Section
+            description="Each numeral is set in the mono face inside a 1.5px ring in ink, with the title in ink and the supporting line in ink-muted beside it. The ring is a circle whatever corners a scheme sets, since it marks a step rather than holding content."
+            title="StepList"
+          >
+            <StepList>
+              <StepList.Item title="First step">Supporting line</StepList.Item>
+              <StepList.Item title="Second step">Supporting line</StepList.Item>
+              <StepList.Item title="Third step">Supporting line</StepList.Item>
+            </StepList>
           </Section>
 
           <Section

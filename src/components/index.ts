@@ -361,6 +361,9 @@ export type {
   StatusMarkState,
 } from './status-mark'
 export { default as StatusMark } from './status-mark'
+export type { StepListItemProps, StepListProps } from './step-list'
+export { default as StepList } from './step-list'
+export { StepListItem } from './step-list'
 export type { SupportingPaneProps } from './supporting-pane'
 export { default as SupportingPane } from './supporting-pane'
 export type { SwitchProps } from './switch'
