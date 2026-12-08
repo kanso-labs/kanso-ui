@@ -107,12 +107,16 @@ function messagesFor(locale: string): LibraryMessages {
     copied: formatter.format('copied'),
     copy: formatter.format('copy'),
     copySelected: formatter.format('copySelected'),
-    // The carousel's "2 of 6", which every locale already writes as a part
-    // out of a count, so a meter's "2 of 4" reads the same in each.
+    // A part out of a count in words, "2 of 4", for a meter's value. It is
+    // its own message rather than the carousel's "2 of 6", which six locales
+    // write in figures, "2/6", a form a screen reader reads as a fraction or
+    // a date. `whole` is the count as a number, for the locales that look up
+    // a case of it — see `outOf` in messages.ts.
     countOf: (part: number, count: number) =>
-      formatter.format('slideLabel', {
+      formatter.format('countOf', {
         count: numbers.format(count),
-        index: numbers.format(part),
+        part: numbers.format(part),
+        whole: count,
       }),
     dragHandle: formatter.format('dragHandle'),
     enterTime: formatter.format('enterTime'),

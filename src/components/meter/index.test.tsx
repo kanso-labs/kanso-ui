@@ -199,7 +199,12 @@ describe('meter', () => {
       ['de-DE', 2, 1, '2 von 4, 1 verspätet'],
       ['ru-RU', 1, 3, '1 из 4, 3 просрочено'],
       ['ar-EG', 2, 1, '٢ من ٤ ومتأخر واحد'],
-      ['ja-JP', 2, 1, '2/4、1件遅れ'],
+      ['ja-JP', 2, 1, '4件中2件、1件遅れ'],
+      ['ko-KR', 2, 1, '4개 중 2개, 1개 지연'],
+      ['hu-HU', 2, 1, '4 közül 2, 1 késésben'],
+      ['fi-FI', 2, 1, '2 neljästä, 1 myöhässä'],
+      ['et-EE', 3, 0, '3 neljast'],
+      ['tr-TR', 1, 2, 'dörtte 1, 2 gecikmiş'],
     ])('says the count in %s', (locale, value, late, expected) => {
       const view = render(
         <I18nProvider locale={locale}>
@@ -217,6 +222,38 @@ describe('meter', () => {
           .getByRole('progressbar', { name: 'Label' })
           .getAttribute('aria-valuetext'),
       ).toBe(expected)
+    })
+
+    // A runtime without Intl.ListFormat — an older engine, or Hermes as
+    // React Native's copy of this meter runs on — still renders, and joins
+    // with a plain comma. zh-CN is a locale no other test here renders, so
+    // the separator kept per locale cannot answer from a run that had the
+    // formatter; its own list comma is "、", so ", " is the fallback.
+    it('joins with a comma where Intl.ListFormat is missing', () => {
+      const original = Intl.ListFormat
+      Object.defineProperty(Intl, 'ListFormat', {
+        configurable: true,
+        value: undefined,
+        writable: true,
+      })
+      try {
+        const view = render(
+          <I18nProvider locale="zh-CN">
+            <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
+          </I18nProvider>,
+        )
+        expect(
+          view
+            .getByRole('progressbar', { name: 'Label' })
+            .getAttribute('aria-valuetext'),
+        ).toBe('第 2 项，共 4 项, 1 项逾期')
+      } finally {
+        Object.defineProperty(Intl, 'ListFormat', {
+          configurable: true,
+          value: original,
+          writable: true,
+        })
+      }
     })
 
     // The product's own words, heard in place of the library's, while the

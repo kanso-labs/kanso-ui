@@ -9,8 +9,8 @@ import type {
 // field's character limit and the announcement that it has been reached, the
 // mark after a compact field's label, a search view's back button, what a
 // carousel calls itself, its slides and its two buttons, the time picker's
-// two headlines and two actions, the date picker's modal headline, and the
-// count a segmented meter says is late.
+// two headlines and two actions, the date picker's modal headline, and a
+// segmented meter's count, "2 of 4", and how many of it are late.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings this table has to carry.
 //
@@ -34,6 +34,7 @@ type LibraryMessage =
   | 'copied'
   | 'copy'
   | 'copySelected'
+  | 'countOf'
   | 'dragHandle'
   | 'enterTime'
   | 'labelSeparator'
@@ -51,6 +52,31 @@ type LibraryMessage =
 type PluralForms = Partial<
   Record<Intl.LDMLPluralRule, (count: string) => string>
 > & { other: (count: string) => string }
+
+/**
+ * A segmented meter's "2 of 4" for a language whose "of four" is a case of
+ * the number rather than a word beside it — Finnish's "neljästä", Estonian's
+ * "neljast", Turkish's "dörtte" — where a figure would need a case ending a
+ * screen reader cannot say. The forms run from one to eight, the most
+ * segments a meter draws, and are looked up by the whole count; past them
+ * the message falls back to figures, "2/9", which nothing the library draws
+ * reaches.
+ */
+function outOf(
+  forms: readonly string[],
+  write: (part: string, of: string) => string,
+): LocalizedString {
+  return (args) => {
+    const whole = Number(args?.whole)
+    const of =
+      Number.isInteger(whole) && whole >= 1 && whole <= forms.length
+        ? forms[whole - 1]
+        : undefined
+    return of === undefined
+      ? `${args?.part}/${args?.count}`
+      : write(String(args?.part), of)
+  }
+}
 
 /**
  * A message that takes the count's form from the plural rule it falls under.
@@ -85,6 +111,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'تم النسخ',
     copy: 'نسخ',
     copySelected: 'محدد للنسخ',
+    countOf: (args) => `${args?.part} من ${args?.count}`,
     dragHandle: 'مقبض السحب',
     enterTime: 'أدخل الوقت',
     labelSeparator: ':',
@@ -119,6 +146,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Копирано',
     copy: 'Копиране',
     copySelected: 'Избрано за копиране',
+    countOf: (args) => `${args?.part} от ${args?.count}`,
     dragHandle: 'Манипулатор за плъзгане',
     enterTime: 'Въведете час',
     labelSeparator: ':',
@@ -151,6 +179,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Zkopírováno',
     copy: 'Kopírovat',
     copySelected: 'Vybráno ke zkopírování',
+    countOf: (args) => `${args?.part} z ${args?.count}`,
     dragHandle: 'Úchyt pro přetažení',
     enterTime: 'Zadejte čas',
     labelSeparator: ':',
@@ -180,6 +209,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopieret',
     copy: 'Kopiér',
     copySelected: 'Markeret til kopiering',
+    countOf: (args) => `${args?.part} af ${args?.count}`,
     dragHandle: 'Trækhåndtag',
     enterTime: 'Angiv tidspunkt',
     labelSeparator: ':',
@@ -204,6 +234,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopiert',
     copy: 'Kopieren',
     copySelected: 'Zum Kopieren markiert',
+    countOf: (args) => `${args?.part} von ${args?.count}`,
     dragHandle: 'Ziehpunkt',
     enterTime: 'Uhrzeit eingeben',
     labelSeparator: ':',
@@ -231,6 +262,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Αντιγράφηκε',
     copy: 'Αντιγραφή',
     copySelected: 'Επιλέχθηκε για αντιγραφή',
+    countOf: (args) => `${args?.part} από ${args?.count}`,
     dragHandle: 'Λαβή μεταφοράς',
     enterTime: 'Εισαγωγή ώρας',
     labelSeparator: ':',
@@ -261,6 +293,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copied',
     copy: 'Copy',
     copySelected: 'Selected to copy',
+    countOf: (args) => `${args?.part} of ${args?.count}`,
     dragHandle: 'Drag handle',
     enterTime: 'Enter time',
     labelSeparator: ':',
@@ -288,6 +321,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copiado',
     copy: 'Copiar',
     copySelected: 'Seleccionado para copiar',
+    countOf: (args) => `${args?.part} de ${args?.count}`,
     dragHandle: 'Controlador de arrastre',
     enterTime: 'Introducir hora',
     labelSeparator: ':',
@@ -315,6 +349,19 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopeeritud',
     copy: 'Kopeeri',
     copySelected: 'Kopeerimiseks valitud',
+    countOf: outOf(
+      [
+        'ühest',
+        'kahest',
+        'kolmest',
+        'neljast',
+        'viiest',
+        'kuuest',
+        'seitsmest',
+        'kaheksast',
+      ],
+      (part, of) => `${part} ${of}`,
+    ),
     dragHandle: 'Lohistamispide',
     enterTime: 'Sisesta kellaaeg',
     labelSeparator: ':',
@@ -342,6 +389,19 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopioitu',
     copy: 'Kopioi',
     copySelected: 'Valittu kopioitavaksi',
+    countOf: outOf(
+      [
+        'yhdestä',
+        'kahdesta',
+        'kolmesta',
+        'neljästä',
+        'viidestä',
+        'kuudesta',
+        'seitsemästä',
+        'kahdeksasta',
+      ],
+      (part, of) => `${part} ${of}`,
+    ),
     dragHandle: 'Vetokahva',
     enterTime: 'Anna aika',
     labelSeparator: ':',
@@ -369,6 +429,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copié',
     copy: 'Copier',
     copySelected: 'Sélectionné pour la copie',
+    countOf: (args) => `${args?.part} sur ${args?.count}`,
     dragHandle: 'Poignée de déplacement',
     enterTime: 'Saisir l’heure',
     labelSeparator: '\u202F:',
@@ -397,6 +458,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'הועתק',
     copy: 'העתק',
     copySelected: 'נבחר להעתקה',
+    countOf: (args) => `${args?.part} מתוך ${args?.count}`,
     dragHandle: 'ידית גרירה',
     enterTime: 'הזנת שעה',
     labelSeparator: ':',
@@ -425,6 +487,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopirano',
     copy: 'Kopiraj',
     copySelected: 'Odabrano za kopiranje',
+    countOf: (args) => `${args?.part} od ${args?.count}`,
     dragHandle: 'Ručica za povlačenje',
     enterTime: 'Unesite vrijeme',
     labelSeparator: ':',
@@ -453,6 +516,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Másolva',
     copy: 'Másolás',
     copySelected: 'Kijelölve másoláshoz',
+    countOf: (args) => `${args?.count} közül ${args?.part}`,
     dragHandle: 'Húzófogantyú',
     enterTime: 'Időpont megadása',
     labelSeparator: ':',
@@ -480,6 +544,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copiato',
     copy: 'Copia',
     copySelected: 'Selezionato per la copia',
+    countOf: (args) => `${args?.part} di ${args?.count}`,
     dragHandle: 'Maniglia di trascinamento',
     enterTime: 'Inserisci l’ora',
     labelSeparator: ':',
@@ -504,6 +569,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'コピーしました',
     copy: 'コピー',
     copySelected: 'コピー用に選択しました',
+    countOf: (args) => `${args?.count}件中${args?.part}件`,
     dragHandle: 'ドラッグハンドル',
     enterTime: '時刻を入力',
     labelSeparator: '：',
@@ -528,6 +594,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: '복사됨',
     copy: '복사',
     copySelected: '복사할 수 있게 선택됨',
+    countOf: (args) => `${args?.count}개 중 ${args?.part}개`,
     dragHandle: '드래그 핸들',
     enterTime: '시간 입력',
     labelSeparator: ':',
@@ -557,6 +624,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Nukopijuota',
     copy: 'Kopijuoti',
     copySelected: 'Pažymėta kopijuoti',
+    countOf: (args) => `${args?.part} iš ${args?.count}`,
     dragHandle: 'Vilkimo rankenėlė',
     enterTime: 'Įveskite laiką',
     labelSeparator: ':',
@@ -585,6 +653,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Nokopēts',
     copy: 'Kopēt',
     copySelected: 'Atlasīts kopēšanai',
+    countOf: (args) => `${args?.part} no ${args?.count}`,
     dragHandle: 'Vilkšanas turis',
     enterTime: 'Ievadiet laiku',
     labelSeparator: ':',
@@ -609,6 +678,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopiert',
     copy: 'Kopier',
     copySelected: 'Merket for kopiering',
+    countOf: (args) => `${args?.part} av ${args?.count}`,
     dragHandle: 'Drahåndtak',
     enterTime: 'Angi klokkeslett',
     labelSeparator: ':',
@@ -636,6 +706,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Gekopieerd',
     copy: 'Kopiëren',
     copySelected: 'Geselecteerd om te kopiëren',
+    countOf: (args) => `${args?.part} van ${args?.count}`,
     dragHandle: 'Sleepgreep',
     enterTime: 'Tijd invoeren',
     labelSeparator: ':',
@@ -665,6 +736,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Skopiowano',
     copy: 'Kopiuj',
     copySelected: 'Zaznaczono do skopiowania',
+    countOf: (args) => `${args?.part} z ${args?.count}`,
     dragHandle: 'Uchwyt przeciągania',
     enterTime: 'Wpisz godzinę',
     labelSeparator: ':',
@@ -697,6 +769,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copiado',
     copy: 'Copiar',
     copySelected: 'Selecionado para copiar',
+    countOf: (args) => `${args?.part} de ${args?.count}`,
     dragHandle: 'Alça de arrastar',
     enterTime: 'Digite o horário',
     labelSeparator: ':',
@@ -727,6 +800,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copiado',
     copy: 'Copiar',
     copySelected: 'Selecionado para copiar',
+    countOf: (args) => `${args?.part} de ${args?.count}`,
     dragHandle: 'Pega para arrastar',
     enterTime: 'Introduzir a hora',
     labelSeparator: ':',
@@ -758,6 +832,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Copiat',
     copy: 'Copiați',
     copySelected: 'Selectat pentru copiere',
+    countOf: (args) => `${args?.part} din ${args?.count}`,
     dragHandle: 'Mâner de glisare',
     enterTime: 'Introduceți ora',
     labelSeparator: ':',
@@ -791,6 +866,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Скопировано',
     copy: 'Копировать',
     copySelected: 'Выделено для копирования',
+    countOf: (args) => `${args?.part} из ${args?.count}`,
     dragHandle: 'Маркер перемещения',
     enterTime: 'Введите время',
     labelSeparator: ':',
@@ -825,6 +901,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Skopírované',
     copy: 'Kopírovať',
     copySelected: 'Vybraté na kopírovanie',
+    countOf: (args) => `${args?.part} z ${args?.count}`,
     dragHandle: 'Úchyt na presunutie',
     enterTime: 'Zadajte čas',
     labelSeparator: ':',
@@ -859,6 +936,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopirano',
     copy: 'Kopiraj',
     copySelected: 'Izbrano za kopiranje',
+    countOf: (args) => `${args?.part} od ${args?.count}`,
     dragHandle: 'Ročica za vlečenje',
     enterTime: 'Vnesite čas',
     labelSeparator: ':',
@@ -892,6 +970,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopirano',
     copy: 'Kopiraj',
     copySelected: 'Izabrano za kopiranje',
+    countOf: (args) => `${args?.part} od ${args?.count}`,
     dragHandle: 'Ručica za prevlačenje',
     enterTime: 'Unesite vreme',
     labelSeparator: ':',
@@ -920,6 +999,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopierat',
     copy: 'Kopiera',
     copySelected: 'Markerat för kopiering',
+    countOf: (args) => `${args?.part} av ${args?.count}`,
     dragHandle: 'Draghandtag',
     enterTime: 'Ange tid',
     labelSeparator: ':',
@@ -947,6 +1027,19 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopyalandı',
     copy: 'Kopyala',
     copySelected: 'Kopyalamak için seçildi',
+    countOf: outOf(
+      [
+        'birde',
+        'ikide',
+        'üçte',
+        'dörtte',
+        'beşte',
+        'altıda',
+        'yedide',
+        'sekizde',
+      ],
+      (part, of) => `${of} ${part}`,
+    ),
     dragHandle: 'Sürükleme tutamacı',
     enterTime: 'Saati girin',
     labelSeparator: ':',
@@ -976,6 +1069,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Скопійовано',
     copy: 'Копіювати',
     copySelected: 'Виділено для копіювання',
+    countOf: (args) => `${args?.part} з ${args?.count}`,
     dragHandle: 'Маркер перетягування',
     enterTime: 'Введіть час',
     labelSeparator: ':',
@@ -1005,6 +1099,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: '已复制',
     copy: '复制',
     copySelected: '已选中，可复制',
+    countOf: (args) => `第 ${args?.part} 项，共 ${args?.count} 项`,
     dragHandle: '拖动手柄',
     enterTime: '输入时间',
     labelSeparator: '：',
@@ -1029,6 +1124,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: '已複製',
     copy: '複製',
     copySelected: '已選取，可複製',
+    countOf: (args) => `第 ${args?.part} 項，共 ${args?.count} 項`,
     dragHandle: '拖曳控點',
     enterTime: '輸入時間',
     labelSeparator: '：',

@@ -66,7 +66,10 @@ import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 // says what is heard apart from what is drawn. A segmented meter draws its
 // value in figures, "2/4", which a screen reader would read as a fraction or a
 // date, so with neither prop it says the count in the library's own words
-// instead, "2 of 4, 1 late", the page's sentence. React Aria's `Meter` writes
+// instead, "2 of 4, 1 late", the page's sentence. Every locale says its
+// count in words — "4件中2件" in Japanese, "4 közül 2" in Hungarian, "2
+// neljästä" in Finnish — joined to the late count by the locale's own list
+// comma. React Aria's `Meter` writes
 // `meter` after everything it is handed, so the role and the spoken value go
 // on through its `render`, which receives the element's props last and
 // returns the element they make.
@@ -313,15 +316,29 @@ const MARKERS_ON_FILL = {
 } as const
 
 // What a locale writes between the items of a list it has not finished, its
-// comma: the first literal of a three-item list. A two-item list would not
-// do, since most locales join their last two with a word — "2 of 4 and 1
-// late" — and the unit style joins them with nothing at all in some.
+// comma: the middle literal of a three-item `conjunction` list in the
+// `narrow` style. Neither shorter route does. A two-item list joins with the
+// locale's word for "and" in most locales, "2 of 4 and 1 late", and the
+// `unit` style joins with a bare space in English, "2 of 4 1 late", and with
+// nothing at all in Japanese. Where `Intl.ListFormat` is missing, or a
+// locale's list has no literal between its items, it is ", ". Kept per
+// locale, as `messagesFor` keeps its messages, so a page of meters asks
+// once.
+const separators = new Map<string, string>()
+
 function listSeparatorOf(locale: string) {
-  return (
-    new Intl.ListFormat(locale, { style: 'narrow', type: 'conjunction' })
-      .formatToParts(['0', '1', '2'])
-      .find((part) => part.type === 'literal')?.value ?? ', '
-  )
+  const known = separators.get(locale)
+  if (known !== undefined) {
+    return known
+  }
+  const separator =
+    typeof Intl.ListFormat === 'function'
+      ? (new Intl.ListFormat(locale, { style: 'narrow', type: 'conjunction' })
+          .formatToParts(['0', '1', '2'])
+          .find((part) => part.type === 'literal')?.value ?? ', ')
+      : ', '
+  separators.set(locale, separator)
+  return separator
 }
 
 /**
@@ -332,9 +349,9 @@ function listSeparatorOf(locale: string) {
  * hatching the ones that are late, and `target` marks a value across the
  * bar. A segmented meter says its count in words, "2 of 4, 1 late", and
  * writes "1 late" under the hatch, both in the I18nProvider's locale;
- * `valueText` and `caption` take the product's own words. For work the app is doing, reach for ProgressIndicator instead — a
- * meter has no indeterminate state, because a measurement always has a
- * value.
+ * `valueText` and `caption` take the product's own words. For work the app
+ * is doing, reach for ProgressIndicator instead — a meter has no
+ * indeterminate state, because a measurement always has a value.
  *
  * ```tsx
  * <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
