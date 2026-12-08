@@ -269,6 +269,13 @@ export type {
   ProgressIndicatorVariant,
 } from './progress-indicator'
 export { default as ProgressIndicator } from './progress-indicator'
+export type {
+  ProgressRingKind,
+  ProgressRingProps,
+  ProgressRingSize,
+  ProgressRingStatus,
+} from './progress-ring'
+export { default as ProgressRing } from './progress-ring'
 export type { RadioGroupProps, RadioProps } from './radio-group'
 export { Radio, default as RadioGroup } from './radio-group'
 export type { RangeCalendarProps } from './range-calendar'

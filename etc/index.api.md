@@ -1437,6 +1437,16 @@ export type KuiTheme = {
     readonly '--kui-typography-t-display-tracking'?: string;
     readonly '--kui-typography-t-display-weight'?: string;
     readonly '--kui-typography-t-figure-font'?: string;
+    readonly '--kui-typography-t-figure-hero-font'?: string;
+    readonly '--kui-typography-t-figure-hero-large-font'?: string;
+    readonly '--kui-typography-t-figure-hero-large-line-height'?: string;
+    readonly '--kui-typography-t-figure-hero-large-size'?: string;
+    readonly '--kui-typography-t-figure-hero-large-tracking'?: string;
+    readonly '--kui-typography-t-figure-hero-large-weight'?: string;
+    readonly '--kui-typography-t-figure-hero-line-height'?: string;
+    readonly '--kui-typography-t-figure-hero-size'?: string;
+    readonly '--kui-typography-t-figure-hero-tracking'?: string;
+    readonly '--kui-typography-t-figure-hero-weight'?: string;
     readonly '--kui-typography-t-figure-large-font'?: string;
     readonly '--kui-typography-t-figure-large-line-height'?: string;
     readonly '--kui-typography-t-figure-large-size'?: string;
@@ -2106,6 +2116,33 @@ export type ProgressIndicatorTone = 'accent' | 'inherit' | 'primary';
 
 // @public (undocumented)
 export type ProgressIndicatorVariant = 'circular' | 'linear';
+
+// @public
+export function ProgressRing(input: ProgressRingProps & RefAttributes<HTMLDivElement>): ReactElement;
+
+// @public (undocumented)
+export type ProgressRingKind = 'amount' | 'timer';
+
+// @public (undocumented)
+export type ProgressRingProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'aria-labelledby' | 'children' | 'role'> & {
+    caption?: string;
+    kind?: ProgressRingKind;
+    label: string;
+    maxValue?: number;
+    minValue?: number;
+    size?: ProgressRingSize;
+    status?: ProgressRingStatus;
+    statusLabel?: string;
+    value?: number;
+    valueLabel: string;
+    valueText?: string;
+};
+
+// @public (undocumented)
+export type ProgressRingSize = 'lg' | 'md';
+
+// @public (undocumented)
+export type ProgressRingStatus = 'active' | 'done' | 'paused';
 
 // @public
 export function Radio(input: RadioProps & RefAttributes<HTMLDivElement>): JSX;

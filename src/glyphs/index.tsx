@@ -39,9 +39,10 @@ import { glyphStyles } from './styles'
 // the right and down chevrons, the two sort arrows, the back arrow, the
 // drop-down arrow, the calendar, the schedule clock, the keyboard, the person,
 // and the filled error and check circles. The package is a devDependency, so
-// the build writes them into dist. Two are drawn here instead, the filled
-// info circle and the filled warning triangle an inline alert draws, until
-// kanso-ui-core carries them — see `INFO_PATH` and `WARNING_PATH`. They are
+// the build writes them into dist. Three are drawn here instead, the filled
+// info circle and the filled warning triangle an inline alert draws and the
+// pause a progress ring draws, until kanso-ui-core carries them — see
+// `INFO_PATH`, `WARNING_PATH` and `PAUSE_PATH`. They are
 // Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
 // picker and time picker pages at 24 — the date picker's menu buttons draw
@@ -230,6 +231,19 @@ function CloseGlyph(props: GlyphProps) {
   )
 }
 
+// What a paused progress ring draws before its word: two upright bars. Drawn
+// here until kanso-ui-core carries the path, as the info and warning glyphs
+// are; it is Material Symbols' filled pause on the same grid.
+const PAUSE_PATH = 'M14 19V5h4v14h-4Zm-8 0V5h4v14H6Z'
+
+function PauseGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={PAUSE_PATH} />
+    </Glyph>
+  )
+}
+
 // What an avatar with no name to take initials from draws: Material Design's
 // anonymous person, a head over shoulders.
 function PersonGlyph(props: GlyphProps) {
@@ -281,6 +295,7 @@ export {
   InfoGlyph,
   KeyboardGlyph,
   MinusGlyph,
+  PauseGlyph,
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
