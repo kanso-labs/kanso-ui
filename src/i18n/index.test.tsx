@@ -114,6 +114,7 @@ describe("the library's own words", () => {
           'copy',
           'copySelected',
           'dragHandle',
+          'earlier',
           'enterTime',
           'loading',
           'loadingMore',
@@ -141,6 +142,10 @@ describe("the library's own words", () => {
           expect(late).not.toBe('')
           expect(late).not.toContain('undefined')
           expect(late).not.toBe(english.late(count))
+          const done = messages.doneCount(count)
+          expect(done).not.toBe('')
+          expect(done).not.toContain('undefined')
+          expect(done).not.toBe(english.doneCount(count))
         }
         // A meter's count in words in every locale, never the figures a
         // screen reader reads as a fraction or a date, for every count of
@@ -150,6 +155,8 @@ describe("the library's own words", () => {
           expect(count).not.toContain('undefined')
           expect(count).not.toContain('/')
         }
+        expect(messages.now('14:15')).toContain('14:15')
+        expect(messages.now('14:15')).not.toBe(english.now('14:15'))
       },
     )
 
@@ -198,6 +205,27 @@ describe("the library's own words", () => {
       expect(messagesFor('fi-FI').countOf(2, 9)).toBe('2/9')
       expect(messagesFor('fi-FI').countOf(1, 8)).toBe('1 kahdeksasta')
       expect(messagesFor('tr-TR').countOf(3, 6)).toBe('altıda 3')
+    })
+
+    // A timeline's words: the now mark with its time, and how many done rows
+    // its earlier part holds, in the plural form the count takes.
+    it("writes a timeline's now mark and its earlier count", () => {
+      expect(messagesFor('en-US').now('2:15 PM')).toBe('Now, 2:15 PM')
+      expect(messagesFor('en-US').earlier).toBe('Earlier')
+      expect(messagesFor('en-US').doneCount(5)).toBe('5 done')
+      expect(messagesFor('pl-PL').doneCount(1)).toBe('1 zrobiony')
+      expect(messagesFor('pl-PL').doneCount(5)).toBe('5 zrobionych')
+    })
+
+    // Arabic's count is an impersonal passive in every plural form, so no
+    // form agrees in another gender than the rest.
+    it("writes Arabic's earlier count in one construction", () => {
+      const ar = messagesFor('ar-AE')
+      expect(ar.doneCount(1)).toBe('تم إنجاز واحد')
+      expect(ar.doneCount(2)).toBe('تم إنجاز اثنين')
+      for (const count of [0, 3, 11, 100]) {
+        expect(ar.doneCount(count)).toMatch(/^تم إنجاز \S+$/u)
+      }
     })
   })
 

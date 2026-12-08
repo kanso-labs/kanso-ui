@@ -65,6 +65,7 @@ import { JSX } from 'react';
 import { JSXElementConstructor } from 'react';
 import { Key } from 'react-aria-components';
 import { KeyboardEvent as KeyboardEvent_2 } from 'react-aria-components';
+import { LiHTMLAttributes } from 'react';
 import { LinkProps as LinkProps_2 } from 'react-aria-components';
 import { LinkRenderProps } from 'react-aria-components';
 import { ListBoxItemProps as ListBoxItemProps_2 } from 'react-aria-components';
@@ -2744,6 +2745,42 @@ export type TimeFieldProps<T extends TimeValue = TimeValue> = Omit<TimeFieldProp
     style?: TimeFieldProps_2<T>['style'];
     trailingIcon?: ReactNode;
     variant?: FieldVariant;
+};
+
+// @public
+export function Timeline(input: RefAttributes<HTMLDivElement> & TimelineProps): JSX;
+
+// @public (undocumented)
+export namespace Timeline {
+    var // (undocumented)
+    Item: typeof TimelineItem;
+}
+
+// @public
+export function TimelineItem(input: RefAttributes<HTMLLIElement> & TimelineItemProps): JSX;
+
+// @public (undocumented)
+export type TimelineItemProps = {
+    action?: ReactNode;
+    children?: ReactNode;
+    shape?: StatusMarkShape;
+    state?: StatusMarkState;
+    supporting?: ReactNode;
+    time: Date;
+    timeLabel?: ReactNode;
+} & Omit<LiHTMLAttributes<HTMLLIElement>, 'children'>;
+
+// @public (undocumented)
+export type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
+    children?: ReactNode;
+    defaultEarlierExpanded?: boolean;
+    earlierCount?: (count: number) => string;
+    earlierLabel?: string;
+    formatOptions?: Intl.DateTimeFormatOptions;
+    isEarlierExpanded?: boolean;
+    now: Date;
+    nowLabel?: string;
+    onEarlierExpandedChange?: (isExpanded: boolean) => void;
 };
 
 // @public

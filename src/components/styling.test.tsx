@@ -88,6 +88,7 @@ import {
   TextArea,
   TextField,
   TimeField,
+  Timeline,
   TimePicker,
   TokenField,
   Toolbar,
@@ -104,6 +105,11 @@ import {
 // is a rule that has to hold across all of them at once: a new component that
 // forgets to merge fails here rather than shipping the same bug again.
 const PROBE = { className: 'probe', style: { zIndex: 42 } }
+
+// A timeline's now and a row before it, fixed so the render is the same on
+// every run.
+const NOON = new Date(2026, 0, 5, 12)
+const NINE = new Date(2026, 0, 5, 9)
 
 // Snackbar renders nothing while its queue is empty, so this one is filled
 // before the case list is built. The queue lives outside React, so the
@@ -1044,6 +1050,24 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   { element: <TextField {...PROBE} label="Label" />, name: 'TextField' },
   { element: <TimeField {...PROBE} label="Label" />, name: 'TimeField' },
   { element: <TimePicker {...PROBE} label="Label" />, name: 'TimePicker' },
+  {
+    element: (
+      <Timeline {...PROBE} now={NOON}>
+        <Timeline.Item time={NINE}>First item</Timeline.Item>
+      </Timeline>
+    ),
+    name: 'Timeline',
+  },
+  {
+    element: (
+      <Timeline now={NOON}>
+        <Timeline.Item {...PROBE} time={NINE}>
+          First item
+        </Timeline.Item>
+      </Timeline>
+    ),
+    name: 'Timeline.Item',
+  },
   {
     element: <TokenField {...PROBE} label="Label" />,
     name: 'TokenField',
