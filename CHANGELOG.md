@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.62.0](https://github.com/kanso-labs/kanso-ui/compare/v0.61.0...v0.62.0) (2026-12-08)
+
+
+### Features
+
+* **calendar:** day markers with a legend ([#2512](https://github.com/kanso-labs/kanso-ui/issues/2512)) ([5663597](https://github.com/kanso-labs/kanso-ui/commit/56635972677e3abea841db4c59fd4887c210eb96))
+* **glyph-picker:** a grid of glyphs to choose one ([#2514](https://github.com/kanso-labs/kanso-ui/issues/2514)) ([550fae9](https://github.com/kanso-labs/kanso-ui/commit/550fae9cae1f8a143f6a82ac4b29dcf33873fcf6))
+* **highlight:** mark the matched term ([#2513](https://github.com/kanso-labs/kanso-ui/issues/2513)) ([f64070b](https://github.com/kanso-labs/kanso-ui/commit/f64070b45acd329b8e9b428dba4fda6f22c66d94))
+* **meter:** say a segmented count in words and caption a late hatch by default ([#2502](https://github.com/kanso-labs/kanso-ui/issues/2502)) ([d7aa6bd](https://github.com/kanso-labs/kanso-ui/commit/d7aa6bdee53378703e197ba0107e8ba4933fd8c2))
+* **status-mark:** missed, skipped and caution states, a large size with a glyph, and late drawn as a hatch ([#2511](https://github.com/kanso-labs/kanso-ui/issues/2511)) ([c9095c7](https://github.com/kanso-labs/kanso-ui/commit/c9095c736931fe597239f925bb75741f953d43f0))
+* **timeline:** a timeline with a now mark ([#2505](https://github.com/kanso-labs/kanso-ui/issues/2505)) ([72e9cde](https://github.com/kanso-labs/kanso-ui/commit/72e9cdec8b3dd391818ccdabfb20e0e68c113f6b))
+
+
+### Bug Fixes
+
+* ease the returning state layer in under a fading ripple ([#2486](https://github.com/kanso-labs/kanso-ui/issues/2486)) ([721f2e6](https://github.com/kanso-labs/kanso-ui/commit/721f2e6d6077f1e83156c8bf29b138d0ba6779a3))
+* **meter:** say and caption late in whole drawn segments ([#2506](https://github.com/kanso-labs/kanso-ui/issues/2506)) ([1468c92](https://github.com/kanso-labs/kanso-ui/commit/1468c92cdd9075563fcd3a6a7189c2b4dce96e6d))
+* **spotlight-card:** give a long one-word title the whole row ([#2507](https://github.com/kanso-labs/kanso-ui/issues/2507)) ([2f37ef9](https://github.com/kanso-labs/kanso-ui/commit/2f37ef95d8c02beedbdd3f9b1f1fbee10e85e9df))
+* **timeline:** grow the time column with the text size, and stack past a quarter of the width ([#2510](https://github.com/kanso-labs/kanso-ui/issues/2510)) ([98b72d2](https://github.com/kanso-labs/kanso-ui/commit/98b72d2979995e84376965ab59450cd81e58a2d4))
+* **timeline:** name the earlier disclosure by its content ([#2508](https://github.com/kanso-labs/kanso-ui/issues/2508)) ([c919be6](https://github.com/kanso-labs/kanso-ui/commit/c919be6fa40a50545d0b7614279ba21ecae08a23))
+
 ## [0.61.0](https://github.com/kanso-labs/kanso-ui/compare/v0.60.2...v0.61.0) (2026-12-07)
 
 
