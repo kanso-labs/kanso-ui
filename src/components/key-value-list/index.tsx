@@ -81,7 +81,7 @@ const STACKED = '@container (width < 286px) or (width < 22em)'
 const styles = stylex.create({
   // The value and its tag, which wrap together.
   content: {
-    alignItems: 'center',
+    alignItems: 'baseline',
     columnGap: spacing.kansoSm,
     display: 'flex',
     flexGrow: 1,
@@ -91,7 +91,7 @@ const styles = stylex.create({
   },
   // The value's cell: its content, and the Copy button at its end.
   definition: {
-    alignItems: 'center',
+    alignItems: 'baseline',
     boxSizing: 'border-box',
     color: colors.ink,
     display: 'flex',
@@ -122,7 +122,10 @@ const styles = stylex.create({
     rowGap: { default: spacing.kansoXs, [STACKED]: spacing.kansoMd },
   },
   // One pair, laid on the list's columns, so every label shares one column.
+  // The label sits on its value's first baseline, which a taller Tag or Copy
+  // button beside the value would otherwise push below it.
   pair: {
+    alignItems: 'baseline',
     boxSizing: 'border-box',
     display: 'grid',
     gridColumn: '1 / -1',

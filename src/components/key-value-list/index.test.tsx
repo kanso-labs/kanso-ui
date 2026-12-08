@@ -100,6 +100,14 @@ function termsOf(root: Element) {
   return [...root.querySelectorAll<HTMLElement>('dt')]
 }
 
+// Where the first line of an element's text ends, read off its glyphs'
+// boxes rather than the element's, which a taller sibling stretches.
+function textBottomOf(element: Element) {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return range.getClientRects()[0].bottom
+}
+
 describe('key value list', () => {
   describe('what a screen reader reads', () => {
     it('names the list as a group, and leaves the dl bare', () => {
@@ -334,6 +342,20 @@ describe('key value list', () => {
       expect(
         tag.getBoundingClientRect().left - value.getBoundingClientRect().right,
       ).toBe(8)
+    })
+
+    // A Tag and a Copy button are taller than a line of the list's text, so
+    // a value beside one sits lower in its row; its label follows it there.
+    it.each([
+      ['a tag', 1],
+      ['a Copy button', 3],
+    ])('keeps a label on its value line beside %s', (_name, index) => {
+      const { root } = setup({ items: [ITEMS[index]] }, 'wide')
+      const label = termsOf(root)[0]
+      const value = definitionsOf(root)[0].querySelector('span > span')!
+      expect(
+        Math.abs(textBottomOf(label) - textBottomOf(value)),
+      ).toBeLessThanOrEqual(1)
     })
   })
 
