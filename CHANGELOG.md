@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.67.0](https://github.com/kanso-labs/kanso-ui/compare/v0.66.0...v0.67.0) (2026-12-08)
+
+
+### Features
+
+* **step-list:** a numbered list of steps ([#2544](https://github.com/kanso-labs/kanso-ui/issues/2544)) ([459fae1](https://github.com/kanso-labs/kanso-ui/commit/459fae1c491bf5780047df7da21a4522c3ba5589))
+
 ## [0.66.0](https://github.com/kanso-labs/kanso-ui/compare/v0.65.1...v0.66.0) (2026-12-08)
 
 
