@@ -29,7 +29,7 @@ const meta = {
     value: VALUE,
   },
   component: CopyField,
-  title: 'Components/CopyField',
+  title: 'Inputs/CopyField',
 } satisfies Meta<typeof CopyField>
 
 type Story = StoryObj<typeof meta>

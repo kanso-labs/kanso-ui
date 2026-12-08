@@ -27,7 +27,7 @@ const meta = {
     label: 'Label',
   },
   component: NumberField,
-  title: 'Components/NumberField',
+  title: 'Inputs/NumberField',
 } satisfies Meta<typeof NumberField>
 
 type Story = StoryObj<typeof meta>

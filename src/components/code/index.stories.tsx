@@ -27,7 +27,7 @@ const meta = {
     children: 'identifier',
   },
   component: Code,
-  title: 'Components/Code',
+  title: 'Content/Code',
 } satisfies Meta<typeof Code>
 
 type Story = StoryObj<typeof meta>

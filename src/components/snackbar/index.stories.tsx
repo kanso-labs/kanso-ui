@@ -59,7 +59,7 @@ const styles = stylex.create({
 
 const meta = {
   component: Snackbar,
-  title: 'Components/Snackbar',
+  title: 'Feedback/Snackbar',
 } satisfies Meta<typeof Snackbar>
 
 type Story = StoryObj<typeof meta>

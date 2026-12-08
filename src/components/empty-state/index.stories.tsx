@@ -68,7 +68,7 @@ const meta = {
       <EmptyState {...args} />
     </div>
   ),
-  title: 'Components/EmptyState',
+  title: 'Feedback/EmptyState',
 } satisfies Meta<typeof EmptyState>
 
 type Story = StoryObj<typeof meta>

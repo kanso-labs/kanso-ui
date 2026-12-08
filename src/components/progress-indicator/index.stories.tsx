@@ -62,7 +62,7 @@ const meta = {
     value: 40,
   },
   component: ProgressIndicator,
-  title: 'Components/ProgressIndicator',
+  title: 'Status/ProgressIndicator',
 } satisfies Meta<typeof ProgressIndicator>
 
 type Story = StoryObj<typeof meta>

@@ -117,7 +117,7 @@ const meta = {
     variant: { options: [...VARIANTS, 'elevated'] },
   },
   component: Button,
-  title: 'Components/Button',
+  title: 'Actions/Button',
 } satisfies Meta<typeof Button>
 
 type Story = StoryObj<typeof meta>

@@ -75,7 +75,7 @@ const meta = {
     value: 42.5,
   },
   component: Currency,
-  title: 'Components/Currency',
+  title: 'Content/Currency',
 } satisfies Meta<typeof Currency>
 
 type Story = StoryObj<typeof meta>

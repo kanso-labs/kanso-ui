@@ -30,7 +30,7 @@ const meta = {
     title: 'Worth knowing',
   },
   component: InlineAlert,
-  title: 'Components/InlineAlert',
+  title: 'Status/InlineAlert',
 } satisfies Meta<typeof InlineAlert>
 
 type Story = StoryObj<typeof meta>

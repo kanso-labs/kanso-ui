@@ -95,7 +95,7 @@ const meta = {
     children: 'The quick brown fox jumps over the lazy dog',
   },
   component: Text,
-  title: 'Components/Text',
+  title: 'Content/Text',
 } satisfies Meta<typeof Text>
 
 type Story = StoryObj<typeof meta>

@@ -30,7 +30,7 @@ const meta = {
     children: 'Enter',
   },
   component: Keycap,
-  title: 'Components/Keycap',
+  title: 'Content/Keycap',
 } satisfies Meta<typeof Keycap>
 
 type Story = StoryObj<typeof meta>

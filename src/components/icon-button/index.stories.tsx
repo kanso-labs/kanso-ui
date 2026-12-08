@@ -110,7 +110,7 @@ const meta = {
     children: <PlusIcon />,
   },
   component: IconButton,
-  title: 'Components/IconButton',
+  title: 'Actions/IconButton',
 } satisfies Meta<typeof IconButton>
 
 type Story = StoryObj<typeof meta>

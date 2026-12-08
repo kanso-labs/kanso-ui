@@ -73,7 +73,7 @@ const meta = {
     'Popover.Description': Popover.Description,
     'Popover.Title': Popover.Title,
   },
-  title: 'Components/Popover',
+  title: 'Feedback/Popover',
 } satisfies Meta<typeof Popover>
 
 type Story = StoryObj<typeof meta>

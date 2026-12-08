@@ -51,7 +51,7 @@ const meta = {
     options: OPTIONS,
   },
   component: ComboBox,
-  title: 'Components/ComboBox',
+  title: 'Inputs/ComboBox',
 } satisfies Meta<typeof ComboBox<object>>
 
 type Story = StoryObj<typeof meta>

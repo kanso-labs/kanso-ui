@@ -73,7 +73,7 @@ const meta = {
     'Table.LoadMore': Table.LoadMore,
     'Table.Row': Table.Row,
   },
-  title: 'Components/Table',
+  title: 'Content/Table',
 } satisfies Meta<typeof Table>
 
 type Story = StoryObj<typeof meta>

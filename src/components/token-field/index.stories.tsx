@@ -93,7 +93,7 @@ const meta = {
     label: 'Label',
   },
   component: TokenField,
-  title: 'Components/TokenField',
+  title: 'Inputs/TokenField',
 } satisfies Meta<typeof TokenField>
 
 type Story = StoryObj<typeof meta>

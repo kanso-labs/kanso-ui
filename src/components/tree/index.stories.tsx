@@ -34,7 +34,7 @@ const meta = {
     'Tree.LoadMore': Tree.LoadMore,
     'Tree.Section': Tree.Section,
   },
-  title: 'Components/Tree',
+  title: 'Content/Tree',
 } satisfies Meta<typeof Tree>
 
 type Story = StoryObj<typeof meta>

@@ -31,7 +31,7 @@ const meta = {
     label: 'Label',
   },
   component: DateField,
-  title: 'Components/DateField',
+  title: 'Inputs/DateField',
 } satisfies Meta<typeof DateField>
 
 type Story = StoryObj<typeof meta>

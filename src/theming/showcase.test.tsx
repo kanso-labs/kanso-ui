@@ -5,6 +5,7 @@ import { page } from 'vitest/browser'
 
 import type { ShowcaseProps } from './showcase'
 
+import { COMPONENT_GROUP, COMPONENT_GROUPS } from '../story-groups'
 import Showcase from './showcase'
 
 // The showcase is the only page that draws the whole library under a scheme
@@ -38,7 +39,7 @@ const EXPECTED = Object.keys(import.meta.glob('../components/*/index.tsx'))
 function titlesOf(half?: ShowcaseProps['half']) {
   const { container } = render(<Showcase half={half} name="editorial" />)
 
-  return [...container.querySelectorAll('section > div > h2')].map(
+  return [...container.querySelectorAll('section > div > h3')].map(
     (heading) => heading.textContent,
   )
 }
@@ -67,12 +68,13 @@ describe('the showcase', () => {
   it('gives every component a section', () => {
     const { container } = render(<Showcase name="editorial" />)
 
-    // Scoped to the sections rather than asked of the document, because the
-    // page's own scheme label is an h2 too and sits outside every section.
+    // Scoped to the sections rather than asked of the document, so neither
+    // the page's own scheme label nor a group's heading, both h2s outside
+    // every section, counts as a component.
     // And to the headings a section opens with rather than to every section,
     // because a component can render a section of its own — a carousel is a
     // region, which is what a named section is — and that one has no title.
-    const titles = [...container.querySelectorAll('section > div > h2')].map(
+    const titles = [...container.querySelectorAll('section > div > h3')].map(
       (heading) => heading.textContent,
     )
 
@@ -85,6 +87,36 @@ describe('the showcase', () => {
 
     expect({ missing, unexpected }).toEqual({ missing: [], unexpected: [] })
     expect(titles).toHaveLength(EXPECTED.length)
+  })
+
+  // The page follows the sidebar: each group's heading, then its components
+  // by name, the groups in the order src/story-groups.ts gives them. A
+  // section out of place reads as a member of the group above it.
+  it("lists the components under the sidebar's groups", () => {
+    const { container } = render(<Showcase name="editorial" />)
+
+    // The group headings and the section headings together, in page order.
+    const outline = [
+      ...container.querySelectorAll(':scope h2, section > div > h3'),
+    ]
+      .filter(
+        (heading) =>
+          heading.tagName === 'H3' || heading.closest('section') === null,
+      )
+      .map((heading) => `${heading.tagName} ${heading.textContent}`)
+
+    const expected: string[] = []
+    for (const group of COMPONENT_GROUPS) {
+      const names = EXPECTED.filter((name) => COMPONENT_GROUP[name] === group)
+      // `toSorted` is ES2023 and the tests compile to ES2022, so the filter's
+      // fresh array is the copy sorted in place.
+      // oxlint-disable-next-line unicorn/no-array-sort -- the filter is the copy
+      names.sort()
+      expected.push(`H2 ${group}`, ...names.map((name) => `H3 ${name}`))
+    }
+
+    // The page's own scheme label is the first h2, ahead of every group.
+    expect(outline.slice(1)).toEqual(expected)
   })
 
   // Chromatic snapshots the two halves rather than the page, so a section

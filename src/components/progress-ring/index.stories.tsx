@@ -47,7 +47,7 @@ const meta = {
     valueText: '28 minutes left',
   },
   component: ProgressRing,
-  title: 'Components/ProgressRing',
+  title: 'Status/ProgressRing',
 } satisfies Meta<typeof ProgressRing>
 
 type Story = StoryObj<typeof meta>

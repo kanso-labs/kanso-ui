@@ -296,7 +296,7 @@ const meta = {
   // A tab of its own beside the bar's in the Overview page's props table,
   // since a bar is written with its destinations.
   subcomponents: { 'NavigationBar.Item': NavigationBar.Item },
-  title: 'Components/NavigationBar',
+  title: 'Navigation/NavigationBar',
 } satisfies Meta<typeof NavigationBar>
 
 type Story = StoryObj<typeof meta>

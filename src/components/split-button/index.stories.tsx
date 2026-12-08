@@ -30,7 +30,7 @@ const meta = {
     'SplitButton.Action': SplitButton.Action,
     'SplitButton.Menu': SplitButton.Menu,
   },
-  title: 'Components/SplitButton',
+  title: 'Actions/SplitButton',
 } satisfies Meta<typeof SplitButton>
 
 type Story = StoryObj<typeof meta>

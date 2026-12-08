@@ -36,7 +36,7 @@ const meta = {
     children: <Text>First item</Text>,
   },
   component: Container,
-  title: 'Components/Container',
+  title: 'Layout/Container',
 } satisfies Meta<typeof Container>
 
 type Story = StoryObj<typeof meta>

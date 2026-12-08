@@ -46,7 +46,7 @@ const meta = {
     wrap: false,
   },
   component: Stack,
-  title: 'Components/Stack',
+  title: 'Layout/Stack',
 } satisfies Meta<typeof Stack>
 
 type Story = StoryObj<typeof meta>

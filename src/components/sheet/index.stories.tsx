@@ -49,7 +49,7 @@ const meta = {
     'Sheet.Content': Sheet.Content,
     'Sheet.Title': Sheet.Title,
   },
-  title: 'Components/Sheet',
+  title: 'Feedback/Sheet',
 } satisfies Meta<typeof Sheet>
 
 type Story = StoryObj<typeof meta>

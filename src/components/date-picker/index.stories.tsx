@@ -35,7 +35,7 @@ const meta = {
     label: 'Label',
   },
   component: DatePicker,
-  title: 'Components/DatePicker',
+  title: 'Inputs/DatePicker',
 } satisfies Meta<typeof DatePicker>
 
 type Story = StoryObj<typeof meta>

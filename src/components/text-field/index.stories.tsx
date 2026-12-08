@@ -86,7 +86,7 @@ const meta = {
     label: 'Label',
   },
   component: TextField,
-  title: 'Components/TextField',
+  title: 'Inputs/TextField',
 } satisfies Meta<typeof TextField>
 
 type Story = StoryObj<typeof meta>

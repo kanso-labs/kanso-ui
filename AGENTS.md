@@ -11,17 +11,17 @@ are developed and documented in Storybook.
 
 ## Commands
 
-| Task       | Command                           | Notes                                                                          |
-| ---------- | --------------------------------- | ------------------------------------------------------------------------------ |
-| Dev server | `npm run storybook`               | Storybook at http://localhost:6006 (`npm run dev` is an alias)                 |
-| Test       | `npm test`                        | Vitest in headless Chromium                                                    |
-| Coverage   | `npm run test:coverage`           | Same suite with v8 coverage; writes Cobertura XML to `coverage/`               |
-| Lint       | `npm run lint`                    | oxlint, then ESLint, then oxfmt formatting check                               |
-| Build      | `npm run build`                   | Type-checks (`tsc -b`) then builds ESM into `dist/`                            |
-| Format     | `npm run format`                  | oxfmt; `npm run format:check` is the check `lint` already runs                 |
-| Verify     | `npm run package:check`           | publint, attw, then `scripts/check-package.mjs`; reads `dist/`, so build first |
-| API report | `npm run api:update`              | Rewrites `etc/*.api.md`; `package:check` fails while they differ from `dist/`  |
-| Scaffold   | `npm run component:new -- <name>` | Writes `src/components/<name>` and its four entries; see "Conventions"         |
+| Task       | Command                                   | Notes                                                                                              |
+| ---------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Dev server | `npm run storybook`                       | Storybook at http://localhost:6006 (`npm run dev` is an alias)                                     |
+| Test       | `npm test`                                | Vitest in headless Chromium                                                                        |
+| Coverage   | `npm run test:coverage`                   | Same suite with v8 coverage; writes Cobertura XML to `coverage/`                                   |
+| Lint       | `npm run lint`                            | oxlint, then ESLint, then oxfmt formatting check                                                   |
+| Build      | `npm run build`                           | Type-checks (`tsc -b`) then builds ESM into `dist/`                                                |
+| Format     | `npm run format`                          | oxfmt; `npm run format:check` is the check `lint` already runs                                     |
+| Verify     | `npm run package:check`                   | publint, attw, then `scripts/check-package.mjs`; reads `dist/`, so build first                     |
+| API report | `npm run api:update`                      | Rewrites `etc/*.api.md`; `package:check` fails while they differ from `dist/`                      |
+| Scaffold   | `npm run component:new -- <name> <group>` | Writes `src/components/<name>`, its story under `<group>`, and its five entries; see "Conventions" |
 
 Tests require Playwright browsers; `npm install` installs them via the `prepare`
 script.
@@ -102,12 +102,27 @@ Specific to this repository:
   is behaviour worth pinning. Every component needs stories, since they are both
   its documentation and its render smoke test, **and a place in
   `src/theming/showcase.tsx`** — see "Previewing" below for what that page
-  catches that its own stories cannot. `npm run component:new -- <name>` writes
-  the directory with its three stubs and the four entries the next two bullets
-  and `styling.test.tsx` ask for, in their sorted places, and leaves the
-  showcase section to you: its place there is alphabetical, but what it shows
-  and the sentence under its headline are judgements, which is why the script
-  prints the reminder rather than guessing.
+  catches that its own stories cannot. `npm run component:new -- <name> <group>`
+  writes the directory with its three stubs, its story titled
+  `<group>/<Component>`, and the five entries the next two bullets,
+  `styling.test.tsx` and `src/story-groups.ts` ask for, in their sorted places,
+  and leaves the showcase section to you: its place there is alphabetical under
+  its group, but what it shows and the sentence under its headline are
+  judgements, which is why the script prints the reminder rather than guessing.
+- **Every component story is titled `<group>/<Component>`**, the group one of
+  the design system's, in the order its site lists them: Actions, Selection,
+  Inputs, Content, Status, Feedback, Navigation and Layout — `Actions/Button`,
+  `Selection/SegmentedControl`, `Content/Divider`. The group is the sidebar's
+  top level, with no `Components/` above it, and the component keeps its own
+  name rather than the site's. `src/story-groups.ts` is the one list: the
+  groups, the sidebar's whole top-level order around them, and every component's
+  group. A component moving group is an edit there and in its story's title,
+  never a move of its directory, so folders, exports and import paths stay as
+  they are. `src/story-groups.test.ts` fails a story whose title starts with
+  anything but a section that list names, a component story outside its group, a
+  component the list does not group, and a sort that puts the sidebar out of its
+  order, and its message names the groups allowed. A new group is the design
+  system owner's call, not a story author's.
 - **Every component's `index.tsx` opens with `'use client'`**, which is what
   lets a server component render it — see "Server components" in the README. The
   scaffold writes it, `src/client-boundary.test.ts` fails a component without
@@ -715,22 +730,33 @@ render, start the dev server and open its story. Claude Code's browser preview
 is preconfigured in `.claude/launch.json`; other agents can just run
 `npm run storybook`.
 
+**The sidebar's top level is `STORY_SECTIONS` in `src/story-groups.ts`, in that
+order:** Getting started, Foundations, the component groups, Theming and
+Privacy. `sortStories` beside it ranks each entry by the first segment of its
+title against that list, then by title, so components sit by name inside their
+group — Button before ButtonGroup, in the order the showcase lists them.
+`.storybook/main.ts` hands it to Storybook as `storySorts`, and that is the only
+place Storybook reads an order from: since Storybook 11 a `storySort` among the
+preview's parameters is ignored without a warning, which is how the sidebar sat
+in glob order while one was still there. `src/story-groups.test.ts` runs the
+function over the story titles, fails a sidebar out of that order, and fails a
+`main.ts` that stops passing it.
+
 **The sidebar opens on `Getting started`, and two separate things put it
 there.** The page is `src/getting-started.stories.tsx` — a story rather than an
 `.mdx` doc, so it is built from the library's own components, snapshotted in
-both themes, and run as a smoke test like every other page here. `storySort` in
-`.storybook/preview.tsx` hoists its title, since the story glob walks
-`src/components` and `src/tokens` before the files sitting at the root of `src`
-and would otherwise leave the one page meant to be read first at the bottom of
-the sidebar. Its story is then exported as `GettingStarted`, after the title,
-because Storybook folds a component holding a single story of the same name into
-one sidebar leaf — give it any other name and the first page anyone opens
-acquires a disclosure triangle with one child.
+both themes, and run as a smoke test like every other page here. `sortStories`
+ranks its title first, since the story glob walks `src/components` and
+`src/tokens` before the files sitting at the root of `src` and would otherwise
+leave the one page meant to be read first at the bottom of the sidebar. Its
+story is then exported as `GettingStarted`, after the title, because Storybook
+folds a component holding a single story of the same name into one sidebar leaf
+— give it any other name and the first page anyone opens acquires a disclosure
+triangle with one child.
 
-Renaming that page means editing both halves. The title is spelled out inside
-`storySort`, which is `eval`d with nothing else in scope, so it cannot read a
-shared constant — change the title alone and the page silently drops to the
-bottom of the sidebar.
+Renaming that page, or any top-level section, means editing both halves: the
+story's title and `STORY_SECTIONS`. A title whose first segment the list lacks
+drops to the bottom of the sidebar, and `src/story-groups.test.ts` fails it.
 
 **Every component opens on an Overview page, from `tags: ['autodocs']` in
 `.storybook/preview.tsx`.** It is Storybook's Docs page, under the name
@@ -738,7 +764,7 @@ bottom of the sidebar.
 JSDoc — its description and any `tsx` usage example — then the component's
 `Default` story, then the props table Storybook's docgen server builds from its
 types, whose controls drive that story's args, then every story with its source.
-`Default` is the story it opens on because `storySort` puts it first among a
+`Default` is the story it opens on because `sortStories` puts it first among a
 component's stories; left to the alphabet, a story such as `AlertDialog` would
 take its place. The JSDoc has to sit directly on the component's function: a
 constant declared between the two leaves the page with no description, which is
@@ -781,10 +807,10 @@ anyway where that turns its control on — a boolean is otherwise a "Set boolean
 button and a select opens on "Choose option…".
 
 **No story is exported as `Overview`.** The page takes the id a story of that
-name would, `components-button--overview`, and the index keeps the page and
-drops the story. It leaves the sidebar and Chromatic, which both read the index,
-while the test run, which reads the file, still runs it — and nothing, neither
-an error nor a line in the server's log, says so. The page is also where a
+name would, `actions-button--overview`, and the index keeps the page and drops
+the story. It leaves the sidebar and Chromatic, which both read the index, while
+the test run, which reads the file, still runs it — and nothing, neither an
+error nor a line in the server's log, says so. The page is also where a
 component's stories are read together, so each story is one state a consumer
 looks at rather than a page of its own. `npm run component:new` writes a
 `Default` story and nothing called `Overview`.
@@ -829,8 +855,8 @@ its banner asks before gtag.js loads, and granted elsewhere, where a notice
 offers to opt out. It sends nothing from a host outside kansolabs.org, so a
 local Storybook, Chromatic's and the test runner's count nothing.
 `src/privacy.stories.tsx` is the note the banner links to, and the switch that
-stays within reach in the sidebar, where `storySort` puts it last; it reads the
-setting from the manager, its parent frame.
+stays within reach in the sidebar, where `sortStories` puts it last; it reads
+the setting from the manager, its parent frame.
 
 The port is 6006 unless `PORT` says otherwise, which is what lets two agents
 preview the repo at once — `.claude/launch.json` sets `autoPort`, so a second
@@ -914,12 +940,16 @@ else it is drawn under the default tokens, where a literal and the token it
 should have been look exactly alike. On Poster's yellow ground, or with
 Terminal's square corners, the two come apart.
 
-The page is one section per component, headed by the component's own name and
-ordered by it, so a new component is a new `Section` in its alphabetical place
-rather than a row appended to a group. Give it the sentence under the headline
-that says what a scheme reaches in it, and the same placeholder copy the rest of
-the page uses, since the sample-copy rule applies there as everywhere. The page
-is shared verbatim by every scheme, so one edit reaches all of them.
+The page is one section per component, headed by the component's own name, under
+a heading per group in the sidebar's order and by name within a group, so a
+component sits under the same heading on the page as in the sidebar. A new
+component is a new `Section` in its alphabetical place after its group's
+`GroupHeading`, and `showcase.test.tsx` fails a section out of that place.
+Chromatic's two halves split by group, at `SECOND_HALF_FROM`, so a group is
+never cut in two. Give it the sentence under the headline that says what a
+scheme reaches in it, and the same placeholder copy the rest of the page uses,
+since the sample-copy rule applies there as everywhere. The page is shared
+verbatim by every scheme, so one edit reaches all of them.
 
 `AppBar` is the one component with no section of its own: its headline is the
 page's only `<h1>`, so the bar is drawn at the top of the page and its entry in
@@ -1202,10 +1232,9 @@ story alone is the subject, so load the preview iframe rather than the manager:
 `http://localhost:<port>/iframe.html?viewMode=story&id=<story-id>`, with
 `&globals=theme:light` and `&globals=theme:dark` for the two themes, full page,
 at 2x so the capture reads on a retina screen. Storybook's story id is the one
-in its URL — `Default` under `Components/TextField` is
-`components-textfield--default`. A component's Overview page is a docs entry
-rather than a story, so it loads with `viewMode=docs` in place of
-`viewMode=story`.
+in its URL — `Default` under `Inputs/TextField` is `inputs-textfield--default`.
+A component's Overview page is a docs entry rather than a story, so it loads
+with `viewMode=docs` in place of `viewMode=story`.
 
 "Before" comes from `main`. Check it out, or a worktree of it, and capture from
 a Storybook serving that tree; the dev server reloads on a checkout, so one

@@ -30,7 +30,7 @@ const meta = {
     defaultValue: BLUE,
   },
   component: ColorWheel,
-  title: 'Components/ColorWheel',
+  title: 'Inputs/ColorWheel',
 } satisfies Meta<typeof ColorWheel>
 
 type Story = StoryObj<typeof meta>

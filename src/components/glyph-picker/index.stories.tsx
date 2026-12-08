@@ -68,7 +68,7 @@ const meta = {
   },
   component: GlyphPicker,
   subcomponents: { 'GlyphPicker.Item': GlyphPicker.Item },
-  title: 'Components/GlyphPicker',
+  title: 'Selection/GlyphPicker',
 } satisfies Meta<typeof GlyphPicker>
 
 type Story = StoryObj<typeof meta>

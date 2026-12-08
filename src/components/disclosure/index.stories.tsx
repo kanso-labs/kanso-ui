@@ -46,7 +46,7 @@ const meta = {
     'Disclosure.Header': Disclosure.Header,
     'Disclosure.Panel': Disclosure.Panel,
   },
-  title: 'Components/Disclosure',
+  title: 'Content/Disclosure',
 } satisfies Meta<typeof Disclosure>
 
 type Story = StoryObj<typeof meta>

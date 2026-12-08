@@ -25,7 +25,7 @@
     },
     "Button": {
       "skip": [
-        "components-button--pressed"
+        "actions-button--pressed"
       ]
     },
     "Calendar": {
@@ -47,13 +47,13 @@
     "ComboBox": {
       "cardMode": "column",
       "skip": [
-        "components-combobox--open"
+        "inputs-combobox--open"
       ]
     },
     "CopyField": {
       "cardMode": "column",
       "skip": [
-        "components-copyfield--copied"
+        "inputs-copyfield--copied"
       ]
     },
     "Currency": {
@@ -84,8 +84,8 @@
     "Divider": {
       "cardMode": "column",
       "skip": [
-        "components-divider--inset",
-        "components-divider--middle-inset"
+        "content-divider--inset",
+        "content-divider--middle-inset"
       ]
     },
     "DropZone": {
@@ -110,7 +110,7 @@
       "cardMode": "single",
       "primaryStory": "Default",
       "skip": [
-        "components-menu--submenu"
+        "navigation-menu--submenu"
       ]
     },
     "NavigationTree": {
@@ -123,7 +123,7 @@
       "cardMode": "single",
       "primaryStory": "Default",
       "skip": [
-        "components-popover--opens-and-closes"
+        "feedback-popover--opens-and-closes"
       ]
     },
     "ProgressIndicator": {
@@ -146,7 +146,7 @@
       "cardMode": "single",
       "primaryStory": "Default",
       "skip": [
-        "components-sheet--opens-and-closes"
+        "feedback-sheet--opens-and-closes"
       ]
     },
     "Snackbar": {
@@ -171,7 +171,7 @@
     "TokenField": {
       "cardMode": "column",
       "skip": [
-        "components-tokenfield--typed"
+        "inputs-tokenfield--typed"
       ]
     },
     "Tooltip": {

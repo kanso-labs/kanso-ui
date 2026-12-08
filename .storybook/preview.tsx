@@ -305,67 +305,6 @@ const preview: Preview = {
         date: /Date$/,
       },
     },
-    options: {
-      // Getting started first overall; within each component its Overview
-      // page, then its Default story, and everything else left where it
-      // already was. Returning 0 is what does that last part: the default
-      // order is the order stories are exported in, and lint sorts those named
-      // exports alphabetically, so there is nothing to re-sort here — only the
-      // entries that should lead rather than land where their name puts them.
-      // The Overview page is Storybook's Docs page, under the name
-      // `docs.defaultName` in main.ts gives it, and that name is the one this
-      // function sees.
-      //
-      // Default leads the stories because the Overview page opens on the first
-      // of them, drawn with its Controls beside it. Default is the story built
-      // on the meta's args, which is what those Controls drive; left to the
-      // alphabet, `AlertDialog` would open Dialog's page and `Capped` Badge's.
-      //
-      // Without the Getting started clause that page lands *last*: the glob walks
-      // src/components and src/tokens before the files sitting at the root of
-      // src, so file order puts the one page meant to be read first at the
-      // bottom of the sidebar. Hoisting it here rather than renaming the file
-      // into place is what keeps that independent of how the glob happens to
-      // traverse.
-      //
-      // 'Getting started' is spelled out rather than read from a shared constant
-      // for the reason in the next paragraph: this function is eval()d with
-      // nothing else in scope, so a reference to anything outside it throws
-      // there and takes the story index down with it.
-      //
-      // Deliberately untyped, and it has to stay that way. Storybook does not
-      // import this function — the indexer reads preview.tsx as text, cuts out
-      // the storySort expression, and eval()s it as plain JavaScript, so a
-      // parameter annotation is a syntax error there and takes the whole story
-      // index down with it. Nothing type-checks this file either way: neither
-      // tsconfig includes .storybook, and nothing under src imports it.
-      /* oxlint-disable typescript/no-unsafe-member-access -- untyped by necessity, see above */
-      storySort: (a, b) => {
-        if (a.title !== b.title) {
-          if (a.title === 'Getting started') {
-            return -1
-          }
-          if (b.title === 'Getting started') {
-            return 1
-          }
-          // The privacy note goes last, where it is easy to find again.
-          if (a.title === 'Privacy') {
-            return 1
-          }
-          return b.title === 'Privacy' ? -1 : 0
-        }
-        for (const name of ['Overview', 'Default']) {
-          if (a.name === name) {
-            return -1
-          }
-          if (b.name === name) {
-            return 1
-          }
-        }
-        return 0
-      },
-      /* oxlint-enable typescript/no-unsafe-member-access */
-    },
   },
   // Every component gets an Overview page, Storybook's Docs page renamed in
   // main.ts: its JSDoc description and usage example, the props table

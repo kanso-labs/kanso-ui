@@ -83,7 +83,7 @@ const meta = {
   },
   component: Carousel,
   subcomponents: { 'Carousel.Item': Carousel.Item },
-  title: 'Components/Carousel',
+  title: 'Content/Carousel',
 } satisfies Meta<typeof Carousel>
 
 type Story = StoryObj<typeof meta>

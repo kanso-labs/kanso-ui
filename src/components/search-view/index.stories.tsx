@@ -62,7 +62,7 @@ function SearchIcon() {
 const meta = {
   component: SearchView,
   subcomponents: { 'SearchView.Content': SearchView.Content },
-  title: 'Components/SearchView',
+  title: 'Inputs/SearchView',
 } satisfies Meta<typeof SearchView>
 
 type Story = StoryObj<typeof meta>

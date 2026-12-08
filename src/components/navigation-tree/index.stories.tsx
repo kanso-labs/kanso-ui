@@ -50,7 +50,7 @@ const meta = {
     'NavigationTree.Item': NavigationTree.Item,
     'NavigationTree.Section': NavigationTree.Section,
   },
-  title: 'Components/NavigationTree',
+  title: 'Navigation/NavigationTree',
 } satisfies Meta<typeof NavigationTree>
 
 type Story = StoryObj<typeof meta>

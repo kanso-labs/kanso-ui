@@ -67,7 +67,7 @@ const meta = {
     'Tabs.Panels': Tabs.Panels,
     'Tabs.Tab': Tabs.Tab,
   },
-  title: 'Components/Tabs',
+  title: 'Navigation/Tabs',
 } satisfies Meta<typeof Tabs>
 
 type Story = StoryObj<typeof meta>

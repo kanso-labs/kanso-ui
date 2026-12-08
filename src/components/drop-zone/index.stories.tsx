@@ -29,7 +29,7 @@ const IMAGES = ['image/png', 'image/jpeg']
 const meta = {
   component: DropZone,
   subcomponents: { FileTrigger },
-  title: 'Components/DropZone',
+  title: 'Inputs/DropZone',
 } satisfies Meta<typeof DropZone>
 
 type Story = StoryObj<typeof meta>

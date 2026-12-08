@@ -216,7 +216,7 @@ function SelfFilteringSearch() {
 
 const meta = {
   component: Autocomplete,
-  title: 'Components/Autocomplete',
+  title: 'Inputs/Autocomplete',
 } satisfies Meta<typeof Autocomplete>
 
 type Story = StoryObj<typeof meta>

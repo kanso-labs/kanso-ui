@@ -58,7 +58,7 @@ const meta = {
     children: PLUS,
   },
   component: Fab,
-  title: 'Components/Fab',
+  title: 'Actions/Fab',
 } satisfies Meta<typeof Fab>
 
 type Story = StoryObj<typeof meta>

@@ -48,7 +48,7 @@ const meta = {
     name: 'Ada Lovelace',
   },
   component: Avatar,
-  title: 'Components/Avatar',
+  title: 'Content/Avatar',
 } satisfies Meta<typeof Avatar>
 
 type Story = StoryObj<typeof meta>

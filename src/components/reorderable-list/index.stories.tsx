@@ -117,7 +117,7 @@ const meta = {
     ),
   ],
   render: (args) => <Ordered {...args} />,
-  title: 'Components/ReorderableList',
+  title: 'Content/ReorderableList',
 } satisfies Meta<typeof ReorderableList>
 
 type Story = StoryObj<typeof meta>

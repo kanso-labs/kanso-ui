@@ -120,7 +120,7 @@ const meta = {
     'NavigationPane.Item': NavigationPane.Item,
     'NavigationPane.Section': NavigationPane.Section,
   },
-  title: 'Components/NavigationPane',
+  title: 'Navigation/NavigationPane',
 } satisfies Meta<typeof NavigationPane>
 
 type Story = StoryObj<typeof meta>

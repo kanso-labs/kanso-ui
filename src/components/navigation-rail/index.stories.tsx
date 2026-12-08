@@ -269,7 +269,7 @@ const meta = {
     'NavigationRail.Fab': NavigationRail.Fab,
     'NavigationRail.Item': NavigationRail.Item,
   },
-  title: 'Components/NavigationRail',
+  title: 'Navigation/NavigationRail',
 } satisfies Meta<typeof NavigationRail>
 
 type Story = StoryObj<typeof meta>

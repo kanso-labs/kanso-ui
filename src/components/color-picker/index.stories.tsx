@@ -10,7 +10,7 @@ const meta = {
     label: 'Label',
   },
   component: ColorPicker,
-  title: 'Components/ColorPicker',
+  title: 'Inputs/ColorPicker',
 } satisfies Meta<typeof ColorPicker>
 
 type Story = StoryObj<typeof meta>

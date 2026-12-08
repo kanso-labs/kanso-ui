@@ -1,18 +1,22 @@
-// Scaffolds a component: `npm run component:new -- <name>`, with the name in
-// kebab-case (`date-field`) or PascalCase (`DateField`).
+// Scaffolds a component: `npm run component:new -- <name> <group>`, with the
+// name in kebab-case (`date-field`) or PascalCase (`DateField`) and the group
+// one of the design system's, as `COMPONENT_GROUPS` in src/story-groups.ts
+// lists them (`Inputs`).
 //
-// A component here is one directory and four entries elsewhere, and the
+// A component here is one directory and five entries elsewhere, and the
 // entries are what get forgotten — both exact-name barrel tests, the styling
-// test and the barrel itself each have to name it, and a component missing
-// from any of them fails a test the author has to go and find. This writes
-// the directory with its three stubs and all four entries in one go, then
-// runs the linters' fixers over what it touched so the import order and the
-// formatting come out the way a commit would leave them.
+// test, the barrel itself and the group list each have to name it, and a
+// component missing from any of them fails a test the author has to go and
+// find. This writes the directory with its three stubs, the story titled
+// `<group>/<Component>`, and all five entries in one go, then runs the
+// linters' fixers over what it touched so the import order and the formatting
+// come out the way a commit would leave them.
 //
 // The one thing it cannot do is write the component's section in
-// `src/theming/showcase.tsx`. Its place there is alphabetical, but what the
-// section shows and the sentence under its headline are judgements a stub
-// cannot make; it prints the reminder instead. See AGENTS.md, "Previewing".
+// `src/theming/showcase.tsx`. Its place there is under its group, in
+// alphabetical order, but what the section shows and the sentence under its
+// headline are judgements a stub cannot make; it prints the reminder instead.
+// See AGENTS.md, "Previewing".
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -22,17 +26,35 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const COMPONENTS = join(ROOT, 'src', 'components')
 
-/** @typedef {{ component: string; directory: string }} Name */
+/** @typedef {{ component: string; directory: string; group: string }} Name */
+
+// The groups a story can be filed under, read from the one list of them so
+// this never offers a group the sidebar does not have.
+/** @returns {string[]} */
+function componentGroups() {
+  const source = read(join(ROOT, 'src', 'story-groups.ts'))
+  const list = /const COMPONENT_GROUPS = \[([^\]]*)\]/.exec(source)?.[1] ?? ''
+  return [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
+}
 
 // `date-field` and `DateField` are the same name written two ways; the
 // directory takes the first form and every identifier the second.
 /**
  * @param {string | undefined} input
+ * @param {string | undefined} group
  * @returns {Name}
  */
-function parseName(input) {
-  if (input === undefined || input === '') {
-    throw new Error('usage: npm run component:new -- <name>')
+function parseName(input, group) {
+  const groups = componentGroups()
+  if (input === undefined || input === '' || group === undefined) {
+    throw new Error(
+      `usage: npm run component:new -- <name> <group>, the group one of: ${groups.join(', ')}`,
+    )
+  }
+  if (!groups.includes(group)) {
+    throw new Error(
+      `"${group}" is not a group; use one of: ${groups.join(', ')}`,
+    )
   }
   const words = input
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
@@ -46,7 +68,7 @@ function parseName(input) {
   const component = words
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('')
-  return { component, directory }
+  return { component, directory, group }
 }
 
 // The three files a component starts from. The component renders a plain
@@ -57,7 +79,7 @@ function parseName(input) {
  * @param {Name} name
  * @returns {Record<string, string>}
  */
-function stubs({ component, directory }) {
+function stubs({ component, directory, group }) {
   const props = `${component}Props`
   const lower = component.charAt(0).toLowerCase() + component.slice(1)
 
@@ -118,7 +140,7 @@ const meta = {
     children: 'Label',
   },
   component: ${component},
-  title: 'Components/${component}',
+  title: '${group}/${component}',
 } satisfies Meta<typeof ${component}>
 
 type Story = StoryObj<typeof meta>
@@ -412,8 +434,26 @@ function addToStylingTest({ component }) {
   return path
 }
 
+// The component's entry in the group list, which the story's title has to
+// agree with — src/story-groups.test.ts holds the two together.
+/**
+ * @param {Name} name
+ * @returns {string}
+ */
+function addToStoryGroups({ component, group }) {
+  const path = join(ROOT, 'src', 'story-groups.ts')
+  const text = insertSorted(read(path), {
+    after:
+      'const COMPONENT_GROUP: Readonly<Partial<Record<string, ComponentGroup>>> = {\n',
+    before: '}\n\nexport type',
+    line: `  ${component}: '${group}',`,
+  })
+  writeFileSync(path, text)
+  return path
+}
+
 function main() {
-  const name = parseName(process.argv[2])
+  const name = parseName(process.argv[2], process.argv[3])
   const directory = join(COMPONENTS, name.directory)
   if (existsSync(directory)) {
     throw new Error(`src/components/${name.directory} already exists`)
@@ -431,6 +471,7 @@ function main() {
     addToComponentsTest(name),
     addToEntryTest(name),
     addToStylingTest(name),
+    addToStoryGroups(name),
   )
 
   // The fixers, so what was written lands the way the pre-commit hook would
@@ -444,7 +485,7 @@ function main() {
     `Scaffolded ${name.component}:\n${relative.map((path) => `  ${path}`).join('\n')}`,
   )
   console.log(
-    `\nStill yours:\n  give ${name.component} a Section of its own, in its alphabetical place in src/theming/showcase.tsx\n  replace the stub with the component, naming its Material Design spec page in the comment\n  give it stories for the states a consumer looks at, and a test per behaviour`,
+    `\nStill yours:\n  give ${name.component} a Section of its own, in its alphabetical place under ${name.group} in src/theming/showcase.tsx\n  replace the stub with the component, naming its Material Design spec page in the comment\n  give it stories for the states a consumer looks at, and a test per behaviour`,
   )
 }
 

@@ -94,7 +94,7 @@ const meta = {
     'List.LoadMore': List.LoadMore,
     'List.Section': List.Section,
   },
-  title: 'Components/List',
+  title: 'Content/List',
 } satisfies Meta<typeof List<object>>
 
 type Story = StoryObj<typeof meta>

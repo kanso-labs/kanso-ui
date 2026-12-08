@@ -104,7 +104,7 @@ const meta = {
     },
   },
   component: ListItem,
-  title: 'Components/ListItem',
+  title: 'Content/ListItem',
 } satisfies Meta<typeof ListItem>
 
 type Story = StoryObj<typeof meta>

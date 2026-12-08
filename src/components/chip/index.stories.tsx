@@ -153,7 +153,7 @@ const meta = {
     children: 'Label',
   },
   component: Chip,
-  title: 'Components/Chip',
+  title: 'Selection/Chip',
 } satisfies Meta<typeof Chip>
 
 type Story = StoryObj<typeof meta>
