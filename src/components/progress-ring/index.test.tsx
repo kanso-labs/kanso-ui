@@ -18,6 +18,7 @@ import {
   declarationsHeld,
   reducedMotionOf,
 } from '../../styles/stylesheet.testing'
+import { ThemeScope } from '../../theme-scope'
 
 const widths = stylex.create({
   phone: { inlineSize: '343px' },
@@ -79,6 +80,20 @@ function trackOf(root: Element) {
     throw new Error('expected the track')
   }
   return track
+}
+
+// The number's size as a text zoom draws it, declared through a scope as a
+// consumer's override is: the theme's variables resolve where they are
+// declared, so the scope re-declares them.
+const ENLARGED = {
+  '96px': { '--kui-typography-t-figure-hero-size': '96px' },
+  '128px': { '--kui-typography-t-figure-hero-size': '128px' },
+}
+
+function enlarged(size: keyof typeof ENLARGED, width: keyof typeof widths) {
+  return render(
+    <ThemeScope theme={ENLARGED[size]}>{ring({}, width)}</ThemeScope>,
+  ).getByTestId('ring')
 }
 
 describe('progress ring', () => {
@@ -259,16 +274,19 @@ describe('progress ring', () => {
 
   describe('enlarged text', () => {
     it('grows with its number, up to its container', () => {
-      const { root } = setup({}, 'wide')
-      root.style.setProperty('--kui-typography-t-figure-hero-size', '96px')
-      expect(root.getBoundingClientRect().width).toBeCloseTo(420, 0)
-      root.style.setProperty('--kui-typography-t-figure-hero-size', '128px')
-      expect(root.getBoundingClientRect().width).toBeCloseTo(560, 0)
+      expect(
+        enlarged('96px', 'wide').getBoundingClientRect().width,
+      ).toBeCloseTo(420, 0)
+    })
+
+    it('grows to twice its size at twice the number', () => {
+      expect(
+        enlarged('128px', 'wide').getBoundingClientRect().width,
+      ).toBeCloseTo(560, 0)
     })
 
     it('holds the number to the ring’s width at a phone’s', () => {
-      const { root } = setup({}, 'phone')
-      root.style.setProperty('--kui-typography-t-figure-hero-size', '128px')
+      const root = enlarged('128px', 'phone')
       const width = root.getBoundingClientRect().width
       expect(width).toBeCloseTo(343, 0)
       const number = root.querySelector<HTMLElement>('[data-number]')!

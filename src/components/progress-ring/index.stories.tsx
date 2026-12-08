@@ -23,6 +23,7 @@ const styles = stylex.create({
 const LARGER_TEXT = {
   '--kui-typography-t-body-small-line-height': '40px',
   '--kui-typography-t-body-small-size': '28px',
+  '--kui-typography-t-figure-hero-line-height': '144px',
   '--kui-typography-t-figure-hero-size': '128px',
   '--kui-typography-t-label-line-height': '36px',
   '--kui-typography-t-label-size': '26px',

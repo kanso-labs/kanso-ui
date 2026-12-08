@@ -36,10 +36,9 @@ import StatusMark from '../status-mark'
 //   and tabular figures in `ink`, and one line under it in `t-body-small` and
 //   `ink-muted`.
 //
-// The number's type is Kanso's `t-figure-hero` and `t-figure-hero-large`,
-// which kanso-ui-core is adding. Until a release carries them, the ring reads
-// their custom properties with the values the canvas gives as the fallback,
-// which is what the tokens resolve to once they exist.
+// The number's type is Kanso's `t-figure-hero` for `md` and
+// `t-figure-hero-large` for `lg`. Neither style sets tabular figures, so the
+// number sets them itself, as Figure does.
 //
 // The three states are told by more than colour, as the canvas draws them:
 //
@@ -160,31 +159,37 @@ const styles = stylex.create({
   number: {
     color: colors.ink,
     fontVariantNumeric: 'tabular-nums',
-    letterSpacing: '-1px',
-    lineHeight: 1.125,
+    letterSpacing: typography.tFigureHeroTracking,
+    lineHeight: typography.tFigureHeroLineHeight,
     whiteSpace: 'nowrap',
   },
   // The ring's own font size, capped at the share of its width the number
   // takes at rest, so a ring held to its container's width still holds it.
-  numberLg: { fontSize: 'min(1em, calc(100cqi * 76 / 340))' },
+  numberLg: {
+    fontSize: 'min(1em, calc(100cqi * 76 / 340))',
+    letterSpacing: typography.tFigureHeroLargeTracking,
+    lineHeight: typography.tFigureHeroLargeLineHeight,
+  },
   numberMd: { fontSize: 'min(1em, calc(100cqi * 64 / 280))' },
   root: {
     aspectRatio: '1',
     boxSizing: 'border-box',
     containerType: 'inline-size',
-    // The number's face and size, set on the ring so its diameter can be
-    // written in `em` of them.
-    fontFamily: typography.tFigureFont,
-    fontWeight: 400,
+    // The number's face and size are set on the ring, by its size below, so
+    // its diameter can be written in `em` of them.
     maxInlineSize: '100%',
     position: 'relative',
   },
   rootLg: {
-    fontSize: 'var(--kui-typography-t-figure-hero-large-size, 76px)',
+    fontFamily: typography.tFigureHeroLargeFont,
+    fontSize: typography.tFigureHeroLargeSize,
+    fontWeight: typography.tFigureHeroLargeWeight,
     inlineSize: `${String(340 / 76)}em`,
   },
   rootMd: {
-    fontSize: 'var(--kui-typography-t-figure-hero-size, 64px)',
+    fontFamily: typography.tFigureHeroFont,
+    fontSize: typography.tFigureHeroSize,
+    fontWeight: typography.tFigureHeroWeight,
     inlineSize: `${String(280 / 64)}em`,
   },
   track: {
