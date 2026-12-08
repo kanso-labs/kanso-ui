@@ -19,6 +19,7 @@ import { rowStyles } from '../../row/styles'
 import { mergeStyles } from '../../styles/merge'
 import {
   colors,
+  radii,
   sizing,
   spacing,
   typography,
@@ -42,8 +43,9 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // with tabular figures, so a list running past nine keeps its column. The
 // circle is a minimum rather than a fixed size, with 2px of inline padding, so
 // a numeral grown by text-only zoom or a third digit widens the ring instead
-// of spilling over it; at the default size every numeral up to two digits
-// fits the 32px circle exactly as drawn.
+// of spilling over it. Its corners are `radius-kanso-pill`, so a widened ring
+// draws a pill rather than an ellipse; at the default size every numeral up
+// to two digits fits the 32px circle exactly as drawn.
 //
 // The numerals are the list's own, written by the list rather than by the
 // call site, and formatted for the locale React Aria's `I18nProvider` names,
@@ -75,7 +77,7 @@ const styles = stylex.create({
   numeral: {
     alignItems: 'center',
     borderColor: { default: colors.ink, [FORCED_COLORS]: 'CanvasText' },
-    borderRadius: '50%',
+    borderRadius: radii.kansoPill,
     borderStyle: 'solid',
     borderWidth: '1.5px',
     boxSizing: 'border-box',
@@ -132,9 +134,8 @@ type StepListProps = Omit<
   /**
    * The steps, each a `StepList.Item`, written directly inside the list or
    * inside a Fragment. The list numbers them in the order they are written,
-   * and skips anything else with a warning in development. A component
-   * wrapping a single step works, since the list numbers the element it is
-   * given; one rendering several does not, since they would share its number.
+   * and skips anything else with a warning in development, a component that
+   * renders a step included, so map the data to `StepList.Item` directly.
    */
   children?: ReactNode
   /**

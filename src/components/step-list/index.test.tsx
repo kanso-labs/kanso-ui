@@ -6,13 +6,13 @@ import StepList from '.'
 import { loadMessages } from '../../i18n'
 import { I18nProvider } from '../../i18n/provider'
 
-// The numeral is the item's first child; the title and the line under it
-// are the second.
 // Hoisted so it is one stable object per render rather than a fresh one,
 // which is what react-perf's no-jsx-as-prop is after.
 const PROBE_STYLE = { zIndex: 42 }
 const BLOCK_TITLE = <p>First step</p>
 
+// The numeral is the item's first child; the title and the line under it
+// are the second.
 function numeralOf(item: Element | null | undefined) {
   return item?.firstElementChild?.textContent
 }
@@ -27,6 +27,12 @@ function setup(props: Partial<Parameters<typeof StepList>[0]> = {}) {
   )
   const list = view.getByRole('list')
   return { ...view, items: within(list).getAllByRole('listitem'), list }
+}
+
+// A component rendering a step, which the list skips like any other child
+// that is not a `StepList.Item` itself.
+function WrappedStep() {
+  return <StepList.Item title="Wrapped step" />
 }
 
 describe('step list', () => {
@@ -129,17 +135,20 @@ describe('step list', () => {
       ])
     })
 
-    it('skips any other child with a warning, leaving no gap', () => {
+    // One test for every kind, since the warning is given once per page.
+    it('skips a wrapper or any other child with a warning, leaving no gap', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { container, getAllByRole } = render(
         <StepList>
           <StepList.Item title="First step" />
+          <WrappedStep />
           <div>Stray</div>
           plain text
           <StepList.Item title="Second step" />
         </StepList>,
       )
       expect(container.textContent).not.toContain('Stray')
+      expect(container.textContent).not.toContain('Wrapped step')
       expect(container.querySelector('ol > :not(li)')).toBeNull()
       expect(getAllByRole('listitem').map(numeralOf)).toStrictEqual(['1', '2'])
       expect(warn).toHaveBeenCalledWith(
@@ -230,7 +239,8 @@ describe('step list', () => {
       // 1.5px, which Chromium snaps to whole device pixels at 1x, so this
       // asserts that a ring is drawn rather than its exact width.
       expect(Number.parseFloat(style.borderTopWidth)).toBeGreaterThan(0)
-      expect(style.borderTopLeftRadius).toBe('50%')
+      // The full radius, so a ring a wide numeral widens draws a pill.
+      expect(style.borderTopLeftRadius).toBe('999px')
     })
 
     it('widens the ring rather than spill a fourth digit over it', () => {
