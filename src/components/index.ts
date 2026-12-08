@@ -140,6 +140,9 @@ export type { FigureProps, FigureTone, FigureVariant } from './figure'
 export { default as Figure } from './figure'
 export type { FormProps } from './form'
 export { default as Form } from './form'
+export type { GlyphPickerItemProps, GlyphPickerProps } from './glyph-picker'
+export { default as GlyphPicker } from './glyph-picker'
+export { GlyphPickerItem } from './glyph-picker'
 export type {
   IconButtonProps,
   IconButtonSize,
