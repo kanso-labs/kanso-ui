@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import SpotlightCard from '.'
+import { settle as frames } from '../../hooks/useEnlargedText.testing'
 import {
   composite,
   contrastOf,
@@ -90,6 +91,30 @@ function enlargeTitle() {
   }
 }
 
+/**
+ * Sizes the card's wrapper so the title's widest word, `word`, is 35px
+ * narrower than the main row and so 35px wider than the room beside the
+ * 56px disc and its 14px gap, then waits for the card to measure it.
+ */
+async function fitBetween(word: string) {
+  const heading = screen.getByRole('heading')
+  const probe = document.createElement(heading.tagName)
+  probe.className = heading.className
+  probe.textContent = word
+  probe.style.position = 'absolute'
+  probe.style.inlineSize = 'max-content'
+  document.body.append(probe)
+  const width = probe.getBoundingClientRect().width
+  probe.remove()
+  const wrapper = heading.closest('section')!.parentElement!
+  act(() => {
+    // The card's 20px padding either side, around a row 35px wider than the
+    // word.
+    wrapper.style.inlineSize = `${Math.ceil(width) + 40 + 35}px`
+  })
+  await frames()
+}
+
 function focusByKeyboard(element: HTMLElement) {
   fireEvent.keyDown(document.body, { key: 'Tab' })
   act(() => {
@@ -126,10 +151,15 @@ function Queue() {
   )
 }
 
-function titled(title: string) {
+function titled(title: string, itemKey?: string) {
   return (
     <div style={PHONE}>
-      <SpotlightCard icon={ICON} meta="Supporting line" title={title} />
+      <SpotlightCard
+        icon={ICON}
+        itemKey={itemKey}
+        meta="Supporting line"
+        title={title}
+      />
     </div>
   )
 }
@@ -398,7 +428,9 @@ describe('SpotlightCard', () => {
 
   // A title's widest word, measured whole, decides whether it shares the
   // main row with the disc: past the room beside the disc it takes the row,
-  // the disc below it, at the size it was set in.
+  // the disc below it, at the size it was set in. The card is sized from the
+  // word as this browser draws it, so the word is wider than the room beside
+  // the disc and narrower than the row whatever the fonts installed.
   describe("the title's row", () => {
     let restore: (() => void) | undefined
 
@@ -407,49 +439,68 @@ describe('SpotlightCard', () => {
       restore = undefined
     })
 
-    it('never shares its row with the disc while a word of it is broken, at a phone width with large text', () => {
+    it('never shares its row with the disc while a word of it is broken, at a phone width with large text', async () => {
       restore = enlargeTitle()
-      // 268px at 64px: wider than the 250px beside the disc, narrower than
-      // the 320px row.
       render(titled('Settings'))
-      expect(getComputedStyle(screen.getByRole('heading')).fontSize).toBe(
-        '64px',
-      )
+      await fitBetween('Settings')
+      const heading = screen.getByRole('heading')
+      expect(getComputedStyle(heading).fontSize).toBe('64px')
       const layout = titleLayout()
       expect(layout.broken.length > 0 && layout.beside).toBe(false)
       expect(layout.broken).toEqual([])
       expect(layout.below).toBe(true)
-      // The disc at the row's start edge, below the title.
+      // The disc at the row's start edge, below the title, which fits the
+      // row and so is not hyphenated.
       expect(layout.lead.left).toBe(layout.row.left)
+      expect(getComputedStyle(heading).hyphens).toBe('manual')
     })
 
-    it('puts the disc at the start edge below it, right to left', () => {
+    it('puts the disc at the start edge below it, right to left', async () => {
       restore = enlargeTitle()
       render(<div dir="rtl">{titled('Settings')}</div>)
+      await fitBetween('Settings')
       const layout = titleLayout()
       expect(layout.broken).toEqual([])
       expect(layout.below).toBe(true)
       expect(layout.lead.right).toBe(layout.row.right)
     })
 
-    it('stays beside the disc where it only wraps between words', () => {
+    it('takes the row at 32px as well, the row wrapping with the title first', async () => {
+      render(titled('Responsibilities'))
+      await fitBetween('Responsibilities')
+      const heading = screen.getByRole('heading')
+      expect(getComputedStyle(heading).fontSize).toBe('32px')
+      const row = screen.getByTestId('icon').parentElement!.parentElement!
+      expect(getComputedStyle(row).flexWrap).toBe('wrap-reverse')
+      const layout = titleLayout()
+      expect(layout.broken).toEqual([])
+      expect(layout.below).toBe(true)
+    })
+
+    it('stays beside the disc where it only wraps between words, unhyphenated', async () => {
       render(titled('Headline with several short words'))
+      await frames()
       const layout = titleLayout()
       expect(layout.lines).toBeGreaterThan(1)
       expect(layout.broken).toEqual([])
       expect(layout.beside).toBe(true)
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe(
+        'manual',
+      )
     })
 
-    it('stays beside the disc on one line where it fits', () => {
+    it('stays beside the disc on one line where it fits', async () => {
       render(titled('Headline'))
+      await frames()
       const layout = titleLayout()
       expect(layout.lines).toBe(1)
       expect(layout.beside).toBe(true)
     })
 
-    it('hyphenates a word wider than the whole row, in the page language, rather than overflow', () => {
+    it('hyphenates a word wider than the whole row, in the page language, rather than overflow', async () => {
       restore = enlargeTitle()
       render(titled('Benachrichtigungseinstellungen'))
+      await frames()
       const heading = screen.getByRole('heading')
       const style = getComputedStyle(heading)
       expect(style.hyphens).toBe('auto')
@@ -459,6 +510,20 @@ describe('SpotlightCard', () => {
       expect(layout.below).toBe(true)
       expect(heading.getBoundingClientRect().width).toBe(layout.row.width)
       expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth)
+    })
+
+    it('measures the next item that takes the card', async () => {
+      restore = enlargeTitle()
+      const view = render(titled('Benachrichtigungseinstellungen', 'first'))
+      await frames()
+      view.rerender(titled('Headline', 'second'))
+      await frames()
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe(
+        'manual',
+      )
+      view.rerender(titled('Benachrichtigungseinstellungen', 'third'))
+      await frames()
+      expect(getComputedStyle(screen.getByRole('heading')).hyphens).toBe('auto')
     })
 
     it('sizes the row by an unseen, unhyphenated copy of a text title only', () => {
@@ -477,15 +542,6 @@ describe('SpotlightCard', () => {
           (element) => element.textContent === 'Headline',
         ),
       ).toBe(false)
-    })
-
-    it('wraps the main row with the title first in its lines, and keeps the title at 32px', () => {
-      render(titled('Responsibilities'))
-      const heading = screen.getByRole('heading')
-      expect(getComputedStyle(heading).fontSize).toBe('32px')
-      const row = screen.getByTestId('icon').parentElement!.parentElement!
-      expect(getComputedStyle(row).flexWrap).toBe('wrap-reverse')
-      expect(titleLayout().broken).toEqual([])
     })
   })
 
