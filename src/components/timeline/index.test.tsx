@@ -1,0 +1,537 @@
+import type { ComponentProps } from 'react'
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { I18nProvider } from 'react-aria-components'
+import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
+
+import Timeline from '.'
+import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
+
+// A day fixed in local time, so every run places and writes it the same.
+const at = (hours: number, minutes = 0) => new Date(2026, 0, 5, hours, minutes)
+const NOW = at(14, 15)
+
+const FORCED = 'forced-colors: active'
+
+// Hoisted so each is one stable element or object per render rather than a
+// fresh one, which is what react-perf's no-jsx-as-prop is after.
+const PAUSE = <button type="button">Pause</button>
+const IN_UTC: Intl.DateTimeFormatOptions = {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'UTC',
+}
+const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
+const TEXT = 4.5
+const GRAPHIC = 3
+
+type Props = Partial<ComponentProps<typeof Timeline>>
+
+// Two done rows before now, which fold away; a late one and one under way
+// before now, which stay in view; two still to come.
+function day(props: Props = {}) {
+  return (
+    <Timeline now={NOW} {...props}>
+      <Timeline.Item state="done" supporting="First item · done" time={at(8)}>
+        First item
+      </Timeline.Item>
+      <Timeline.Item
+        shape="pill"
+        state="done"
+        supporting="Second item · done"
+        time={at(9, 10)}
+      >
+        Second item
+      </Timeline.Item>
+      <Timeline.Item
+        shape="square"
+        state="late"
+        supporting="Third item · late"
+        time={at(11, 20)}
+      >
+        Third item
+      </Timeline.Item>
+      <Timeline.Item
+        action={PAUSE}
+        shape="pill"
+        state="now"
+        supporting="Fourth item · under way"
+        time={at(14)}
+      >
+        Fourth item
+      </Timeline.Item>
+      <Timeline.Item
+        shape="square"
+        supporting="Fifth item · next"
+        time={at(15)}
+      >
+        Fifth item
+      </Timeline.Item>
+      <Timeline.Item supporting="Sixth item · next" time={at(22)}>
+        Sixth item
+      </Timeline.Item>
+    </Timeline>
+  )
+}
+
+/** The now mark's list item. */
+function nowMark() {
+  const mark = screen
+    .getAllByRole('listitem')
+    .find((row) => row.querySelector('time') === null)
+  if (mark === undefined) {
+    throw new Error('expected a now mark')
+  }
+  return mark
+}
+
+/** The pill, the dot and the line the now mark draws. */
+function nowParts() {
+  const mark = nowMark()
+  const pill = mark.querySelector('[aria-hidden] > span')
+  const [dot, line] = mark.lastElementChild?.children ?? []
+  if (
+    !(pill instanceof HTMLElement) ||
+    !(dot instanceof HTMLElement) ||
+    !(line instanceof HTMLElement)
+  ) {
+    throw new Error('expected the pill, the dot and the line')
+  }
+  return { dot, line, pill }
+}
+
+function setup(props: Props = {}, locale = 'en-US') {
+  const view = render(<I18nProvider locale={locale}>{day(props)}</I18nProvider>)
+  const trigger = () => view.getByRole('button', { name: /Earlier/u })
+  return { ...view, trigger }
+}
+
+/** The grid after the disclosure's trigger, which opens the panel. */
+function trackOf(trigger: HTMLElement) {
+  const track = trigger.nextElementSibling
+  if (!(track instanceof HTMLElement)) {
+    throw new Error('expected the track after the trigger')
+  }
+  return track
+}
+
+describe('timeline', () => {
+  describe('where the rows go', () => {
+    // The done rows before now fold away; the late one and the one under
+    // way stay above the mark, and the rest come after it.
+    it('places the now mark between the rows by time', () => {
+      setup()
+      const main = screen.getAllByRole('list').at(-1)!
+      const rows = [...main.children].map((row) =>
+        row.querySelector('time') === null
+          ? 'now'
+          : /\w+ item/u.exec(row.textContent)?.[0],
+      )
+      expect(rows).toEqual([
+        'Third item',
+        'Fourth item',
+        'now',
+        'Fifth item',
+        'Sixth item',
+      ])
+    })
+
+    it('folds the done rows before now behind the disclosure', () => {
+      const view = setup()
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('false')
+      const panel = document.getElementById(
+        view.trigger().getAttribute('aria-controls') ?? '',
+      )
+      expect(panel?.textContent).toContain('First item')
+      expect(panel?.textContent).toContain('Second item')
+      expect(panel?.textContent).not.toContain('Third item')
+    })
+
+    it('draws no disclosure with nothing done before now', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item state="late" time={at(9)}>
+            First item
+          </Timeline.Item>
+          <Timeline.Item time={at(15)}>Second item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.getAllByRole('list')).toHaveLength(1)
+    })
+
+    it.each([
+      ['at the top when every row is later', at(6), 0],
+      ['at the end when every row is earlier', at(23), 2],
+    ])('puts the mark %s', (_where, now, index) => {
+      render(
+        <Timeline now={now}>
+          <Timeline.Item time={at(9)}>First item</Timeline.Item>
+          <Timeline.Item time={at(15)}>Second item</Timeline.Item>
+        </Timeline>,
+      )
+      const rows = [...screen.getByRole('list').children]
+      expect(rows[index].querySelector('time')).toBeNull()
+    })
+
+    // A row exactly at now is not before it, so it comes after the mark.
+    it('puts a row at now after the mark', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={NOW}>First item</Timeline.Item>
+        </Timeline>,
+      )
+      const [mark, row] = screen.getByRole('list').children
+      expect(mark.querySelector('time')).toBeNull()
+      expect(row.textContent).toContain('First item')
+    })
+  })
+
+  describe('semantics', () => {
+    it('draws its rows as list items with their time', () => {
+      setup()
+      const time = screen.getByText('11:20 AM')
+      expect(time.tagName).toBe('TIME')
+      expect(time.getAttribute('dateTime')).toBe(at(11, 20).toISOString())
+      expect(time.closest('li')).not.toBeNull()
+    })
+
+    // The mark reads in its place among the rows, once, and the drawn time
+    // is hidden so it is not read twice.
+    it('reads the now mark in order, as now and the time', () => {
+      setup()
+      const mark = nowMark()
+      expect(mark.tagName).toBe('LI')
+      expect(mark.textContent).toContain('Now, 2:15 PM')
+      const drawnTime = [...mark.querySelectorAll('[aria-hidden="true"]')].map(
+        (part) => part.textContent,
+      )
+      expect(drawnTime).toContain('2:15 PM')
+      expect(mark.hasAttribute('role')).toBe(false)
+    })
+
+    it("reads the product's own words at the mark", () => {
+      setup({ nowLabel: 'Right now' })
+      expect(nowMark().textContent).toContain('Right now')
+      expect(nowMark().textContent).not.toContain('Now, 2:15 PM')
+    })
+
+    it('names the disclosure by its title and how many it holds', () => {
+      const view = setup()
+      expect(view.trigger()).toHaveAccessibleName(/^Earlier\s*2 done$/u)
+      expect(view.trigger().closest('h1, h2, h3, h4, h5, h6')).toBeNull()
+    })
+
+    it("names the disclosure in the product's own words", () => {
+      const view = render(
+        day({
+          earlierCount: (count) => `${count} finished`,
+          earlierLabel: 'Before now',
+        }),
+      )
+      expect(
+        view.getByRole('button', { name: /Before now\s*2 finished/u }),
+      ).not.toBeNull()
+    })
+
+    it('hides each mark from assistive technology', () => {
+      setup()
+      const row = screen.getByText('Fifth item').closest('li')!
+      const mark = row.querySelector('time')!.parentElement!.nextElementSibling
+      expect(mark?.querySelector('[aria-hidden="true"]')).not.toBeNull()
+    })
+  })
+
+  describe('time', () => {
+    // The library's words and the times, in the I18nProvider's locale.
+    it('writes every time and the mark in the locale', () => {
+      setup({}, 'de-DE')
+      expect(screen.getByText('11:20')).not.toBeNull()
+      expect(nowMark().textContent).toContain('Jetzt, 14:15')
+      expect(
+        screen.getByRole('button', { name: /Früher\s*2 erledigt/u }),
+      ).not.toBeNull()
+    })
+
+    it('writes the times as it is told', () => {
+      setup({
+        formatOptions: { hour: '2-digit', hour12: false, minute: '2-digit' },
+      })
+      expect(screen.getByText('08:00', { exact: false })).not.toBeNull()
+      expect(nowMark().textContent).toContain('14:15')
+    })
+
+    // A server and a browser name the same instant in their own zones, so
+    // a zone written here writes the same time in both.
+    it('writes the times in the zone it is given', () => {
+      const instant = new Date(Date.UTC(2026, 0, 5, 12, 0))
+      render(
+        <I18nProvider locale="en-US">
+          <Timeline formatOptions={IN_UTC} now={instant}>
+            <Timeline.Item time={instant}>First item</Timeline.Item>
+          </Timeline>
+        </I18nProvider>,
+      )
+      expect(screen.getByText('12:00 PM')).not.toBeNull()
+    })
+
+    it("draws the product's own words in the time column", () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(22)} timeLabel="Tonight">
+            First item
+          </Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.getByText('Tonight').tagName).toBe('TIME')
+    })
+  })
+
+  describe('keyboard', () => {
+    // Tab reaches the disclosure and each row's action; the now mark and
+    // the rows themselves are not stops.
+    it('stops on the disclosure and the actions alone', async () => {
+      const view = render(
+        <>
+          <button type="button">Before</button>
+          {day()}
+          <button type="button">After</button>
+        </>,
+      )
+      act(() => {
+        view.getByRole('button', { name: 'Before' }).focus()
+      })
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: /Earlier/u }),
+      )
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Pause' }),
+      )
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'After' }),
+      )
+    })
+
+    it.each([
+      ['Enter', 'Enter'],
+      ['Space', ' '],
+    ])('opens and closes the earlier part with %s', (_name, key) => {
+      const view = setup()
+      fireEvent.keyDown(view.trigger(), { key })
+      fireEvent.keyUp(view.trigger(), { key })
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('true')
+      fireEvent.keyDown(view.trigger(), { key })
+      fireEvent.keyUp(view.trigger(), { key })
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('reports the open state to a controlling call site', () => {
+      const onEarlierExpandedChange = vi.fn<(isExpanded: boolean) => void>()
+      const view = setup({ isEarlierExpanded: false, onEarlierExpandedChange })
+      fireEvent.click(view.trigger())
+      expect(onEarlierExpandedChange).toHaveBeenCalledWith(true)
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('opens on its own from defaultEarlierExpanded', () => {
+      const view = setup({ defaultEarlierExpanded: true })
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('true')
+    })
+  })
+
+  describe('appearance', () => {
+    // The rows are Kanso's ListItem row: 60px floor, the times in a 72px
+    // column at its end, the marks in a 16px one, so the titles line up.
+    it('lines up the times, the marks and the titles', () => {
+      setup({ defaultEarlierExpanded: true })
+      const titles = ['First item', 'Third item', 'Sixth item'].map((text) =>
+        screen.getByText(text).getBoundingClientRect(),
+      )
+      for (const title of titles) {
+        expect(title.left).toBeCloseTo(titles[0].left, 0)
+      }
+      const fold = screen.getByText('Earlier').getBoundingClientRect()
+      expect(fold.left).toBeCloseTo(titles[0].left, 0)
+      const row = screen.getByText('Fifth item').closest('li')!
+      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(60)
+      const time = screen.getByText('3:00 PM')
+      expect(getComputedStyle(time).fontVariantNumeric).toBe('tabular-nums')
+      expect(time.parentElement!.getBoundingClientRect().width).toBeCloseTo(
+        72,
+        0,
+      )
+    })
+
+    it('draws the now mark as a pill, a dot and a line', () => {
+      setup()
+      const { dot, line, pill } = nowParts()
+      expect(pill.getBoundingClientRect().height).toBeCloseTo(24, 0)
+      expect(dot.getBoundingClientRect().width).toBeCloseTo(10, 0)
+      expect(line.getBoundingClientRect().height).toBeCloseTo(2, 0)
+      expect(line.getBoundingClientRect().width).toBeGreaterThan(100)
+    })
+
+    // Right to left the columns turn over: the time sits at the right, and
+    // the line runs from the dot towards the left.
+    it('turns the columns over right to left', () => {
+      render(<div dir="rtl">{day()}</div>)
+      const row = screen.getByText('Fifth item').closest('li')!
+      const time = row.querySelector('time')!.getBoundingClientRect()
+      const title = screen.getByText('Fifth item').getBoundingClientRect()
+      expect(time.left).toBeGreaterThan(title.right)
+      const { dot, line } = nowParts()
+      expect(dot.getBoundingClientRect().left).toBeGreaterThan(
+        line.getBoundingClientRect().left,
+      )
+    })
+  })
+
+  describe('motion', () => {
+    // The panel opens to its own height and the chevron turns; both snap
+    // under reduced motion, and both move at rest, so the query is doing
+    // its job rather than a transition nobody wrote.
+    it('snaps the panel and the chevron under reduced motion', () => {
+      const view = setup()
+      const track = trackOf(view.trigger())
+      const chevron = view.trigger().querySelector('svg:last-of-type')!
+      for (const element of [track, chevron]) {
+        expect(getComputedStyle(element).transitionDuration).not.toBe('0s')
+        expect(
+          declarationsHeld(element, REDUCED_MOTION).get('transition-duration'),
+        ).toBe('0s')
+      }
+    })
+
+    it('opens the panel to its own height', () => {
+      const view = setup()
+      const track = trackOf(view.trigger())
+      expect(getComputedStyle(track).gridTemplateRows).toBe('0px')
+      fireEvent.click(view.trigger())
+      expect(getComputedStyle(track).transitionProperty).toBe(
+        'grid-template-rows',
+      )
+    })
+  })
+
+  describe('forced colours', () => {
+    // The pill, the dot and the line are backgrounds, which the mode would
+    // repaint as the canvas; they keep their shapes in Highlight.
+    it('keeps the now mark in Highlight', () => {
+      setup()
+      const { dot, line, pill } = nowParts()
+      for (const part of [dot, line, pill]) {
+        const held = declarationsHeld(part, FORCED)
+        expect(held.get('background-color')?.toLowerCase()).toBe('highlight')
+        expect(held.get('forced-color-adjust')).toBe('none')
+      }
+      expect(declarationsHeld(pill, FORCED).get('color')?.toLowerCase()).toBe(
+        'highlighttext',
+      )
+    })
+
+    it('rings the disclosure in Highlight', () => {
+      const view = setup()
+      expect(
+        declarationsHeld(view.trigger(), FORCED)
+          .get('outline-color')
+          ?.toLowerCase(),
+      ).toBe('highlight')
+    })
+  })
+})
+
+// Read off what the browser draws, in every scheme the library is shown in:
+// 3:1 for the now mark against the page, 4.5:1 for its time on the pill and
+// for each row's text on the page.
+describe.each(SCHEMES)('a timeline in %s', (_name, scheme) => {
+  it('draws the now mark apart from the page', () => {
+    drawn(scheme, day(), (root, { paper, surface }) => {
+      const mark = [...root.querySelectorAll('li')].find(
+        (row) => row.querySelector('time') === null,
+      )!
+      const [dot, line] = [...(mark.lastElementChild?.children ?? [])]
+      const pill = mark.querySelector('[aria-hidden] > span')!
+      for (const part of [dot, line, pill]) {
+        const fill = getComputedStyle(part).backgroundColor
+        expect(contrastOf(fill, paper)).toBeGreaterThanOrEqual(GRAPHIC)
+        expect(contrastOf(fill, surface)).toBeGreaterThanOrEqual(GRAPHIC)
+      }
+      expect(
+        contrastOf(
+          getComputedStyle(pill).color,
+          getComputedStyle(pill).backgroundColor,
+        ),
+      ).toBeGreaterThanOrEqual(TEXT)
+    })
+  })
+
+  it("sets the rows' text readably on the page and on a card", () => {
+    drawn(scheme, day(), (root, { paper, surface }) => {
+      const row = [...root.querySelectorAll('li')].find((item) =>
+        item.textContent.includes('Fifth item'),
+      )!
+      const texts = [
+        row.querySelector('time')!,
+        ...[...row.querySelectorAll('span')].filter(
+          (span) =>
+            span.children.length === 0 &&
+            ['Fifth item', 'Fifth item · next'].includes(span.textContent),
+        ),
+      ]
+      expect(texts).toHaveLength(3)
+      for (const text of texts) {
+        const colour = getComputedStyle(text).color
+        expect(contrastOf(colour, paper)).toBeGreaterThanOrEqual(TEXT)
+        expect(contrastOf(colour, surface)).toBeGreaterThanOrEqual(TEXT)
+      }
+    })
+  })
+
+  it.each(['done', 'late', 'next', 'now'] as const)(
+    'draws a %s mark apart from the page',
+    (state) => {
+      drawn(
+        scheme,
+        <Timeline now={NOW}>
+          <Timeline.Item state={state} time={at(15)}>
+            First item
+          </Timeline.Item>
+        </Timeline>,
+        (root, { paper }) => {
+          const mark = root
+            .querySelector('time')!
+            .parentElement!.nextElementSibling!.querySelector(
+              '[aria-hidden="true"]',
+            )!
+          const style = getComputedStyle(mark)
+          const colour =
+            state === 'next' ? style.borderTopColor : style.backgroundColor
+          expect(contrastOf(colour, paper)).toBeGreaterThanOrEqual(GRAPHIC)
+        },
+      )
+    },
+  )
+
+  it("sets the disclosure's title, count and clock readably", () => {
+    drawn(scheme, day(), (root, { paper }) => {
+      const trigger = root.querySelector('button')!
+      for (const text of ['Earlier', '2 done']) {
+        const span = [...trigger.querySelectorAll('span')].find(
+          (element) => element.textContent === text,
+        )!
+        expect(
+          contrastOf(getComputedStyle(span).color, paper),
+        ).toBeGreaterThanOrEqual(TEXT)
+      }
+      const clock = trigger.querySelector('svg')!
+      expect(
+        contrastOf(getComputedStyle(clock).color, paper),
+      ).toBeGreaterThanOrEqual(GRAPHIC)
+    })
+  })
+})

@@ -219,6 +219,7 @@ import type {
   StatusMarkState,
 } from './status-mark'
 import type { TimePickerMode, TimePickerProps } from './time-picker'
+import type { TimelineItemProps, TimelineProps } from './timeline'
 
 import * as components from '.'
 import { CalendarDate, Time } from '../date'
@@ -365,6 +366,7 @@ import TextAreaDefault from './text-area'
 import TextFieldDefault from './text-field'
 import TimeFieldDefault from './time-field'
 import TimePickerDefault from './time-picker'
+import TimelineDefault, { TimelineItem } from './timeline'
 import TokenFieldDefault from './token-field'
 import ToolbarDefault from './toolbar'
 import TooltipDefault from './tooltip'
@@ -575,6 +577,8 @@ describe('components barrel', () => {
       'TextField',
       'TimeField',
       'TimePicker',
+      'Timeline',
+      'TimelineItem',
       'TokenField',
       'Toolbar',
       'Tooltip',
@@ -752,6 +756,8 @@ describe('components barrel', () => {
     TextArea: [components.TextArea, TextAreaDefault],
     TextField: [components.TextField, TextFieldDefault],
     TimeField: [components.TimeField, TimeFieldDefault],
+    Timeline: [components.Timeline, TimelineDefault],
+    TimelineItem: [components.TimelineItem, TimelineItem],
     TimePicker: [components.TimePicker, TimePickerDefault],
     TokenField: [components.TokenField, TokenFieldDefault],
     Toolbar: [components.Toolbar, ToolbarDefault],
@@ -1816,6 +1822,16 @@ describe('components barrel', () => {
   it('re-exports the NavigationPaneSectionProps type', () => {
     const props: NavigationPaneSectionProps = { title: 'test' }
     expect(props.title).toBe('test')
+  })
+
+  it('re-exports the TimelineProps type', () => {
+    const props: TimelineProps = { children: 'test', now: new Date(0) }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the TimelineItemProps type', () => {
+    const props: TimelineItemProps = { children: 'test', time: new Date(0) }
+    expect(props.children).toBe('test')
   })
 
   it('re-exports the TimePickerMode type', () => {

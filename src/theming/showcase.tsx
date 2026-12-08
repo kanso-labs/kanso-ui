@@ -113,6 +113,7 @@ import TextArea from '../components/text-area'
 import TextField from '../components/text-field'
 import TimeField from '../components/time-field'
 import TimePicker from '../components/time-picker'
+import Timeline from '../components/timeline'
 import TokenField from '../components/token-field'
 import Toolbar from '../components/toolbar'
 import Tooltip from '../components/tooltip'
@@ -485,6 +486,11 @@ const SHOWCASE_TABLE_SELECTION = [ROWS[1].name]
 // taken.
 const SHOWCASE_DATE = new CalendarDate(2026, 9, 15)
 const SHOWCASE_TIME = new Time(9, 30)
+// A timeline's now and its rows, fixed so every scheme draws the same day.
+const SHOWCASE_NOW = new Date(2026, 8, 8, 14, 15)
+const SHOWCASE_EARLIER = new Date(2026, 8, 8, 9, 10)
+const SHOWCASE_LATE = new Date(2026, 8, 8, 11, 20)
+const SHOWCASE_NEXT = new Date(2026, 8, 8, 15, 0)
 const SHOWCASE_RANGE = {
   end: new CalendarDate(2026, 9, 15),
   start: new CalendarDate(2026, 9, 8),
@@ -2160,6 +2166,36 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             title="TimePicker"
           >
             <TimePicker defaultValue={SHOWCASE_TIME} label="Label" />
+          </Section>
+
+          <Section
+            description="Rows on Kanso's list row with their times in ink-muted mono and a status mark each; the done row before now folds behind a disclosure, and now is the one place the accent goes, a pill and a line across the day."
+            title="Timeline"
+          >
+            <Timeline defaultEarlierExpanded now={SHOWCASE_NOW}>
+              <Timeline.Item
+                state="done"
+                supporting="Supporting line"
+                time={SHOWCASE_EARLIER}
+              >
+                First item
+              </Timeline.Item>
+              <Timeline.Item
+                shape="square"
+                state="late"
+                supporting="Supporting line"
+                time={SHOWCASE_LATE}
+              >
+                Second item
+              </Timeline.Item>
+              <Timeline.Item
+                shape="pill"
+                supporting="Supporting line"
+                time={SHOWCASE_NEXT}
+              >
+                Third item
+              </Timeline.Item>
+            </Timeline>
           </Section>
 
           <Section

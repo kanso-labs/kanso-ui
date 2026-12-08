@@ -14,8 +14,8 @@ import { MESSAGES } from './messages'
 // `characterLimitReachedLabel`, the time picker's `cancelLabel`,
 // `confirmLabel`, `selectTimeLabel` and `enterTimeLabel`, the date picker's
 // `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
-// `renderEmptyState` for its empty row, and a segmented meter's `valueText`
-// and `caption`.
+// `renderEmptyState` for its empty row, a segmented meter's `valueText` and
+// `caption`, and a timeline's `nowLabel`, `earlierLabel` and `earlierCount`.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -45,11 +45,15 @@ type LibraryMessages = {
   copySelected: string
   /** How many of a count there are, as a segmented meter says "2 of 4". */
   countOf: (part: number, count: number) => string
+  /** How many done rows a timeline's earlier part holds, as "5 done". */
+  doneCount: (count: number) => string
   /**
    * What a bottom sheet's drag handle is called, while it is a button that
    * moves the sheet between its snap points.
    */
   dragHandle: string
+  /** What a timeline calls the part of it before now. */
+  earlier: string
   /** The time picker's headline while it takes a time typed. */
   enterTime: string
   /**
@@ -65,6 +69,8 @@ type LibraryMessages = {
   nextSlide: string
   /** What a collection says when filtering leaves nothing in it. */
   noResults: string
+  /** What a timeline's now mark says, with the time written, "Now, 2:15 pm". */
+  now: (time: string) => string
   /** What a carousel's previous button is called. */
   previousSlide: string
   /** The modal date picker's supporting text, above the date it holds. */
@@ -80,8 +86,9 @@ type LibraryMessages = {
 const dictionary = new LocalizedStringDictionary(MESSAGES)
 
 // One set per locale an app renders in, built the first time a component asks
-// for it. Every string but the counts is fixed for its locale, so the set holds
-// them already formatted rather than formatting them on each render.
+// for it. Every string but the counts and the time is fixed for its locale, so
+// the set holds them already formatted rather than formatting them on each
+// render.
 const cache = new Map<string, LibraryMessages>()
 
 function messagesFor(locale: string): LibraryMessages {
@@ -118,7 +125,13 @@ function messagesFor(locale: string): LibraryMessages {
         part: numbers.format(part),
         whole: count,
       }),
+    doneCount: (count: number) =>
+      formatter.format('doneCount', {
+        count: numbers.format(count),
+        rule: rules.select(count),
+      }),
     dragHandle: formatter.format('dragHandle'),
+    earlier: formatter.format('earlier'),
     enterTime: formatter.format('enterTime'),
     labelSeparator: formatter.format('labelSeparator'),
     late: (count: number) =>
@@ -130,6 +143,7 @@ function messagesFor(locale: string): LibraryMessages {
     loadingMore: formatter.format('loadingMore'),
     nextSlide: formatter.format('nextSlide'),
     noResults: formatter.format('noResults'),
+    now: (time: string) => formatter.format('now', { time }),
     previousSlide: formatter.format('previousSlide'),
     selectDate: formatter.format('selectDate'),
     selectTime: formatter.format('selectTime'),
