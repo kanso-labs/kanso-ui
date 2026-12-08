@@ -238,6 +238,7 @@ import type {
   StatusMarkSize,
   StatusMarkState,
 } from './status-mark'
+import type { StepListItemProps, StepListProps } from './step-list'
 import type { TimePickerMode, TimePickerProps } from './time-picker'
 import type { TimelineItemProps, TimelineProps } from './timeline'
 
@@ -374,6 +375,7 @@ import SplitButtonDefault, {
 import SpotlightCardDefault, { SpotlightCardAction } from './spotlight-card'
 import StackDefault from './stack'
 import StatusMarkDefault from './status-mark'
+import StepListDefault, { StepListItem } from './step-list'
 import SupportingPaneDefault from './supporting-pane'
 import SwitchDefault from './switch'
 import TableDefault, {
@@ -589,6 +591,8 @@ describe('components barrel', () => {
       'SpotlightCardAction',
       'Stack',
       'StatusMark',
+      'StepList',
+      'StepListItem',
       'SupportingPane',
       'Switch',
       'Table',
@@ -776,6 +780,8 @@ describe('components barrel', () => {
     SpotlightCardAction: [components.SpotlightCardAction, SpotlightCardAction],
     Stack: [components.Stack, StackDefault],
     StatusMark: [components.StatusMark, StatusMarkDefault],
+    StepList: [components.StepList, StepListDefault],
+    StepListItem: [components.StepListItem, StepListItem],
     SupportingPane: [components.SupportingPane, SupportingPaneDefault],
     Switch: [components.Switch, SwitchDefault],
     Table: [components.Table, TableDefault],
@@ -1907,6 +1913,16 @@ describe('components barrel', () => {
   it('re-exports the TimelineItemProps type', () => {
     const props: TimelineItemProps = { children: 'test', time: new Date(0) }
     expect(props.children).toBe('test')
+  })
+
+  it('re-exports the StepListProps type', () => {
+    const props: StepListProps = { children: 'test' }
+    expect(props.children).toBe('test')
+  })
+
+  it('re-exports the StepListItemProps type', () => {
+    const props: StepListItemProps = { children: 'test', title: 'Title' }
+    expect(props.title).toBe('Title')
   })
 
   it('re-exports the KeyValueList types', () => {

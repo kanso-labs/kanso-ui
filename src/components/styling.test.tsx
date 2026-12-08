@@ -85,6 +85,7 @@ import {
   SpotlightCard,
   Stack,
   StatusMark,
+  StepList,
   SupportingPane,
   Switch,
   Table,
@@ -914,6 +915,24 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   },
   { element: <Stack {...PROBE}>First item</Stack>, name: 'Stack' },
   { element: <StatusMark {...PROBE}>Label</StatusMark>, name: 'StatusMark' },
+  {
+    element: (
+      <StepList {...PROBE}>
+        <StepList.Item title="First step">Supporting line</StepList.Item>
+      </StepList>
+    ),
+    name: 'StepList',
+  },
+  {
+    element: (
+      <StepList>
+        <StepList.Item {...PROBE} title="First step">
+          Supporting line
+        </StepList.Item>
+      </StepList>
+    ),
+    name: 'StepList.Item',
+  },
   {
     element: (
       <SupportingPane {...PROBE} main="First item" supporting="Second item" />
