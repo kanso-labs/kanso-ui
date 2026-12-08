@@ -2208,6 +2208,47 @@ export type RangeCalendarProps<T extends DateValue = DateValue> = {
     style?: RangeCalendarProps_2<T>['style'];
 } & Omit<RangeCalendarProps_2<T>, 'children' | 'className' | 'style'>;
 
+// @public
+export function ReorderableList(input: RefAttributes<HTMLDivElement> & ReorderableListProps): ReactElement;
+
+// @public
+export type ReorderableListItem = {
+    id: Key;
+    label: string;
+    leading?: ReactNode;
+};
+
+// @public
+export type ReorderableListLabels = {
+    handle: (name: string) => string;
+    moved: (name: string, position: string) => string;
+    moveDown: (name: string) => string;
+    moveUp: (name: string) => string;
+    moving: string;
+    position: (position: number, count: number) => string;
+    statusKeyboard: (name: string, position: string) => string;
+    statusPointer: (name: string, position: string) => string;
+    useArrows: (name: string) => string;
+};
+
+// @public
+export type ReorderableListMove = {
+    from: number;
+    id: Key;
+    keys: Key[];
+    to: number;
+};
+
+// @public
+export type ReorderableListProps = Omit<ComponentPropsWithoutRef<'div'>, 'aria-label' | 'aria-labelledby' | 'children'> & {
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+    instructions?: string;
+    items: readonly ReorderableListItem[];
+    labels?: Partial<ReorderableListLabels>;
+    onMove: (move: ReorderableListMove) => void;
+};
+
 export { RouterProvider }
 
 // @public

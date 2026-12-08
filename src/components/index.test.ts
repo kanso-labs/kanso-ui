@@ -208,6 +208,12 @@ import type {
   NavigationRailFabProps,
   NavigationRailProps,
 } from './navigation-rail'
+import type {
+  ReorderableListItem,
+  ReorderableListLabels,
+  ReorderableListMove,
+  ReorderableListProps,
+} from './reorderable-list'
 import type { SearchViewContentProps, SearchViewProps } from './search-view'
 import type {
   SkeletonBarProps,
@@ -339,6 +345,7 @@ import ProgressIndicatorDefault from './progress-indicator'
 import ProgressRingDefault from './progress-ring'
 import RadioGroupDefault, { Radio } from './radio-group'
 import RangeCalendarDefault from './range-calendar'
+import ReorderableListDefault from './reorderable-list'
 import SearchFieldDefault from './search-field'
 import SearchViewDefault, { SearchViewContent } from './search-view'
 import SegmentedControlDefault, {
@@ -555,6 +562,7 @@ describe('components barrel', () => {
       'Radio',
       'RadioGroup',
       'RangeCalendar',
+      'ReorderableList',
       'SearchField',
       'SearchView',
       'SearchViewContent',
@@ -738,6 +746,7 @@ describe('components barrel', () => {
     Radio: [components.Radio, Radio],
     RadioGroup: [components.RadioGroup, RadioGroupDefault],
     RangeCalendar: [components.RangeCalendar, RangeCalendarDefault],
+    ReorderableList: [components.ReorderableList, ReorderableListDefault],
     SearchField: [components.SearchField, SearchFieldDefault],
     SearchView: [components.SearchView, SearchViewDefault],
     SearchViewContent: [components.SearchViewContent, SearchViewContent],
@@ -1908,6 +1917,20 @@ describe('components barrel', () => {
     }
     const props: KeyValueListProps = { items: [item] }
     expect(props.items[0].label).toBe('Label')
+  })
+
+  it('re-exports the ReorderableList types', () => {
+    const item: ReorderableListItem = { id: 'a', label: 'First item' }
+    const move: ReorderableListMove = { from: 0, id: 'a', keys: ['a'], to: 0 }
+    const labels: Partial<ReorderableListLabels> = { moving: 'moving' }
+    const props: ReorderableListProps = {
+      'aria-label': 'Label',
+      items: [item],
+      labels,
+      onMove: () => undefined,
+    }
+    expect(props.items[0].label).toBe('First item')
+    expect(move.keys).toEqual(['a'])
   })
 
   it('re-exports the BarChart types', () => {

@@ -38,9 +38,9 @@ const probeStyles = stylex.create({
 // than from the source under test, so a glyph drawing any other path fails its
 // case. react-native-kanso-ui draws the same ones.
 //
-// The info, warning and pause glyphs are the three drawn here until the
-// package carries them, so their paths are written out: Material Symbols'
-// filled info, warning and pause on the same 24-unit grid.
+// The info, warning, pause, drag indicator and swap glyphs are the five
+// drawn here until the package carries them, so their paths are written out:
+// Material Symbols' on the same 24-unit grid.
 const PATHS: Record<keyof typeof glyphs, string> = {
   ArrowBackGlyph: arrowBackPath,
   ArrowDownwardGlyph: arrowDownwardPath,
@@ -53,6 +53,8 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   ChevronEndGlyph: chevronEndPath,
   ClockGlyph: clockPath,
   CloseGlyph: closePath,
+  DragIndicatorGlyph:
+    'M9 20q-.825 0-1.412-.587T7 18t.588-1.412T9 16t1.413.588T11 18t-.587 1.413T9 20m6 0q-.825 0-1.412-.587T13 18t.588-1.412T15 16t1.413.588T17 18t-.587 1.413T15 20m-6-6q-.825 0-1.412-.587T7 12t.588-1.412T9 10t1.413.588T11 12t-.587 1.413T9 14m6 0q-.825 0-1.412-.587T13 12t.588-1.412T15 10t1.413.588T17 12t-.587 1.413T15 14M9 8q-.825 0-1.412-.587T7 6t.588-1.412T9 4t1.413.588T11 6t-.587 1.413T9 8m6 0q-.825 0-1.412-.587T13 6t.588-1.412T15 4t1.413.588T17 6t-.587 1.413T15 8',
   ErrorGlyph: errorPath,
   IndeterminateGlyph: minusPath,
   InfoGlyph:
@@ -63,6 +65,8 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   PersonGlyph: personPath,
   PlusGlyph: plusPath,
   SearchGlyph: searchPath,
+  SwapVertGlyph:
+    'M8 13V5.825L5.425 8.4L4 7l5-5l5 5l-1.425 1.4L10 5.825V13zm7 9l-5-5l1.425-1.4L14 18.175V11h2v7.175l2.575-2.575L20 17z',
   WarningGlyph: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
 }
 

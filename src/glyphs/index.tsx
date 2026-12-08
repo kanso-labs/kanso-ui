@@ -39,10 +39,12 @@ import { glyphStyles } from './styles'
 // the right and down chevrons, the two sort arrows, the back arrow, the
 // drop-down arrow, the calendar, the schedule clock, the keyboard, the person,
 // and the filled error and check circles. The package is a devDependency, so
-// the build writes them into dist. Three are drawn here instead, the filled
-// info circle and the filled warning triangle an inline alert draws and the
-// pause a progress ring draws, until kanso-ui-core carries them — see
-// `INFO_PATH`, `WARNING_PATH` and `PAUSE_PATH`. They are
+// the build writes them into dist. Five are drawn here instead, the filled
+// info circle and the filled warning triangle an inline alert draws, the
+// pause a progress ring draws, and the drag indicator and swap arrows a
+// reorderable list draws, until kanso-ui-core carries them — see
+// `INFO_PATH`, `WARNING_PATH`, `PAUSE_PATH`, `DRAG_INDICATOR_PATH` and
+// `SWAP_VERT_PATH`. They are
 // Material Symbols on their 24-unit grid, which is what the checkbox page
 // draws at 18dp, the icon buttons page at 20 and the search, menus, date
 // picker and time picker pages at 24 — the date picker's menu buttons draw
@@ -244,6 +246,28 @@ function PauseGlyph(props: GlyphProps) {
   )
 }
 
+// What a reorderable list's handle draws: six dots in two columns, the grip
+// a row is dragged by. Drawn here until kanso-ui-core carries the path, as
+// the pause is; Material Symbols' drag indicator on the same grid. It is
+// symmetric, so a right-to-left page draws it as it is.
+const DRAG_INDICATOR_PATH =
+  'M9 20q-.825 0-1.412-.587T7 18t.588-1.412T9 16t1.413.588T11 18t-.587 1.413T9 20m6 0q-.825 0-1.412-.587T13 18t.588-1.412T15 16t1.413.588T17 18t-.587 1.413T15 20m-6-6q-.825 0-1.412-.587T7 12t.588-1.412T9 10t1.413.588T11 12t-.587 1.413T9 14m6 0q-.825 0-1.412-.587T13 12t.588-1.412T15 10t1.413.588T17 12t-.587 1.413T15 14M9 8q-.825 0-1.412-.587T7 6t.588-1.412T9 4t1.413.588T11 6t-.587 1.413T9 8m6 0q-.825 0-1.412-.587T13 6t.588-1.412T15 4t1.413.588T17 6t-.587 1.413T15 8'
+
+function DragIndicatorGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={DRAG_INDICATOR_PATH} />
+    </Glyph>
+  )
+}
+
+// What a reorderable list's status line draws while a row moves: an arrow up
+// beside an arrow down. Drawn here until kanso-ui-core carries the path;
+// Material Symbols' swap vert on the same grid. Up and down do not flip, so
+// it does not mirror.
+const SWAP_VERT_PATH =
+  'M8 13V5.825L5.425 8.4L4 7l5-5l5 5l-1.425 1.4L10 5.825V13zm7 9l-5-5l1.425-1.4L14 18.175V11h2v7.175l2.575-2.575L20 17z'
+
 // What an avatar with no name to take initials from draws: Material Design's
 // anonymous person, a head over shoulders.
 function PersonGlyph(props: GlyphProps) {
@@ -270,6 +294,14 @@ function SearchGlyph(props: GlyphProps) {
   )
 }
 
+function SwapVertGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <path d={SWAP_VERT_PATH} />
+    </Glyph>
+  )
+}
+
 function WarningGlyph(props: GlyphProps) {
   return (
     <Glyph {...props}>
@@ -290,6 +322,7 @@ export {
   ChevronEndGlyph,
   ClockGlyph,
   CloseGlyph,
+  DragIndicatorGlyph,
   ErrorGlyph,
   IndeterminateGlyph,
   InfoGlyph,
@@ -299,5 +332,6 @@ export {
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
+  SwapVertGlyph,
   WarningGlyph,
 }

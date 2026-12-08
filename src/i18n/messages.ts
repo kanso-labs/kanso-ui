@@ -11,7 +11,10 @@ import type {
 // carousel calls itself, its slides and its two buttons, the time picker's
 // two headlines and two actions, the date picker's modal headline, and a
 // segmented meter's count, "2 of 4", and how many of it are late, and a
-// timeline's now mark and the disclosure over its earlier part.
+// timeline's now mark and the disclosure over its earlier part, and a
+// reorderable list's handle, its two move buttons, its instructions, a row's
+// place in it, its "moving" mark, what it says while a row moves and after,
+// and what it says to a screen reader's press on a handle.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings this table has to carry.
 //
@@ -44,10 +47,20 @@ type LibraryMessage =
   | 'late'
   | 'loading'
   | 'loadingMore'
+  | 'moveDown'
+  | 'moveUp'
   | 'nextSlide'
   | 'noResults'
   | 'now'
   | 'previousSlide'
+  | 'reorderHandle'
+  | 'reorderInstructions'
+  | 'reorderMoved'
+  | 'reorderMoving'
+  | 'reorderPosition'
+  | 'reorderStatusKeyboard'
+  | 'reorderStatusPointer'
+  | 'reorderUseArrows'
   | 'selectDate'
   | 'selectTime'
   | 'slide'
@@ -58,13 +71,13 @@ type PluralForms = Partial<
 > & { other: (count: string) => string }
 
 /**
- * A segmented meter's "2 of 4" for a language whose "of four" is a case of
- * the number rather than a word beside it — Finnish's "neljästä", Estonian's
- * "neljast", Turkish's "dörtte" — where a figure would need a case ending a
- * screen reader cannot say. The forms run from one to eight, the most
- * segments a meter draws, and are looked up by the whole count; past them
- * the message falls back to figures, "2/9", which nothing the library draws
- * reaches.
+ * A segmented meter's "2 of 4", and a reorderable list row's place, for a
+ * language whose "of four" is a case of the number rather than a word beside
+ * it — Finnish's "neljästä", Estonian's "neljast", Turkish's "dörtte" — where
+ * a figure would need a case ending a screen reader cannot say. The forms run
+ * from one to eight, the most segments a meter draws, and are looked up by
+ * the whole count; past them the message falls back to figures, "2/9". No
+ * meter reaches that, but a list of more than eight rows does.
  */
 function outOf(
   forms: readonly string[],
@@ -96,6 +109,41 @@ function plural(forms: PluralForms): LocalizedString {
     return form(count)
   }
 }
+
+// The case forms `outOf` takes in Estonian, Finnish and Turkish, each shared
+// by a meter's count and a reorderable list row's place.
+const ESTONIAN_OUT_OF = outOf(
+  [
+    'ühest',
+    'kahest',
+    'kolmest',
+    'neljast',
+    'viiest',
+    'kuuest',
+    'seitsmest',
+    'kaheksast',
+  ],
+  (part, of) => `${part} ${of}`,
+)
+
+const FINNISH_OUT_OF = outOf(
+  [
+    'yhdestä',
+    'kahdesta',
+    'kolmesta',
+    'neljästä',
+    'viidestä',
+    'kuudesta',
+    'seitsemästä',
+    'kahdeksasta',
+  ],
+  (part, of) => `${part} ${of}`,
+)
+
+const TURKISH_OUT_OF = outOf(
+  ['birde', 'ikide', 'üçte', 'dörtte', 'beşte', 'altıda', 'yedide', 'sekizde'],
+  (part, of) => `${of} ${part}`,
+)
 
 const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
   'ar-AE': {
@@ -142,10 +190,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'جارٍ التحميل',
     loadingMore: 'جارٍ تحميل المزيد',
+    moveDown: (args) => `نقل ${args?.name} لأسفل`,
+    moveUp: (args) => `نقل ${args?.name} لأعلى`,
     nextSlide: 'الشريحة التالية',
     noResults: 'لا توجد نتائج',
     now: (args) => `الآن، ${args?.time}`,
     previousSlide: 'الشريحة السابقة',
+    reorderHandle: (args) => `اسحب لإعادة ترتيب ${args?.name}`,
+    reorderInstructions:
+      'اسحب صفًا من مقبضه، أو انقله بالأسهم. على المقبض، تلتقط المسافة الصف وتنقله مفاتيح الأسهم.',
+    reorderMoved: (args) => `${args?.name}: الآن ${args?.position}.`,
+    reorderMoving: 'قيد النقل',
+    reorderPosition: (args) => `${args?.part} من ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `نقل ${args?.name}: الآن ${args?.position}. اضغط المسافة لوضعه هنا، أو Esc للإلغاء.`,
+    reorderStatusPointer: (args) =>
+      `نقل ${args?.name}: الآن ${args?.position}. أفلِت لوضعه هنا.`,
+    reorderUseArrows: (args) =>
+      `لنقل ${args?.name}، استخدم سهمَي الأعلى والأسفل بجانبه.`,
     selectDate: 'اختر التاريخ',
     selectTime: 'اختر الوقت',
     slide: 'شريحة',
@@ -179,10 +241,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Зареждане',
     loadingMore: 'Зареждане на още',
+    moveDown: (args) => `Преместване на ${args?.name} надолу`,
+    moveUp: (args) => `Преместване на ${args?.name} нагоре`,
     nextSlide: 'Следващ слайд',
     noResults: 'Няма резултати',
     now: (args) => `Сега, ${args?.time}`,
     previousSlide: 'Предишен слайд',
+    reorderHandle: (args) => `Плъзнете, за да преместите ${args?.name}`,
+    reorderInstructions:
+      'Плъзнете ред за манипулатора му или го преместете със стрелките. На манипулатора интервалът вдига реда, а клавишите със стрелки го местят.',
+    reorderMoved: (args) => `${args?.name}: сега ${args?.position}.`,
+    reorderMoving: 'премества се',
+    reorderPosition: (args) => `${args?.part} от ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Преместване на ${args?.name}: сега ${args?.position}. Натиснете интервал, за да го оставите тук, или Esc за отказ.`,
+    reorderStatusPointer: (args) =>
+      `Преместване на ${args?.name}: сега ${args?.position}. Пуснете, за да го оставите тук.`,
+    reorderUseArrows: (args) =>
+      `За да преместите ${args?.name}, използвайте стрелките нагоре и надолу до него.`,
     selectDate: 'Изберете дата',
     selectTime: 'Изберете час',
     slide: 'слайд',
@@ -222,10 +298,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Načítání',
     loadingMore: 'Načítání dalších',
+    moveDown: (args) => `Posunout ${args?.name} dolů`,
+    moveUp: (args) => `Posunout ${args?.name} nahoru`,
     nextSlide: 'Další snímek',
     noResults: 'Žádné výsledky',
     now: (args) => `Teď, ${args?.time}`,
     previousSlide: 'Předchozí snímek',
+    reorderHandle: (args) => `Přetažením změníte pořadí: ${args?.name}`,
+    reorderInstructions:
+      'Přetáhněte řádek za úchyt nebo ho posuňte šipkami. Na úchytu mezerník řádek zvedne a klávesy se šipkami ho posouvají.',
+    reorderMoved: (args) => `${args?.name}: nyní ${args?.position}.`,
+    reorderMoving: 'přesouvá se',
+    reorderPosition: (args) => `${args?.part} z ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Přesouvá se ${args?.name}: nyní ${args?.position}. Stiskněte mezerník pro umístění sem, nebo Esc pro zrušení.`,
+    reorderStatusPointer: (args) =>
+      `Přesouvá se ${args?.name}: nyní ${args?.position}. Pusťte, chcete-li ho umístit sem.`,
+    reorderUseArrows: (args) =>
+      `Chcete-li přesunout ${args?.name}, použijte šipky nahoru a dolů vedle něj.`,
     selectDate: 'Vyberte datum',
     selectTime: 'Vyberte čas',
     slide: 'snímek',
@@ -250,10 +340,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} forsinket` }),
     loading: 'Indlæser',
     loadingMore: 'Indlæser flere',
+    moveDown: (args) => `Flyt ${args?.name} ned`,
+    moveUp: (args) => `Flyt ${args?.name} op`,
     nextSlide: 'Næste dias',
     noResults: 'Ingen resultater',
     now: (args) => `Nu, ${args?.time}`,
     previousSlide: 'Forrige dias',
+    reorderHandle: (args) => `Træk for at flytte ${args?.name}`,
+    reorderInstructions:
+      'Træk en række i dens håndtag, eller flyt den med pilene. På håndtaget løfter mellemrum rækken, og piletasterne flytter den.',
+    reorderMoved: (args) => `${args?.name}: nu ${args?.position}.`,
+    reorderMoving: 'flyttes',
+    reorderPosition: (args) => `${args?.part} af ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Flytter ${args?.name}: nu ${args?.position}. Tryk på mellemrum for at lægge den her, eller Esc for at annullere.`,
+    reorderStatusPointer: (args) =>
+      `Flytter ${args?.name}: nu ${args?.position}. Slip for at lægge den her.`,
+    reorderUseArrows: (args) =>
+      `Brug pilene op og ned ved siden af ${args?.name} for at flytte den.`,
     selectDate: 'Vælg dato',
     selectTime: 'Vælg tidspunkt',
     slide: 'dias',
@@ -278,10 +382,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} verspätet` }),
     loading: 'Wird geladen',
     loadingMore: 'Weitere werden geladen',
+    moveDown: (args) => `${args?.name} nach unten verschieben`,
+    moveUp: (args) => `${args?.name} nach oben verschieben`,
     nextSlide: 'Nächste Folie',
     noResults: 'Keine Ergebnisse',
     now: (args) => `Jetzt, ${args?.time}`,
     previousSlide: 'Vorherige Folie',
+    reorderHandle: (args) => `Ziehen, um ${args?.name} zu verschieben`,
+    reorderInstructions:
+      'Ziehe eine Zeile an ihrem Ziehpunkt oder verschiebe sie mit den Pfeilen. Auf dem Ziehpunkt hebt die Leertaste eine Zeile an, und die Pfeiltasten verschieben sie.',
+    reorderMoved: (args) => `${args?.name}: jetzt ${args?.position}.`,
+    reorderMoving: 'wird verschoben',
+    reorderPosition: (args) => `${args?.part} von ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name} wird verschoben: jetzt ${args?.position}. Leertaste drücken, um es hier abzulegen, oder Esc zum Abbrechen.`,
+    reorderStatusPointer: (args) =>
+      `${args?.name} wird verschoben: jetzt ${args?.position}. Loslassen, um es hier abzulegen.`,
+    reorderUseArrows: (args) =>
+      `Um ${args?.name} zu verschieben, nutze die Pfeile nach oben und unten daneben.`,
     selectDate: 'Datum auswählen',
     selectTime: 'Uhrzeit auswählen',
     slide: 'Folie',
@@ -315,10 +433,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Φόρτωση',
     loadingMore: 'Φόρτωση περισσότερων',
+    moveDown: (args) => `Μετακίνηση του ${args?.name} κάτω`,
+    moveUp: (args) => `Μετακίνηση του ${args?.name} πάνω`,
     nextSlide: 'Επόμενη διαφάνεια',
     noResults: 'Δεν υπάρχουν αποτελέσματα',
     now: (args) => `Τώρα, ${args?.time}`,
     previousSlide: 'Προηγούμενη διαφάνεια',
+    reorderHandle: (args) => `Σύρετε για αναδιάταξη: ${args?.name}`,
+    reorderInstructions:
+      'Σύρετε μια γραμμή από τη λαβή της ή μετακινήστε τη με τα βέλη. Στη λαβή, το πλήκτρο διαστήματος σηκώνει τη γραμμή και τα βελάκια τη μετακινούν.',
+    reorderMoved: (args) => `${args?.name}: τώρα ${args?.position}.`,
+    reorderMoving: 'μετακινείται',
+    reorderPosition: (args) => `${args?.part} από ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Μετακίνηση του ${args?.name}: τώρα ${args?.position}. Πατήστε διάστημα για να τοποθετηθεί εδώ ή Esc για ακύρωση.`,
+    reorderStatusPointer: (args) =>
+      `Μετακίνηση του ${args?.name}: τώρα ${args?.position}. Αφήστε το για να τοποθετηθεί εδώ.`,
+    reorderUseArrows: (args) =>
+      `Για να μετακινήσετε το ${args?.name}, χρησιμοποιήστε τα βέλη πάνω και κάτω δίπλα του.`,
     selectDate: 'Επιλογή ημερομηνίας',
     selectTime: 'Επιλογή ώρας',
     slide: 'διαφάνεια',
@@ -346,10 +478,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} late` }),
     loading: 'Loading',
     loadingMore: 'Loading more',
+    moveDown: (args) => `Move ${args?.name} down`,
+    moveUp: (args) => `Move ${args?.name} up`,
     nextSlide: 'Next slide',
     noResults: 'No results',
     now: (args) => `Now, ${args?.time}`,
     previousSlide: 'Previous slide',
+    reorderHandle: (args) => `Drag to reorder ${args?.name}`,
+    reorderInstructions:
+      'Drag a row by its handle, or move it with the arrows. On the handle, Space picks a row up and the arrow keys move it.',
+    reorderMoved: (args) => `${args?.name}: now ${args?.position}.`,
+    reorderMoving: 'moving',
+    reorderPosition: (args) => `${args?.part} of ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Moving ${args?.name}: now ${args?.position}. Press Space to drop it here, or Escape to cancel.`,
+    reorderStatusPointer: (args) =>
+      `Moving ${args?.name}: now ${args?.position}. Let go to drop it here.`,
+    reorderUseArrows: (args) =>
+      `To move ${args?.name}, use the up and down arrows beside it.`,
     selectDate: 'Select date',
     selectTime: 'Select time',
     slide: 'slide',
@@ -380,10 +526,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} con retraso` }),
     loading: 'Cargando',
     loadingMore: 'Cargando más',
+    moveDown: (args) => `Bajar ${args?.name}`,
+    moveUp: (args) => `Subir ${args?.name}`,
     nextSlide: 'Diapositiva siguiente',
     noResults: 'No hay resultados',
     now: (args) => `Ahora, ${args?.time}`,
     previousSlide: 'Diapositiva anterior',
+    reorderHandle: (args) => `Arrastra para reordenar ${args?.name}`,
+    reorderInstructions:
+      'Arrastra una fila por su asa o muévela con las flechas. En el asa, la barra espaciadora levanta la fila y las teclas de flecha la mueven.',
+    reorderMoved: (args) => `${args?.name}: ahora ${args?.position}.`,
+    reorderMoving: 'moviéndose',
+    reorderPosition: (args) => `${args?.part} de ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Moviendo ${args?.name}: ahora ${args?.position}. Pulsa la barra espaciadora para dejarlo aquí, o Esc para cancelar.`,
+    reorderStatusPointer: (args) =>
+      `Moviendo ${args?.name}: ahora ${args?.position}. Suelta para dejarlo aquí.`,
+    reorderUseArrows: (args) =>
+      `Para mover ${args?.name}, usa las flechas de subir y bajar que tiene al lado.`,
     selectDate: 'Seleccionar fecha',
     selectTime: 'Seleccionar hora',
     slide: 'diapositiva',
@@ -402,19 +562,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopeeritud',
     copy: 'Kopeeri',
     copySelected: 'Kopeerimiseks valitud',
-    countOf: outOf(
-      [
-        'ühest',
-        'kahest',
-        'kolmest',
-        'neljast',
-        'viiest',
-        'kuuest',
-        'seitsmest',
-        'kaheksast',
-      ],
-      (part, of) => `${part} ${of}`,
-    ),
+    countOf: ESTONIAN_OUT_OF,
     doneCount: plural({ other: (n) => `${n} tehtud` }),
     dragHandle: 'Lohistamispide',
     earlier: 'Varem',
@@ -423,10 +571,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} hilinenud` }),
     loading: 'Laadimine',
     loadingMore: 'Laaditakse veel',
+    moveDown: (args) => `Liiguta ${args?.name} alla`,
+    moveUp: (args) => `Liiguta ${args?.name} üles`,
     nextSlide: 'Järgmine slaid',
     noResults: 'Tulemusi pole',
     now: (args) => `Praegu, ${args?.time}`,
     previousSlide: 'Eelmine slaid',
+    reorderHandle: (args) => `Lohista, et muuta järjestust: ${args?.name}`,
+    reorderInstructions:
+      'Lohista rida selle pidemest või liiguta seda nooltega. Pidemel tõstab tühikuklahv rea üles ja nooleklahvid liigutavad seda.',
+    reorderMoved: (args) => `${args?.name}: nüüd ${args?.position}.`,
+    reorderMoving: 'liigub',
+    reorderPosition: ESTONIAN_OUT_OF,
+    reorderStatusKeyboard: (args) =>
+      `Liigub ${args?.name}: nüüd ${args?.position}. Vajuta tühikut, et see siia panna, või Esc, et loobuda.`,
+    reorderStatusPointer: (args) =>
+      `Liigub ${args?.name}: nüüd ${args?.position}. Lase lahti, et see siia panna.`,
+    reorderUseArrows: (args) =>
+      `${args?.name} liigutamiseks kasuta selle kõrval olevaid üles- ja allanoolt.`,
     selectDate: 'Vali kuupäev',
     selectTime: 'Vali kellaaeg',
     slide: 'slaid',
@@ -445,19 +607,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopioitu',
     copy: 'Kopioi',
     copySelected: 'Valittu kopioitavaksi',
-    countOf: outOf(
-      [
-        'yhdestä',
-        'kahdesta',
-        'kolmesta',
-        'neljästä',
-        'viidestä',
-        'kuudesta',
-        'seitsemästä',
-        'kahdeksasta',
-      ],
-      (part, of) => `${part} ${of}`,
-    ),
+    countOf: FINNISH_OUT_OF,
     doneCount: plural({
       one: (n) => `${n} valmis`,
       other: (n) => `${n} valmiina`,
@@ -469,10 +619,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} myöhässä` }),
     loading: 'Ladataan',
     loadingMore: 'Ladataan lisää',
+    moveDown: (args) => `Siirrä ${args?.name} alas`,
+    moveUp: (args) => `Siirrä ${args?.name} ylös`,
     nextSlide: 'Seuraava dia',
     noResults: 'Ei tuloksia',
     now: (args) => `Nyt, ${args?.time}`,
     previousSlide: 'Edellinen dia',
+    reorderHandle: (args) => `Muuta järjestystä vetämällä: ${args?.name}`,
+    reorderInstructions:
+      'Vedä riviä sen kahvasta tai siirrä sitä nuolilla. Kahvassa välilyönti nostaa rivin ja nuolinäppäimet siirtävät sitä.',
+    reorderMoved: (args) => `${args?.name}: nyt ${args?.position}.`,
+    reorderMoving: 'siirretään',
+    reorderPosition: FINNISH_OUT_OF,
+    reorderStatusKeyboard: (args) =>
+      `Siirretään ${args?.name}: nyt ${args?.position}. Pudota se tähän välilyönnillä tai peru Esc-näppäimellä.`,
+    reorderStatusPointer: (args) =>
+      `Siirretään ${args?.name}: nyt ${args?.position}. Päästä irti pudottaaksesi sen tähän.`,
+    reorderUseArrows: (args) =>
+      `Siirrä kohdetta ${args?.name} sen vieressä olevilla ylä- ja alanuolilla.`,
     selectDate: 'Valitse päivämäärä',
     selectTime: 'Valitse aika',
     slide: 'dia',
@@ -503,10 +667,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} en retard` }),
     loading: 'Chargement',
     loadingMore: 'Chargement de la suite',
+    moveDown: (args) => `Descendre ${args?.name}`,
+    moveUp: (args) => `Monter ${args?.name}`,
     nextSlide: 'Diapositive suivante',
     noResults: 'Aucun résultat',
     now: (args) => `Maintenant, ${args?.time}`,
     previousSlide: 'Diapositive précédente',
+    reorderHandle: (args) => `Faire glisser pour réordonner ${args?.name}`,
+    reorderInstructions:
+      'Faites glisser une ligne par sa poignée, ou déplacez-la avec les flèches. Sur la poignée, Espace saisit la ligne et les touches fléchées la déplacent.',
+    reorderMoved: (args) => `${args?.name} : maintenant ${args?.position}.`,
+    reorderMoving: 'en déplacement',
+    reorderPosition: (args) => `${args?.part} sur ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Déplacement de ${args?.name} : maintenant ${args?.position}. Appuyez sur Espace pour la déposer ici, ou sur Échap pour annuler.`,
+    reorderStatusPointer: (args) =>
+      `Déplacement de ${args?.name} : maintenant ${args?.position}. Relâchez pour la déposer ici.`,
+    reorderUseArrows: (args) =>
+      `Pour déplacer ${args?.name}, utilisez les flèches vers le haut et vers le bas à côté.`,
     selectDate: 'Sélectionner une date',
     selectTime: 'Sélectionner l’heure',
     slide: 'diapositive',
@@ -538,10 +716,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} באיחור` }),
     loading: 'טוען',
     loadingMore: 'טוען עוד',
+    moveDown: (args) => `העברת ${args?.name} למטה`,
+    moveUp: (args) => `העברת ${args?.name} למעלה`,
     nextSlide: 'השקופית הבאה',
     noResults: 'אין תוצאות',
     now: (args) => `עכשיו, ${args?.time}`,
     previousSlide: 'השקופית הקודמת',
+    reorderHandle: (args) => `גררו כדי לשנות את הסדר: ${args?.name}`,
+    reorderInstructions:
+      'גררו שורה מהידית שלה, או הזיזו אותה בחצים. על הידית, מקש הרווח מרים את השורה ומקשי החצים מזיזים אותה.',
+    reorderMoved: (args) => `${args?.name}: עכשיו ${args?.position}.`,
+    reorderMoving: 'בהזזה',
+    reorderPosition: (args) => `${args?.part} מתוך ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `מזיזים את ${args?.name}: עכשיו ${args?.position}. הקישו רווח כדי להניח כאן, או Esc כדי לבטל.`,
+    reorderStatusPointer: (args) =>
+      `מזיזים את ${args?.name}: עכשיו ${args?.position}. שחררו כדי להניח כאן.`,
+    reorderUseArrows: (args) =>
+      `כדי להזיז את ${args?.name}, השתמשו בחצים למעלה ולמטה שלידו.`,
     selectDate: 'בחירת תאריך',
     selectTime: 'בחירת שעה',
     slide: 'שקופית',
@@ -578,10 +770,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Učitavanje',
     loadingMore: 'Učitava se još',
+    moveDown: (args) => `Pomakni ${args?.name} dolje`,
+    moveUp: (args) => `Pomakni ${args?.name} gore`,
     nextSlide: 'Sljedeći slajd',
     noResults: 'Nema rezultata',
     now: (args) => `Sada, ${args?.time}`,
     previousSlide: 'Prethodni slajd',
+    reorderHandle: (args) => `Povucite za promjenu redoslijeda: ${args?.name}`,
+    reorderInstructions:
+      'Povucite redak za ručicu ili ga pomaknite strelicama. Na ručici razmaknica podiže redak, a tipke sa strelicama ga pomiču.',
+    reorderMoved: (args) => `${args?.name}: sada ${args?.position}.`,
+    reorderMoving: 'premješta se',
+    reorderPosition: (args) => `${args?.part} od ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Premješta se ${args?.name}: sada ${args?.position}. Pritisnite razmaknicu da ga ostavite ovdje ili Esc za odustajanje.`,
+    reorderStatusPointer: (args) =>
+      `Premješta se ${args?.name}: sada ${args?.position}. Otpustite da ga ostavite ovdje.`,
+    reorderUseArrows: (args) =>
+      `Za premještanje stavke ${args?.name} upotrijebite strelice gore i dolje pokraj nje.`,
     selectDate: 'Odaberite datum',
     selectTime: 'Odaberite vrijeme',
     slide: 'slajd',
@@ -606,10 +812,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} késésben` }),
     loading: 'Betöltés',
     loadingMore: 'Továbbiak betöltése',
+    moveDown: (args) => `${args?.name} mozgatása lefelé`,
+    moveUp: (args) => `${args?.name} mozgatása felfelé`,
     nextSlide: 'Következő dia',
     noResults: 'Nincs találat',
     now: (args) => `Most, ${args?.time}`,
     previousSlide: 'Előző dia',
+    reorderHandle: (args) => `Húzza az átrendezéshez: ${args?.name}`,
+    reorderInstructions:
+      'Húzzon egy sort a fogantyújánál, vagy mozgassa a nyilakkal. A fogantyún a szóköz felemeli a sort, a nyílbillentyűk pedig mozgatják.',
+    reorderMoved: (args) => `${args?.name}: most ${args?.position}.`,
+    reorderMoving: 'mozgatás alatt',
+    reorderPosition: (args) => `${args?.count} közül ${args?.part}`,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name} mozgatása: most ${args?.position}. Nyomja meg a szóközt, hogy ide kerüljön, vagy az Esc billentyűt a megszakításhoz.`,
+    reorderStatusPointer: (args) =>
+      `${args?.name} mozgatása: most ${args?.position}. Engedje el, hogy ide kerüljön.`,
+    reorderUseArrows: (args) =>
+      `${args?.name} áthelyezéséhez használja a mellette lévő fel és le nyilat.`,
     selectDate: 'Dátum kiválasztása',
     selectTime: 'Időpont kiválasztása',
     slide: 'dia',
@@ -640,10 +860,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} in ritardo` }),
     loading: 'Caricamento',
     loadingMore: 'Caricamento di altri elementi',
+    moveDown: (args) => `Sposta ${args?.name} giù`,
+    moveUp: (args) => `Sposta ${args?.name} su`,
     nextSlide: 'Diapositiva successiva',
     noResults: 'Nessun risultato',
     now: (args) => `Ora, ${args?.time}`,
     previousSlide: 'Diapositiva precedente',
+    reorderHandle: (args) => `Trascina per riordinare ${args?.name}`,
+    reorderInstructions:
+      'Trascina una riga dalla maniglia, o spostala con le frecce. Sulla maniglia, la barra spaziatrice solleva la riga e i tasti freccia la spostano.',
+    reorderMoved: (args) => `${args?.name}: ora ${args?.position}.`,
+    reorderMoving: 'in spostamento',
+    reorderPosition: (args) => `${args?.part} di ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Spostamento di ${args?.name}: ora ${args?.position}. Premi la barra spaziatrice per lasciarlo qui, o Esc per annullare.`,
+    reorderStatusPointer: (args) =>
+      `Spostamento di ${args?.name}: ora ${args?.position}. Rilascia per lasciarlo qui.`,
+    reorderUseArrows: (args) =>
+      `Per spostare ${args?.name}, usa le frecce su e giù accanto.`,
     selectDate: 'Seleziona la data',
     selectTime: 'Seleziona l’ora',
     slide: 'diapositiva',
@@ -668,10 +902,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n}件遅れ` }),
     loading: '読み込み中',
     loadingMore: 'さらに読み込み中',
+    moveDown: (args) => `${args?.name}を下に移動`,
+    moveUp: (args) => `${args?.name}を上に移動`,
     nextSlide: '次のスライド',
     noResults: '結果がありません',
     now: (args) => `現在 ${args?.time}`,
     previousSlide: '前のスライド',
+    reorderHandle: (args) => `ドラッグして${args?.name}を並べ替え`,
+    reorderInstructions:
+      '行はハンドルでドラッグするか、矢印で移動します。ハンドル上では、スペースキーで行を持ち上げ、矢印キーで移動します。',
+    reorderMoved: (args) => `${args?.name}：現在 ${args?.position}。`,
+    reorderMoving: '移動中',
+    reorderPosition: (args) => `${args?.count}件中${args?.part}番目`,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name}を移動中：現在 ${args?.position}。スペースキーでここに置くか、Escでキャンセルします。`,
+    reorderStatusPointer: (args) =>
+      `${args?.name}を移動中：現在 ${args?.position}。指を離すとここに置きます。`,
+    reorderUseArrows: (args) =>
+      `${args?.name}を移動するには、横にある上下の矢印を使います。`,
     selectDate: '日付を選択',
     selectTime: '時刻を選択',
     slide: 'スライド',
@@ -696,10 +944,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n}개 지연` }),
     loading: '로드 중',
     loadingMore: '더 로드하는 중',
+    moveDown: (args) => `${args?.name} 아래로 이동`,
+    moveUp: (args) => `${args?.name} 위로 이동`,
     nextSlide: '다음 슬라이드',
     noResults: '결과 없음',
     now: (args) => `지금, ${args?.time}`,
     previousSlide: '이전 슬라이드',
+    reorderHandle: (args) => `${args?.name} 순서를 바꾸려면 드래그`,
+    reorderInstructions:
+      '행의 핸들을 드래그하거나 화살표로 이동하세요. 핸들에서 스페이스 키로 행을 들고 화살표 키로 이동합니다.',
+    reorderMoved: (args) => `${args?.name}: 현재 ${args?.position}.`,
+    reorderMoving: '이동 중',
+    reorderPosition: (args) => `${args?.count}개 중 ${args?.part}번째`,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name} 이동 중: 현재 ${args?.position}. 스페이스 키를 눌러 여기에 두거나 Esc 키로 취소하세요.`,
+    reorderStatusPointer: (args) =>
+      `${args?.name} 이동 중: 현재 ${args?.position}. 놓으면 여기에 둡니다.`,
+    reorderUseArrows: (args) =>
+      `옆에 있는 위아래 화살표로 ${args?.name} 항목을 이동하세요.`,
     selectDate: '날짜 선택',
     selectTime: '시간 선택',
     slide: '슬라이드',
@@ -734,10 +996,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} vėluoja` }),
     loading: 'Įkeliama',
     loadingMore: 'Įkeliama daugiau',
+    moveDown: (args) => `Perkelti ${args?.name} žemyn`,
+    moveUp: (args) => `Perkelti ${args?.name} aukštyn`,
     nextSlide: 'Kita skaidrė',
     noResults: 'Rezultatų nėra',
     now: (args) => `Dabar, ${args?.time}`,
     previousSlide: 'Ankstesnė skaidrė',
+    reorderHandle: (args) => `Vilkite, kad pakeistumėte tvarką: ${args?.name}`,
+    reorderInstructions:
+      'Vilkite eilutę už rankenėlės arba perkelkite ją rodyklėmis. Ant rankenėlės tarpo klavišas pakelia eilutę, o rodyklių klavišai ją perkelia.',
+    reorderMoved: (args) => `${args?.name}: dabar ${args?.position}.`,
+    reorderMoving: 'perkeliama',
+    reorderPosition: (args) => `${args?.part} iš ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Perkeliama ${args?.name}: dabar ${args?.position}. Paspauskite tarpą, kad paliktumėte čia, arba Esc, kad atšauktumėte.`,
+    reorderStatusPointer: (args) =>
+      `Perkeliama ${args?.name}: dabar ${args?.position}. Atleiskite, kad paliktumėte čia.`,
+    reorderUseArrows: (args) =>
+      `Norėdami perkelti ${args?.name}, naudokite šalia esančias rodykles aukštyn ir žemyn.`,
     selectDate: 'Pasirinkite datą',
     selectTime: 'Pasirinkite laiką',
     slide: 'skaidrė',
@@ -770,10 +1046,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} kavējas` }),
     loading: 'Notiek ielāde',
     loadingMore: 'Notiek papildu ielāde',
+    moveDown: (args) => `Pārvietot ${args?.name} uz leju`,
+    moveUp: (args) => `Pārvietot ${args?.name} uz augšu`,
     nextSlide: 'Nākamais slaids',
     noResults: 'Nav rezultātu',
     now: (args) => `Tagad, ${args?.time}`,
     previousSlide: 'Iepriekšējais slaids',
+    reorderHandle: (args) => `Velciet, lai mainītu secību: ${args?.name}`,
+    reorderInstructions:
+      'Velciet rindu aiz tās tura vai pārvietojiet to ar bultiņām. Uz tura atstarpes taustiņš paceļ rindu, un bulttaustiņi to pārvieto.',
+    reorderMoved: (args) => `${args?.name}: tagad ${args?.position}.`,
+    reorderMoving: 'tiek pārvietots',
+    reorderPosition: (args) => `${args?.part} no ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Tiek pārvietots ${args?.name}: tagad ${args?.position}. Nospiediet atstarpi, lai noliktu šeit, vai Esc, lai atceltu.`,
+    reorderStatusPointer: (args) =>
+      `Tiek pārvietots ${args?.name}: tagad ${args?.position}. Atlaidiet, lai noliktu šeit.`,
+    reorderUseArrows: (args) =>
+      `Lai pārvietotu ${args?.name}, izmantojiet blakus esošās bultiņas uz augšu un uz leju.`,
     selectDate: 'Izvēlieties datumu',
     selectTime: 'Izvēlieties laiku',
     slide: 'slaids',
@@ -798,10 +1088,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} forsinket` }),
     loading: 'Laster inn',
     loadingMore: 'Laster inn flere',
+    moveDown: (args) => `Flytt ${args?.name} ned`,
+    moveUp: (args) => `Flytt ${args?.name} opp`,
     nextSlide: 'Neste lysbilde',
     noResults: 'Ingen resultater',
     now: (args) => `Nå, ${args?.time}`,
     previousSlide: 'Forrige lysbilde',
+    reorderHandle: (args) => `Dra for å endre rekkefølgen på ${args?.name}`,
+    reorderInstructions:
+      'Dra en rad i håndtaket, eller flytt den med pilene. På håndtaket løfter mellomrom raden, og piltastene flytter den.',
+    reorderMoved: (args) => `${args?.name}: nå ${args?.position}.`,
+    reorderMoving: 'flyttes',
+    reorderPosition: (args) => `${args?.part} av ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Flytter ${args?.name}: nå ${args?.position}. Trykk mellomrom for å legge den her, eller Esc for å avbryte.`,
+    reorderStatusPointer: (args) =>
+      `Flytter ${args?.name}: nå ${args?.position}. Slipp for å legge den her.`,
+    reorderUseArrows: (args) =>
+      `Bruk pilene opp og ned ved siden av ${args?.name} for å flytte den.`,
     selectDate: 'Velg dato',
     selectTime: 'Velg klokkeslett',
     slide: 'lysbilde',
@@ -829,10 +1133,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} te laat` }),
     loading: 'Laden',
     loadingMore: 'Meer laden',
+    moveDown: (args) => `${args?.name} omlaag verplaatsen`,
+    moveUp: (args) => `${args?.name} omhoog verplaatsen`,
     nextSlide: 'Volgende dia',
     noResults: 'Geen resultaten',
     now: (args) => `Nu, ${args?.time}`,
     previousSlide: 'Vorige dia',
+    reorderHandle: (args) => `Sleep om ${args?.name} te verplaatsen`,
+    reorderInstructions:
+      'Sleep een rij aan de greep, of verplaats hem met de pijlen. Op de greep pakt de spatiebalk een rij op en verplaatsen de pijltoetsen hem.',
+    reorderMoved: (args) => `${args?.name}: nu ${args?.position}.`,
+    reorderMoving: 'wordt verplaatst',
+    reorderPosition: (args) => `${args?.part} van ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name} wordt verplaatst: nu ${args?.position}. Druk op de spatiebalk om hem hier neer te zetten, of op Esc om te annuleren.`,
+    reorderStatusPointer: (args) =>
+      `${args?.name} wordt verplaatst: nu ${args?.position}. Laat los om hem hier neer te zetten.`,
+    reorderUseArrows: (args) =>
+      `Gebruik de pijlen omhoog en omlaag ernaast om ${args?.name} te verplaatsen.`,
     selectDate: 'Datum selecteren',
     selectTime: 'Tijd selecteren',
     slide: 'dia',
@@ -872,10 +1190,25 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Ładowanie',
     loadingMore: 'Ładowanie kolejnych',
+    moveDown: (args) => `Przenieś ${args?.name} w dół`,
+    moveUp: (args) => `Przenieś ${args?.name} w górę`,
     nextSlide: 'Następny slajd',
     noResults: 'Brak wyników',
     now: (args) => `Teraz, ${args?.time}`,
     previousSlide: 'Poprzedni slajd',
+    reorderHandle: (args) =>
+      `Przeciągnij, aby zmienić kolejność: ${args?.name}`,
+    reorderInstructions:
+      'Przeciągnij wiersz za uchwyt lub przenieś go strzałkami. Na uchwycie spacja podnosi wiersz, a klawisze strzałek go przesuwają.',
+    reorderMoved: (args) => `${args?.name}: teraz ${args?.position}.`,
+    reorderMoving: 'przenoszenie',
+    reorderPosition: (args) => `${args?.part} z ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Przenoszenie: ${args?.name}, teraz ${args?.position}. Naciśnij spację, aby upuścić tutaj, lub Esc, aby anulować.`,
+    reorderStatusPointer: (args) =>
+      `Przenoszenie: ${args?.name}, teraz ${args?.position}. Puść, aby upuścić tutaj.`,
+    reorderUseArrows: (args) =>
+      `Aby przenieść ${args?.name}, użyj strzałek w górę i w dół obok.`,
     selectDate: 'Wybierz datę',
     selectTime: 'Wybierz godzinę',
     slide: 'slajd',
@@ -909,10 +1242,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Carregando',
     loadingMore: 'Carregando mais',
+    moveDown: (args) => `Mover ${args?.name} para baixo`,
+    moveUp: (args) => `Mover ${args?.name} para cima`,
     nextSlide: 'Próximo slide',
     noResults: 'Nenhum resultado',
     now: (args) => `Agora, ${args?.time}`,
     previousSlide: 'Slide anterior',
+    reorderHandle: (args) => `Arraste para reordenar ${args?.name}`,
+    reorderInstructions:
+      'Arraste uma linha pela alça ou mova-a com as setas. Na alça, a barra de espaço levanta a linha e as teclas de seta a movem.',
+    reorderMoved: (args) => `${args?.name}: agora ${args?.position}.`,
+    reorderMoving: 'movendo',
+    reorderPosition: (args) => `${args?.part} de ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Movendo ${args?.name}: agora ${args?.position}. Pressione a barra de espaço para deixá-lo aqui, ou Esc para cancelar.`,
+    reorderStatusPointer: (args) =>
+      `Movendo ${args?.name}: agora ${args?.position}. Solte para deixá-lo aqui.`,
+    reorderUseArrows: (args) =>
+      `Para mover ${args?.name}, use as setas para cima e para baixo ao lado.`,
     selectDate: 'Selecione a data',
     selectTime: 'Selecione o horário',
     slide: 'slide',
@@ -946,10 +1293,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'A carregar',
     loadingMore: 'A carregar mais',
+    moveDown: (args) => `Mover ${args?.name} para baixo`,
+    moveUp: (args) => `Mover ${args?.name} para cima`,
     nextSlide: 'Diapositivo seguinte',
     noResults: 'Nenhum resultado',
     now: (args) => `Agora, ${args?.time}`,
     previousSlide: 'Diapositivo anterior',
+    reorderHandle: (args) => `Arraste para reordenar ${args?.name}`,
+    reorderInstructions:
+      'Arraste uma linha pela pega ou mova-a com as setas. Na pega, a barra de espaços levanta a linha e as teclas de seta movem-na.',
+    reorderMoved: (args) => `${args?.name}: agora ${args?.position}.`,
+    reorderMoving: 'a mover',
+    reorderPosition: (args) => `${args?.part} de ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `A mover ${args?.name}: agora ${args?.position}. Prima a barra de espaços para o deixar aqui, ou Esc para cancelar.`,
+    reorderStatusPointer: (args) =>
+      `A mover ${args?.name}: agora ${args?.position}. Largue para o deixar aqui.`,
+    reorderUseArrows: (args) =>
+      `Para mover ${args?.name}, utilize as setas para cima e para baixo ao lado.`,
     selectDate: 'Selecionar a data',
     selectTime: 'Selecionar a hora',
     slide: 'diapositivo',
@@ -986,10 +1347,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Se încarcă',
     loadingMore: 'Se încarcă mai multe',
+    moveDown: (args) => `Mutați ${args?.name} în jos`,
+    moveUp: (args) => `Mutați ${args?.name} în sus`,
     nextSlide: 'Diapozitivul următor',
     noResults: 'Niciun rezultat',
     now: (args) => `Acum, ${args?.time}`,
     previousSlide: 'Diapozitivul anterior',
+    reorderHandle: (args) => `Trageți pentru a reordona ${args?.name}`,
+    reorderInstructions:
+      'Trageți un rând de mâner sau mutați-l cu săgețile. Pe mâner, tasta Spațiu ridică rândul, iar tastele săgeți îl mută.',
+    reorderMoved: (args) => `${args?.name}: acum ${args?.position}.`,
+    reorderMoving: 'se mută',
+    reorderPosition: (args) => `${args?.part} din ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Se mută ${args?.name}: acum ${args?.position}. Apăsați Spațiu pentru a-l plasa aici sau Esc pentru a anula.`,
+    reorderStatusPointer: (args) =>
+      `Se mută ${args?.name}: acum ${args?.position}. Eliberați pentru a-l plasa aici.`,
+    reorderUseArrows: (args) =>
+      `Pentru a muta ${args?.name}, folosiți săgețile sus și jos de lângă el.`,
     selectDate: 'Selectați data',
     selectTime: 'Selectați ora',
     slide: 'diapozitiv',
@@ -1029,10 +1404,25 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Загрузка',
     loadingMore: 'Загрузка ещё',
+    moveDown: (args) => `Переместить ${args?.name} вниз`,
+    moveUp: (args) => `Переместить ${args?.name} вверх`,
     nextSlide: 'Следующий слайд',
     noResults: 'Нет результатов',
     now: (args) => `Сейчас, ${args?.time}`,
     previousSlide: 'Предыдущий слайд',
+    reorderHandle: (args) =>
+      `Перетащите, чтобы изменить порядок: ${args?.name}`,
+    reorderInstructions:
+      'Перетащите строку за маркер или переместите её стрелками. На маркере пробел поднимает строку, а клавиши со стрелками перемещают её.',
+    reorderMoved: (args) => `${args?.name}: сейчас ${args?.position}.`,
+    reorderMoving: 'перемещается',
+    reorderPosition: (args) => `${args?.part} из ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Перемещается ${args?.name}: сейчас ${args?.position}. Нажмите пробел, чтобы оставить здесь, или Esc для отмены.`,
+    reorderStatusPointer: (args) =>
+      `Перемещается ${args?.name}: сейчас ${args?.position}. Отпустите, чтобы оставить здесь.`,
+    reorderUseArrows: (args) =>
+      `Чтобы переместить ${args?.name}, используйте стрелки вверх и вниз рядом.`,
     selectDate: 'Выберите дату',
     selectTime: 'Выберите время',
     slide: 'слайд',
@@ -1072,10 +1462,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Načítava sa',
     loadingMore: 'Načítavajú sa ďalšie',
+    moveDown: (args) => `Posunúť ${args?.name} nadol`,
+    moveUp: (args) => `Posunúť ${args?.name} nahor`,
     nextSlide: 'Nasledujúca snímka',
     noResults: 'Žiadne výsledky',
     now: (args) => `Teraz, ${args?.time}`,
     previousSlide: 'Predchádzajúca snímka',
+    reorderHandle: (args) => `Presunutím zmeníte poradie: ${args?.name}`,
+    reorderInstructions:
+      'Potiahnite riadok za úchyt alebo ho posuňte šípkami. Na úchyte medzerník riadok zdvihne a klávesy so šípkami ho posúvajú.',
+    reorderMoved: (args) => `${args?.name}: teraz ${args?.position}.`,
+    reorderMoving: 'presúva sa',
+    reorderPosition: (args) => `${args?.part} z ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Presúva sa ${args?.name}: teraz ${args?.position}. Stlačte medzerník na umiestnenie sem alebo Esc na zrušenie.`,
+    reorderStatusPointer: (args) =>
+      `Presúva sa ${args?.name}: teraz ${args?.position}. Pustite, ak ho chcete umiestniť sem.`,
+    reorderUseArrows: (args) =>
+      `Ak chcete presunúť ${args?.name}, použite šípky nahor a nadol vedľa.`,
     selectDate: 'Vyberte dátum',
     selectTime: 'Vyberte čas',
     slide: 'snímka',
@@ -1115,10 +1519,25 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Nalaganje',
     loadingMore: 'Nalaganje več',
+    moveDown: (args) => `Premakni ${args?.name} dol`,
+    moveUp: (args) => `Premakni ${args?.name} gor`,
     nextSlide: 'Naslednji diapozitiv',
     noResults: 'Ni rezultatov',
     now: (args) => `Zdaj, ${args?.time}`,
     previousSlide: 'Prejšnji diapozitiv',
+    reorderHandle: (args) =>
+      `Povlecite za spremembo vrstnega reda: ${args?.name}`,
+    reorderInstructions:
+      'Povlecite vrstico za ročico ali jo premaknite s puščicama. Na ročici preslednica dvigne vrstico, smerne tipke pa jo premikajo.',
+    reorderMoved: (args) => `${args?.name}: zdaj ${args?.position}.`,
+    reorderMoving: 'se premika',
+    reorderPosition: (args) => `${args?.part} od ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Premika se ${args?.name}: zdaj ${args?.position}. Pritisnite preslednico, da ga odložite sem, ali Esc za preklic.`,
+    reorderStatusPointer: (args) =>
+      `Premika se ${args?.name}: zdaj ${args?.position}. Spustite, da ga odložite sem.`,
+    reorderUseArrows: (args) =>
+      `Če želite premakniti ${args?.name}, uporabite puščici gor in dol ob njem.`,
     selectDate: 'Izberite datum',
     selectTime: 'Izberite čas',
     slide: 'diapozitiv',
@@ -1155,10 +1574,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Učitavanje',
     loadingMore: 'Učitavanje još',
+    moveDown: (args) => `Pomeri ${args?.name} dole`,
+    moveUp: (args) => `Pomeri ${args?.name} gore`,
     nextSlide: 'Sledeći slajd',
     noResults: 'Nema rezultata',
     now: (args) => `Sada, ${args?.time}`,
     previousSlide: 'Prethodni slajd',
+    reorderHandle: (args) => `Prevucite da promenite redosled: ${args?.name}`,
+    reorderInstructions:
+      'Prevucite red za ručicu ili ga pomerite strelicama. Na ručici razmaknica podiže red, a tasteri sa strelicama ga pomeraju.',
+    reorderMoved: (args) => `${args?.name}: sada ${args?.position}.`,
+    reorderMoving: 'premešta se',
+    reorderPosition: (args) => `${args?.part} od ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Premešta se ${args?.name}: sada ${args?.position}. Pritisnite razmaknicu da ga ostavite ovde ili Esc da otkažete.`,
+    reorderStatusPointer: (args) =>
+      `Premešta se ${args?.name}: sada ${args?.position}. Otpustite da ga ostavite ovde.`,
+    reorderUseArrows: (args) =>
+      `Da biste pomerili ${args?.name}, koristite strelice gore i dole pored.`,
     selectDate: 'Izaberite datum',
     selectTime: 'Izaberite vreme',
     slide: 'slajd',
@@ -1189,10 +1622,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Läser in',
     loadingMore: 'Läser in fler',
+    moveDown: (args) => `Flytta ${args?.name} nedåt`,
+    moveUp: (args) => `Flytta ${args?.name} uppåt`,
     nextSlide: 'Nästa bild',
     noResults: 'Inga resultat',
     now: (args) => `Nu, ${args?.time}`,
     previousSlide: 'Föregående bild',
+    reorderHandle: (args) => `Dra för att ändra ordningen på ${args?.name}`,
+    reorderInstructions:
+      'Dra en rad i dess handtag, eller flytta den med pilarna. På handtaget lyfter blanksteg raden och piltangenterna flyttar den.',
+    reorderMoved: (args) => `${args?.name}: nu ${args?.position}.`,
+    reorderMoving: 'flyttas',
+    reorderPosition: (args) => `${args?.part} av ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Flyttar ${args?.name}: nu ${args?.position}. Tryck på blanksteg för att lägga den här, eller Esc för att avbryta.`,
+    reorderStatusPointer: (args) =>
+      `Flyttar ${args?.name}: nu ${args?.position}. Släpp för att lägga den här.`,
+    reorderUseArrows: (args) =>
+      `Flytta ${args?.name} med pilarna upp och ned bredvid.`,
     selectDate: 'Välj datum',
     selectTime: 'Välj tid',
     slide: 'bild',
@@ -1208,19 +1655,7 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copied: 'Kopyalandı',
     copy: 'Kopyala',
     copySelected: 'Kopyalamak için seçildi',
-    countOf: outOf(
-      [
-        'birde',
-        'ikide',
-        'üçte',
-        'dörtte',
-        'beşte',
-        'altıda',
-        'yedide',
-        'sekizde',
-      ],
-      (part, of) => `${of} ${part}`,
-    ),
+    countOf: TURKISH_OUT_OF,
     doneCount: plural({ other: (n) => `${n} tamamlandı` }),
     dragHandle: 'Sürükleme tutamacı',
     earlier: 'Daha önce',
@@ -1229,10 +1664,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} gecikmiş` }),
     loading: 'Yükleniyor',
     loadingMore: 'Daha fazlası yükleniyor',
+    moveDown: (args) => `${args?.name} öğesini aşağı taşı`,
+    moveUp: (args) => `${args?.name} öğesini yukarı taşı`,
     nextSlide: 'Sonraki slayt',
     noResults: 'Sonuç yok',
     now: (args) => `Şimdi, ${args?.time}`,
     previousSlide: 'Önceki slayt',
+    reorderHandle: (args) => `Yeniden sıralamak için sürükleyin: ${args?.name}`,
+    reorderInstructions:
+      'Bir satırı tutamacından sürükleyin veya oklarla taşıyın. Tutamaçta Boşluk tuşu satırı kaldırır, ok tuşları onu taşır.',
+    reorderMoved: (args) => `${args?.name}: şimdi ${args?.position}.`,
+    reorderMoving: 'taşınıyor',
+    reorderPosition: TURKISH_OUT_OF,
+    reorderStatusKeyboard: (args) =>
+      `${args?.name} taşınıyor: şimdi ${args?.position}. Buraya bırakmak için Boşluk tuşuna, iptal etmek için Esc tuşuna basın.`,
+    reorderStatusPointer: (args) =>
+      `${args?.name} taşınıyor: şimdi ${args?.position}. Buraya bırakmak için bırakın.`,
+    reorderUseArrows: (args) =>
+      `${args?.name} öğesini taşımak için yanındaki yukarı ve aşağı oklarını kullanın.`,
     selectDate: 'Tarihi seçin',
     selectTime: 'Saati seçin',
     slide: 'slayt',
@@ -1272,10 +1721,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     }),
     loading: 'Завантаження',
     loadingMore: 'Завантаження ще',
+    moveDown: (args) => `Перемістити ${args?.name} вниз`,
+    moveUp: (args) => `Перемістити ${args?.name} вгору`,
     nextSlide: 'Наступний слайд',
     noResults: 'Немає результатів',
     now: (args) => `Зараз, ${args?.time}`,
     previousSlide: 'Попередній слайд',
+    reorderHandle: (args) => `Перетягніть, щоб змінити порядок: ${args?.name}`,
+    reorderInstructions:
+      'Перетягніть рядок за маркер або перемістіть його стрілками. На маркері пробіл піднімає рядок, а клавіші зі стрілками переміщують його.',
+    reorderMoved: (args) => `${args?.name}: зараз ${args?.position}.`,
+    reorderMoving: 'переміщується',
+    reorderPosition: (args) => `${args?.part} з ${args?.count}`,
+    reorderStatusKeyboard: (args) =>
+      `Переміщується ${args?.name}: зараз ${args?.position}. Натисніть пробіл, щоб залишити тут, або Esc, щоб скасувати.`,
+    reorderStatusPointer: (args) =>
+      `Переміщується ${args?.name}: зараз ${args?.position}. Відпустіть, щоб залишити тут.`,
+    reorderUseArrows: (args) =>
+      `Щоб перемістити ${args?.name}, використовуйте стрілки вгору й униз поруч.`,
     selectDate: 'Виберіть дату',
     selectTime: 'Виберіть час',
     slide: 'слайд',
@@ -1300,10 +1763,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} 项逾期` }),
     loading: '正在加载',
     loadingMore: '正在加载更多',
+    moveDown: (args) => `将${args?.name}下移`,
+    moveUp: (args) => `将${args?.name}上移`,
     nextSlide: '下一张',
     noResults: '没有结果',
     now: (args) => `现在 ${args?.time}`,
     previousSlide: '上一张',
+    reorderHandle: (args) => `拖动以重新排列${args?.name}`,
+    reorderInstructions:
+      '按住手柄拖动行，或用箭头移动。在手柄上，按空格键拿起行，用方向键移动。',
+    reorderMoved: (args) => `${args?.name}：现在是${args?.position}。`,
+    reorderMoving: '正在移动',
+    reorderPosition: (args) => `第 ${args?.part} 项，共 ${args?.count} 项`,
+    reorderStatusKeyboard: (args) =>
+      `正在移动${args?.name}：现在是${args?.position}。按空格键放在这里，或按 Esc 取消。`,
+    reorderStatusPointer: (args) =>
+      `正在移动${args?.name}：现在是${args?.position}。松开即可放在这里。`,
+    reorderUseArrows: (args) =>
+      `要移动${args?.name}，请使用旁边的上移和下移箭头。`,
     selectDate: '选择日期',
     selectTime: '选择时间',
     slide: '幻灯片',
@@ -1328,10 +1805,24 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     late: plural({ other: (n) => `${n} 項逾期` }),
     loading: '正在載入',
     loadingMore: '正在載入更多',
+    moveDown: (args) => `將${args?.name}下移`,
+    moveUp: (args) => `將${args?.name}上移`,
     nextSlide: '下一張',
     noResults: '沒有結果',
     now: (args) => `現在 ${args?.time}`,
     previousSlide: '上一張',
+    reorderHandle: (args) => `拖曳以重新排列${args?.name}`,
+    reorderInstructions:
+      '按住把手拖曳列，或用箭頭移動。在把手上，按空白鍵拿起列，用方向鍵移動。',
+    reorderMoved: (args) => `${args?.name}：現在是${args?.position}。`,
+    reorderMoving: '正在移動',
+    reorderPosition: (args) => `第 ${args?.part} 項，共 ${args?.count} 項`,
+    reorderStatusKeyboard: (args) =>
+      `正在移動${args?.name}：現在是${args?.position}。按空白鍵放在這裡，或按 Esc 取消。`,
+    reorderStatusPointer: (args) =>
+      `正在移動${args?.name}：現在是${args?.position}。放開即可放在這裡。`,
+    reorderUseArrows: (args) =>
+      `要移動${args?.name}，請使用旁邊的上移和下移箭頭。`,
     selectDate: '選取日期',
     selectTime: '選取時間',
     slide: '投影片',

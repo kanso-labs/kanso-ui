@@ -121,6 +121,8 @@ describe("the library's own words", () => {
           'nextSlide',
           'noResults',
           'previousSlide',
+          'reorderInstructions',
+          'reorderMoving',
           'selectDate',
           'selectTime',
           'slide',
@@ -130,6 +132,27 @@ describe("the library's own words", () => {
             SAME_AS_ENGLISH.has(`${locale} ${key}`) ||
               messages[key] !== english[key],
           ).toBe(true)
+        }
+        for (const key of [
+          'moveDown',
+          'moveUp',
+          'reorderHandle',
+          'reorderUseArrows',
+        ] as const) {
+          const words = messages[key]('Name')
+          expect(words).toContain('Name')
+          expect(words).not.toBe(english[key]('Name'))
+        }
+        for (const key of [
+          'reorderMoved',
+          'reorderStatusKeyboard',
+          'reorderStatusPointer',
+        ] as const) {
+          const words = messages[key]('Name', 'Position')
+          expect(words).toContain('Name')
+          expect(words).toContain('Position')
+          expect(words).not.toContain('undefined')
+          expect(words).not.toBe(english[key]('Name', 'Position'))
         }
         expect(messages.slideLabel(2, 6)).not.toContain('undefined')
         expect(messages.slideLabel(2, 6)).not.toBe(english.slideLabel(2, 6))
@@ -154,6 +177,10 @@ describe("the library's own words", () => {
           const count = messages.countOf(1, whole)
           expect(count).not.toContain('undefined')
           expect(count).not.toContain('/')
+          const place = messages.reorderPosition(1, whole)
+          expect(place).not.toContain('undefined')
+          expect(place).not.toContain('/')
+          expect(place).not.toBe(english.reorderPosition(1, whole))
         }
         expect(messages.now('14:15')).toContain('14:15')
         expect(messages.now('14:15')).not.toBe(english.now('14:15'))
@@ -199,6 +226,25 @@ describe("the library's own words", () => {
     ])('says a count in words in %s', (locale, expected) => {
       expect(messagesFor(locale).countOf(2, 4)).toBe(expected)
       expect(messagesFor(locale).slideLabel(2, 4)).toBe('2/4')
+    })
+
+    // A reorderable list row's place, which four locales write as an
+    // ordinal where a meter's count is a quantity; the rest share the count.
+    it.each([
+      ['de-DE', '3 von 5'],
+      ['en-US', '3 of 5'],
+      ['fi-FI', '3 viidestä'],
+      ['ja-JP', '5件中3番目'],
+      ['ko-KR', '5개 중 3번째'],
+      ['zh-CN', '第 3 项，共 5 项'],
+      ['zh-TW', '第 3 項，共 5 項'],
+    ])("writes a row's place in %s", (locale, expected) => {
+      expect(messagesFor(locale).reorderPosition(3, 5)).toBe(expected)
+    })
+
+    it("keeps a meter's count apart from a row's place", () => {
+      expect(messagesFor('ja-JP').countOf(3, 5)).toBe('5件中3件')
+      expect(messagesFor('zh-CN').countOf(3, 5)).toBe('5 项中的 3 项')
     })
 
     it('falls back to figures past eight where the whole takes a case', () => {

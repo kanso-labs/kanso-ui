@@ -96,6 +96,7 @@ import ProgressIndicator from '../components/progress-indicator'
 import ProgressRing from '../components/progress-ring'
 import RadioGroup, { Radio } from '../components/radio-group'
 import RangeCalendar from '../components/range-calendar'
+import ReorderableList from '../components/reorderable-list'
 import SearchField from '../components/search-field'
 import SearchView from '../components/search-view'
 import SegmentedControl from '../components/segmented-control'
@@ -468,6 +469,16 @@ const SHOWCASE_TOKENS = new TokenFieldValue([
 ])
 
 const SHOWCASE_SELECTION = ['second']
+
+// Three rows for the ReorderableList section. The page holds still, so the
+// list's moves go nowhere.
+const SHOWCASE_ROWS = [
+  { id: 'first', label: 'First item' },
+  { id: 'second', label: 'Second item' },
+  { id: 'third', label: 'Third item' },
+]
+
+const IGNORE_MOVE = () => undefined
 
 // A range for the Slider section, so its accent runs between two thumbs.
 const RANGE = [20, 60]
@@ -1902,6 +1913,17 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
             title="RangeCalendar"
           >
             <RangeCalendar aria-label="Label" defaultValue={SHOWCASE_RANGE} />
+          </Section>
+
+          <Section
+            description="The handles and arrows are standard icon buttons in ink, the names in ink and the places in muted ink, with a divider between rows; the first row's up and the last row's down fade to ink at 38%. A lifted row lies on the surface inside a 2px accent outline."
+            title="ReorderableList"
+          >
+            <ReorderableList
+              aria-label="Label"
+              items={SHOWCASE_ROWS}
+              onMove={IGNORE_MOVE}
+            />
           </Section>
 
           <Section

@@ -160,18 +160,21 @@ clear button and steppers, a snackbar's close, a chip's remove, a row's
 selection box, a column's resize handle, a picker's trigger and a colour
 picker's strips.
 
-Five strings have no word in React Aria, so this package carries them in the
-same locales React Aria ships:
+Some strings have no word in React Aria, so this package carries them in the
+same locales React Aria ships, among them:
 
 - the ring a pending `Button` or `IconButton` shows,
 - a collection's loading-more row,
 - `CopyField`'s button and what it announces once it has copied,
+- a `ReorderableList`'s handle, arrows and instructions, a row's place, and what
+  it says as a row moves,
 - and a field's character limit.
 
 These translations are the package's own, and a wrong one is worth an issue.
 Every string sits behind a prop for the call site's own words: `pendingLabel`, a
-`LoadMore`'s `label`, `copyLabel`, `copiedLabel` and `characterLimitLabel`. The
-names React Aria gives sit behind `clearLabel`, `closeLabel` and the rest.
+`LoadMore`'s `label`, `copyLabel`, `copiedLabel`, a `ReorderableList`'s
+`instructions` and `labels`, and `characterLimitLabel`. The names React Aria
+gives sit behind `clearLabel`, `closeLabel` and the rest.
 
 Numbers follow the provider too: `Currency` writes its amount, and a field its
 character count, in the locale's digits and grouping.
