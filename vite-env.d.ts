@@ -3,13 +3,12 @@
 // list it, and the build is green without it.
 //
 // It is orphaned rather than unused. What it declares is what
-// `.storybook/components/StyleXLoader.tsx` reaches for, and `.storybook` is
-// outside every project deliberately: Storybook's indexer reads preview.tsx
-// as text and `eval`s its `storySort` expression as plain JavaScript, where a
-// type annotation is a syntax error. The declarations and the directory they
-// serve are therefore both outside the type system, which is why
-// `import.meta.env` reads as an error type there and why that file carries a
-// scoped oxlint disable.
+// `.storybook/components/StyleXLoader.tsx` reaches for, and no project covers
+// `.storybook` either: the three `tsconfig.json` references include `src`, the
+// build's own configs and scripts, and `vitest.setup.ts`. The declarations and
+// the directory they serve are therefore both outside the type system, which
+// is why `import.meta.env` reads as an error type there and why that file
+// carries a scoped oxlint disable.
 //
 // Giving `.storybook` a project of its own is what would make this take
 // effect. Until something does, this is the record of what those two things

@@ -2,7 +2,7 @@ import type { StorybookConfig } from '@storybook/react-vite'
 
 import path from 'node:path'
 
-import { sortStories } from '../src/story-groups'
+import { sortStories } from '../src/story-groups.ts'
 
 const config: StorybookConfig = {
   addons: [
