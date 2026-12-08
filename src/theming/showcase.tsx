@@ -1481,7 +1481,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The fill takes accent, ink, positive or negative on a container track, and each ranked tone says so in a word and a glyph as well. A segmented meter hatches a late item in caution and names it in the caption, and the thick one marks its target. The last measures on a scale of its own and writes its value in units."
+            description="The fill takes accent, ink, positive or negative on a container track, and each ranked tone says so in a word and a glyph as well. A segmented meter counts in figures, hatches a late item in caution and names it in a caution caption of its own, and the thick one marks its target. The last measures on a scale of its own and writes its value in units."
             title="Meter"
           >
             <Meter label="Label" value={60} />
@@ -1503,15 +1503,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               tone="negative"
               value={94}
             />
-            <Meter
-              caption="1 late"
-              label="Label"
-              late={1}
-              maxValue={4}
-              segments={4}
-              value={2}
-              valueLabel="2 of 4 done"
-            />
+            <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
             <Meter
               caption="Target 50%"
               label="Label"

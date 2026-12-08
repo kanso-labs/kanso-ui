@@ -137,7 +137,12 @@ describe("the library's own words", () => {
           expect(limit).not.toBe('')
           expect(limit).not.toContain('undefined')
           expect(limit).not.toBe(english.characterLimit(count))
+          const late = messages.late(count)
+          expect(late).not.toBe('')
+          expect(late).not.toContain('undefined')
+          expect(late).not.toBe(english.late(count))
         }
+        expect(messages.countOf(2, 4)).not.toContain('undefined')
       },
     )
 
@@ -152,6 +157,18 @@ describe("the library's own words", () => {
         'Up to 1,200 characters',
       )
       expect(messagesFor('ru-RU').characterLimit(3)).toBe('Не более 3 символов')
+    })
+
+    // A segmented meter's words: a part out of a count, and how many are
+    // late, in the plural form the count takes.
+    it('writes a count and how many are late', () => {
+      expect(messagesFor('en-US').countOf(2, 4)).toBe('2 of 4')
+      expect(messagesFor('en-US').late(1)).toBe('1 late')
+      expect(messagesFor('pl-PL').late(1)).toBe('1 spóźniony')
+      expect(messagesFor('pl-PL').late(5)).toBe('5 spóźnionych')
+      expect(messagesFor('fr-FR').countOf(1200, 4000)).toBe(
+        messagesFor('fr-FR').slideLabel(1200, 4000),
+      )
     })
   })
 

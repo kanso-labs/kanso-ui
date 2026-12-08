@@ -1707,6 +1707,7 @@ export type MeterProps = Omit<MeterProps_2, 'children' | 'className' | 'style'> 
     style?: MeterProps_2['style'];
     target?: number;
     tone?: MeterTone;
+    valueText?: string;
 };
 
 // @public (undocumented)

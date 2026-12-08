@@ -12,6 +12,7 @@ import { Meter as RACMeter, useLocale } from 'react-aria-components'
 
 import { warnDeprecated } from '../../deprecation'
 import { CheckCircleGlyph, ErrorGlyph } from '../../glyphs'
+import { useMessages } from '../../i18n'
 import { IndicatorLabels } from '../../indicator'
 import { indicatorStyles } from '../../indicator/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -34,7 +35,9 @@ import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 // - `late` hatches that many segments after the done ones in `caution` and
 //   `caution-stripe`, at 135°. The hatch is a pattern, so it reads without
 //   colour, and the caption turns `caution` at weight 700 to say "late" in
-//   words, which the page asks for beside every hatched segment.
+//   words, which the page asks for beside every hatched segment. With no
+//   caption of the call site's, the meter writes the library's own, "1 late",
+//   so a hatch is never drawn without its word.
 // - `tone="ink"` fills in `ink`, for a bar that compares people rather than
 //   counting towards a goal, which is the one place the page lets go of the
 //   accent.
@@ -59,10 +62,20 @@ import { colors, sizing, typography } from '../../tokens/design.tokens.stylex'
 // in meaning, but screen readers announce it unevenly, while every one of
 // them announces a progress bar with its value. It is also the only one of
 // the two React Native has, so the two libraries expose the same thing.
-// The value text is `valueLabel`, as `aria-valuetext`. React Aria's `Meter`
-// writes `meter` after everything it is handed, so the role goes on through
-// its `render`, which receives the element's props last and returns the
-// element they make.
+// The value text is `valueLabel`, as `aria-valuetext`, unless `valueText`
+// says what is heard apart from what is drawn. A segmented meter draws its
+// value in figures, "2/4", which a screen reader would read as a fraction or a
+// date, so with neither prop it says the count in the library's own words
+// instead, "2 of 4, 1 late", the page's sentence. React Aria's `Meter` writes
+// `meter` after everything it is handed, so the role and the spoken value go
+// on through its `render`, which receives the element's props last and
+// returns the element they make.
+//
+// That sentence already says how many are late, so the caption the meter
+// writes for itself is drawn for a sighted reader and left out of the
+// description, rather than heard twice. A caption of the call site's, or the
+// library's beside a value text of the call site's, describes the meter as
+// any caption does.
 //
 // A meter with a `target` keeps that value role, where Kanso's page gives
 // two values `role="img"` and the whole sentence in `aria-label`: `img`
@@ -94,7 +107,8 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
    * A short line under the bar, in `t-caption` and `ink-muted`, which a
    * screen reader hears as the meter's description. With `late` set it is
    * drawn in `caution` at weight 700, and it should say how many are late in
-   * words: "1 late".
+   * words: left unset, it is the library's own "1 late", in the
+   * I18nProvider's locale. `null` draws no caption at all.
    */
   caption?: ReactNode
   /** A function may compute the class from the meter's render state. */
@@ -107,15 +121,17 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
   label?: ReactNode
   /**
    * How many segments after the done ones are late, drawn hatched in
-   * `caution`. Read only with `segments`. Say it in `caption` as well, and
-   * in `valueLabel` for a screen reader: "2 of 4 done, 1 late".
+   * `caution`. Read only with `segments`. The meter says it in words twice
+   * over unless told otherwise: in the caption, "1 late", and in the value a
+   * screen reader hears, "2 of 4, 1 late".
    */
   late?: number
   /**
    * Draws one segment per item rather than a continuous fill, for a count
    * of up to eight. The segments the value fills are done; pass `maxValue`
-   * as the count and `value` as how many are done. The value then reads as
-   * the count, "2/4", unless `valueLabel` says otherwise.
+   * as the count and `value` as how many are done. The value is then drawn
+   * as the count, "2/4", and heard as "2 of 4", unless `valueLabel` or
+   * `valueText` says otherwise.
    */
   segments?: number
   /**
@@ -153,6 +169,14 @@ type MeterProps = Omit<RACMeterProps, 'children' | 'className' | 'style'> & {
    * @default 'accent'
    */
   tone?: MeterTone
+  /**
+   * What a screen reader hears as the value, as `aria-valuetext`, where it
+   * should differ from what is drawn: the product's own words, such as "2 of
+   * 4 steps, 1 late", beside a drawn "2/4". Nothing drawn changes. Left
+   * unset, a segmented meter says its count in the library's words, "2 of
+   * 4, 1 late", and any other meter says the value it draws.
+   */
+  valueText?: string
 }
 
 type MeterSize = 'lg' | 'md'
@@ -288,18 +312,32 @@ const MARKERS_ON_FILL = {
   positive: styles.markerOnPositive,
 } as const
 
+// What a locale writes between the items of a list it has not finished, its
+// comma: the first literal of a three-item list. A two-item list would not
+// do, since most locales join their last two with a word — "2 of 4 and 1
+// late" — and the unit style joins them with nothing at all in some.
+function listSeparatorOf(locale: string) {
+  return (
+    new Intl.ListFormat(locale, { style: 'narrow', type: 'conjunction' })
+      .formatToParts(['0', '1', '2'])
+      .find((part) => part.type === 'literal')?.value ?? ', '
+  )
+}
+
 /**
  * How much of a known total is done or used: minutes against a goal, items
  * done out of a few, a share of a whole. Pass `value` between `minValue` and
  * `maxValue`, and `formatOptions` or `valueLabel` to say how the number
  * reads. `segments` draws a small count one segment per item, with `late`
  * hatching the ones that are late, and `target` marks a value across the
- * bar. For work the app is doing, reach for ProgressIndicator instead — a
+ * bar. A segmented meter says its count in words, "2 of 4, 1 late", and
+ * writes "1 late" under the hatch, both in the I18nProvider's locale;
+ * `valueText` and `caption` take the product's own words. For work the app is doing, reach for ProgressIndicator instead — a
  * meter has no indeterminate state, because a measurement always has a
  * value.
  *
  * ```tsx
- * <Meter label="Label" maxValue={4} segments={4} value={2} />
+ * <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
  * ```
  *
  * The call site's `className` and `style` land on the meter as a whole,
@@ -319,24 +357,49 @@ function Meter({
   tone = 'accent',
   value = 0,
   valueLabel,
+  valueText,
   ...props
 }: MeterProps & RefAttributes<HTMLDivElement>) {
   if (tone === 'primary') {
     warnDeprecated('Meter', 'tone="primary"', 'Write tone="accent"')
   }
   const { locale } = useLocale()
+  const messages = useMessages()
   // A segmented meter counts items, so its value reads as Kanso writes it,
   // done out of the count, rather than as React Aria's percentage. The
   // count runs from `minValue` and is clamped to the range, as React Aria
   // clamps `aria-valuenow` and the bar draws it.
   const numbers = new Intl.NumberFormat(locale)
-  const counted =
-    valueLabel === undefined && segments !== undefined
-      ? `${numbers.format(Math.min(Math.max(value, minValue), maxValue) - minValue)}/${numbers.format(maxValue - minValue)}`
-      : valueLabel
+  const done = Math.min(Math.max(value, minValue), maxValue) - minValue
+  const total = maxValue - minValue
+  const ownWords = valueLabel === undefined && segments !== undefined
+  const counted = ownWords
+    ? `${numbers.format(done)}/${numbers.format(total)}`
+    : valueLabel
+  // How many are late, as many as the count leaves room for after the done
+  // ones, which is as many as the bar can hatch.
+  const lateCount =
+    segments === undefined
+      ? 0
+      : Math.min(Math.max(0, Math.round(late ?? 0)), Math.max(0, total - done))
+  // What a screen reader hears — see the comment at the top.
+  const spoken =
+    valueText ??
+    (ownWords
+      ? [
+          messages.countOf(done, total),
+          ...(lateCount > 0 ? [messages.late(lateCount)] : []),
+        ].join(listSeparatorOf(locale))
+      : undefined)
   const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
   const captionId = useId()
-  const hasCaption = caption !== undefined && caption !== null
+  const ownCaption = caption === undefined && lateCount > 0
+  const shownCaption = ownCaption ? messages.late(lateCount) : caption
+  const hasCaption = shownCaption !== undefined && shownCaption !== null
+  // The library's caption beside the library's sentence says nothing the
+  // value has not — see the comment at the top.
+  const describes =
+    hasCaption && !(ownCaption && valueText === undefined && ownWords)
   const range = maxValue - minValue
   const targetShare =
     target === undefined || range === 0
@@ -353,15 +416,16 @@ function Meter({
       // After the spread, so a wrapper forwarding an unset description
       // still has the caption describe the meter.
       aria-describedby={
-        hasCaption
+        describes
           ? [props['aria-describedby'], captionId].filter(Boolean).join(' ')
           : props['aria-describedby']
       }
       {...mergeStatefulStyles(stylex.props(indicatorStyles.root), props)}
-      render={meterElement(render)}
+      render={meterElement(render, spoken)}
     >
       {meterContent({
-        caption: hasCaption ? caption : undefined,
+        caption: hasCaption ? shownCaption : undefined,
+        captionHidden: hasCaption && !describes,
         captionId,
         label,
         late,
@@ -381,6 +445,7 @@ function Meter({
 // on its inputs.
 function meterContent({
   caption,
+  captionHidden,
   captionId,
   label,
   late,
@@ -391,6 +456,7 @@ function meterContent({
   tone,
 }: {
   caption: ReactNode
+  captionHidden: boolean
   captionId: string
   label: ReactNode
   late: number | undefined
@@ -460,6 +526,7 @@ function meterContent({
         </div>
         {caption === undefined ? null : (
           <span
+            aria-hidden={captionHidden || undefined}
             id={captionId}
             {...stylex.props(
               styles.caption,
@@ -475,14 +542,22 @@ function meterContent({
 }
 
 // The element React Aria renders, with `progressbar` written last, over the
-// `meter` it writes — see the comment at the top. A call site's own
-// `render` is handed the same props.
-function meterElement(render: RACMeterProps['render']) {
+// `meter` it writes, and the spoken value over the drawn one where the two
+// differ — see the comment at the top. A call site's own `render` is handed
+// the same props.
+function meterElement(
+  render: RACMeterProps['render'],
+  spoken: string | undefined,
+) {
   return (
     domProps: Parameters<NonNullable<RACMeterProps['render']>>[0],
     values: Parameters<NonNullable<RACMeterProps['render']>>[1],
   ) => {
-    const withRole = { ...domProps, role: 'progressbar' }
+    const withRole = {
+      ...domProps,
+      ...(spoken === undefined ? {} : { 'aria-valuetext': spoken }),
+      role: 'progressbar',
+    }
     return render ? render(withRole, values) : <div {...withRole} />
   }
 }
