@@ -151,15 +151,14 @@ function Queue() {
   )
 }
 
-function titled(title: string, itemKey?: string) {
+function titled(
+  title: string,
+  itemKey?: string,
+  { lang, meta = 'Supporting line' }: { lang?: string; meta?: string } = {},
+) {
   return (
-    <div style={PHONE}>
-      <SpotlightCard
-        icon={ICON}
-        itemKey={itemKey}
-        meta="Supporting line"
-        title={title}
-      />
+    <div lang={lang} style={PHONE}>
+      <SpotlightCard icon={ICON} itemKey={itemKey} meta={meta} title={title} />
     </div>
   )
 }
@@ -499,7 +498,9 @@ describe('SpotlightCard', () => {
 
     it('hyphenates a word wider than the whole row, in the page language, rather than overflow', async () => {
       restore = enlargeTitle()
-      render(titled('Benachrichtigungseinstellungen'))
+      render(
+        titled('Benachrichtigungseinstellungen', undefined, { lang: 'de' }),
+      )
       await frames()
       const heading = screen.getByRole('heading')
       const style = getComputedStyle(heading)
@@ -510,6 +511,20 @@ describe('SpotlightCard', () => {
       expect(layout.below).toBe(true)
       expect(heading.getBoundingClientRect().width).toBe(layout.row.width)
       expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth)
+    })
+
+    it('keeps the disc beside a title that fits, whatever the meta line holds', async () => {
+      // One word wider than the whole row, in the meta rather than the title.
+      const meta = 'Benachrichtigungseinstellungsübersichtsseitenvorlage'
+      render(titled('Headline', undefined, { meta }))
+      await frames()
+      const layout = titleLayout()
+      expect(layout.beside).toBe(true)
+      const line = screen.getByText(meta)
+      expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(
+        layout.row.right,
+      )
     })
 
     it('measures the next item that takes the card', async () => {

@@ -51,8 +51,10 @@ import Tag from '../tag'
 // - the main row, the 56px `size-avatar-lg` lead disc in the button's
 //   `spotlight-button` fill with the item's icon at 28px, then the title, a
 //   heading in the voice face at 32/38, Kanso's `t-title`, and the meta line
-//   at 15/20 in `on-spotlight-muted`. The 14px between the disc and the text
-//   is the page's own, which no spacing step matches. The title shares the
+//   at 15/20 in `on-spotlight-muted`, which wraps inside a long word rather
+//   than move the disc, so only the title decides where the disc goes. The
+//   14px between the disc and the text is the page's own, which no spacing
+//   step matches. The title shares the
 //   row with the disc while its widest word fits beside it whole, wrapping
 //   between words as it needs to. Once a word does not fit there, as one
 //   long word does on a phone or at a large text size, the title takes the
@@ -197,14 +199,21 @@ const styles = stylex.create({
     gap: '14px',
     minInlineSize: 0,
   },
+  // The meta line takes the text block's width without adding to its
+  // min-content, so only the title decides whether the disc moves below: a
+  // long word in the meta wraps inside itself instead, never past the card.
   meta: {
+    boxSizing: 'border-box',
     color: colors.onSpotlightMuted,
     fontFamily: typography.tBodyFont,
     fontSize: typography.tBodySize,
     fontWeight: typography.tBodyWeight,
+    inlineSize: 0,
     letterSpacing: typography.tBodyTracking,
     lineHeight: typography.tBodyLineHeight,
     margin: 0,
+    minInlineSize: '100%',
+    overflowWrap: 'anywhere',
   },
   // A text title again, unseen and never hyphenated, which is what sizes the
   // text block: a word of it is never broken here, so the block's min-content
@@ -221,7 +230,9 @@ const styles = stylex.create({
     visibility: 'hidden',
   },
   // Based at its narrowest width and growing to fill what is left, never
-  // past the row, where a word wider than the row is hyphenated.
+  // past the row, where a word wider than the row is hyphenated. An engine
+  // without `flex-basis: min-content` (before Chromium 94) drops it to `auto`,
+  // so any title that wraps moves the disc below: degraded, never overflowing.
   text: {
     display: 'flex',
     flexBasis: 'min-content',
