@@ -12,7 +12,9 @@ import type { FocusableElement } from 'react-aria-components'
 import * as stylex from '@stylexjs/stylex'
 import {
   Children,
+  cloneElement,
   createContext,
+  Fragment,
   isValidElement,
   useContext,
   useMemo,
@@ -27,9 +29,10 @@ import {
 
 import type { StatusMarkShape, StatusMarkState } from '../status-mark'
 
+import { warnOnce } from '../../deprecation'
 import { ChevronEndGlyph, ClockGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
-import { useMessages } from '../../i18n'
+import { listSeparatorOf, useMessages } from '../../i18n'
 import { RowContent } from '../../row'
 import { rowStyles } from '../../row/styles'
 import { focus } from '../../styles/focus'
@@ -62,7 +65,12 @@ import StatusMark from '../status-mark'
 // The mark for now is a row on the same columns, 32px tall: in the time
 // column, the time in a 24px pill of `accent` with `on-accent` text, mono at
 // 12/16 and 600; across the rest, a 10px `accent` dot centred on the mark
-// column and a 2px `accent` line from it to the end. Kanso's pattern draws
+// column and a 2px `accent` line from it to the end. The pill's inline
+// padding is 6px rather than the 8px a Kanso pill takes, which is what holds
+// "12:45 PM" on one line inside the 72px column. A longer time — a long
+// locale's, a `dayPeriod` written out, large text — wraps inside the column
+// instead, the pill growing from its 24px and the dot and the line staying
+// centred on it, so it never reaches past the timeline's edge. Kanso's pattern draws
 // the accent in one place a screen, and on a timeline that place is now. A
 // screen reader meets it as a list item in its place among the rows, reading
 // `nowLabel`, "Now, 2:15 pm", while the drawn time is hidden from it so it is
@@ -79,18 +87,32 @@ import StatusMark from '../status-mark'
 // grid row going from `0fr` to `1fr`, `hidden="until-found"` keeps it
 // searchable while closed, and under `prefers-reduced-motion` the panel and
 // the chevron snap. The trigger is Kanso's interactive row: its hover and
-// focus layers, its inset ring and its ripple.
+// focus layers, its inset ring and its ripple. Its title and its count sit on
+// two lines, so its name joins them with the locale's own pause, "Earlier,
+// 5 done", rather than leaving a reader to run them together.
+//
+// A 1px `divider` hairline runs between every two rows, the fold's trigger
+// and the rows inside the open fold among them, and none touches the now
+// mark: the row after it draws none, since the mark already sets it apart.
 //
 // A row before now that is late, under way or still to come stays in view,
 // above the mark, since it still needs the reader; only what is done folds
 // away. The timeline reads each row's `time` and `state` for that, so its
-// rows are its direct children, in time order, and it does not sort them.
+// rows are its direct children, and it does not sort them: the order is the
+// caller's, and the mark goes before the first row, in that order, at or
+// after now. Fragments among the children are flattened, so rows mapped
+// inside one still count; anything else is skipped, with a warning in
+// development, rather than taken apart.
 //
 // The timeline owns no clock. `now` is the product's, which keeps a test and
 // a server render the same as the browser's, and every time is written with
 // `Intl.DateTimeFormat` in the I18nProvider's locale. A server and a browser
 // in different time zones write different times for the same instant, so a
-// server-rendered timeline names its zone in `formatOptions`.
+// server-rendered timeline names its zone in `formatOptions`. Options there
+// that pick no field — a `timeZone` alone, a `hourCycle` — keep the default
+// hour and minute, the way `Intl.DateTimeFormat` fills in its own; any that
+// picks one replaces them, as a blind merge could not: `timeStyle` beside
+// `hour` throws.
 //
 // Under forced colours the now mark's pill, dot and line are backgrounds,
 // which the mode would repaint as the canvas, so they keep their shapes in
@@ -105,6 +127,38 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 const DEFAULT_FORMAT: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
   minute: '2-digit',
+}
+
+// The options that pick what a time shows. Any of them in `formatOptions`
+// replaces the default; the rest — a zone, a clock, a calendar, a numbering
+// system — say how and keep it. The same split `Intl.DateTimeFormat` makes
+// when it fills in its own defaults.
+const FIELDS = [
+  'dateStyle',
+  'day',
+  'dayPeriod',
+  'fractionalSecondDigits',
+  'hour',
+  'minute',
+  'month',
+  'second',
+  'timeStyle',
+  'weekday',
+  'year',
+] as const
+
+// The options a timeline formats with: the call site's own when they pick a
+// field, otherwise the default's fields with the call site's way of writing
+// them.
+function formatOf(
+  options: Intl.DateTimeFormatOptions | undefined,
+): Intl.DateTimeFormatOptions {
+  if (options === undefined) {
+    return DEFAULT_FORMAT
+  }
+  return FIELDS.some((field) => options[field] !== undefined)
+    ? options
+    : { ...DEFAULT_FORMAT, ...options }
 }
 
 const styles = stylex.create({
@@ -151,6 +205,12 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
   },
+  // A row's hairline, drawn above it even as the first row of its list —
+  // the first row inside the fold and the first in view under it, each of
+  // which has a row above it all the same.
+  hairline: {
+    borderBlockStartWidth: '1px',
+  },
   // The two leading columns: the time, then the mark.
   lead: {
     alignItems: 'center',
@@ -184,9 +244,8 @@ const styles = stylex.create({
     inlineSize: '16px',
     justifyContent: 'center',
   },
-  // The first row of a run draws no hairline above it: the top of the
-  // timeline, of the fold, and the row after the now mark, which the mark
-  // already sets apart.
+  // No hairline: the top of the timeline, and the row after the now mark,
+  // which the mark already sets apart.
   noHairline: {
     borderBlockStartWidth: 0,
   },
@@ -198,6 +257,7 @@ const styles = stylex.create({
     display: 'flex',
     gap: spacing.kansoMd,
     minBlockSize: '32px',
+    paddingBlock: spacing.kansoXs,
     paddingInline: spacing.kansoLg,
   },
   // The mark column and the line after it, as one run.
@@ -217,11 +277,12 @@ const styles = stylex.create({
     overflowClipMargin: '4px',
   },
   // The time in the pill: Kanso's mono at 12/16 and 600, `on-accent` on
-  // `accent`, 24px tall with 8px either side.
+  // `accent`, at least 24px tall with 6px either side, so "12:45 PM" fits
+  // the column on one line. A longer time wraps inside the column rather
+  // than leaving it, centred line under line.
   pill: {
     alignItems: 'center',
     backgroundColor: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
-    blockSize: '24px',
     borderRadius: radii.kansoPill,
     boxSizing: 'border-box',
     color: { default: colors.onAccent, [FORCED_COLORS]: 'HighlightText' },
@@ -231,9 +292,15 @@ const styles = stylex.create({
     fontVariantNumeric: 'tabular-nums',
     fontWeight: typography.weightSemibold,
     forcedColorAdjust: { default: null, [FORCED_COLORS]: 'none' },
+    justifyContent: 'center',
     lineHeight: typography.tCaptionLineHeight,
-    paddingInline: spacing.kansoSm,
-    whiteSpace: 'nowrap',
+    maxInlineSize: '100%',
+    minBlockSize: '24px',
+    minInlineSize: 0,
+    overflowWrap: 'anywhere',
+    paddingBlock: '4px',
+    paddingInline: '6px',
+    textAlign: 'center',
   },
   root: {
     boxSizing: 'border-box',
@@ -286,9 +353,9 @@ type TimeWriter = (time: Date) => string
 // From the timeline to its rows: how a time is written.
 const TimeWriterContext = createContext<null | TimeWriter>(null)
 
-// From the timeline to each row: whether it opens a run of rows, and so draws
-// no hairline above it.
-const FirstInRunContext = createContext(false)
+// From the timeline to each row: whether it draws a hairline above it — see
+// the comment at the top.
+const HairlineContext = createContext(true)
 
 type TimelineItemProps = {
   /**
@@ -330,7 +397,13 @@ type TimelineItemProps = {
 } & Omit<LiHTMLAttributes<HTMLLIElement>, 'children'>
 
 type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
-  /** `Timeline.Item`s, as its direct children, in time order. */
+  /**
+   * `Timeline.Item`s, as its direct children, in time order. The timeline
+   * does not sort them: the order is the caller's, and the now mark goes
+   * before the first of them, in that order, at or after `now`. Fragments
+   * among them are flattened; any other child is skipped, with a warning in
+   * development.
+   */
   children?: ReactNode
   /**
    * Whether the earlier part is open when it keeps its own state.
@@ -340,19 +413,24 @@ type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   /**
    * The line beside the earlier part's title, from how many rows it holds.
    * Left unset, the library's own words, "5 done", in the I18nProvider's
-   * locale.
+   * locale. The fold's name is the title and this, "Earlier, 5 done".
    */
-  earlierCount?: (count: number) => ReactNode
+  earlierCount?: (count: number) => string
   /**
    * The earlier part's title. Left unset, the library's own word,
    * "Earlier", in the I18nProvider's locale.
    */
-  earlierLabel?: ReactNode
+  earlierLabel?: string
   /**
    * How every time on the timeline is written, with `Intl.DateTimeFormat` in
    * the I18nProvider's locale: the hour and two-digit minutes unless told
-   * otherwise. Name the `timeZone` here for a server render, so the server
+   * otherwise. Options that pick no field — `timeZone`, `hourCycle`,
+   * `hour12`, `timeZoneName`, `numberingSystem`, `calendar` — keep that
+   * default; any of `weekday`, `year`, `month`, `day`, `dayPeriod`, `hour`,
+   * `minute`, `second`, `fractionalSecondDigits`, `dateStyle` or `timeStyle`
+   * replaces it. Name the `timeZone` here for a server render, so the server
    * and the browser write the same time.
+   * @default { hour: 'numeric', minute: '2-digit' }
    */
   formatOptions?: Intl.DateTimeFormatOptions
   /** Whether the earlier part is open, controlled. */
@@ -390,15 +468,17 @@ function EarlierPart({
   defaultExpanded,
   isExpanded,
   label,
+  name,
   onExpandedChange,
   supporting,
 }: {
   children: ReactNode
   defaultExpanded: boolean | undefined
   isExpanded: boolean | undefined
-  label: ReactNode
+  label: string
+  name: string
   onExpandedChange: ((isExpanded: boolean) => void) | undefined
-  supporting: ReactNode
+  supporting: string
 }) {
   // Kanso's pressed layer, the ripple a row draws. The trigger hears its own
   // click, so the press ends there as Disclosure's header's does.
@@ -414,6 +494,7 @@ function EarlierPart({
       {({ isExpanded: open }) => (
         <>
           <RACButton
+            aria-label={name}
             {...stylex.props(
               rowStyles.base,
               rowStyles.kanso,
@@ -451,6 +532,12 @@ function foldLead() {
   return leadOf(null, <ClockGlyph {...stylex.props(styles.clock)} />)
 }
 
+// Whether a child is a `Timeline.Item`, the one kind of row a timeline
+// places.
+function isRow(child: unknown): child is ReactElement<TimelineItemProps> {
+  return isValidElement(child) && child.type === TimelineItem
+}
+
 // The two leading columns, the time and the mark, which every row and the
 // fold draw so they line up. Built by calls rather than written inline at the
 // prop, which is what react-perf's jsx-no-jsx-as-prop is after; the React
@@ -479,12 +566,36 @@ function rowLead(
   )
 }
 
-// A run of rows, its first marked as opening it, so it draws no hairline.
-function runOf(items: ReactElement<TimelineItemProps>[]) {
+// The timeline's rows out of its children: Fragments flattened, keyed by
+// where they came from as `Children.toArray` keys an array, and anything but
+// a `Timeline.Item` skipped with a warning in development.
+function rowsOf(children: ReactNode): ReactElement<TimelineItemProps>[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (isRow(child)) {
+      return [child]
+    }
+    if (isValidElement<{ children?: ReactNode }>(child)) {
+      if (child.type === Fragment) {
+        return rowsOf(child.props.children).map((row) =>
+          cloneElement(row, { key: `${child.key ?? ''}${row.key ?? ''}` }),
+        )
+      }
+    }
+    warnOnce(
+      'Timeline:children',
+      'Timeline takes Timeline.Items as its direct children, in time order, or inside a Fragment; it skipped a child that is neither.',
+    )
+    return []
+  })
+}
+
+// A run of rows, each drawing its hairline but the first, which draws one
+// only when `first` says a row is above it.
+function runOf(items: ReactElement<TimelineItemProps>[], first: boolean) {
   return items.map((item, index) => (
-    <FirstInRunContext.Provider key={item.key} value={index === 0}>
+    <HairlineContext.Provider key={item.key} value={index > 0 || first}>
       {item}
-    </FirstInRunContext.Provider>
+    </HairlineContext.Provider>
   ))
 }
 
@@ -494,7 +605,9 @@ function runOf(items: ReactElement<TimelineItemProps>[]) {
  * disclosure that says how many it holds. Pass `now`, and `Timeline.Item`s
  * in time order as its direct children; the timeline places the mark and
  * folds the earlier part itself, and writes every time in the
- * I18nProvider's locale.
+ * I18nProvider's locale. It does not sort the rows: the order is the
+ * caller's, and the mark goes before the first row, in that order, at or
+ * after `now`.
  *
  * ```tsx
  * <Timeline now={now}>
@@ -515,7 +628,7 @@ function Timeline({
   defaultEarlierExpanded,
   earlierCount,
   earlierLabel,
-  formatOptions = DEFAULT_FORMAT,
+  formatOptions,
   isEarlierExpanded,
   now,
   nowLabel,
@@ -525,14 +638,12 @@ function Timeline({
   const { locale } = useLocale()
   const messages = useMessages()
   const write = useMemo<TimeWriter>(() => {
-    const formatter = new Intl.DateTimeFormat(locale, formatOptions)
+    const formatter = new Intl.DateTimeFormat(locale, formatOf(formatOptions))
     return (time) => formatter.format(time)
   }, [formatOptions, locale])
 
   // Where each row goes — see the comment at the top.
-  const items = Children.toArray(children).filter(
-    (child): child is ReactElement<TimelineItemProps> => isValidElement(child),
-  )
+  const items = rowsOf(children)
   const before = (item: ReactElement<TimelineItemProps>) =>
     item.props.time.getTime() < now.getTime()
   const earlier = items.filter(
@@ -543,27 +654,30 @@ function Timeline({
   const markAt = firstAfter === -1 ? inView.length : firstAfter
 
   const nowTime = write(now)
+  const title = earlierLabel ?? messages.earlier
+  const count =
+    earlierCount === undefined
+      ? messages.doneCount(earlier.length)
+      : earlierCount(earlier.length)
+  const folds = earlier.length > 0
 
   return (
     <TimeWriterContext.Provider value={write}>
       <div {...props} {...mergeStyles(stylex.props(styles.root), props)}>
-        {earlier.length === 0 ? null : (
+        {folds ? (
           <EarlierPart
             defaultExpanded={defaultEarlierExpanded}
             isExpanded={isEarlierExpanded}
-            label={earlierLabel ?? messages.earlier}
+            label={title}
+            name={`${title}${listSeparatorOf(locale)}${count}`}
             onExpandedChange={onEarlierExpandedChange}
-            supporting={
-              earlierCount === undefined
-                ? messages.doneCount(earlier.length)
-                : earlierCount(earlier.length)
-            }
+            supporting={count}
           >
-            {runOf(earlier)}
+            {runOf(earlier, true)}
           </EarlierPart>
-        )}
+        ) : null}
         <ul {...stylex.props(styles.list)}>
-          {runOf(inView.slice(0, markAt))}
+          {runOf(inView.slice(0, markAt), folds)}
           <li {...stylex.props(styles.now)}>
             <VisuallyHidden elementType="span">
               {nowLabel ?? messages.now(nowTime)}
@@ -576,7 +690,7 @@ function Timeline({
               <span {...stylex.props(styles.line)} />
             </span>
           </li>
-          {runOf(inView.slice(markAt))}
+          {runOf(inView.slice(markAt), false)}
         </ul>
       </div>
     </TimeWriterContext.Provider>
@@ -599,7 +713,7 @@ function TimelineItem({
   ...props
 }: RefAttributes<HTMLLIElement> & TimelineItemProps) {
   const write = useContext(TimeWriterContext)
-  const firstInRun = useContext(FirstInRunContext)
+  const hairline = useContext(HairlineContext)
 
   return (
     <li
@@ -609,7 +723,7 @@ function TimelineItem({
           rowStyles.base,
           rowStyles.kanso,
           rowStyles.kansoHairline,
-          firstInRun && styles.noHairline,
+          hairline ? styles.hairline : styles.noHairline,
         ),
         props,
       )}

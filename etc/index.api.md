@@ -2774,8 +2774,8 @@ export type TimelineItemProps = {
 export type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
     children?: ReactNode;
     defaultEarlierExpanded?: boolean;
-    earlierCount?: (count: number) => ReactNode;
-    earlierLabel?: ReactNode;
+    earlierCount?: (count: number) => string;
+    earlierLabel?: string;
     formatOptions?: Intl.DateTimeFormatOptions;
     isEarlierExpanded?: boolean;
     now: Date;

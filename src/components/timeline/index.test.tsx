@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import Timeline from '.'
-import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
+import {
+  contrastOf,
+  DEMO_SCHEMES,
+  drawn,
+  SCHEMES,
+} from '../../styles/contrast.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 
 // A day fixed in local time, so every run places and writes it the same.
@@ -18,11 +23,7 @@ const FORCED = 'forced-colors: active'
 // Hoisted so each is one stable element or object per render rather than a
 // fresh one, which is what react-perf's no-jsx-as-prop is after.
 const PAUSE = <button type="button">Pause</button>
-const IN_UTC: Intl.DateTimeFormatOptions = {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'UTC',
-}
+const IN_UTC: Intl.DateTimeFormatOptions = { timeZone: 'UTC' }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -76,6 +77,22 @@ function day(props: Props = {}) {
   )
 }
 
+/** Each row's top hairline, as its title and the width drawn. */
+function hairlines() {
+  return screen
+    .getAllByRole('listitem')
+    .filter((row) => row.querySelector('time') !== null)
+    .map((row) => [
+      /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
+      getComputedStyle(row).borderTopWidth,
+    ])
+}
+
+/** The vertical middle of a box. */
+function middle(rect: DOMRect) {
+  return rect.top + rect.height / 2
+}
+
 /** The now mark's list item. */
 function nowMark() {
   const mark = screen
@@ -102,6 +119,15 @@ function nowParts() {
   return { dot, line, pill }
 }
 
+/** A list's rows, each as its title or `now` for the now mark. */
+function rowsIn(list: Element) {
+  return [...list.children].map((row) =>
+    row.querySelector('time') === null
+      ? 'now'
+      : /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
+  )
+}
+
 function setup(props: Props = {}, locale = 'en-US') {
   const view = render(<I18nProvider locale={locale}>{day(props)}</I18nProvider>)
   const trigger = () => view.getByRole('button', { name: /Earlier/u })
@@ -123,13 +149,7 @@ describe('timeline', () => {
     // way stay above the mark, and the rest come after it.
     it('places the now mark between the rows by time', () => {
       setup()
-      const main = screen.getAllByRole('list').at(-1)!
-      const rows = [...main.children].map((row) =>
-        row.querySelector('time') === null
-          ? 'now'
-          : /[A-Z][a-z]+ item/u.exec(row.textContent)?.[0],
-      )
-      expect(rows).toEqual([
+      expect(rowsIn(screen.getAllByRole('list').at(-1)!)).toEqual([
         'Third item',
         'Fourth item',
         'now',
@@ -187,6 +207,90 @@ describe('timeline', () => {
       expect(mark.querySelector('time')).toBeNull()
       expect(row.textContent).toContain('First item')
     })
+
+    // The order is the caller's: the mark goes before the first row, in
+    // child order, at or after now, so a 9:00 row given after a 16:00 one
+    // lands after the mark with it.
+    it('places by child order and does not sort', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(16)}>First item</Timeline.Item>
+          <Timeline.Item time={at(9)}>Second item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(rowsIn(screen.getByRole('list'))).toEqual([
+        'now',
+        'First item',
+        'Second item',
+      ])
+    })
+
+    // Only what is before now folds; a done row after it is not earlier.
+    it('keeps a done row after now in view, after the mark', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item state="done" time={at(15)}>
+            First item
+          </Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(rowsIn(screen.getByRole('list'))).toEqual(['now', 'First item'])
+    })
+
+    it('draws the now mark alone with no rows', () => {
+      render(<Timeline now={NOW} />)
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(rowsIn(screen.getByRole('list'))).toEqual(['now'])
+      expect(nowMark().textContent).toContain('Now, 2:15 PM')
+    })
+  })
+
+  describe('children', () => {
+    // Rows mapped inside a Fragment are rows all the same.
+    it('takes the rows inside a Fragment', () => {
+      render(
+        <Timeline now={NOW}>
+          <>
+            <Timeline.Item state="done" time={at(9)}>
+              First item
+            </Timeline.Item>
+            <Timeline.Item time={at(10)}>Second item</Timeline.Item>
+          </>
+          <Timeline.Item time={at(16)}>Third item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.getByRole('button', { name: /Earlier/u })).not.toBeNull()
+      expect(rowsIn(screen.getAllByRole('list').at(-1)!)).toEqual([
+        'Second item',
+        'now',
+        'Third item',
+      ])
+    })
+
+    // Anything else is skipped, with a warning naming the rule, rather
+    // than taking the timeline down.
+    it('skips any other child with a warning', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(9)}>First item</Timeline.Item>
+          <span>Stray</span>
+          plain text
+          <Timeline.Item time={at(16)}>Second item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(screen.queryByText('Stray')).toBeNull()
+      expect(rowsIn(screen.getByRole('list'))).toEqual([
+        'First item',
+        'now',
+        'Second item',
+      ])
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/Timeline\.Items as its direct children/u),
+      )
+      warn.mockRestore()
+    })
   })
 
   describe('semantics', () => {
@@ -218,10 +322,36 @@ describe('timeline', () => {
       expect(nowMark().textContent).not.toContain('Now, 2:15 PM')
     })
 
+    // The title and the count are drawn on two lines; the name joins them
+    // with the locale's pause.
     it('names the disclosure by its title and how many it holds', () => {
       const view = setup()
-      expect(view.trigger()).toHaveAccessibleName(/^Earlier\s*2 done$/u)
+      expect(view.trigger()).toHaveAccessibleName('Earlier, 2 done')
       expect(view.trigger().closest('h1, h2, h3, h4, h5, h6')).toBeNull()
+    })
+
+    it('names the disclosure in the locale', () => {
+      setup({}, 'de-DE')
+      expect(
+        screen.getByRole('button', { name: 'Früher, 2 erledigt' }),
+      ).not.toBeNull()
+    })
+
+    // Closed, the panel stays in the page for find-in-page, which opens it
+    // and tells a controlling call site so.
+    it('keeps the closed panel findable, and opens it on a match', () => {
+      const onEarlierExpandedChange = vi.fn<(isExpanded: boolean) => void>()
+      const view = setup({ onEarlierExpandedChange })
+      const panel = document.getElementById(
+        view.trigger().getAttribute('aria-controls') ?? '',
+      )!
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      act(() => {
+        panel.dispatchEvent(new Event('beforematch', { bubbles: true }))
+      })
+      expect(view.trigger().getAttribute('aria-expanded')).toBe('true')
+      expect(onEarlierExpandedChange).toHaveBeenCalledWith(true)
+      expect(panel.hasAttribute('hidden')).toBe(false)
     })
 
     it("names the disclosure in the product's own words", () => {
@@ -232,7 +362,7 @@ describe('timeline', () => {
         }),
       )
       expect(
-        view.getByRole('button', { name: /Before now\s*2 finished/u }),
+        view.getByRole('button', { name: 'Before now, 2 finished' }),
       ).not.toBeNull()
     })
 
@@ -250,9 +380,8 @@ describe('timeline', () => {
       setup({}, 'de-DE')
       expect(screen.getByText('11:20')).not.toBeNull()
       expect(nowMark().textContent).toContain('Jetzt, 14:15')
-      expect(
-        screen.getByRole('button', { name: /Früher\s*2 erledigt/u }),
-      ).not.toBeNull()
+      expect(screen.getByText('Früher')).not.toBeNull()
+      expect(screen.getByText('2 erledigt')).not.toBeNull()
     })
 
     it('writes the times as it is told', () => {
@@ -264,7 +393,8 @@ describe('timeline', () => {
     })
 
     // A server and a browser name the same instant in their own zones, so
-    // a zone written here writes the same time in both.
+    // a zone written here writes the same time in both — and a zone alone
+    // keeps the hour and the minute, on the rows and on the mark.
     it('writes the times in the zone it is given', () => {
       const instant = new Date(Date.UTC(2026, 0, 5, 12, 0))
       render(
@@ -275,6 +405,33 @@ describe('timeline', () => {
         </I18nProvider>,
       )
       expect(screen.getByText('12:00 PM', { selector: 'time' })).not.toBeNull()
+      expect(nowMark().textContent).toContain('Now, 12:00 PM')
+    })
+
+    // Options that pick no field say how the default hour and minute are
+    // written; they do not replace them.
+    it.each([
+      ['hourCycle', { hourCycle: 'h23' }, /^11:20$/u],
+      ['timeZoneName', { timeZoneName: 'short' }, /^11:20 AM \S+$/u],
+    ] as const)('keeps the hour and minute with %s', (_name, options, time) => {
+      setup({ formatOptions: options })
+      expect(
+        screen.getByText(time, { selector: 'time' }).textContent,
+      ).toBeTruthy()
+    })
+
+    // Any option that picks a field replaces the default.
+    it('writes the hour alone when told to', () => {
+      setup({ formatOptions: { hour: 'numeric' } })
+      expect(screen.getByText('11 AM', { selector: 'time' })).not.toBeNull()
+      expect(nowMark().textContent).toContain('Now, 2 PM')
+    })
+
+    // A style beside the default's fields would throw; a style replaces
+    // them.
+    it('takes a time style', () => {
+      setup({ formatOptions: { timeStyle: 'short' } })
+      expect(screen.getByText('11:20 AM', { selector: 'time' })).not.toBeNull()
     })
 
     it("draws the product's own words in the time column", () => {
@@ -388,6 +545,88 @@ describe('timeline', () => {
       expect(dot.getBoundingClientRect().left).toBeGreaterThan(
         line.getBoundingClientRect().left,
       )
+    })
+
+    // The chevron points at the inline end, so right to left it is mirrored.
+    it('mirrors the chevron right to left', () => {
+      render(
+        <>
+          <div dir="ltr">{day()}</div>
+          <div dir="rtl">{day()}</div>
+        </>,
+      )
+      const [ltr, rtl] = screen
+        .getAllByRole('button', { name: /Earlier/u })
+        .map((trigger) => [...trigger.querySelectorAll('svg')].at(-1)!)
+      expect(getComputedStyle(ltr).transform).toBe('none')
+      expect(getComputedStyle(rtl).transform).toBe('matrix(-1, 0, 0, 1, 0, 0)')
+    })
+  })
+
+  describe('the now pill', () => {
+    // At most a line of it fits the column, and anything longer wraps in it;
+    // either way it stays at least 24px tall, inside the row, with the dot
+    // and the line centred on it.
+    it.each([
+      ['a short time on one line', 'en-US', undefined, true],
+      ['a long locale wrapped', 'el-GR', undefined, false],
+      [
+        'a day period written out, wrapped',
+        'en-US',
+        { dayPeriod: 'long', hour: 'numeric', minute: '2-digit' },
+        false,
+      ],
+    ] as const)('holds %s', (_name, locale, formatOptions, oneLine) => {
+      render(
+        <I18nProvider locale={locale}>
+          <Timeline formatOptions={formatOptions} now={at(12, 45)}>
+            <Timeline.Item time={at(9)}>First item</Timeline.Item>
+          </Timeline>
+        </I18nProvider>,
+      )
+      const { dot, pill } = nowParts()
+      const box = pill.getBoundingClientRect()
+      const row = nowMark().getBoundingClientRect()
+      const column = pill.parentElement!.getBoundingClientRect()
+      expect(box.height).toBeGreaterThanOrEqual(24 - 0.5)
+      expect(box.height < 24.5).toBe(oneLine)
+      expect(box.width).toBeLessThanOrEqual(72 + 0.5)
+      expect(box.left).toBeGreaterThanOrEqual(column.left - 0.5)
+      expect(box.left).toBeGreaterThanOrEqual(row.left)
+      expect(middle(dot.getBoundingClientRect())).toBeCloseTo(middle(box), 0)
+    })
+  })
+
+  describe('hairlines', () => {
+    // One between every two rows, the fold's trigger and the open fold's
+    // rows among them, and none beside the now mark.
+    it('draws one between every two rows but beside the mark', () => {
+      const view = setup({ defaultEarlierExpanded: true })
+      expect(getComputedStyle(view.trigger()).borderTopWidth).toBe('0px')
+      expect(hairlines()).toEqual([
+        ['First item', '1px'],
+        ['Second item', '1px'],
+        ['Third item', '1px'],
+        ['Fourth item', '1px'],
+        ['Fifth item', '0px'],
+        ['Sixth item', '1px'],
+      ])
+      expect(getComputedStyle(nowMark()).borderTopWidth).toBe('0px')
+    })
+
+    it('draws none above the top row', () => {
+      render(
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(9)}>First item</Timeline.Item>
+          <Timeline.Item time={at(10)}>Second item</Timeline.Item>
+          <Timeline.Item time={at(16)}>Third item</Timeline.Item>
+        </Timeline>,
+      )
+      expect(hairlines()).toEqual([
+        ['First item', '0px'],
+        ['Second item', '1px'],
+        ['Third item', '0px'],
+      ])
     })
   })
 
@@ -535,3 +774,20 @@ describe.each(SCHEMES)('a timeline in %s', (_name, scheme) => {
     })
   })
 })
+
+// The demo schemes move `accent` and `on-accent` together, so the pill's
+// time is held to 4.5:1 under each of them too.
+describe.each(DEMO_SCHEMES)(
+  'a timeline in the %s demo scheme',
+  (_n, scheme) => {
+    it("sets the now pill's time readably", () => {
+      drawn(scheme, day(), () => {
+        const { pill } = nowParts()
+        const style = getComputedStyle(pill)
+        expect(
+          contrastOf(style.color, style.backgroundColor),
+        ).toBeGreaterThanOrEqual(TEXT)
+      })
+    })
+  },
+)

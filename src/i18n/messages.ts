@@ -116,13 +116,17 @@ const MESSAGES: LocalizedStrings<LibraryMessage, LocalizedString> = {
     copy: 'نسخ',
     copySelected: 'محدد للنسخ',
     countOf: (args) => `${args?.part} من ${args?.count}`,
+    // "Done: n" as an impersonal passive, تم إنجاز, which takes no
+    // agreement, so no plural form can fall into another gender than the
+    // rest; the one and two forms spell the number out, in the masculine
+    // that an implied عنصر, "item", takes.
     doneCount: plural({
-      few: (n) => `${n} مكتملة`,
-      many: (n) => `${n} مكتملًا`,
-      one: () => 'مكتمل واحد',
-      other: (n) => `${n} مكتمل`,
-      two: () => 'مكتملان',
-      zero: (n) => `${n} مكتمل`,
+      few: (n) => `تم إنجاز ${n}`,
+      many: (n) => `تم إنجاز ${n}`,
+      one: () => 'تم إنجاز واحد',
+      other: (n) => `تم إنجاز ${n}`,
+      two: () => 'تم إنجاز اثنين',
+      zero: (n) => `تم إنجاز ${n}`,
     }),
     dragHandle: 'مقبض السحب',
     earlier: 'سابقًا',

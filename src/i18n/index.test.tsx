@@ -216,6 +216,17 @@ describe("the library's own words", () => {
       expect(messagesFor('pl-PL').doneCount(1)).toBe('1 zrobiony')
       expect(messagesFor('pl-PL').doneCount(5)).toBe('5 zrobionych')
     })
+
+    // Arabic's count is an impersonal passive in every plural form, so no
+    // form agrees in another gender than the rest.
+    it("writes Arabic's earlier count in one construction", () => {
+      const ar = messagesFor('ar-AE')
+      expect(ar.doneCount(1)).toBe('تم إنجاز واحد')
+      expect(ar.doneCount(2)).toBe('تم إنجاز اثنين')
+      for (const count of [0, 3, 11, 100]) {
+        expect(ar.doneCount(count)).toMatch(/^تم إنجاز \S+$/u)
+      }
+    })
   })
 
   describe("in the I18nProvider's locale", () => {

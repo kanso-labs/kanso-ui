@@ -1,3 +1,4 @@
+import type { KuiTheme } from '@kanso-labs/kanso-ui-core'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
@@ -232,9 +233,44 @@ const LongWords: Story = {
   },
 }
 
+// Large text: every type role the timeline draws at about one and a half
+// times its size, as a reader who has turned text up sees it. Declared
+// through a `ThemeScope`, the way a product scales its type, since the roles
+// are lengths a browser's own text size leaves alone.
+const LARGE_TEXT: KuiTheme = {
+  '--kui-typography-t-body-strong-line-height': '32px',
+  '--kui-typography-t-body-strong-size': '24px',
+  '--kui-typography-t-caption-line-height': '24px',
+  '--kui-typography-t-caption-size': '18px',
+  '--kui-typography-t-figure-small-line-height': '28px',
+  '--kui-typography-t-figure-small-size': '20px',
+  '--kui-typography-t-label-line-height': '28px',
+  '--kui-typography-t-label-size': '20px',
+}
+
+// A long locale's times at large text: Greek's "μ.μ." with every role at
+// about one and a half times its size, so the times wrap inside their column and the now
+// pill wraps with them, growing from its 24px with the dot and the line
+// centred on it, and nothing reaches past the timeline's edge. The dark
+// snapshot is off, since what it shows is the wrapping, not the theme.
+const LongTimes: Story = {
+  args: { now: at(12, 45) },
+  globals: { locale: 'el-GR' },
+  parameters: {
+    chromatic: { modes: { dark: { disable: true } } },
+    docs: { story: { height: '760px', inline: false } },
+  },
+  render: (args) => (
+    <ThemeScope theme={LARGE_TEXT}>
+      <Timeline {...args} />
+    </ThemeScope>
+  ),
+}
+
 export {
   Default,
   EarlierOpen,
+  LongTimes,
   LongWords,
   OnAPhone,
   OwnWords,

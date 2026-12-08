@@ -4,6 +4,7 @@ import {
 } from '@internationalized/string'
 import { useLocale } from 'react-aria-components'
 
+import { listSeparatorOf } from './list-separator'
 import { MESSAGES } from './messages'
 
 // The words the library writes itself, in the locale React Aria's
@@ -165,4 +166,4 @@ function useMessages(): LibraryMessages {
 
 export type { LibraryMessages }
 
-export { messagesFor, useMessages }
+export { listSeparatorOf, messagesFor, useMessages }
