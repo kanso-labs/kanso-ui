@@ -72,6 +72,13 @@ const CENTRED: CSSProperties = {
   flexDirection: 'column',
 }
 const INLINE_BLOCK: CSSProperties = { display: 'inline-block' }
+const MIN_CONTENT: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'min-content',
+}
+// The class the width tests find the timeline by, whatever its markup.
+const UNDER_TEST = 'timeline-under-test'
+
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -91,16 +98,17 @@ function contentSized(
     <I18nProvider locale="en-US">
       <ThemeScope theme={theme}>
         <div style={width}>
-          <div style={around}>{day()}</div>
+          <div style={around}>{day({ className: UNDER_TEST })}</div>
         </div>
       </ThemeScope>
     </I18nProvider>,
   )
-  // The rows' list, in the timeline's contents, in the timeline.
-  const root = view.getAllByRole('list').at(-1)!.parentElement!.parentElement!
+  const root = view.container.querySelector(`.${UNDER_TEST}`)!
   const time = view.getByText('11:20 AM', { selector: 'time' })
+  const title = view.getByText('Third item')
   const result = {
     stacked: isStacked(time),
+    title: Math.round(title.getBoundingClientRect().width),
     width: Math.round(root.getBoundingClientRect().width),
   }
   view.unmount()
@@ -1007,16 +1015,30 @@ describe('timeline', () => {
       ['a centred column', CENTRED],
       ['an inline-block', INLINE_BLOCK],
     ] as const)('takes five columns in %s', (_name, around) => {
-      expect([
-        contentSized(around, WIDE, {}),
-        contentSized(around, UNDER_FOUR, {}),
-        contentSized(around, TABLET, TWICE),
-        contentSized(around, PHONE, TWICE),
-      ]).toEqual([
+      expect(
+        [
+          contentSized(around, WIDE, {}),
+          contentSized(around, UNDER_FOUR, {}),
+          contentSized(around, TABLET, TWICE),
+          contentSized(around, PHONE, TWICE),
+        ].map(({ stacked, width }) => ({ stacked, width })),
+      ).toEqual([
         { stacked: false, width: 360 },
         { stacked: true, width: 280 },
         { stacked: false, width: 720 },
         { stacked: true, width: 360 },
+      ])
+    })
+
+    // A `min-content` track gets the narrowest the timeline takes: one time
+    // column for the title, plus the stacked layout's 72px around it.
+    it('gives the title a time column in a min-content track', () => {
+      expect([
+        contentSized(MIN_CONTENT, WIDE, {}),
+        contentSized(MIN_CONTENT, TABLET, TWICE),
+      ]).toEqual([
+        { stacked: true, title: 72, width: 144 },
+        { stacked: true, title: 144, width: 216 },
       ])
     })
   })

@@ -95,11 +95,19 @@ import StatusMark from '../status-mark'
 // width from its container, as a block does. Where its width comes from its
 // content instead — a flex row, a centred column, an inline-block, a float,
 // an `auto` grid track — it is five time columns wide, 360px at the default
-// size, and never wider than its container: the container is the one item of
-// a grid track from one time column to `1fr`, whose widest is the container's
-// intrinsic five columns and whose narrowest is one. So a parent narrower than
-// five columns gets a timeline as wide as itself, stacked below four, and a
-// `min-content` track gets one column, stacked, rather than nothing.
+// size, and no wider than its container: the container is the one item of a
+// grid track from the stacked layout's narrowest to `1fr`, whose widest is
+// the container's intrinsic five columns. So a parent narrower than five
+// columns gets a timeline as wide as itself, stacked below four. A
+// `max-content` track is the one exception: it asks not to be constrained,
+// so it gets the five columns whatever its parent's width.
+//
+// The narrowest is one time column for the title, plus what the stacked
+// layout draws around it: the row's inline padding either side, the mark
+// column, and the gap on each side of the title's column. That is 144px at
+// the default size and 216px at twice it, which is what a `min-content`
+// track gets, stacked, with a title one time column wide. A parent narrower
+// than that is overflowed rather than handed a title with no room.
 //
 // In either layout a time breaks only between its words, "11:20" over "AM",
 // never inside the number. The pinned Node and the tests' Chromium join the
@@ -196,6 +204,20 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // which is the time's size — see the comment at the top. 288/13 is
 // 22.15384…, written a hair under so the two halves agree at 13px.
 const STACKED = '@container (width < 288px) or (width < 22.1538em)'
+
+// The mark column, 16px: a row's and the now mark's alike.
+const MARK_COLUMN = '16px'
+
+// The time column: 72px at the time's default 13px, growing in proportion to
+// it, and never narrower than 72px — see the comment at the top. Its `em` is
+// the time's size wherever it is read.
+const TIME_COLUMN = 'max(72px, calc(72em / 13))'
+
+// What the stacked layout draws around a row's title: the row's inline
+// padding either side, the mark column, and the gap either side of the
+// title's column, 72px at the default spacing. The timeline is never
+// narrower than this plus one time column for the title.
+const STACKED_CHROME = `calc(2 * ${spacing.kansoLg} + ${MARK_COLUMN} + 2 * ${spacing.kansoMd})`
 
 // How a time is written when the call site says nothing else: the hour and
 // two-digit minutes, in the locale's own clock.
@@ -366,7 +388,7 @@ const styles = stylex.create({
     flexShrink: 0,
     gridColumn: { default: null, [STACKED]: '1' },
     gridRow: { default: null, [STACKED]: '1 / span 2' },
-    inlineSize: '16px',
+    inlineSize: MARK_COLUMN,
     justifyContent: 'center',
   },
   // No hairline: the top of the timeline, and the row after the now mark,
@@ -383,7 +405,10 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: { default: 'flex', [STACKED]: 'grid' },
     gap: spacing.kansoMd,
-    gridTemplateColumns: { default: null, [STACKED]: '16px minmax(0, 1fr)' },
+    gridTemplateColumns: {
+      default: null,
+      [STACKED]: `${MARK_COLUMN} minmax(0, 1fr)`,
+    },
     minBlockSize: '32px',
     paddingBlock: spacing.kansoXs,
     paddingInline: spacing.kansoLg,
@@ -452,15 +477,16 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     minInlineSize: 0,
   },
-  // The timeline: one grid track around its contents, at least a time
-  // column wide and at most its container — see the comment at the top. It
-  // is at the time's own size, which is what the query's `em` reads; nothing
-  // it draws inherits that size, since every text sets its own.
+  // The timeline: one grid track around its contents, at least the stacked
+  // layout's chrome and a time column for the title, and at most its
+  // container — see the comment at the top. It is at the time's own size,
+  // which is what the query's `em` reads; nothing it draws inherits that
+  // size, since every text sets its own.
   root: {
     boxSizing: 'border-box',
     display: 'grid',
     fontSize: typography.tFigureSmallSize,
-    gridTemplateColumns: 'minmax(max(72px, calc(72em / 13)), 1fr)',
+    gridTemplateColumns: `minmax(calc(${STACKED_CHROME} + ${TIME_COLUMN}), 1fr)`,
     maxInlineSize: '100%',
   },
   // A row, which stacks onto a grid: the mark column beside the time above
@@ -483,7 +509,7 @@ const styles = stylex.create({
     display: { default: 'flex', [STACKED]: 'contents' },
     flexShrink: 0,
     fontSize: typography.tFigureSmallSize,
-    inlineSize: 'max(72px, calc(72em / 13))',
+    inlineSize: TIME_COLUMN,
     justifyContent: 'flex-end',
   },
   // The time as a row draws it, `t-figure-small` in `ink-muted`.
@@ -825,7 +851,10 @@ function runOf(items: ReactElement<TimelineItemProps>[], first: boolean) {
  * Put it under a heading that names it. The call site's `className` and
  * `style` land on the timeline as a whole, the element a layout positions.
  * It takes its width from its container; where its width comes from its
- * content, it is five time columns wide, never wider than its container.
+ * content, it is five time columns wide and no wider than its container,
+ * except in a `max-content` grid track, which asks not to be constrained.
+ * It is never narrower than one time column for the title plus the stacked
+ * layout's mark column, gaps and padding: 144px at the default size.
  */
 function Timeline({
   children,
