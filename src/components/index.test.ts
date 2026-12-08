@@ -13,6 +13,9 @@ import type {
   AutocompleteProps,
   AvatarProps,
   AvatarTone,
+  BarChartGoal,
+  BarChartItem,
+  BarChartProps,
   BreadcrumbsItemProps,
   BreadcrumbsProps,
   ButtonProps,
@@ -234,6 +237,7 @@ import AppBarDefault from './app-bar'
 import AutocompleteDefault from './autocomplete'
 import AvatarDefault from './avatar'
 import BadgeDefault from './badge'
+import BarChartDefault from './bar-chart'
 import BreadcrumbsDefault, { BreadcrumbsItem } from './breadcrumbs'
 import ButtonDefault from './button'
 import ButtonGroupDefault from './button-group'
@@ -445,6 +449,7 @@ describe('components barrel', () => {
       'Autocomplete',
       'Avatar',
       'Badge',
+      'BarChart',
       'Breadcrumbs',
       'BreadcrumbsItem',
       'Button',
@@ -614,6 +619,7 @@ describe('components barrel', () => {
     Autocomplete: [components.Autocomplete, AutocompleteDefault],
     Avatar: [components.Avatar, AvatarDefault],
     Badge: [components.Badge, BadgeDefault],
+    BarChart: [components.BarChart, BarChartDefault],
     Breadcrumbs: [components.Breadcrumbs, BreadcrumbsDefault],
     BreadcrumbsItem: [components.BreadcrumbsItem, BreadcrumbsItem],
     Button: [components.Button, ButtonDefault],
@@ -1881,6 +1887,21 @@ describe('components barrel', () => {
   it('re-exports the TimelineItemProps type', () => {
     const props: TimelineItemProps = { children: 'test', time: new Date(0) }
     expect(props.children).toBe('test')
+  })
+
+  it('re-exports the BarChart types', () => {
+    const goal: BarChartGoal = {
+      label: 'Goal',
+      metLabel: 'Goal met',
+      value: 2,
+    }
+    const item: BarChartItem = {
+      isCurrent: true,
+      label: 'First item',
+      value: 1,
+    }
+    const props: BarChartProps = { goal, items: [item], label: 'Label' }
+    expect(props.items[0].label).toBe('First item')
   })
 
   it('re-exports the TimePickerMode type', () => {

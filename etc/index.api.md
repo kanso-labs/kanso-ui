@@ -27,6 +27,7 @@ import { ColorWheelProps as ColorWheelProps_2 } from 'react-aria-components';
 import { ColumnProps } from 'react-aria-components';
 import { ComboBoxProps as ComboBoxProps_2 } from 'react-aria-components';
 import { ComponentProps } from 'react';
+import { ComponentPropsWithoutRef } from 'react';
 import { ComponentPropsWithRef } from 'react';
 import { CSSProperties } from 'react';
 import { DateDuration } from '@internationalized/date';
@@ -234,6 +235,33 @@ export type BadgeProps = RenderComponentProps<'span'> & {
     count?: number;
     label?: string;
     max?: number;
+};
+
+// @public
+export function BarChart(input: BarChartProps & RefAttributes<HTMLDivElement>): ReactElement;
+
+// @public (undocumented)
+export type BarChartGoal = {
+    label: string;
+    metLabel: string;
+    value: number;
+};
+
+// @public (undocumented)
+export type BarChartItem = {
+    id?: Key;
+    isCurrent?: boolean;
+    label: string;
+    value: number;
+};
+
+// @public (undocumented)
+export type BarChartProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
+    formatValue?: (value: number) => string;
+    goal?: BarChartGoal;
+    items: readonly BarChartItem[];
+    label: string;
+    maxValue?: number;
 };
 
 // @public
