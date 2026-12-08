@@ -81,6 +81,13 @@
     "DisclosureGroup": {
       "cardMode": "column"
     },
+    "Divider": {
+      "cardMode": "column",
+      "skip": [
+        "components-divider--inset",
+        "components-divider--middle-inset"
+      ]
+    },
     "DropZone": {
       "cardMode": "column"
     },
@@ -128,19 +135,12 @@
     "SearchField": {
       "cardMode": "column"
     },
-    "SegmentedButton": {
+    "SegmentedControl": {
       "cardMode": "column"
     },
     "Select": {
       "cardMode": "single",
       "primaryStory": "Open"
-    },
-    "Separator": {
-      "cardMode": "column",
-      "skip": [
-        "components-separator--inset",
-        "components-separator--middle-inset"
-      ]
     },
     "Sheet": {
       "cardMode": "single",

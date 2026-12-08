@@ -32,6 +32,15 @@ below the trigger for a menu, at the item's inline end for a submenu — and
 a prop set here replaces it, so a default written here opened every
 submenu below its item, over the rest of the menu it came from.
 
+### `Menu.Divider`
+
+A rule between groups of items. It takes its role from the menu around it,
+so it needs no slot from the call site.
+
+Props (`MenuDividerProps`):
+
+- everything in `Omit<ComponentProps<typeof Divider$1>, 'orientation'>`
+
 ### `Menu.LoadMore`
 
 The row shown while more items are being fetched. React Aria calls
@@ -41,15 +50,6 @@ Props (`MenuLoadMoreProps`):
 
 - `label`: What the row says while it is loading. Read by a screen reader; the ring itself carries no text.
 - everything in `Omit<MenuLoadMoreItemProps, 'children'>`
-
-### `Menu.Separator`
-
-A rule between groups of items. It takes its role from the menu around it,
-so it needs no slot from the call site.
-
-Props (`MenuSeparatorProps`):
-
-- everything in `Omit<ComponentProps<typeof Separator$1>, 'orientation'>`
 
 ### `Menu.Submenu`
 

@@ -26,7 +26,7 @@ import {
   Radio,
   RadioGroup,
   RangeCalendar,
-  SegmentedButton,
+  SegmentedControl,
   Snackbar,
   Switch,
   Table,
@@ -581,7 +581,7 @@ const RETURNING: Record<string, Returning> = {
         .getByText('First item')
         .closest('label')!,
   },
-  'SegmentedButton, hovered': {
+  'SegmentedControl, hovered': {
     hovered: hover,
     // The layer is the segment's span before the surface, drawn behind it.
     layer: (surface) => {
@@ -593,14 +593,14 @@ const RETURNING: Record<string, Returning> = {
     },
     setup: () =>
       render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       ).getByRole('radio', { name: 'Second item' }),
   },
   'Switch, hovered': {

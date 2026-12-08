@@ -416,13 +416,13 @@ describe('menu', () => {
     })
 
     // React Aria's menu provides the separator context, which is what makes
-    // a plain Separator inside one report the right role.
-    it('draws a separator that takes its role from the menu', () => {
+    // a plain Divider inside one report the right role.
+    it('draws a divider that takes its role from the menu', () => {
       const view = setup(
         {},
         <>
           <Menu.Item id="first">First item</Menu.Item>
-          <Menu.Separator />
+          <Menu.Divider />
           <Menu.Item id="second">Second item</Menu.Item>
         </>,
       )
@@ -1301,7 +1301,7 @@ describe("Kanso's menu", () => {
       {},
       <>
         <Menu.Item id="first">First item</Menu.Item>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Item id="second" isCritical leading={SECOND_ICON}>
           Second item
         </Menu.Item>
@@ -1565,7 +1565,7 @@ describe("Kanso's menu", () => {
       {},
       <>
         <Menu.Item id="first">First item</Menu.Item>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Item id="second">Second item</Menu.Item>
       </>,
     )

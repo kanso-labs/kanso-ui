@@ -654,7 +654,7 @@ const styles = stylex.create({
   },
 })
 
-type SegmentedButtonProps = LabelledByAttribute &
+type SegmentedControlProps = LabelledByAttribute &
   Omit<
     RACToggleButtonGroupProps,
     'className' | 'disallowEmptySelection' | 'orientation' | 'style'
@@ -683,7 +683,7 @@ type SegmentedButtonProps = LabelledByAttribute &
     style?: RACToggleButtonGroupProps['style']
   }
 
-type SegmentedButtonSegmentProps = Omit<
+type SegmentedControlSegmentProps = Omit<
   RACToggleButtonProps,
   'children' | 'className' | 'id' | 'style'
 > & {
@@ -874,10 +874,10 @@ function segmentContent(
  * which is the key selection is reported by.
  *
  * ```tsx
- * <SegmentedButton aria-label="Label" defaultSelectedKeys={['first']}>
- *   <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
- *   <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
- * </SegmentedButton>
+ * <SegmentedControl aria-label="Label" defaultSelectedKeys={['first']}>
+ *   <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+ *   <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
+ * </SegmentedControl>
  * ```
  *
  * Name the set with `aria-label` or `aria-labelledby`, one of which the
@@ -898,18 +898,18 @@ function segmentContent(
  * The call site's `className` and `style` land on the track, which is the
  * element a layout positions.
  */
-function SegmentedButton({
+function SegmentedControl({
   disallowEmptySelection,
   render,
   selectionMode = 'single',
   // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
   showSelectedIcon = false,
   ...props
-}: RefAttributes<HTMLDivElement> & SegmentedButtonProps) {
+}: RefAttributes<HTMLDivElement> & SegmentedControlProps) {
   const single = selectionMode === 'single'
   if (showSelectedIcon) {
     warnDeprecated(
-      'SegmentedButton',
+      'SegmentedControl',
       'showSelectedIcon',
       "Kanso's chosen segment is lifted and its label heavier, with no check; leave the prop out",
     )
@@ -965,7 +965,7 @@ interface LabelFit {
  * what names it. A chosen segment draws a check before the label; an
  * unchosen one draws whatever `icon` holds, if anything.
  */
-function SegmentedButtonSegment({
+function SegmentedControlSegment({
   children,
   disableRipple = false,
   icon,
@@ -979,7 +979,7 @@ function SegmentedButtonSegment({
   onPointerUp,
   render,
   ...props
-}: RefAttributes<HTMLButtonElement> & SegmentedButtonSegmentProps) {
+}: RefAttributes<HTMLButtonElement> & SegmentedControlSegmentProps) {
   const selectionMode = useContext(SelectionModeContext)
   // Whether this segment draws the check when chosen: the set's choice,
   // unless the segment has no label — see the header.
@@ -1164,10 +1164,10 @@ function textWidthOf(label: HTMLElement) {
   return range.getBoundingClientRect().width
 }
 
-SegmentedButton.Segment = SegmentedButtonSegment
+SegmentedControl.Segment = SegmentedControlSegment
 
-export type { SegmentedButtonProps, SegmentedButtonSegmentProps }
+export type { SegmentedControlProps, SegmentedControlSegmentProps }
 
-export { SegmentedButtonSegment }
+export { SegmentedControlSegment }
 
-export default SegmentedButton
+export default SegmentedControl

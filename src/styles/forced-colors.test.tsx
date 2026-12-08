@@ -16,6 +16,7 @@ import ColorSlider from '../components/color-slider'
 import ColorSwatchPicker from '../components/color-swatch-picker'
 import DateField from '../components/date-field'
 import Dialog from '../components/dialog'
+import Divider from '../components/divider'
 import IconButton from '../components/icon-button'
 import List from '../components/list'
 import ListBox from '../components/list-box'
@@ -29,7 +30,6 @@ import ProgressIndicator from '../components/progress-indicator'
 import RadioGroup, { Radio } from '../components/radio-group'
 import RangeCalendar from '../components/range-calendar'
 import SearchField from '../components/search-field'
-import Separator from '../components/separator'
 import Sheet from '../components/sheet'
 import Slider from '../components/slider'
 import Snackbar from '../components/snackbar'
@@ -327,8 +327,8 @@ describe('a boundary drawn in a shadow or a fill', () => {
   // Found by its accessible role rather than a `role` attribute: a horizontal
   // rule is an `<hr>`, whose separator role is implicit, so React Aria writes
   // no attribute for it.
-  it('gives the separator a border, in place of its fill', () => {
-    const rules = forcedColorRules(render(<Separator />).getByRole('separator'))
+  it('gives the divider a border, in place of its fill', () => {
+    const rules = forcedColorRules(render(<Divider />).getByRole('separator'))
 
     expect(rules.get('border-top-style')).toBe('solid')
     expect(rules.get('border-top-color')).toBe('canvastext')

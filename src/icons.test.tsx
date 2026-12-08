@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import IconButton from './components/icon-button'
 import ListItem from './components/list-item'
-import SegmentedButton from './components/segmented-button'
+import SegmentedControl from './components/segmented-control'
 import TextField from './components/text-field'
 
 // The size a slot draws an icon the library never touched at. Every component
@@ -80,11 +80,11 @@ describe('the icon sizing contract', () => {
 
     it("draws a segment's icon at 18px", () => {
       const view = render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(drawnSize(view)).toBe(18)

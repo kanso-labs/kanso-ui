@@ -6,7 +6,7 @@ import SupportingPane from '.'
 import { breakpointModes } from '../../../.storybook/modes'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Card from '../card'
-import Separator from '../separator'
+import Divider from '../divider'
 import Tag from '../tag'
 import Text from '../text'
 
@@ -50,7 +50,7 @@ function MainPane() {
         <Text tone="muted" variant="bodyMedium">
           Supporting line
         </Text>
-        <Separator />
+        <Divider />
         <Text tone="muted" variant="bodyMedium">
           The main pane takes whatever width the supporting pane leaves from the
           expanded breakpoint up.

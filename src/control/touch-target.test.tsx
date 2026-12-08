@@ -11,7 +11,7 @@ import ChipGroup from '../components/chip-group'
 import IconButton from '../components/icon-button'
 import NumberField from '../components/number-field'
 import RadioGroup, { Radio } from '../components/radio-group'
-import SegmentedButton from '../components/segmented-button'
+import SegmentedControl from '../components/segmented-control'
 import Switch from '../components/switch'
 
 // The 48dp target the checkbox, radio button, switch and icon button pages
@@ -412,10 +412,12 @@ function labelledButton(size: 'lg' | 'md' | 'xs') {
 /** The first of two segments, rendered with room around the track. */
 function segment() {
   const view = renderWithRoom(
-    <SegmentedButton aria-label="Label">
-      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-    </SegmentedButton>,
+    <SegmentedControl aria-label="Label">
+      <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+      <SegmentedControl.Segment id="second">
+        Second item
+      </SegmentedControl.Segment>
+    </SegmentedControl>,
   )
 
   return holding(view, 'First item', 'button')
@@ -481,7 +483,7 @@ describe('the button, of which the page requires two sizes', () => {
   })
 })
 
-describe('the segmented button, whose segment is 36', () => {
+describe('the segmented control, whose segment is 36', () => {
   it('takes a press out to 48 above and below a segment', () => {
     expect(reaches(segment(), (TARGET - 36) / 2 - 1)).toEqual({
       above: true,

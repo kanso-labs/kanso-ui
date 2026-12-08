@@ -51,7 +51,7 @@ import { colors } from '../tokens/design.tokens.stylex'
 // accent, where `secondary` stays ink. The actions family draws it — Button,
 // IconButton, Fab, FabMenu, Link, and the buttons inside ButtonGroup and
 // SplitButton — and so does the selection family: Chip, ChipGroup's chips,
-// SegmentedButton's segments and the slider's thumb. Every other component
+// SegmentedControl's segments and the slider's thumb. Every other component
 // keeps `ring` until its own family moves.
 //
 // `kansoRingVisible` is Kanso's form of `ringVisible`, for the selection

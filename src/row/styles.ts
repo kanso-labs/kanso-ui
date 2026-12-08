@@ -75,7 +75,7 @@ import {
 //
 // The hairline between rows is the List's to draw, on every row after its
 // first. A ListItem stands alone and draws none, so the rows a call site
-// stacks take a Separator between them, as they did.
+// stacks take a Divider between them, as they did.
 //
 // The state layer composites over `transparent` rather than over a container
 // colour, because a row's own background is transparent and it therefore
@@ -172,7 +172,7 @@ const rowStyles = stylex.create({
     borderRadius: radii.pill,
     // `auto` replaces the `100%` in `base`: a margin sits outside the box, so
     // a full-width row with one overflows its container by exactly the inset
-    // — the same trap Separator's own insets document.
+    // — the same trap Divider's own insets document.
     inlineSize: 'auto',
     marginInline: spacing.md,
     minBlockSize: sizing.rowSm,

@@ -7,7 +7,7 @@ import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
-import SegmentedButton from '.'
+import SegmentedControl from '.'
 import { firePointer } from '../../hooks/useRipple.testing'
 import { layerVars } from '../../styles/state-layer.stylex'
 import {
@@ -165,23 +165,23 @@ function hasContainer(segment: Element) {
 function iconOnly(dir: 'ltr' | 'rtl') {
   return render(
     <div dir={dir}>
-      <SegmentedButton aria-label="Label" defaultSelectedKeys={SECOND}>
-        <SegmentedButton.Segment
+      <SegmentedControl aria-label="Label" defaultSelectedKeys={SECOND}>
+        <SegmentedControl.Segment
           aria-label="First item"
           icon={ICON}
           id="first"
         />
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-label="Second item"
           icon={ICON}
           id="second"
         />
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-label="Third item"
           icon={ICON}
           id="third"
         />
-      </SegmentedButton>
+      </SegmentedControl>
     </div>,
   )
 }
@@ -246,15 +246,15 @@ function press(segment: Element, key: string) {
 function segmentsWith(icon?: ReactNode) {
   return (
     <>
-      <SegmentedButton.Segment icon={icon} id="first">
+      <SegmentedControl.Segment icon={icon} id="first">
         First item
-      </SegmentedButton.Segment>
-      <SegmentedButton.Segment icon={icon} id="second">
+      </SegmentedControl.Segment>
+      <SegmentedControl.Segment icon={icon} id="second">
         Second item
-      </SegmentedButton.Segment>
-      <SegmentedButton.Segment icon={icon} id="third">
+      </SegmentedControl.Segment>
+      <SegmentedControl.Segment icon={icon} id="third">
         Third item
-      </SegmentedButton.Segment>
+      </SegmentedControl.Segment>
     </>
   )
 }
@@ -286,25 +286,25 @@ async function settle(track: Element) {
 }
 
 function setup(
-  props: Partial<Parameters<typeof SegmentedButton>[0]> = {},
-  children?: Parameters<typeof SegmentedButton>[0]['children'],
+  props: Partial<Parameters<typeof SegmentedControl>[0]> = {},
+  children?: Parameters<typeof SegmentedControl>[0]['children'],
 ) {
   return render(
-    <SegmentedButton aria-label="Label" {...props}>
+    <SegmentedControl aria-label="Label" {...props}>
       {children ?? (
         <>
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="third">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">
             Third item
-          </SegmentedButton.Segment>
+          </SegmentedControl.Segment>
         </>
       )}
-    </SegmentedButton>,
+    </SegmentedControl>,
   )
 }
 
@@ -312,14 +312,14 @@ function setup(
 // for all of it. The test frame is 414px wide, which a Kanso track holding
 // the check's room overflows, and a squeezed track drops its glyphs.
 function setupChecked(
-  props: Partial<Parameters<typeof SegmentedButton>[0]> = {},
-  children?: Parameters<typeof SegmentedButton>[0]['children'],
+  props: Partial<Parameters<typeof SegmentedControl>[0]> = {},
+  children?: Parameters<typeof SegmentedControl>[0]['children'],
 ) {
   return render(
     <div {...stylex.props(sizeStyles.width('2000px'))}>
-      <SegmentedButton aria-label="Label" showSelectedIcon {...props}>
+      <SegmentedControl aria-label="Label" showSelectedIcon {...props}>
         {children ?? segmentsWith()}
-      </SegmentedButton>
+      </SegmentedControl>
     </div>,
   )
 }
@@ -348,19 +348,19 @@ function spacerWidths(segment: Element) {
 // check, since what a squeezed track does with a glyph is what these measure.
 function squeezed(
   width: number,
-  props: Partial<Parameters<typeof SegmentedButton>[0]> = {},
+  props: Partial<Parameters<typeof SegmentedControl>[0]> = {},
   icon?: ReactNode,
 ) {
   return render(
     <div {...stylex.props(sizeStyles.width(`${width}px`))}>
-      <SegmentedButton
+      <SegmentedControl
         aria-label="Label"
         defaultSelectedKeys={FIRST}
         showSelectedIcon
         {...props}
       >
         {segmentsWith(icon)}
-      </SegmentedButton>
+      </SegmentedControl>
     </div>,
   )
 }
@@ -427,7 +427,7 @@ function wrappedWithState(
   })
 }
 
-describe('segmented button', () => {
+describe('segmented control', () => {
   // React Aria maps the selection mode onto two different sets of roles, and
   // both are the right ones: one of several is a radio group, any of several
   // is a toolbar of two-state buttons. Pinned here because the mapping is
@@ -467,7 +467,7 @@ describe('segmented button', () => {
     // here once the directive has nothing to expect.
     it('requires an id on every segment', () => {
       // @ts-expect-error -- a segment without an id is not part of the set
-      const unkeyed = <SegmentedButton.Segment>Label</SegmentedButton.Segment>
+      const unkeyed = <SegmentedControl.Segment>Label</SegmentedControl.Segment>
 
       expect(unkeyed).toBeDefined()
     })
@@ -476,12 +476,12 @@ describe('segmented button', () => {
       const view = setup(
         {},
         <>
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
+          </SegmentedControl.Segment>
         </>,
       )
       expect(view.getAllByRole('radio')[1].hasAttribute('disabled')).toBe(true)
@@ -650,17 +650,17 @@ describe('segmented button', () => {
       const view = render(
         <>
           <button type="button">Before</button>
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={SECOND}>
-            <SegmentedButton.Segment id="first">
+          <SegmentedControl aria-label="Label" defaultSelectedKeys={SECOND}>
+            <SegmentedControl.Segment id="first">
               First item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="second">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="second">
               Second item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="third">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="third">
               Third item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
           <button type="button">After</button>
         </>,
       )
@@ -761,15 +761,15 @@ describe('segmented button', () => {
       const view = setup(
         { defaultSelectedKeys: FIRST },
         <>
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="third">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">
             Third item
-          </SegmentedButton.Segment>
+          </SegmentedControl.Segment>
         </>,
       )
       const [first, , third] = view.getAllByRole('radio')
@@ -788,17 +788,17 @@ describe('segmented button', () => {
     it('turns right and left over in a right-to-left track', () => {
       const view = render(
         <div dir="rtl">
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={SECOND}>
-            <SegmentedButton.Segment id="first">
+          <SegmentedControl aria-label="Label" defaultSelectedKeys={SECOND}>
+            <SegmentedControl.Segment id="first">
               First item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="second">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="second">
               Second item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="third">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="third">
               Third item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
         </div>,
       )
       const [first, second, third] = view.getAllByRole('radio')
@@ -842,8 +842,10 @@ describe('segmented button', () => {
       const view = setup(
         { defaultSelectedKeys: [1] },
         <>
-          <SegmentedButton.Segment id={1}>First item</SegmentedButton.Segment>
-          <SegmentedButton.Segment id={2}>Second item</SegmentedButton.Segment>
+          <SegmentedControl.Segment id={1}>First item</SegmentedControl.Segment>
+          <SegmentedControl.Segment id={2}>
+            Second item
+          </SegmentedControl.Segment>
         </>,
       )
       const [first] = view.getAllByRole('radio')
@@ -962,12 +964,12 @@ describe('segmented button', () => {
       const view = setupChecked(
         { defaultSelectedKeys: FIRST },
         <>
-          <SegmentedButton.Segment icon={ICON} id="first">
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment icon={ICON} id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment icon={ICON} id="second">
             Second item
-          </SegmentedButton.Segment>
+          </SegmentedControl.Segment>
         </>,
       )
       const [first, second] = view.getAllByRole('radio')
@@ -979,9 +981,9 @@ describe('segmented button', () => {
     it('leaves a segment icon alone when the set turns it off', () => {
       const view = setup(
         { defaultSelectedKeys: FIRST, showSelectedIcon: false },
-        <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl.Segment icon={ICON} id="first">
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       expect(
         view.getByRole('radio').querySelector('[data-testid="icon"]'),
@@ -1229,21 +1231,21 @@ describe('segmented button', () => {
 
       view.rerender(
         <div {...stylex.props(sizeStyles.width('2000px'))}>
-          <SegmentedButton
+          <SegmentedControl
             aria-label="Label"
             defaultSelectedKeys={FIRST}
             showSelectedIcon
           >
-            <SegmentedButton.Segment id="first">
+            <SegmentedControl.Segment id="first">
               First item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="second">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="second">
               Second item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="third">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="third">
               Third item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
         </div>,
       )
 
@@ -1345,13 +1347,13 @@ describe('segmented button', () => {
 
       view.rerender(
         <div {...stylex.props(sizeStyles.width('2000px'))}>
-          <SegmentedButton
+          <SegmentedControl
             aria-label="Label"
             defaultSelectedKeys={FIRST}
             showSelectedIcon
           >
             {segmentsWith(ICON)}
-          </SegmentedButton>
+          </SegmentedControl>
         </div>,
       )
 
@@ -1376,21 +1378,21 @@ describe('segmented button', () => {
             ),
           )}
         >
-          <SegmentedButton
+          <SegmentedControl
             aria-label="Label"
             defaultSelectedKeys={SECOND}
             showSelectedIcon={false}
           >
-            <SegmentedButton.Segment icon={ICON} id="first">
+            <SegmentedControl.Segment icon={ICON} id="first">
               First item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="second">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="second">
               Second item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="third">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="third">
               Third item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
         </div>,
       )
 
@@ -1459,9 +1461,9 @@ describe('segmented button', () => {
     it('renders none when the segment turns it off', () => {
       const view = setup(
         {},
-        <SegmentedButton.Segment disableRipple id="first">
+        <SegmentedControl.Segment disableRipple id="first">
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       expect(
         view.container.querySelector('span[aria-hidden="true"]'),
@@ -1471,9 +1473,9 @@ describe('segmented button', () => {
     it('renders none while the segment is disabled', () => {
       const view = setup(
         {},
-        <SegmentedButton.Segment id="first" isDisabled>
+        <SegmentedControl.Segment id="first" isDisabled>
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       expect(
         view.container.querySelector('span[aria-hidden="true"]'),
@@ -1505,9 +1507,9 @@ describe('segmented button', () => {
       }
       const view = setup(
         {},
-        <SegmentedButton.Segment id="first" {...handlers}>
+        <SegmentedControl.Segment id="first" {...handlers}>
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const segment = view.getByRole('radio')
 
@@ -1539,13 +1541,13 @@ describe('segmented button', () => {
       const onKeyUp = vi.fn<() => void>()
       const view = setup(
         {},
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           id="first"
           onKeyDown={onKeyDown}
           onKeyUp={onKeyUp}
         >
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const segment = view.getByRole('radio')
 
@@ -1570,11 +1572,11 @@ describe('segmented button', () => {
       const view = render(
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the listener is the subject of the test
         <div onKeyDown={onAncestorKeyDown}>
-          <SegmentedButton aria-label="Label">
-            <SegmentedButton.Segment id="first" onKeyDown={onKeyDown}>
+          <SegmentedControl aria-label="Label">
+            <SegmentedControl.Segment id="first" onKeyDown={onKeyDown}>
               First item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
         </div>,
       )
 
@@ -1587,13 +1589,13 @@ describe('segmented button', () => {
     it('keeps the non-labelling aria attributes the call site set', () => {
       const view = setup(
         {},
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-controls="panel"
           aria-keyshortcuts="Control+K"
           id="first"
         >
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const segment = view.getByRole('radio')
 
@@ -1607,9 +1609,9 @@ describe('segmented button', () => {
     it('leaves the labelling attributes to React Aria', () => {
       const view = setup(
         {},
-        <SegmentedButton.Segment aria-label="Label" id="first">
+        <SegmentedControl.Segment aria-label="Label" id="first">
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const segment = view.getByRole('radio')
 
@@ -1626,9 +1628,9 @@ describe('segmented button', () => {
     it('renders the element it returns, with the classes the segment carries', () => {
       const plain = setup(
         {},
-        <SegmentedButton.Segment id="first">
+        <SegmentedControl.Segment id="first">
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const classes = plain.getByRole('radio').className
       plain.unmount()
@@ -1638,9 +1640,9 @@ describe('segmented button', () => {
 
       const view = setup(
         {},
-        <SegmentedButton.Segment id="first" render={wrapped}>
+        <SegmentedControl.Segment id="first" render={wrapped}>
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
       const segment = view.getByRole('radio')
 
@@ -1651,9 +1653,9 @@ describe('segmented button', () => {
     it('hands it the render state', () => {
       const view = setup(
         { defaultSelectedKeys: FIRST },
-        <SegmentedButton.Segment id="first" render={wrappedWithState}>
+        <SegmentedControl.Segment id="first" render={wrappedWithState}>
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
 
       expect(view.getByRole('radio')).toHaveAttribute(
@@ -1665,13 +1667,13 @@ describe('segmented button', () => {
     it('hands it the aria attributes React Aria would drop', () => {
       const view = setup(
         {},
-        <SegmentedButton.Segment
+        <SegmentedControl.Segment
           aria-keyshortcuts="Control+K"
           id="first"
           render={wrapped}
         >
           First item
-        </SegmentedButton.Segment>,
+        </SegmentedControl.Segment>,
       )
 
       expect(view.getByRole('radio')).toHaveAttribute(
@@ -1685,15 +1687,15 @@ describe('segmented button', () => {
       const outer = vi.fn<() => void>()
       const view = render(
         <div onKeyDown={outer} role="presentation">
-          <SegmentedButton aria-label="Label">
-            <SegmentedButton.Segment
+          <SegmentedControl aria-label="Label">
+            <SegmentedControl.Segment
               id="first"
               onKeyDown={inner}
               render={wrapped}
             >
               First item
-            </SegmentedButton.Segment>
-          </SegmentedButton>
+            </SegmentedControl.Segment>
+          </SegmentedControl>
         </div>,
       )
 
@@ -1761,11 +1763,11 @@ describe('segmented button', () => {
       const view = setup(
         {},
         <>
-          <SegmentedButton.Segment id="first">A</SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          <SegmentedControl.Segment id="first">A</SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             A much longer label
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="third">B</SegmentedButton.Segment>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">B</SegmentedControl.Segment>
         </>,
       )
       const widths = view
@@ -2061,19 +2063,21 @@ describe('segmented button', () => {
 describe('its accessible name', () => {
   it('requires aria-label or aria-labelledby', () => {
     // @ts-expect-error -- a set needs aria-label or aria-labelledby
-    const unnamed = <SegmentedButton />
+    const unnamed = <SegmentedControl />
 
     expect(unnamed).toBeDefined()
   })
 
   it('names the set', () => {
     const view = render(
-      <SegmentedButton aria-label="Label" defaultSelectedKeys={NAMED_FIRST}>
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-        <SegmentedButton.Segment id="second">
+      <SegmentedControl aria-label="Label" defaultSelectedKeys={NAMED_FIRST}>
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="second">
           Second item
-        </SegmentedButton.Segment>
-      </SegmentedButton>,
+        </SegmentedControl.Segment>
+      </SegmentedControl>,
     )
 
     expect(view.getByRole('radiogroup', { name: 'Label' })).not.toBeNull()

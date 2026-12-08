@@ -2,7 +2,7 @@ import type { Decorator, Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
 
-import Separator from '.'
+import Divider from '.'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Card from '../card'
@@ -11,7 +11,7 @@ import Menu from '../menu'
 import Text from '../text'
 import Toolbar from '../toolbar'
 
-// A separator is a 1px rule, so on its own there is nothing to look at and
+// A divider is a 1px rule, so on its own there is nothing to look at and
 // nothing to judge it against. `BetweenRows` and `BetweenInlineItems` place it
 // where it will actually be used — between stacked rows, and between inline
 // items — since what matters is whether it reads as a divider next to real
@@ -40,7 +40,7 @@ const styles = stylex.create({
     padding: spacing.lg,
   },
   // The frame Default renders in, and it has to be a flex box with a height
-  // of its own: a vertical separator takes its length from a flex or grid
+  // of its own: a vertical divider takes its length from a flex or grid
   // parent via alignSelf: stretch and is one line of text otherwise, so in a
   // plain block this story would shrink to a stub the moment the orientation
   // control was flipped.
@@ -84,9 +84,9 @@ const Framed: Decorator = (Story) => (
 )
 
 const meta = {
-  component: Separator,
-  title: 'Components/Separator',
-} satisfies Meta<typeof Separator>
+  component: Divider,
+  title: 'Components/Divider',
+} satisfies Meta<typeof Divider>
 
 type Story = StoryObj<typeof meta>
 
@@ -128,11 +128,11 @@ const BetweenRows: Story = {
       <div {...stylex.props(styles.row)}>
         <Text variant="bodyMedium">First item</Text>
       </div>
-      <Separator {...args} />
+      <Divider {...args} />
       <div {...stylex.props(styles.row)}>
         <Text variant="bodyMedium">Second item</Text>
       </div>
-      <Separator {...args} />
+      <Divider {...args} />
       <div {...stylex.props(styles.row)}>
         <Text variant="bodyMedium">Third item</Text>
       </div>
@@ -161,9 +161,9 @@ const BetweenListItems: Story = {
     <div {...stylex.props(styles.list)}>
       <Card padding="none" variant="outlined">
         <ListItem supporting="Supporting line">First item</ListItem>
-        <Separator {...args} />
+        <Divider {...args} />
         <ListItem supporting="Supporting line">Second item</ListItem>
-        <Separator {...args} />
+        <Divider {...args} />
         <ListItem supporting="Supporting line">Third item</ListItem>
       </Card>
     </div>
@@ -178,9 +178,9 @@ const BetweenInlineItems: Story = {
   render: (args) => (
     <div {...stylex.props(styles.demoRow)}>
       <Text variant="labelLarge">First</Text>
-      <Separator {...args} orientation="vertical" />
+      <Divider {...args} orientation="vertical" />
       <Text variant="labelLarge">Second</Text>
-      <Separator {...args} orientation="vertical" />
+      <Divider {...args} orientation="vertical" />
       <Text variant="labelLarge">Third</Text>
     </div>
   ),
@@ -194,7 +194,7 @@ const InRunningText: Story = {
   render: (args) => (
     <div {...stylex.props(styles.textBlock)}>
       <Text variant="bodyMedium">First item</Text>{' '}
-      <Separator {...args} orientation="vertical" />{' '}
+      <Divider {...args} orientation="vertical" />{' '}
       <Text variant="bodyMedium">Second item</Text>
     </div>
   ),
@@ -209,13 +209,13 @@ const InToolbar: Story = {
     <Toolbar aria-label="Label">
       <Button variant="text">First</Button>
       <Button variant="text">Second</Button>
-      <Separator {...args} />
+      <Divider {...args} />
       <Button variant="text">Third</Button>
     </Toolbar>
   ),
 }
 
-// `Menu.Separator` between two groups of items, open on load since a closed
+// `Menu.Divider` between two groups of items, open on load since a closed
 // menu draws nothing. The menu supplies its role, so it needs no slot.
 const InMenu: Story = {
   argTypes: ORIENTATION_FIXED,
@@ -226,7 +226,7 @@ const InMenu: Story = {
       <Menu.Content>
         <Menu.Item id="first">First item</Menu.Item>
         <Menu.Item id="second">Second item</Menu.Item>
-        <Menu.Separator {...args} />
+        <Menu.Divider {...args} />
         <Menu.Item id="third">Third item</Menu.Item>
       </Menu.Content>
     </Menu>
@@ -244,7 +244,7 @@ const NowLine: Story = {
       <ListItem leading="09:00" supporting="Supporting line">
         First item
       </ListItem>
-      <Separator
+      <Divider
         {...args}
         inset="both"
         label={

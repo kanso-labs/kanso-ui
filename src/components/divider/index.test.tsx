@@ -6,9 +6,9 @@ import { createElement } from 'react'
 import { SeparatorContext } from 'react-aria-components'
 import { describe, expect, it } from 'vitest'
 
-import type { SeparatorProps } from '.'
+import type { DividerProps } from '.'
 
-import Separator from '.'
+import Divider from '.'
 import { colors } from '../../tokens/design.tokens.stylex'
 
 const styles = stylex.create({
@@ -18,7 +18,7 @@ const styles = stylex.create({
   border: {
     backgroundColor: colors.outlineVariant,
   },
-  // A vertical separator has no length of its own, so it is measured inside
+  // A vertical divider has no length of its own, so it is measured inside
   // a flex row with a real height — the arrangement a consumer puts it in.
   harness: {
     alignItems: 'stretch',
@@ -32,12 +32,12 @@ const HARNESS_HEIGHT = '48px'
 // Hoisted rather than written at the prop, which is what react-perf's
 // no-new-object-as-prop is after.
 const FROM_CONTEXT = { id: 'from-context' }
-// What React Aria's own Menu hands a separator inside it, and nothing.
+// What React Aria's own Menu hands a divider inside it, and nothing.
 const ELEMENT_FROM_CONTEXT = { elementType: 'div' }
 const NO_CONTEXT = {}
 
 // A call site's own render function, which marks what it renders.
-const renderMarked: NonNullable<SeparatorProps['render']> = (props) =>
+const renderMarked: NonNullable<DividerProps['render']> = (props) =>
   createElement('hr', { ...props, 'data-rendered': '' })
 
 // A rule a reader is not to reach: rendered, missing from the accessibility
@@ -48,13 +48,13 @@ function renderHidden(element: ReactElement) {
   return view.getByTestId('rule')
 }
 
-function setup(props: Parameters<typeof Separator>[0] = {}) {
+function setup(props: Parameters<typeof Divider>[0] = {}) {
   const view = render(
     <div {...stylex.props(styles.harness)}>
-      <Separator {...props} />
+      <Divider {...props} />
     </div>,
   )
-  return { ...view, separator: view.getByRole('separator') }
+  return { ...view, divider: view.getByRole('separator') }
 }
 
 // Hoisted so neither frame is a new object per render, which is what
@@ -102,7 +102,7 @@ const INSET_WIDTHS = [
 function measure(inset?: 'both' | 'start') {
   const view = render(
     <div style={INSET_FRAME}>
-      <Separator data-testid="rule" inset={inset} />
+      <Divider data-testid="rule" inset={inset} />
     </div>,
   )
   const rule = view.getByTestId('rule')
@@ -117,25 +117,25 @@ function measure(inset?: 'both' | 'start') {
   return read
 }
 
-describe('separator', () => {
+describe('divider', () => {
   it('exposes itself to assistive technology as a separator', () => {
-    const { separator } = setup()
-    expect(separator).toBeInstanceOf(HTMLElement)
+    const { divider } = setup()
+    expect(divider).toBeInstanceOf(HTMLElement)
   })
 
   it('draws a one-pixel rule across the axis it runs on', () => {
-    const { separator: horizontal, unmount } = setup()
+    const { divider: horizontal, unmount } = setup()
     expect(getComputedStyle(horizontal).height).toBe('1px')
     unmount()
 
-    const { separator: vertical } = setup({ orientation: 'vertical' })
+    const { divider: vertical } = setup({ orientation: 'vertical' })
     expect(getComputedStyle(vertical).width).toBe('1px')
   })
 
   it('takes its length from the parent when vertical', () => {
-    const { separator } = setup({ orientation: 'vertical' })
-    // The harness is HARNESS_HEIGHT tall and nothing tells the separator so.
-    expect(getComputedStyle(separator).height).toBe(HARNESS_HEIGHT)
+    const { divider } = setup({ orientation: 'vertical' })
+    // The harness is HARNESS_HEIGHT tall and nothing tells the divider so.
+    expect(getComputedStyle(divider).height).toBe(HARNESS_HEIGHT)
   })
 
   it('draws in the same colour as a border', () => {
@@ -147,8 +147,8 @@ describe('separator', () => {
     ).backgroundColor
     probe.unmount()
 
-    const { separator } = setup()
-    expect(getComputedStyle(separator).backgroundColor).toBe(expected)
+    const { divider } = setup()
+    expect(getComputedStyle(divider).backgroundColor).toBe(expected)
     // Guards the comparison: a transparent probe would satisfy it trivially.
     expect(expected).not.toBe('rgba(0, 0, 0, 0)')
   })
@@ -194,7 +194,7 @@ describe('separator', () => {
         (inset, width) => {
           const view = render(
             <div style={frame}>
-              <Separator data-testid="rule" inset={inset} />
+              <Divider data-testid="rule" inset={inset} />
             </div>,
           )
 
@@ -210,7 +210,7 @@ describe('separator', () => {
     it('shortens a vertical rule rather than moving it', () => {
       const view = render(
         <div style={INSET_COLUMN}>
-          <Separator data-testid="rule" inset="both" orientation="vertical" />
+          <Divider data-testid="rule" inset="both" orientation="vertical" />
         </div>,
       )
       const rule = view.getByTestId('rule')
@@ -225,22 +225,22 @@ describe('separator', () => {
 
   describe('orientation', () => {
     it('renders a horizontal rule with the semantics an hr carries', () => {
-      const { separator } = setup()
-      expect(separator.tagName).toBe('HR')
-      expect(separator.hasAttribute('aria-orientation')).toBe(false)
+      const { divider } = setup()
+      expect(divider.tagName).toBe('HR')
+      expect(divider.hasAttribute('aria-orientation')).toBe(false)
     })
 
     it('renders a vertical rule as a div told its orientation', () => {
-      const { separator } = setup({ orientation: 'vertical' })
-      expect(separator.tagName).toBe('DIV')
-      expect(separator.getAttribute('role')).toBe('separator')
-      expect(separator.getAttribute('aria-orientation')).toBe('vertical')
+      const { divider } = setup({ orientation: 'vertical' })
+      expect(divider.tagName).toBe('DIV')
+      expect(divider.getAttribute('role')).toBe('separator')
+      expect(divider.getAttribute('aria-orientation')).toBe('vertical')
     })
 
     it('renders a different element when asked', () => {
-      const { separator } = setup({ elementType: 'div' })
-      expect(separator.tagName).toBe('DIV')
-      expect(separator.getAttribute('role')).toBe('separator')
+      const { divider } = setup({ elementType: 'div' })
+      expect(divider.tagName).toBe('DIV')
+      expect(divider.getAttribute('role')).toBe('separator')
     })
   })
 
@@ -251,7 +251,7 @@ describe('separator', () => {
       const view = render(
         <div style={TEXT_BLOCK}>
           <span data-testid="before">First item</span>{' '}
-          <Separator data-testid="rule" orientation="vertical" />{' '}
+          <Divider data-testid="rule" orientation="vertical" />{' '}
           <span data-testid="after">Second item</span>
         </div>,
       )
@@ -273,7 +273,7 @@ describe('separator', () => {
     it('stands one line tall in a flex column', () => {
       const view = render(
         <div style={FLEX_COLUMN}>
-          <Separator data-testid="rule" orientation="vertical" />
+          <Divider data-testid="rule" orientation="vertical" />
         </div>,
       )
       expect(view.getByTestId('rule').getBoundingClientRect().height).toBe(16)
@@ -284,7 +284,7 @@ describe('separator', () => {
   // props, so `decorative` is the one way to keep a rule from a reader.
   describe('decorative', () => {
     it('keeps a horizontal rule out of the accessibility tree', () => {
-      const rule = renderHidden(<Separator data-testid="rule" decorative />)
+      const rule = renderHidden(<Divider data-testid="rule" decorative />)
 
       expect(rule.tagName).toBe('HR')
       expect(rule.getAttribute('aria-hidden')).toBe('true')
@@ -294,7 +294,7 @@ describe('separator', () => {
 
     it('drops the role and orientation of a vertical rule', () => {
       const rule = renderHidden(
-        <Separator data-testid="rule" decorative orientation="vertical" />,
+        <Divider data-testid="rule" decorative orientation="vertical" />,
       )
 
       expect(rule.tagName).toBe('DIV')
@@ -303,11 +303,11 @@ describe('separator', () => {
       expect(rule.hasAttribute('aria-orientation')).toBe(false)
     })
 
-    it('draws the same rule as the separator it replaces', () => {
-      const rule = renderHidden(<Separator data-testid="rule" decorative />)
-      const { separator } = setup()
+    it('draws the same rule as the divider it replaces', () => {
+      const rule = renderHidden(<Divider data-testid="rule" decorative />)
+      const { divider } = setup()
 
-      expect(rule.className).toBe(separator.className)
+      expect(rule.className).toBe(divider.className)
     })
 
     // React Aria holds its render function to the element it would have
@@ -318,7 +318,7 @@ describe('separator', () => {
     ] as const)('renders the element %s asks for', (_from, props, context) => {
       const rule = renderHidden(
         <SeparatorContext value={context}>
-          <Separator data-testid="rule" decorative {...props} />
+          <Divider data-testid="rule" decorative {...props} />
         </SeparatorContext>,
       )
 
@@ -328,7 +328,7 @@ describe('separator', () => {
 
     it("hands the hidden element to the call site's own render function", () => {
       const rule = renderHidden(
-        <Separator data-testid="rule" decorative render={renderMarked} />,
+        <Divider data-testid="rule" decorative render={renderMarked} />,
       )
 
       expect(rule.hasAttribute('data-rendered')).toBe(true)
@@ -337,19 +337,19 @@ describe('separator', () => {
     })
 
     it('leaves a separator the default', () => {
-      const { separator } = setup()
-      expect(separator.hasAttribute('aria-hidden')).toBe(false)
+      const { divider } = setup()
+      expect(divider.hasAttribute('aria-hidden')).toBe(false)
     })
   })
 
   // The reason this is React Aria's Separator rather than a styled element of
   // the library's own: a Menu or Toolbar around it hands props down through
-  // this context, and a separator that ignored them would sit outside the
+  // this context, and a divider that ignored them would sit outside the
   // collection it divides.
   it('takes props a parent hands down through context', () => {
     const view = render(
       <SeparatorContext value={FROM_CONTEXT}>
-        <Separator />
+        <Divider />
       </SeparatorContext>,
     )
     expect(view.getByRole('separator').id).toBe('from-context')

@@ -10,8 +10,8 @@ import * as stylex from '@stylexjs/stylex'
 
 import Tag from '.'
 import { spacing } from '../../tokens/design.tokens.stylex'
+import Divider from '../divider'
 import ListItem from '../list-item'
-import Separator from '../separator'
 
 const styles = stylex.create({
   list: {
@@ -80,11 +80,11 @@ const InListRow: Story = {
       <ListItem supporting="Supporting line" trailing={<Tag>01</Tag>}>
         First item
       </ListItem>
-      <Separator />
+      <Divider />
       <ListItem supporting="Supporting line" trailing={<Tag>02</Tag>}>
         Second item
       </ListItem>
-      <Separator />
+      <Divider />
       <ListItem
         supporting="Supporting line"
         trailing={<Tag tone="positive">03</Tag>}

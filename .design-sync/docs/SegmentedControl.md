@@ -5,10 +5,10 @@ pass `selectedKeys` with `onSelectionChange` to control it, or
 which is the key selection is reported by.
 
 ```tsx
-<SegmentedButton aria-label="Label" defaultSelectedKeys={['first']}>
-  <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-  <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-</SegmentedButton>
+<SegmentedControl aria-label="Label" defaultSelectedKeys={['first']}>
+  <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+  <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
+</SegmentedControl>
 ```
 
 Name the set with `aria-label` or `aria-labelledby` — nothing here labels
@@ -23,13 +23,13 @@ element a layout positions.
 
 ## Parts
 
-### `SegmentedButton.Segment`
+### `SegmentedControl.Segment`
 
 One segment. Its `id` is what selection is reported by, and its label is
 what names it. A chosen segment draws a check before the label; an
 unchosen one draws whatever `icon` holds, if anything.
 
-Props (`SegmentedButtonSegmentProps`):
+Props (`SegmentedControlSegmentProps`):
 
 - `children`: The segment's label.
 - `className`: A function may compute the class from the segment's render state.

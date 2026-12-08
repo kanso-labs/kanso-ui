@@ -18,7 +18,7 @@ import {
 } from '../../tokens/design.tokens.stylex'
 import Avatar from '../avatar'
 import Card from '../card'
-import Separator from '../separator'
+import Divider from '../divider'
 import Text from '../text'
 
 // A row can lead with a tinted tile holding a glyph, or with an avatar. Both
@@ -161,7 +161,7 @@ const InAList: Story = {
     <Card padding="none" variant="outlined">
       {LIST_ROWS.map(([title, supporting, value, glyph], index) => (
         <div key={title}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <ListItem
             interactive
             leading={<span {...stylex.props(styles.tile)}>{glyph}</span>}
@@ -216,7 +216,7 @@ const Density: Story = {
   render: () => (
     <Card padding="none">
       <ListItem trailing="01">First item</ListItem>
-      <Separator />
+      <Divider />
       <ListItem density="compact" trailing="02">
         Second item
       </ListItem>

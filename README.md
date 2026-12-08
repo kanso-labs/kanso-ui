@@ -386,7 +386,7 @@ the icon inherits it:
 | `FabMenu.Item`'s `icon`                     | 24px                                |
 | `IconButton`                                | 20px at `xs`, 24px at `md` and `lg` |
 | A field's `leadingIcon` and `trailingIcon`  | 24px                                |
-| `SegmentedButton.Segment`'s `icon`          | 18px                                |
+| `SegmentedControl.Segment`'s `icon`         | 18px                                |
 | `Switch`'s `icon` and `unselectedIcon`      | 16px                                |
 | `Tabs.Tab`'s `icon`                         | 24px                                |
 
@@ -542,8 +542,8 @@ The components move to Kanso's look family by family, and a family that has
 moved reads Kanso's roles and steps rather than Material Design's. The actions
 family — Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link —
 and the selection family — Checkbox, CheckboxGroup, RadioGroup, Switch, Chip,
-ChipGroup, SegmentedButton and Slider — have moved, so an override aimed at them
-names Kanso's properties, and one aimed at the rest of the library names
+ChipGroup, SegmentedControl and Slider — have moved, so an override aimed at
+them names Kanso's properties, and one aimed at the rest of the library names
 Material Design's. To recolour both, set both:
 
 ```css

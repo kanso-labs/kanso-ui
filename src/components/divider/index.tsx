@@ -29,7 +29,7 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // Kanso's Divider page: a 1px hairline of `divider`, the full width of its
 // container, with no margin. The hairline is decoration and never the only
 // boundary of a control, which takes `outline`, so it needs no 3:1 against
-// the paper. Kanso's rows draw their own hairline between them; a separator
+// the paper. Kanso's rows draw their own hairline between them; a divider
 // is for a break between two groups inside one block, such as the parts of a
 // total and its result.
 //
@@ -86,7 +86,7 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // The orientation is resolved rather than defaulted eagerly, so a container
 // that sets one through React Aria's separator context reaches it. Toolbar
 // is what needs that: a rule between two controls in a row is vertical, and
-// a `Separator` written inside one should not have to say so. React Aria's
+// a `Divider` written inside one should not have to say so. React Aria's
 // own `Toolbar` sets no such context — it puts the orientation on itself and
 // nothing else — so ours provides it, and this is the half that reads it.
 const styles = stylex.create({
@@ -207,9 +207,9 @@ const verticalInsets = stylex.create({
 
 const insets = { horizontal: horizontalInsets, vertical: verticalInsets }
 
-type SeparatorInset = 'both' | 'none' | 'start'
+type DividerInset = 'both' | 'none' | 'start'
 
-type SeparatorProps = {
+type DividerProps = {
   /**
    * Takes the rule out of the accessibility tree, for a divider that only
    * draws a line between things that already say where each starts — the
@@ -226,7 +226,7 @@ type SeparatorProps = {
    * than a fixed side.
    * @default 'none'
    */
-  inset?: SeparatorInset
+  inset?: DividerInset
   /**
    * Draws Kanso's now line in place of the hairline: this label in an
    * accent pill, "Now · 14:32", then a 2px accent rule across the rest of
@@ -238,7 +238,7 @@ type SeparatorProps = {
    */
   label?: ReactNode
   /**
-   * Which way the rule runs. A vertical separator takes its length from a
+   * Which way the rule runs. A vertical divider takes its length from a
    * flex or grid parent, and is one line of the text around it, `1em`, in
    * any other. Defaults to whatever the container asks for — a `Toolbar`
    * asks for the rule across its own direction — and to horizontal outside
@@ -272,30 +272,30 @@ function decorativeRenderer(
 
 /**
  * A 1px rule between groups: between two parts of one block, across a
- * toolbar's direction among its controls, and as `Menu.Separator` between
+ * toolbar's direction among its controls, and as `Menu.Divider` between
  * groups of a menu's items. Given a `label`, Kanso's now line, which marks
  * the current time in a list ordered by time.
  *
  * ```tsx
  * <Card padding="none" variant="outlined">
  *   <ListItem>First item</ListItem>
- *   <Separator inset="start" />
+ *   <Divider inset="start" />
  *   <ListItem>Second item</ListItem>
  * </Card>
  *
  * <Toolbar aria-label="Label">
  *   <Button variant="text">First</Button>
- *   <Separator />
+ *   <Divider />
  *   <Button variant="text">Second</Button>
  * </Toolbar>
  *
  * <Menu.Content>
  *   <Menu.Item id="first">First item</Menu.Item>
- *   <Menu.Separator />
+ *   <Menu.Divider />
  *   <Menu.Item id="second">Second item</Menu.Item>
  * </Menu.Content>
  *
- * <Separator label={<>Now · <time>14:32</time></>} />
+ * <Divider label={<>Now · <time>14:32</time></>} />
  * ```
  *
  * The orientation drives the accessibility tree as well as which side the
@@ -310,19 +310,19 @@ function decorativeRenderer(
  * takes so it lines up with their text rather than the container's edge.
  *
  * React Aria's rather than a styled element of the library's own, so a
- * `Menu` or `Toolbar` around it reaches it through context — a separator
+ * `Menu` or `Toolbar` around it reaches it through context — a divider
  * between menu items is part of the collection, and one in a toolbar takes
  * the rule across the toolbar's own direction. `elementType` picks a
  * different element, and `render` is React Aria's function form.
  */
-function Separator({
+function Divider({
   decorative = false,
   inset = 'none',
   label,
   orientation,
   render,
   ...props
-}: RefAttributes<HTMLElement> & SeparatorProps) {
+}: DividerProps & RefAttributes<HTMLElement>) {
   const context = useSlottedContext(SeparatorContext, props.slot)
   const resolved = orientation ?? context?.orientation ?? 'horizontal'
   // The element React Aria renders, which its render function is held to:
@@ -365,6 +365,6 @@ function Separator({
   )
 }
 
-export type { SeparatorInset, SeparatorProps }
+export type { DividerInset, DividerProps }
 
-export default Separator
+export default Divider

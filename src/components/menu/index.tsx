@@ -63,7 +63,7 @@ import {
   spacing,
   typography,
 } from '../../tokens/design.tokens.stylex'
-import Separator from '../separator'
+import Divider from '../divider'
 
 // Kanso's menu, from its Menu page and the `k-menu` classes: a short list
 // of actions floating over the page from a button. The surface is
@@ -77,10 +77,10 @@ import Separator from '../separator'
 // Kanso's 8%, 10% and 12% layers of the item's colour over it, and the ring
 // is Kanso's 2px `focus-ring` — drawn inside the item rather than 2px
 // outside it, where the page puts it, since the item runs the surface's
-// whole width and the surface clips what scrolls. A separator is the
+// whole width and the surface clips what scrolls. A divider is the
 // `divider` hairline with 4px either side. `isCritical` draws the
 // destructive item, label and icon, in `critical`; the page puts it last,
-// after a separator, and its verb says what it does, so the colour is never
+// after a divider, and its verb says what it does, so the colour is never
 // the only cue.
 //
 // Kanso's menu has no chosen item and no disabled one. The library keeps
@@ -93,7 +93,7 @@ import Separator from '../separator'
 // menu, unchanged.
 //
 // Six parts, because everything a menu holds takes arbitrary content:
-// `Menu.Content`, `Menu.Item`, `Menu.Section`, `Menu.Separator`,
+// `Menu.Content`, `Menu.Item`, `Menu.Section`, `Menu.Divider`,
 // `Menu.Submenu` and `Menu.LoadMore`. A `Button` or `IconButton` placed
 // directly inside `Menu` is the trigger, wired through React Aria's context
 // rather than a part of ours — the same arrangement Sheet and Popover use.
@@ -131,9 +131,9 @@ import Separator from '../separator'
 // the surface above the items — which is also what puts the bar and the
 // items inside one `Autocomplete` when the menu is filtered.
 //
-// **A separator needs no slot from the call site.** React Aria's menu
-// provides the separator context, which is what `Menu.Separator` picks up —
-// that is why Separator moved onto React Aria in Phase 0. What is added here
+// **A divider needs no slot from the call site.** React Aria's menu
+// provides the separator context, which is what `Menu.Divider` picks up —
+// that is why Divider moved onto React Aria in Phase 0. What is added here
 // is Kanso's `divider` hairline and its 4px either side.
 
 const MENU_MIN = '220px'
@@ -200,6 +200,10 @@ const styles = stylex.create({
     // above its items puts focus in the bar instead — see `SearchSlot`.
     outlineStyle: 'none',
     paddingBlock: spacing.kansoXs,
+  },
+  // Kanso's divider: the `divider` hairline with 4px either side of it.
+  divider: {
+    marginBlock: spacing.kansoXs,
   },
   // A closing menu fades out over the same 300ms, which React Aria waits
   // for before it unmounts the surface.
@@ -296,10 +300,6 @@ const styles = stylex.create({
     paddingBlockEnd: spacing.kansoSm,
     paddingInline: spacing.kansoSm,
   },
-  // Kanso's separator: the `divider` hairline with 4px either side of it.
-  separator: {
-    marginBlock: spacing.kansoXs,
-  },
   // Kanso's shortcut: the keys in mono at 500 and `t-caption`'s 12/16, in
   // `ink-muted` so the label stays the thing being read. On a disabled item
   // it fades with the label, `GrayText` with it under forced colours — the
@@ -378,6 +378,8 @@ type MenuContentProps<T extends object = object> = {
   style?: StyleOrFunction<PopoverRenderProps>
 } & Omit<RACMenuProps<T>, 'className' | 'renderEmptyState' | 'style'>
 
+type MenuDividerProps = Omit<ComponentProps<typeof Divider>, 'orientation'>
+
 type MenuItemProps<T extends object = object> = {
   /** The item's label — what it does, starting with a verb. */
   children?: ReactNode
@@ -385,7 +387,7 @@ type MenuItemProps<T extends object = object> = {
   className?: RACMenuItemProps<T>['className']
   /**
    * Draws the destructive action, its label and icon, in `critical`. Put it
-   * last, after a `Menu.Separator`, and name what it does in its label, so
+   * last, after a `Menu.Divider`, and name what it does in its label, so
    * the colour is never the only cue.
    * @default false
    */
@@ -449,8 +451,6 @@ type MenuSectionProps<T extends object = object> = Omit<
    */
   header?: ReactNode
 }
-
-type MenuSeparatorProps = Omit<ComponentProps<typeof Separator>, 'orientation'>
 
 type MenuSide = OverlaySide
 
@@ -667,6 +667,16 @@ function MenuContent<T extends object = object>({
 const SEARCH_CONTROL = 'input, textarea, [contenteditable="true"]'
 
 /**
+ * A rule between groups of items. It takes its role from the menu around it,
+ * so it needs no slot from the call site.
+ */
+function MenuDivider(props: MenuDividerProps) {
+  return (
+    <Divider {...props} {...mergeStyles(stylex.props(styles.divider), props)} />
+  )
+}
+
+/**
  * One action. Its slots are the row's: `leading` before the label, the label
  * as children, and `trailing` after it, with `shortcut` at the end. An item
  * that opens a submenu draws the chevron itself.
@@ -780,19 +790,6 @@ function MenuSection<T extends object = object>({
 }
 
 /**
- * A rule between groups of items. It takes its role from the menu around it,
- * so it needs no slot from the call site.
- */
-function MenuSeparator(props: MenuSeparatorProps) {
-  return (
-    <Separator
-      {...props}
-      {...mergeStyles(stylex.props(styles.separator), props)}
-    />
-  )
-}
-
-/**
  * An item that opens a menu of its own. Takes exactly two children: the
  * `Menu.Item` that opens it, then the `Menu.Content` it opens.
  */
@@ -899,30 +896,30 @@ function trailingOf(
 }
 
 Menu.Content = MenuContent
+Menu.Divider = MenuDivider
 Menu.Item = MenuItem
 Menu.LoadMore = MenuLoadMore
 Menu.Section = MenuSection
-Menu.Separator = MenuSeparator
 Menu.Submenu = MenuSubmenu
 
 export type {
   MenuAlign,
   MenuContentProps,
+  MenuDividerProps,
   MenuItemProps,
   MenuLoadMoreProps,
   MenuProps,
   MenuSectionProps,
-  MenuSeparatorProps,
   MenuSide,
   MenuSubmenuProps,
 }
 
 export {
   MenuContent,
+  MenuDivider,
   MenuItem,
   MenuLoadMore,
   MenuSection,
-  MenuSeparator,
   MenuSubmenu,
 }
 

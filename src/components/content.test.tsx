@@ -14,12 +14,12 @@ import { declarationsHeld, rulesReaching } from '../styles/stylesheet.testing'
 import Avatar from './avatar'
 import Badge from './badge'
 import Card from './card'
+import Divider from './divider'
 import List from './list'
 import ListItem from './list-item'
-import Separator from './separator'
 import Table from './table'
 
-// The content family on Kanso — Avatar, Badge, Card, Separator, ListItem,
+// The content family on Kanso — Avatar, Badge, Card, Divider, ListItem,
 // List and Table — read off what the browser draws, in every scheme the
 // library is shown in. Five things are held here:
 //
@@ -235,9 +235,9 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme) => {
     })
   })
 
-  describe('Separator', () => {
+  describe('Divider', () => {
     it("draws the now line's label at 4.5:1 and its rule at 3:1", () => {
-      drawn(scheme, <Separator label="Now · 14:32" />, (root, probes) => {
+      drawn(scheme, <Divider label="Now · 14:32" />, (root, probes) => {
         const label = screen.getByText('Now · 14:32')
         const pill = label.parentElement!
         expect(
@@ -561,14 +561,14 @@ describe('the content family', () => {
     })
 
     it('reads the now line as text rather than as a separator', () => {
-      render(<Separator label="Now · 14:32" />)
+      render(<Divider label="Now · 14:32" />)
       expect(screen.queryByRole('separator')).toBeNull()
       expect(screen.getByText('Now · 14:32')).toBeTruthy()
     })
 
     it('keeps the space before a nested time in the now line', () => {
       const view = render(
-        <Separator
+        <Divider
           label={
             <>
               Now · <time dateTime="14:32">14:32</time>
@@ -683,7 +683,7 @@ describe('the content family', () => {
       const view = render(
         <>
           <Badge count={3} />
-          <Separator label="Now · 14:32" />
+          <Divider label="Now · 14:32" />
           <Card interactive>Headline</Card>
         </>,
       )

@@ -187,7 +187,7 @@ describe('button group', () => {
   // A single-selecting group is a radio group, and behaves as one rather
   // than as the toolbar React Aria's `ToggleButtonGroup` makes of it: the
   // choice cannot be pressed off, Tab lands on it, and the arrow keys move
-  // it, wrapping at the ends. SegmentedButton shares the same layer; see
+  // it, wrapping at the ends. SegmentedControl shares the same layer; see
   // src/toggle-group.
   describe('single selection', () => {
     it('keeps the checked button checked when it is pressed again', () => {

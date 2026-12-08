@@ -56,7 +56,7 @@ import { radii, sizing, spacing } from '../../tokens/design.tokens.stylex'
 //
 // React Aria announces `single` as a radio group and behaves as a toolbar,
 // so that mode takes the rest of the radio group pattern from
-// src/toggle-group, as SegmentedButton does. The checked button cannot be
+// src/toggle-group, as SegmentedControl does. The checked button cannot be
 // pressed off, unless `disallowEmptySelection` is `false`; it is the group's
 // one Tab stop, so Tab lands on the choice; and the arrow keys move the
 // choice as they move focus, wrapping at either end, with Home and End

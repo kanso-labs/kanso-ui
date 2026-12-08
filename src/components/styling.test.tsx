@@ -38,6 +38,7 @@ import {
   Dialog,
   Disclosure,
   DisclosureGroup,
+  Divider,
   DropZone,
   EmptyState,
   Fab,
@@ -73,9 +74,8 @@ import {
   RangeCalendar,
   SearchField,
   SearchView,
-  SegmentedButton,
+  SegmentedControl,
   Select,
-  Separator,
   Sheet,
   Skeleton,
   Slider,
@@ -604,11 +604,11 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
         <Button>Open</Button>
         <Menu.Content>
           <Menu.Item id="first">First item</Menu.Item>
-          <Menu.Separator {...PROBE} />
+          <Menu.Divider {...PROBE} />
         </Menu.Content>
       </Menu>
     ),
-    name: 'Menu.Separator',
+    name: 'Menu.Divider',
   },
   { element: <Meter {...PROBE} label="Label" value={40} />, name: 'Meter' },
   {
@@ -754,21 +754,23 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   },
   {
     element: (
-      <SegmentedButton {...PROBE} aria-label="Label">
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      </SegmentedButton>
+      <SegmentedControl {...PROBE} aria-label="Label">
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+      </SegmentedControl>
     ),
-    name: 'SegmentedButton',
+    name: 'SegmentedControl',
   },
   {
     element: (
-      <SegmentedButton aria-label="Label">
-        <SegmentedButton.Segment {...PROBE} id="first">
+      <SegmentedControl aria-label="Label">
+        <SegmentedControl.Segment {...PROBE} id="first">
           First item
-        </SegmentedButton.Segment>
-      </SegmentedButton>
+        </SegmentedControl.Segment>
+      </SegmentedControl>
     ),
-    name: 'SegmentedButton.Segment',
+    name: 'SegmentedControl.Segment',
   },
   {
     element: (
@@ -780,7 +782,7 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
     ),
     name: 'Select',
   },
-  { element: <Separator {...PROBE} />, name: 'Separator' },
+  { element: <Divider {...PROBE} />, name: 'Divider' },
   {
     element: (
       <Sheet defaultOpen>

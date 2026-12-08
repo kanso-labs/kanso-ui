@@ -11,8 +11,8 @@ import { breakpointModes } from '../../../.storybook/modes'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Card from '../card'
+import Divider from '../divider'
 import ListItem from '../list-item'
-import Separator from '../separator'
 import Text from '../text'
 
 // oxlint-disable-next-line jsx-a11y/heading-has-content -- filled by useRender
@@ -53,7 +53,7 @@ function DetailPane() {
         <Text tone="muted" variant="bodyMedium">
           Supporting line
         </Text>
-        <Separator />
+        <Divider />
         <Text tone="muted" variant="bodyMedium">
           The detail pane takes the flexible track, so it absorbs whatever the
           list does not.
@@ -68,7 +68,7 @@ function ListPane() {
     <Card padding="none" variant="outlined">
       {ITEMS.map((label, index) => (
         <div key={label}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <ListItem interactive supporting="Supporting line">
             {label}
           </ListItem>
@@ -171,7 +171,7 @@ function NavigationRow({
 
   return (
     <div>
-      {index === 0 ? null : <Separator />}
+      {index === 0 ? null : <Divider />}
       <ListItem interactive onClick={handleClick} supporting="Supporting line">
         {label}
       </ListItem>

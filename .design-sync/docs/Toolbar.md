@@ -8,7 +8,7 @@ rather than replacing what Tab does.
   <IconButton aria-label="First item">
     <FirstIcon />
   </IconButton>
-  <Separator />
+  <Divider />
   <IconButton aria-label="Second item">
     <SecondIcon />
   </IconButton>
@@ -19,7 +19,7 @@ Name it with `aria-label` or `aria-labelledby` — nothing here labels it for
 you, and a toolbar with no name is a group a screen reader cannot announce.
 
 `orientation` is React Aria's, and it decides both which arrows move and
-which way the bar runs. A `Separator` inside draws across that direction
+which way the bar runs. A `Divider` inside draws across that direction
 without being told.
 
 The call site's `className` and `style` land on the container, which is
