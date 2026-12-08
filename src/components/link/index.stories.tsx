@@ -29,7 +29,7 @@ const meta = {
     href: '#first',
   },
   component: Link,
-  title: 'Components/Link',
+  title: 'Actions/Link',
 } satisfies Meta<typeof Link>
 
 type Story = StoryObj<typeof meta>

@@ -37,7 +37,7 @@ const meta = {
     label: 'Label',
   },
   component: CheckboxGroup,
-  title: 'Components/CheckboxGroup',
+  title: 'Selection/CheckboxGroup',
 } satisfies Meta<typeof CheckboxGroup>
 
 type Story = StoryObj<typeof meta>

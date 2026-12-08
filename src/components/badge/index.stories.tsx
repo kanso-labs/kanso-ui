@@ -90,7 +90,7 @@ const meta = {
     children: STAR,
   },
   component: Badge,
-  title: 'Components/Badge',
+  title: 'Content/Badge',
 } satisfies Meta<typeof Badge>
 
 type Story = StoryObj<typeof meta>

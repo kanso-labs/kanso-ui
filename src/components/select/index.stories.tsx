@@ -49,7 +49,7 @@ const meta = {
     options: OPTIONS,
   },
   component: Select,
-  title: 'Components/Select',
+  title: 'Inputs/Select',
 } satisfies Meta<typeof Select<object>>
 
 type Story = StoryObj<typeof meta>

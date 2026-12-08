@@ -34,7 +34,7 @@ const meta = {
   },
   component: ColorSwatchPicker,
   subcomponents: { 'ColorSwatchPicker.Item': ColorSwatchPicker.Item },
-  title: 'Components/ColorSwatchPicker',
+  title: 'Selection/ColorSwatchPicker',
 } satisfies Meta<typeof ColorSwatchPicker>
 
 type Story = StoryObj<typeof meta>

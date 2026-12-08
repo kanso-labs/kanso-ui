@@ -85,7 +85,7 @@ const Framed: Decorator = (Story) => (
 
 const meta = {
   component: Divider,
-  title: 'Components/Divider',
+  title: 'Content/Divider',
 } satisfies Meta<typeof Divider>
 
 type Story = StoryObj<typeof meta>

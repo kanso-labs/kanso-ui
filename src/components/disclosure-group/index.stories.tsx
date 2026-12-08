@@ -63,7 +63,7 @@ const meta = {
     defaultExpandedKeys: FIRST,
   },
   component: DisclosureGroup,
-  title: 'Components/DisclosureGroup',
+  title: 'Content/DisclosureGroup',
 } satisfies Meta<typeof DisclosureGroup>
 
 type Story = StoryObj<typeof meta>

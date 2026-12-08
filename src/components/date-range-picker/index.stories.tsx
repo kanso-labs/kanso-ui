@@ -26,7 +26,7 @@ const meta = {
     label: 'Label',
   },
   component: DateRangePicker,
-  title: 'Components/DateRangePicker',
+  title: 'Inputs/DateRangePicker',
 } satisfies Meta<typeof DateRangePicker>
 
 type Story = StoryObj<typeof meta>

@@ -46,7 +46,7 @@ const meta = {
   // A tab of its own beside the group's in the Overview page's props table,
   // since a group is written with its options.
   subcomponents: { Radio },
-  title: 'Components/RadioGroup',
+  title: 'Selection/RadioGroup',
 } satisfies Meta<typeof RadioGroup>
 
 type Story = StoryObj<typeof meta>

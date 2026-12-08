@@ -100,7 +100,7 @@ const meta = {
   },
   component: Timeline,
   subcomponents: { 'Timeline.Item': Timeline.Item },
-  title: 'Components/Timeline',
+  title: 'Content/Timeline',
 } satisfies Meta<typeof Timeline>
 
 type Story = StoryObj<typeof meta>

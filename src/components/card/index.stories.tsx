@@ -92,7 +92,7 @@ const meta = {
     children: CONTENT,
   },
   component: Card,
-  title: 'Components/Card',
+  title: 'Content/Card',
 } satisfies Meta<typeof Card>
 
 type Story = StoryObj<typeof meta>

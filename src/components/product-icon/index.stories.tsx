@@ -80,7 +80,7 @@ const meta = {
     src: WIDE_MARK,
   },
   component: ProductIcon,
-  title: 'Components/ProductIcon',
+  title: 'Content/ProductIcon',
 } satisfies Meta<typeof ProductIcon>
 
 type Story = StoryObj<typeof meta>

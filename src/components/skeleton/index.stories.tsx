@@ -49,7 +49,7 @@ const meta = {
     'Skeleton.Circle': Skeleton.Circle,
     'Skeleton.Row': Skeleton.Row,
   },
-  title: 'Components/Skeleton',
+  title: 'Status/Skeleton',
 } satisfies Meta<typeof Skeleton>
 
 type Story = StoryObj<typeof meta>

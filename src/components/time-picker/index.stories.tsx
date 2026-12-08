@@ -14,7 +14,7 @@ const meta = {
     label: 'Label',
   },
   component: TimePicker,
-  title: 'Components/TimePicker',
+  title: 'Inputs/TimePicker',
 } satisfies Meta<typeof TimePicker>
 
 type Story = StoryObj<typeof meta>

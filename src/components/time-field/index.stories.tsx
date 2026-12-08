@@ -27,7 +27,7 @@ const meta = {
     label: 'Label',
   },
   component: TimeField,
-  title: 'Components/TimeField',
+  title: 'Inputs/TimeField',
 } satisfies Meta<typeof TimeField>
 
 type Story = StoryObj<typeof meta>

@@ -87,7 +87,7 @@ const meta = {
     'Dialog.Content': Dialog.Content,
     'Dialog.Title': Dialog.Title,
   },
-  title: 'Components/Dialog',
+  title: 'Feedback/Dialog',
 } satisfies Meta<typeof Dialog>
 
 type Story = StoryObj<typeof meta>

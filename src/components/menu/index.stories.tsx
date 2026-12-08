@@ -62,7 +62,7 @@ const meta = {
     'Menu.Section': Menu.Section,
     'Menu.Submenu': Menu.Submenu,
   },
-  title: 'Components/Menu',
+  title: 'Navigation/Menu',
 } satisfies Meta<typeof Menu>
 
 type Story = StoryObj<typeof meta>

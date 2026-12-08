@@ -96,7 +96,7 @@ const meta = {
     children: BUTTONS,
   },
   component: ButtonGroup,
-  title: 'Components/ButtonGroup',
+  title: 'Actions/ButtonGroup',
 } satisfies Meta<typeof ButtonGroup>
 
 type Story = StoryObj<typeof meta>

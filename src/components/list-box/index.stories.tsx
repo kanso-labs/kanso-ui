@@ -58,7 +58,7 @@ const meta = {
     'ListBox.LoadMore': ListBox.LoadMore,
     'ListBox.Section': ListBox.Section,
   },
-  title: 'Components/ListBox',
+  title: 'Selection/ListBox',
 } satisfies Meta<typeof ListBox<object>>
 
 type Story = StoryObj<typeof meta>

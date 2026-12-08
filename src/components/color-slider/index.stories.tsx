@@ -12,7 +12,7 @@ const meta = {
     label: 'Label',
   },
   component: ColorSlider,
-  title: 'Components/ColorSlider',
+  title: 'Inputs/ColorSlider',
 } satisfies Meta<typeof ColorSlider>
 
 type Story = StoryObj<typeof meta>

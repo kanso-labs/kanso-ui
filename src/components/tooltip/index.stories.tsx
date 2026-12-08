@@ -52,7 +52,7 @@ const meta = {
     label: 'Search',
   },
   component: Tooltip,
-  title: 'Components/Tooltip',
+  title: 'Feedback/Tooltip',
 } satisfies Meta<typeof Tooltip>
 
 type Story = StoryObj<typeof meta>

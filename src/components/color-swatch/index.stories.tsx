@@ -33,7 +33,7 @@ const meta = {
     color: { control: 'color', type: 'string' },
   },
   component: ColorSwatch,
-  title: 'Components/ColorSwatch',
+  title: 'Content/ColorSwatch',
 } satisfies Meta<typeof ColorSwatch>
 
 type Story = StoryObj<typeof meta>

@@ -43,7 +43,7 @@ const meta = {
     yChannel: 'lightness',
   },
   component: ColorArea,
-  title: 'Components/ColorArea',
+  title: 'Inputs/ColorArea',
 } satisfies Meta<typeof ColorArea>
 
 type Story = StoryObj<typeof meta>

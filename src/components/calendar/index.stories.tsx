@@ -41,7 +41,7 @@ const meta = {
     defaultValue: SEPTEMBER,
   },
   component: Calendar,
-  title: 'Components/Calendar',
+  title: 'Inputs/Calendar',
 } satisfies Meta<typeof Calendar>
 
 type Story = StoryObj<typeof meta>

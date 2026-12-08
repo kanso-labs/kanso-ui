@@ -280,7 +280,7 @@ const meta = {
     subtitle: { control: 'text' },
   },
   component: AppBar,
-  title: 'Components/AppBar',
+  title: 'Navigation/AppBar',
 } satisfies Meta<typeof AppBar>
 
 type Story = StoryObj<typeof meta>

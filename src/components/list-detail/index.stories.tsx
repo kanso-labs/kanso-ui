@@ -193,7 +193,7 @@ const meta = {
   parameters: {
     chromatic: { modes: breakpointModes },
   },
-  title: 'Components/ListDetail',
+  title: 'Layout/ListDetail',
 } satisfies Meta<typeof ListDetail>
 
 type Story = StoryObj<typeof meta>

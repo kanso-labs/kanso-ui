@@ -306,32 +306,40 @@ const preview: Preview = {
       },
     },
     options: {
-      // Getting started first overall; within each component its Overview
-      // page, then its Default story, and everything else left where it
-      // already was. Returning 0 is what does that last part: the default
-      // order is the order stories are exported in, and lint sorts those named
-      // exports alphabetically, so there is nothing to re-sort here — only the
-      // entries that should lead rather than land where their name puts them.
+      // The sidebar's top level in a fixed order — Getting started, the
+      // Foundations pages, the design system's component groups in the
+      // order its site gives them, then Theming and the privacy note — and
+      // components by name inside a group, and within each component its
+      // Overview page, then its Default story, and everything else left where
+      // it already was. Returning 0 is what does that last part: the default
+      // order is the order the stories are exported in, and lint sorts those
+      // named exports alphabetically, so there is nothing to re-sort there —
+      // only the entries that should lead rather than land where their name
+      // puts them.
       // The Overview page is Storybook's Docs page, under the name
       // `docs.defaultName` in main.ts gives it, and that name is the one this
       // function sees.
+      //
+      // A component's story is titled `<group>/<Component>`, so the first
+      // segment of a title is what places it. Without the order every group
+      // would land where its first file is found, and the glob walks
+      // src/components and src/tokens before the files at the root of src, so
+      // Getting started, the one page meant to be read first, would sit at the
+      // bottom of the sidebar. Ranking here rather than renaming files into
+      // place is what keeps that independent of how the glob traverses.
       //
       // Default leads the stories because the Overview page opens on the first
       // of them, drawn with its Controls beside it. Default is the story built
       // on the meta's args, which is what those Controls drive; left to the
       // alphabet, `AlertDialog` would open Dialog's page and `Capped` Badge's.
       //
-      // Without the Getting started clause that page lands *last*: the glob walks
-      // src/components and src/tokens before the files sitting at the root of
-      // src, so file order puts the one page meant to be read first at the
-      // bottom of the sidebar. Hoisting it here rather than renaming the file
-      // into place is what keeps that independent of how the glob happens to
-      // traverse.
-      //
-      // 'Getting started' is spelled out rather than read from a shared constant
-      // for the reason in the next paragraph: this function is eval()d with
-      // nothing else in scope, so a reference to anything outside it throws
-      // there and takes the story index down with it.
+      // The order is spelled out rather than imported from
+      // src/story-groups.ts for the reason in the next paragraph: this
+      // function is eval()d with nothing else in scope, so a reference to
+      // anything outside it throws there and takes the story index down with
+      // it. src/story-groups.test.ts reads this array out of the file and
+      // fails when it differs from `STORY_SECTIONS`, which is the copy to edit
+      // first.
       //
       // Deliberately untyped, and it has to stay that way. Storybook does not
       // import this function — the indexer reads preview.tsx as text, cuts out
@@ -341,18 +349,30 @@ const preview: Preview = {
       // tsconfig includes .storybook, and nothing under src imports it.
       /* oxlint-disable typescript/no-unsafe-member-access -- untyped by necessity, see above */
       storySort: (a, b) => {
+        const sections = [
+          'Getting started',
+          'Foundations',
+          'Actions',
+          'Selection',
+          'Inputs',
+          'Content',
+          'Status',
+          'Feedback',
+          'Navigation',
+          'Layout',
+          'Theming',
+          'Privacy',
+        ]
+        const rank = (title) => {
+          const at = sections.indexOf(String(title).split('/')[0])
+          return at === -1 ? sections.length : at
+        }
         if (a.title !== b.title) {
-          if (a.title === 'Getting started') {
-            return -1
-          }
-          if (b.title === 'Getting started') {
-            return 1
-          }
-          // The privacy note goes last, where it is easy to find again.
-          if (a.title === 'Privacy') {
-            return 1
-          }
-          return b.title === 'Privacy' ? -1 : 0
+          // By section, then by title, so components sit by name inside
+          // their group: Button before ButtonGroup, which glob order would
+          // reverse, since a directory's `-` sorts before the `/` after its
+          // base name. Code-unit order, as the showcase lists its sections.
+          return rank(a.title) - rank(b.title) || (a.title < b.title ? -1 : 1)
         }
         for (const name of ['Overview', 'Default']) {
           if (a.name === name) {

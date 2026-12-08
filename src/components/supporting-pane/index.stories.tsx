@@ -92,7 +92,7 @@ const meta = {
   parameters: {
     chromatic: { modes: breakpointModes },
   },
-  title: 'Components/SupportingPane',
+  title: 'Layout/SupportingPane',
 } satisfies Meta<typeof SupportingPane>
 
 type Story = StoryObj<typeof meta>

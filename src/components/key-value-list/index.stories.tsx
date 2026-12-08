@@ -70,7 +70,7 @@ const meta = {
       </div>
     ),
   ],
-  title: 'Components/KeyValueList',
+  title: 'Content/KeyValueList',
 } satisfies Meta<typeof KeyValueList>
 
 type Story = StoryObj<typeof meta>

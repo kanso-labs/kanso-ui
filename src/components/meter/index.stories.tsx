@@ -76,7 +76,7 @@ const meta = {
     value: 40,
   },
   component: Meter,
-  title: 'Components/Meter',
+  title: 'Status/Meter',
 } satisfies Meta<typeof Meter>
 
 type Story = StoryObj<typeof meta>

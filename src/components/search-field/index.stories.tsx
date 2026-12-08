@@ -20,7 +20,7 @@ const meta = {
     placeholder: 'Search items',
   },
   component: SearchField,
-  title: 'Components/SearchField',
+  title: 'Inputs/SearchField',
 } satisfies Meta<typeof SearchField>
 
 type Story = StoryObj<typeof meta>

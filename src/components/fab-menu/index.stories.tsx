@@ -151,7 +151,7 @@ const meta = {
     </div>
   ),
   subcomponents: { 'FabMenu.Item': FabMenu.Item },
-  title: 'Components/FabMenu',
+  title: 'Actions/FabMenu',
 } satisfies Meta<typeof FabMenu>
 
 type Story = StoryObj<typeof meta>

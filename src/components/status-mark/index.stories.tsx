@@ -115,7 +115,7 @@ const meta = {
     children: 'First item · done',
   },
   component: StatusMark,
-  title: 'Components/StatusMark',
+  title: 'Status/StatusMark',
 } satisfies Meta<typeof StatusMark>
 
 type Story = StoryObj<typeof meta>

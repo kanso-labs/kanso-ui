@@ -12,7 +12,9 @@ sourced from a single
 file and compiled via [Style Dictionary](https://styledictionary.com).
 
 Every component is documented in Storybook, published from the latest release at
-**[kanso-ui.kansolabs.org](https://kanso-ui.kansolabs.org/)**.
+**[kanso-ui.kansolabs.org](https://kanso-ui.kansolabs.org/)**, under the design
+system's groups: Actions, Selection, Inputs, Content, Status, Feedback,
+Navigation and Layout.
 
 ## Installation
 
@@ -950,13 +952,13 @@ anything — reach for `npm run format`.
 
 ### Everything else
 
-| Command                           | What it does                                         |
-| --------------------------------- | ---------------------------------------------------- |
-| `npm run storybook`               | the component playground (`npm run dev` is an alias) |
-| `npm run build-storybook`         | that playground as a static site, as CI publishes it |
-| `npm run test:coverage`           | the suite with v8 coverage, written to `coverage/`   |
-| `npm run tokens:build`            | generate the StyleX tokens from kanso-ui-core's JSON |
-| `npm run component:new -- <name>` | scaffold `src/components/<name>` and its entries     |
+| Command                                   | What it does                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `npm run storybook`                       | the component playground (`npm run dev` is an alias)                              |
+| `npm run build-storybook`                 | that playground as a static site, as CI publishes it                              |
+| `npm run test:coverage`                   | the suite with v8 coverage, written to `coverage/`                                |
+| `npm run tokens:build`                    | generate the StyleX tokens from kanso-ui-core's JSON                              |
+| `npm run component:new -- <name> <group>` | scaffold `src/components/<name>` and its entries, its story filed under `<group>` |
 
 [`AGENTS.md`](AGENTS.md) carries the conventions every component follows, the
 reasoning behind them, and the traps. It is written for coding agents and is

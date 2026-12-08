@@ -38,7 +38,7 @@ const meta = {
     children: 'Label',
   },
   component: Switch,
-  title: 'Components/Switch',
+  title: 'Selection/Switch',
 } satisfies Meta<typeof Switch>
 
 type Story = StoryObj<typeof meta>

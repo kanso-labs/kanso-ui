@@ -46,7 +46,7 @@ const meta = {
     unit: { control: 'text' },
   },
   component: Figure,
-  title: 'Components/Figure',
+  title: 'Content/Figure',
 } satisfies Meta<typeof Figure>
 
 type Story = StoryObj<typeof meta>

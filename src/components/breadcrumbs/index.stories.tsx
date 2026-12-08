@@ -36,7 +36,7 @@ const meta = {
   },
   component: Breadcrumbs,
   subcomponents: { 'Breadcrumbs.Item': Breadcrumbs.Item },
-  title: 'Components/Breadcrumbs',
+  title: 'Navigation/Breadcrumbs',
 } satisfies Meta<typeof Breadcrumbs>
 
 type Story = StoryObj<typeof meta>

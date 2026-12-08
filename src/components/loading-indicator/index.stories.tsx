@@ -7,7 +7,7 @@ const meta = {
     'aria-label': 'Label',
   },
   component: LoadingIndicator,
-  title: 'Components/LoadingIndicator',
+  title: 'Status/LoadingIndicator',
 } satisfies Meta<typeof LoadingIndicator>
 
 type Story = StoryObj<typeof meta>

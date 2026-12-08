@@ -58,7 +58,7 @@ const meta = {
   // A tab of its own beside the button's in the Overview page's props table,
   // since a segmented control is written with its segments.
   subcomponents: { 'SegmentedControl.Segment': SegmentedControl.Segment },
-  title: 'Components/SegmentedControl',
+  title: 'Selection/SegmentedControl',
 } satisfies Meta<typeof SegmentedControl>
 
 type Story = StoryObj<typeof meta>
