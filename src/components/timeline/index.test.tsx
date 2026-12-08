@@ -26,6 +26,8 @@ const FORCED = 'forced-colors: active'
 const PAUSE = <button type="button">Pause</button>
 const IN_UTC: Intl.DateTimeFormatOptions = { timeZone: 'UTC' }
 const NARROW = { inlineSize: 320 }
+// Where an Arabic title's last line ends a space's width from the edge.
+const TO_THE_EDGE = { inlineSize: 304 }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
@@ -370,23 +372,43 @@ describe('timeline', () => {
 
     // The pause is read, never drawn: it takes no room on the title's line,
     // so the title sets and wraps as it would alone, in forced colours too.
+    // Arabic's separator opens with a space, which would be a place to break
+    // the line if it were drawn: at 304px a title ending near the column's
+    // edge then took a third, empty line for the unseen mark.
     it.each([
-      ['the title', undefined, false],
-      ['a long title wrapped', 'Headline long enough to wrap onto lines', true],
+      ['the title', 'en-US', undefined, NARROW, ',', false],
+      [
+        'a long title wrapped',
+        'en-US',
+        'Headline long enough to wrap onto lines',
+        NARROW,
+        ',',
+        true,
+      ],
+      [
+        'a long title wrapped to the edge',
+        'ar-EG',
+        'Headline long enough to wrap onto lines',
+        TO_THE_EDGE,
+        ' و',
+        true,
+      ],
     ])(
-      'draws nothing for the pause beside %s',
-      (_name, earlierLabel, wraps) => {
+      'draws nothing for the pause beside %s in %s',
+      (_name, locale, earlierLabel, width, mark, wraps) => {
         render(
-          <div style={NARROW}>
-            {day(earlierLabel === undefined ? {} : { earlierLabel })}
-          </div>,
+          <I18nProvider locale={locale}>
+            <div style={width}>
+              {day(earlierLabel === undefined ? {} : { earlierLabel })}
+            </div>
+          </I18nProvider>,
         )
         const title = screen.getByText(earlierLabel ?? 'Earlier', {
           exact: false,
           selector: 'button span',
         })
         const pause = title.lastElementChild!
-        expect(pause.textContent).toBe(',')
+        expect(pause.textContent).toBe(mark)
         expect(pause.getBoundingClientRect().width).toBe(0)
         expect(getComputedStyle(pause).fontSize).toBe('0px')
         const held = declarationsHeld(pause, FORCED)

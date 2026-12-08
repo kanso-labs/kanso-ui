@@ -97,9 +97,11 @@ import StatusMark from '../status-mark'
 // writes, drawn after the title but unseen. It is hidden inline, at no size,
 // rather than through React Aria's VisuallyHidden: that one is positioned,
 // which makes it a block, and Chromium puts a space either side of a block in
-// a name, "Earlier , 2 done". Any space the separator holds stays a plain
-// text node beside the hidden mark, at the end of the line, where it draws
-// nothing.
+// a name, "Earlier , 2 done". A space the separator opens with is hidden
+// with the mark, since drawn it would be a place to break the line: Arabic's
+// " و" then wrapped a title ending near the column's edge onto a third,
+// empty line. A space it ends with stays a plain text node after the mark, at
+// the end of the line, where it draws nothing.
 // Chromium still puts a space at the break between the two drawn lines, so a
 // separator with no space of its own reads with one there: "これより前、
 // 2件完了", "سابقًا و تم إنجاز اثنين".
@@ -294,6 +296,7 @@ const styles = stylex.create({
   // size and no line height, so it takes no room across the line or down
   // it, and clipped away besides. Forced colours change none of the three.
   pause: {
+    boxSizing: 'border-box',
     clipPath: 'inset(50%)',
     fontSize: 0,
     lineHeight: 0,
@@ -538,8 +541,10 @@ function EarlierPart({
               variant="kanso"
             >
               {label}
-              {pause.before}
-              <span {...stylex.props(styles.pause)}>{pause.mark}</span>
+              <span {...stylex.props(styles.pause)}>
+                {pause.before}
+                {pause.mark}
+              </span>
               {pause.after}
             </RowContent>
             {ripple.surface}
@@ -579,9 +584,9 @@ function leadOf(time: ReactNode, mark: ReactNode) {
   )
 }
 
-// The locale's list comma, split for the fold's name: the mark, drawn
-// unseen, and the spaces around it, which stay plain text — see the comment
-// at the top.
+// The locale's list comma, split for the fold's name: the mark and the
+// space before it, drawn unseen together, and the space after it, which stays
+// plain text — see the comment at the top.
 function pauseOf(separator: string): Pause {
   const [, before = '', mark = '', after = ''] =
     /^(\s*)(.*?)(\s*)$/su.exec(separator) ?? []
