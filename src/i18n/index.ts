@@ -16,7 +16,8 @@ import { MESSAGES } from './messages'
 // `confirmLabel`, `selectTimeLabel` and `enterTimeLabel`, the date picker's
 // `cancelLabel`, `confirmLabel` and `selectDateLabel`, and a collection's
 // `renderEmptyState` for its empty row, a segmented meter's `valueText` and
-// `caption`, and a timeline's `nowLabel`, `earlierLabel` and `earlierCount`.
+// `caption`, a timeline's `nowLabel`, `earlierLabel` and `earlierCount`, and
+// a reorderable list's `instructions` and `labels`.
 
 type LibraryMessages = {
   /** What a search view's back button is called. */
@@ -66,6 +67,10 @@ type LibraryMessages = {
   late: (count: number) => string
   loading: string
   loadingMore: string
+  /** What a reorderable list's down button is called, for a row's name. */
+  moveDown: (name: string) => string
+  /** What a reorderable list's up button is called, for a row's name. */
+  moveUp: (name: string) => string
   /** What a carousel's next button is called. */
   nextSlide: string
   /** What a collection says when filtering leaves nothing in it. */
@@ -74,6 +79,21 @@ type LibraryMessages = {
   now: (time: string) => string
   /** What a carousel's previous button is called. */
   previousSlide: string
+  /** What a reorderable list's drag handle is called, for a row's name. */
+  reorderHandle: (name: string) => string
+  /** What every handle of a reorderable list is described by. */
+  reorderInstructions: string
+  /**
+   * What a reorderable list announces once a row has moved, or gone back,
+   * for its name and its position written as `countOf` writes it.
+   */
+  reorderMoved: (name: string, position: string) => string
+  /** The word after a lifted row's position, "3 of 5 · moving". */
+  reorderMoving: string
+  /** A reorderable list's status line while the keyboard moves a row. */
+  reorderStatusKeyboard: (name: string, position: string) => string
+  /** A reorderable list's status line while a pointer drags a row. */
+  reorderStatusPointer: (name: string, position: string) => string
   /** The modal date picker's supporting text, above the date it holds. */
   selectDate: string
   /** The time picker's headline while it shows the dial. */
@@ -142,10 +162,22 @@ function messagesFor(locale: string): LibraryMessages {
       }),
     loading: formatter.format('loading'),
     loadingMore: formatter.format('loadingMore'),
+    moveDown: (name: string) => formatter.format('moveDown', { name }),
+    moveUp: (name: string) => formatter.format('moveUp', { name }),
     nextSlide: formatter.format('nextSlide'),
     noResults: formatter.format('noResults'),
     now: (time: string) => formatter.format('now', { time }),
     previousSlide: formatter.format('previousSlide'),
+    reorderHandle: (name: string) =>
+      formatter.format('reorderHandle', { name }),
+    reorderInstructions: formatter.format('reorderInstructions'),
+    reorderMoved: (name: string, position: string) =>
+      formatter.format('reorderMoved', { name, position }),
+    reorderMoving: formatter.format('reorderMoving'),
+    reorderStatusKeyboard: (name: string, position: string) =>
+      formatter.format('reorderStatusKeyboard', { name, position }),
+    reorderStatusPointer: (name: string, position: string) =>
+      formatter.format('reorderStatusPointer', { name, position }),
     selectDate: formatter.format('selectDate'),
     selectTime: formatter.format('selectTime'),
     slide: formatter.format('slide'),

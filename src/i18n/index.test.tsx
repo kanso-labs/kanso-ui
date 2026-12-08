@@ -121,6 +121,8 @@ describe("the library's own words", () => {
           'nextSlide',
           'noResults',
           'previousSlide',
+          'reorderInstructions',
+          'reorderMoving',
           'selectDate',
           'selectTime',
           'slide',
@@ -130,6 +132,22 @@ describe("the library's own words", () => {
             SAME_AS_ENGLISH.has(`${locale} ${key}`) ||
               messages[key] !== english[key],
           ).toBe(true)
+        }
+        for (const key of ['moveDown', 'moveUp', 'reorderHandle'] as const) {
+          const words = messages[key]('Name')
+          expect(words).toContain('Name')
+          expect(words).not.toBe(english[key]('Name'))
+        }
+        for (const key of [
+          'reorderMoved',
+          'reorderStatusKeyboard',
+          'reorderStatusPointer',
+        ] as const) {
+          const words = messages[key]('Name', 'Position')
+          expect(words).toContain('Name')
+          expect(words).toContain('Position')
+          expect(words).not.toContain('undefined')
+          expect(words).not.toBe(english[key]('Name', 'Position'))
         }
         expect(messages.slideLabel(2, 6)).not.toContain('undefined')
         expect(messages.slideLabel(2, 6)).not.toBe(english.slideLabel(2, 6))

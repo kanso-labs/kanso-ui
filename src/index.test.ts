@@ -109,6 +109,7 @@ import {
   Radio as ComponentsRadio,
   RadioGroup as ComponentsRadioGroup,
   RangeCalendar as ComponentsRangeCalendar,
+  ReorderableList as ComponentsReorderableList,
   SearchField as ComponentsSearchField,
   SearchView as ComponentsSearchView,
   SearchViewContent as ComponentsSearchViewContent,
@@ -285,6 +286,7 @@ describe('package entry point', () => {
       'Radio',
       'RadioGroup',
       'RangeCalendar',
+      'ReorderableList',
       'RouterProvider',
       'SearchField',
       'SearchView',
@@ -517,6 +519,7 @@ describe('package entry point', () => {
     Radio: [publicApi.Radio, ComponentsRadio],
     RadioGroup: [publicApi.RadioGroup, ComponentsRadioGroup],
     RangeCalendar: [publicApi.RangeCalendar, ComponentsRangeCalendar],
+    ReorderableList: [publicApi.ReorderableList, ComponentsReorderableList],
     SearchField: [publicApi.SearchField, ComponentsSearchField],
     SearchView: [publicApi.SearchView, ComponentsSearchView],
     SearchViewContent: [

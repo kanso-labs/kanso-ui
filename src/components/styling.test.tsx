@@ -72,6 +72,7 @@ import {
   Radio,
   RadioGroup,
   RangeCalendar,
+  ReorderableList,
   SearchField,
   SearchView,
   SegmentedControl,
@@ -110,6 +111,8 @@ import {
 // is a rule that has to hold across all of them at once: a new component that
 // forgets to merge fails here rather than shipping the same bug again.
 const PROBE = { className: 'probe', style: { zIndex: 42 } }
+
+const PROBE_ROWS = [{ id: 'a', label: 'Label' }]
 
 // A timeline's now and a row before it, fixed so the render is the same on
 // every run.
@@ -739,6 +742,17 @@ const CASES: ReadonlyArray<{ element: ReactElement; name: string }> = [
   {
     element: <RangeCalendar {...PROBE} aria-label="Label" />,
     name: 'RangeCalendar',
+  },
+  {
+    element: (
+      <ReorderableList
+        {...PROBE}
+        aria-label="Label"
+        items={PROBE_ROWS}
+        onMove={() => undefined}
+      />
+    ),
+    name: 'ReorderableList',
   },
   { element: <SearchField {...PROBE} label="Label" />, name: 'SearchField' },
   {
