@@ -84,23 +84,34 @@ import StatusMark from '../status-mark'
 // time, the title, then the supporting line, and every name stay as they were.
 //
 // The decision is CSS, so it holds from the first frame and after a server
-// render. The timeline is an inline-size container at the time's own font size,
-// and a container query in that `em` stacks it below four columns: 288px at
-// the default size, so a timeline narrower than that stacks even there, and
-// four times 72/13em otherwise, so a theme or a browser's text size moves the
-// threshold with the column. Being a container, the timeline takes its width
-// from where it is placed, as a block does, never from its rows; and nothing it
-// draws inherits its font size, since every text sets its own.
+// render. The timeline's contents are an inline-size container at the time's
+// own font size, and a container query in that `em` stacks them below four
+// columns: 288px at the default size, so a timeline narrower than that stacks
+// even there, and four times 72/13em otherwise, so a theme or a browser's text
+// size moves the threshold with the column. Nothing the timeline draws
+// inherits that font size, since every text sets its own.
+//
+// A container takes no width from what it holds, so the timeline takes its
+// width from its container, as a block does. Where its width comes from its
+// content instead — a flex row, a centred column, an inline-block, a float,
+// an `auto` grid track — it is five time columns wide, 360px at the default
+// size, and never wider than its container: the container is the one item of
+// a grid track from one time column to `1fr`, whose widest is the container's
+// intrinsic five columns and whose narrowest is one. So a parent narrower than
+// five columns gets a timeline as wide as itself, stacked below four, and a
+// `min-content` track gets one column, stacked, rather than nothing.
 //
 // In either layout a time breaks only between its words, "11:20" over "AM",
-// never inside the number. A browser's `Intl.DateTimeFormat` joins the two with
-// a plain space, where the line breaks; Node's, which writes a server render,
-// joins them with CLDR's no-break space, U+202F, where it cannot. So before
-// each no-break space in a time the timeline writes, it puts a break
-// opportunity, `<wbr>`, and a broken time opens its second line with the space,
-// where the alignment leaves it unseen. A product's own `timeLabel` is drawn as
-// given, its no-break spaces kept. `overflow-wrap: anywhere` stays as the last
-// resort, for one word wider than its column, such as a long day period.
+// never inside the number. The pinned Node and the tests' Chromium join the
+// two with a plain space, where the line breaks; some engines join them
+// with a no-break space, U+202F or U+00A0, where it cannot — older Node and
+// browsers, and Android 14's ICU among them. So where a time the timeline
+// writes holds one of those beside its day period, the timeline writes a
+// plain space there instead: the time then breaks between its words in every
+// engine, and the space collapses at the end of the line whatever the
+// alignment. A product's own `timeLabel` is drawn as given.
+// `overflow-wrap: anywhere` stays as the last resort, for one word wider than
+// its column, such as a long day period.
 //
 // The mark for now is a row on the same columns, 32px tall: in the time column,
 // the time in a 24px pill of `accent` with `on-accent` text, mono at 12/16 and
@@ -225,11 +236,35 @@ function formatOf(
     : { ...DEFAULT_FORMAT, ...options }
 }
 
-// A break opportunity before each no-break space a written time holds — see
-// the comment at the top.
-const NO_BREAK_SPACE = /(?=[\u00a0\u202f])/u
+// The no-break spaces an engine may write beside a day period — see the
+// comment at the top.
+const NO_BREAK_SPACE = /[\u00a0\u202f]/gu
+
+// A time written in parts, with a plain space wherever a no-break space
+// stands beside its day period.
+function joined(parts: Intl.DateTimeFormatPart[]) {
+  return parts
+    .map(({ type, value }, index) =>
+      type === 'literal' &&
+      (parts[index - 1]?.type === 'dayPeriod' ||
+        parts[index + 1]?.type === 'dayPeriod')
+        ? value.replace(NO_BREAK_SPACE, ' ')
+        : value,
+    )
+    .join('')
+}
 
 const styles = stylex.create({
+  // The timeline's contents: the size container the query that stacks it
+  // reads, five time columns wide where its width comes from its content.
+  body: {
+    boxSizing: 'border-box',
+    containerType: 'inline-size',
+    containIntrinsicInlineSize: 'max(360px, calc(360em / 13))',
+    display: 'flex',
+    flexDirection: 'column',
+    minInlineSize: 0,
+  },
   // Points at what the fold opens, and turns a quarter to point down once it
   // is open, mirrored under a right-to-left writing mode — Disclosure's.
   chevron: {
@@ -411,21 +446,22 @@ const styles = stylex.create({
     textAlign: 'center',
     zIndex: { default: null, [STACKED]: '1' },
   },
-  // The pill's words, one flex item, so they wrap as one run of text rather
-  // than as a row of items either side of each `<wbr>`.
+  // The pill's words, one flex item free to narrow, so they wrap inside the
+  // pill rather than holding it open.
   pillText: {
     boxSizing: 'border-box',
     minInlineSize: 0,
   },
-  // The timeline: a size container for the query that stacks it, at the
-  // time's own size, which is what the query's `em` reads. Nothing it draws
-  // inherits that size; every text sets its own.
+  // The timeline: one grid track around its contents, at least a time
+  // column wide and at most its container — see the comment at the top. It
+  // is at the time's own size, which is what the query's `em` reads; nothing
+  // it draws inherits that size, since every text sets its own.
   root: {
     boxSizing: 'border-box',
-    containerType: 'inline-size',
-    display: 'flex',
-    flexDirection: 'column',
+    display: 'grid',
     fontSize: typography.tFigureSmallSize,
+    gridTemplateColumns: 'minmax(max(72px, calc(72em / 13)), 1fr)',
+    maxInlineSize: '100%',
   },
   // A row, which stacks onto a grid: the mark column beside the time above
   // the title, and the action, the three columns a row has side by side.
@@ -602,19 +638,6 @@ type TimelineProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   nowLabel?: string
   /** Called with whether the earlier part is open, as it opens or closes. */
   onEarlierExpandedChange?: (isExpanded: boolean) => void
-}
-
-// A time the timeline writes, with a break opportunity before each no-break
-// space, so it wraps between its words and never inside a number — see the
-// comment at the top.
-function breakable(time: string) {
-  return time.split(NO_BREAK_SPACE).map((word, index) => (
-    // oxlint-disable-next-line react/no-array-index-key -- the words of one fixed string, in order
-    <Fragment key={index}>
-      {index > 0 ? <wbr /> : null}
-      {word}
-    </Fragment>
-  ))
 }
 
 // The fold's chevron, turned or not.
@@ -801,6 +824,8 @@ function runOf(items: ReactElement<TimelineItemProps>[], first: boolean) {
  *
  * Put it under a heading that names it. The call site's `className` and
  * `style` land on the timeline as a whole, the element a layout positions.
+ * It takes its width from its container; where its width comes from its
+ * content, it is five time columns wide, never wider than its container.
  */
 function Timeline({
   children,
@@ -818,7 +843,7 @@ function Timeline({
   const messages = useMessages()
   const write = useMemo<TimeWriter>(() => {
     const formatter = new Intl.DateTimeFormat(locale, formatOf(formatOptions))
-    return (time) => formatter.format(time)
+    return (time) => joined(formatter.formatToParts(time))
   }, [formatOptions, locale])
 
   // Where each row goes — see the comment at the top.
@@ -843,38 +868,38 @@ function Timeline({
   return (
     <TimeWriterContext.Provider value={write}>
       <div {...props} {...mergeStyles(stylex.props(styles.root), props)}>
-        {folds ? (
-          <EarlierPart
-            defaultExpanded={defaultEarlierExpanded}
-            isExpanded={isEarlierExpanded}
-            label={title}
-            onExpandedChange={onEarlierExpandedChange}
-            pause={pauseOf(listSeparatorOf(locale))}
-            supporting={count}
-          >
-            {runOf(earlier, true)}
-          </EarlierPart>
-        ) : null}
-        <ul {...stylex.props(styles.list)}>
-          {runOf(inView.slice(0, markAt), folds)}
-          <li {...stylex.props(styles.now)}>
-            <VisuallyHidden elementType="span">
-              {nowLabel ?? messages.now(nowTime)}
-            </VisuallyHidden>
-            <span aria-hidden="true" {...stylex.props(styles.timeColumn)}>
-              <span {...stylex.props(styles.pill)}>
-                <span {...stylex.props(styles.pillText)}>
-                  {breakable(nowTime)}
+        <div {...stylex.props(styles.body)}>
+          {folds ? (
+            <EarlierPart
+              defaultExpanded={defaultEarlierExpanded}
+              isExpanded={isEarlierExpanded}
+              label={title}
+              onExpandedChange={onEarlierExpandedChange}
+              pause={pauseOf(listSeparatorOf(locale))}
+              supporting={count}
+            >
+              {runOf(earlier, true)}
+            </EarlierPart>
+          ) : null}
+          <ul {...stylex.props(styles.list)}>
+            {runOf(inView.slice(0, markAt), folds)}
+            <li {...stylex.props(styles.now)}>
+              <VisuallyHidden elementType="span">
+                {nowLabel ?? messages.now(nowTime)}
+              </VisuallyHidden>
+              <span aria-hidden="true" {...stylex.props(styles.timeColumn)}>
+                <span {...stylex.props(styles.pill)}>
+                  <span {...stylex.props(styles.pillText)}>{nowTime}</span>
                 </span>
               </span>
-            </span>
-            <span aria-hidden="true" {...stylex.props(styles.nowTrack)}>
-              <span {...stylex.props(styles.dot)} />
-              <span {...stylex.props(styles.line)} />
-            </span>
-          </li>
-          {runOf(inView.slice(markAt), false)}
-        </ul>
+              <span aria-hidden="true" {...stylex.props(styles.nowTrack)}>
+                <span {...stylex.props(styles.dot)} />
+                <span {...stylex.props(styles.line)} />
+              </span>
+            </li>
+            {runOf(inView.slice(markAt), false)}
+          </ul>
+        </div>
       </div>
     </TimeWriterContext.Provider>
   )
@@ -917,7 +942,7 @@ function TimelineItem({
           shape,
           state,
           time,
-          timeLabel ?? breakable(write?.(time) ?? time.toISOString()),
+          timeLabel ?? write?.(time) ?? time.toISOString(),
         )}
         slotStyles={ROW_SLOTS}
         supporting={supporting}

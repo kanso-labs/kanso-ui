@@ -271,6 +271,10 @@ take turns. Turning anchoring off is also the movement you want, since the
 content then follows the bar's bottom edge up instead of standing still behind
 it.
 
+A `Timeline` takes its width from its container, and where its width comes from
+its content — a flex row, a centred column, an inline-block — it is five time
+columns wide, 360px at the default size, never wider than its container.
+
 ### Rendering as a different element
 
 `Text` renders a `<span>`, which is right for a run of text inside a line and

@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, CSSProperties } from 'react'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
@@ -64,11 +64,48 @@ const TABLET = { inlineSize: 768 }
 const WIDE = { inlineSize: 600 }
 const UNDER_FOUR = { inlineSize: 280 }
 const OVER_FOUR = { inlineSize: 296 }
+// Where a timeline's width comes from its content.
+const ROW: CSSProperties = { display: 'flex' }
+const CENTRED: CSSProperties = {
+  alignItems: 'center',
+  display: 'flex',
+  flexDirection: 'column',
+}
+const INLINE_BLOCK: CSSProperties = { display: 'inline-block' }
 const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const TEXT = 4.5
 const GRAPHIC = 3
 
 type Props = Partial<ComponentProps<typeof Timeline>>
+
+/**
+ * The width a timeline takes inside `around`, itself in a parent `width`
+ * wide, rounded to the pixel, and whether it stacked.
+ */
+function contentSized(
+  around: CSSProperties,
+  width: { inlineSize: number },
+  theme: KuiTheme,
+) {
+  const view = render(
+    <I18nProvider locale="en-US">
+      <ThemeScope theme={theme}>
+        <div style={width}>
+          <div style={around}>{day()}</div>
+        </div>
+      </ThemeScope>
+    </I18nProvider>,
+  )
+  // The rows' list, in the timeline's contents, in the timeline.
+  const root = view.getAllByRole('list').at(-1)!.parentElement!.parentElement!
+  const time = view.getByText('11:20 AM', { selector: 'time' })
+  const result = {
+    stacked: isStacked(time),
+    width: Math.round(root.getBoundingClientRect().width),
+  }
+  view.unmount()
+  return result
+}
 
 // Two done rows before now, which fold away; a late one and one under way
 // before now, which stay in view; two still to come.
@@ -853,38 +890,47 @@ describe('timeline', () => {
       expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
     })
 
-    // Node writes a server render, and joins "11:20" to "AM" with CLDR's
-    // no-break space, where no line breaks; the timeline breaks it there
-    // all the same, and draws the space it was given.
-    it('breaks a time at the no-break space Node writes', () => {
+    // Some engines join "11:20" to "AM" with a no-break space, where no
+    // line breaks; the timeline writes a plain space there instead, so the
+    // time breaks between its words all the same.
+    it('writes a plain space where an engine writes a no-break space', () => {
       const { prototype } = Intl.DateTimeFormat
-      const format = Object.getOwnPropertyDescriptor(prototype, 'format')!
-      Object.defineProperty(prototype, 'format', {
+      const formatToParts = Object.getOwnPropertyDescriptor(
+        prototype,
+        'formatToParts',
+      )!
+      const parts: Intl.DateTimeFormatPart[] = [
+        { type: 'hour', value: '11' },
+        { type: 'literal', value: ':' },
+        { type: 'minute', value: '20' },
+        { type: 'literal', value: '\u202f' },
+        { type: 'dayPeriod', value: 'AM' },
+      ]
+      Object.defineProperty(prototype, 'formatToParts', {
         configurable: true,
-        get: () => () => '11:20 AM',
+        value: () => parts,
       })
       try {
         const { pill, time } = timesAt(WIDE, TIGHT)
-        expect(time.textContent).toBe('11:20 AM')
+        expect(time.textContent).toBe('11:20 AM')
+        expect(pill.textContent).toBe('11:20 AM')
         expect(wordsByLine(time)).toEqual(['11:20', 'AM'])
         expect(wordsByLine(pill)).toEqual(['11:20', 'AM'])
       } finally {
-        Object.defineProperty(prototype, 'format', format)
+        Object.defineProperty(prototype, 'formatToParts', formatToParts)
       }
     })
 
     // A product's own words are drawn as given, no-break spaces and all.
-    it("keeps a product's own words whole", () => {
+    it("keeps a product's own words as given", () => {
       render(
-        <ThemeScope theme={TWICE}>
-          <Timeline now={NOW}>
-            <Timeline.Item time={at(22)} timeLabel={'Late on'}>
-              First item
-            </Timeline.Item>
-          </Timeline>
-        </ThemeScope>,
+        <Timeline now={NOW}>
+          <Timeline.Item time={at(22)} timeLabel={'Late\u202fon'}>
+            First item
+          </Timeline.Item>
+        </Timeline>,
       )
-      expect(screen.getByText('Late on').querySelector('wbr')).toBeNull()
+      expect(screen.getByText('Late on').textContent).toBe('Late\u202fon')
     })
   })
 
@@ -933,7 +979,7 @@ describe('timeline', () => {
         const box = pill.getBoundingClientRect()
         expect(start(box)).toBeCloseTo(start(textBox(title)), 0)
         expect(middle(box)).toBeCloseTo(middle(line.getBoundingClientRect()), 0)
-        expect(box.width).toBeLessThan(title.getBoundingClientRect().width * 2)
+        expect(box.width).toBeCloseTo(textBox(pill).width + 2 * 6, 0)
         const ends = [dot, line].map((part) => part.getBoundingClientRect())
         expect(start(ends[1])).toBeCloseTo(
           dir === 'ltr' ? ends[0].left + 7 : ends[0].right - 7,
@@ -949,6 +995,29 @@ describe('timeline', () => {
     // order, the same words in each, and the same names.
     it('keeps the reading order and the names', () => {
       expect(whatIsRead(PHONE)).toEqual(whatIsRead(TABLET))
+    })
+  })
+
+  describe('where its width comes from its content', () => {
+    // Five time columns wide where they fit, 360px at the default size and
+    // 720px at twice it, and otherwise as wide as the parent, stacked once
+    // that is under four.
+    it.each([
+      ['a flex row', ROW],
+      ['a centred column', CENTRED],
+      ['an inline-block', INLINE_BLOCK],
+    ] as const)('takes five columns in %s', (_name, around) => {
+      expect([
+        contentSized(around, WIDE, {}),
+        contentSized(around, UNDER_FOUR, {}),
+        contentSized(around, TABLET, TWICE),
+        contentSized(around, PHONE, TWICE),
+      ]).toEqual([
+        { stacked: false, width: 360 },
+        { stacked: true, width: 280 },
+        { stacked: false, width: 720 },
+        { stacked: true, width: 360 },
+      ])
     })
   })
 
