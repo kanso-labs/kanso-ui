@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.66.0](https://github.com/kanso-labs/kanso-ui/compare/v0.65.1...v0.66.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **i18n:** The library's words load a locale at a time, and I18nProvider is now the package's own, with React Aria's props; import it from @kanso-labs/kanso-ui. Await the new loadMessages(locale) before renderToString, which cannot wait and otherwise fails in a locale other than English, and before hydrating or switching locale to never wait; without it a component whose words have not arrived suspends, streaming rendering waits in the stream, and a switch keeps the old screen until they arrive. A component whose locale's chunk fails to load throws to its nearest error boundary once; retry by awaiting loadMessages(locale) and resetting the boundary. An app rendering only in English pins it with <I18nProvider locale="en-US">. With no I18nProvider at all, a page in a browser whose language is not English shows its nearest Suspense fallback after hydration while that locale's words load; pin a locale with the library's I18nProvider, or await loadMessages(navigator.language) before hydrating. A test that renders in another locale awaits loadMessages(locale) first.
+
+### Features
+
+* **code:** a block form for code samples ([#2543](https://github.com/kanso-labs/kanso-ui/issues/2543)) ([f437fa9](https://github.com/kanso-labs/kanso-ui/commit/f437fa95ff4578d445b4364126e1d531d19eaec8))
+* **text-field:** a password Show/Hide toggle and a one-time-code preset ([#2542](https://github.com/kanso-labs/kanso-ui/issues/2542)) ([a7987d8](https://github.com/kanso-labs/kanso-ui/commit/a7987d89393ac03d6986eed94c0255e7c8a8a45d))
+
+
+### Bug Fixes
+
+* **text-field:** stop calling a one-time code short while it is retyped after being cleared ([#2546](https://github.com/kanso-labs/kanso-ui/issues/2546)) ([f28baa3](https://github.com/kanso-labs/kanso-ui/commit/f28baa3e3f31d55da2212f68ce3ab8d9ee5b27f7))
+
+
+### Performance Improvements
+
+* **i18n:** load the library's words a locale at a time ([#2539](https://github.com/kanso-labs/kanso-ui/issues/2539)) ([48f5d11](https://github.com/kanso-labs/kanso-ui/commit/48f5d1156c26a8810078bf007e8cb68616f8856f))
+
 ## [0.65.1](https://github.com/kanso-labs/kanso-ui/compare/v0.65.0...v0.65.1) (2026-12-08)
 
 
