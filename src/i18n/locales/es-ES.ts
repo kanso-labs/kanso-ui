@@ -14,6 +14,10 @@ const messages: LocaleMessages = {
     other: (n) => `Hasta ${n} caracteres`,
   }),
   characterLimitReached: 'Límite de caracteres alcanzado',
+  codeDigits: plural({
+    one: (n) => `Introduce el código de ${n} dígito`,
+    other: (n) => `Introduce el código de ${n} dígitos`,
+  }),
   confirm: 'Aceptar',
   copied: 'Copiado',
   copy: 'Copiar',

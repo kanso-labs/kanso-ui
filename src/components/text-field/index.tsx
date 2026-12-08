@@ -1,6 +1,7 @@
 'use client'
 
 import type {
+  FocusEvent,
   MouseEvent,
   ReactNode,
   Ref,
@@ -10,7 +11,7 @@ import type {
 import type { TextFieldProps as RACTextFieldProps } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { TextField as RACTextField } from 'react-aria-components'
 import { flushSync } from 'react-dom'
 
@@ -143,6 +144,14 @@ type TextFieldProps = Omit<
    * `numeric` look, so the digits are mono, tabular and left to right in any
    * locale. Any of those the call site writes itself wins.
    *
+   * What goes in is the code's digits: a space or a hyphen typed or pasted
+   * with them, as in "123 456" or "123-456", is dropped, so a code pasted
+   * with its separator is not cut short by `maxLength` into the wrong one.
+   * Anything else goes in as written. Once the reader has left the field, a
+   * value that is not the code's length in digits shows "Enter the 6-digit
+   * code" under it, in the I18nProvider's locale, after any `validate` of
+   * the call site's own, which runs first.
+   *
    * It is ignored on a password field: a code is read back, not kept
    * secret.
    */
@@ -206,6 +215,9 @@ type TextFieldProps = Omit<
   variant?: FieldVariant
 }
 
+// What a `validate` returns, as React Aria reads it.
+type ValidateResult = ReturnType<NonNullable<RACTextFieldProps['validate']>>
+
 // Holds a pointer's press down on the toggle, so the browser does not move
 // focus to it and away from the input: the caret, the selection and the
 // on-screen keyboard all stay where they were. In the capture phase, since
@@ -217,8 +229,11 @@ function keepsFocus(event: MouseEvent) {
 
 // What a one-time code puts on the input, for a code of `length` digits: the
 // platform's own autofill for a code sent by text message, the digit keypad,
-// and the length held both ways, so the browser's own validity says a short
-// code is short and the field takes no more than the code.
+// and the length held both ways, so the field takes no more than the code
+// and a short one is short to the browser, which is what a `native` form
+// stops on. What the reader sees under the library's default `aria`
+// validation is `codeValidation`'s message, since that validation reads no
+// native validity.
 function oneTimeCodeInput(length: number) {
   return {
     autoComplete: 'one-time-code',
@@ -227,6 +242,92 @@ function oneTimeCodeInput(length: number) {
     minLength: length,
     pattern: `[0-9]{${String(length)}}`,
   } as const
+}
+
+// The ways text arrives that a one-time code tidies: typed, pasted, and put
+// in by the platform — a code a phone offers above its keyboard, or an
+// autocorrection.
+const CODE_INPUT_TYPES = new Set([
+  'insertFromPaste',
+  'insertReplacementText',
+  'insertText',
+])
+
+// The check a one-time code adds to React Aria's validation, after the call
+// site's own `validate`, whose error wins where it has one. An empty field is
+// left to `isRequired`, and nothing is said until the reader has left the
+// field once: a code is short at every keystroke until its last.
+function codeValidation(
+  length: number,
+  message: string,
+  left: boolean,
+  validate: RACTextFieldProps['validate'],
+) {
+  return (value: string): ValidateResult => {
+    const own = validate?.(value)
+    if (isError(own)) {
+      return own
+    }
+    if (
+      !left ||
+      value === '' ||
+      (value.length === length && /^\d+$/u.test(value))
+    ) {
+      return own
+    }
+    return message
+  }
+}
+
+// Whether what a `validate` returned is an error, as React Aria reads it: a
+// message, or a list holding one.
+function isError(result: ValidateResult) {
+  if (typeof result === 'string') {
+    return result !== ''
+  }
+  return Array.isArray(result) && result.length > 0
+}
+
+// Takes the spaces and hyphens out of what is about to go into a one-time
+// code. A code pasted as "123 456" would otherwise reach `maxLength` with its
+// separator and be cut to "123 45", the wrong code, with nothing to say so.
+// Where what is left is digits, they are inserted here, no more of them than
+// the length still allows, since `setRangeText` does not hold to
+// `maxLength`, and an `input` event tells React and React Aria the value
+// changed. Anything else is left to the browser, so the field's validation
+// still says it is not a code.
+function normalisesCode(event: InputEvent) {
+  const input = event.target
+  if (
+    !(input instanceof HTMLInputElement) ||
+    !CODE_INPUT_TYPES.has(event.inputType)
+  ) {
+    return
+  }
+  const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? ''
+  const digits = text.replaceAll(/[\s-]/gu, '')
+  if (digits === text || !/^\d*$/u.test(digits)) {
+    return
+  }
+  event.preventDefault()
+  const start = input.selectionStart ?? input.value.length
+  const end = input.selectionEnd ?? start
+  const room =
+    input.maxLength < 0
+      ? digits.length
+      : input.maxLength - (input.value.length - (end - start))
+  const kept = digits.slice(0, Math.max(0, room))
+  if (kept === '') {
+    return
+  }
+  input.setRangeText(kept, start, end, 'end')
+  input.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      data: kept,
+      inputType: event.inputType,
+    }),
+  )
 }
 
 // The button that shows and hides a password: an `xs` standard toggle in the
@@ -355,11 +456,21 @@ function TextField({
   warnConflicts(passwordToggle, oneTimeCode, trailingIcon, props.type)
   const input = useRef<HTMLInputElement>(null)
   const [shown, setShown] = usePasswordShown(input)
-  const code =
+  const messages = useMessages()
+  const [left, setLeft] = useState(false)
+  const length =
     oneTimeCode === undefined || passwordToggle || props.type === 'password'
       ? undefined
-      : oneTimeCodeInput(oneTimeCode)
+      : oneTimeCode
+  const code = length === undefined ? undefined : oneTimeCodeInput(length)
   const looksNumeric = numeric || code !== undefined
+  useCodeNormalised(input, code !== undefined)
+
+  // Once a one-time code has been left, its length is checked as it changes.
+  const leaves = (event: FocusEvent<HTMLInputElement>) => {
+    setLeft(true)
+    props.onBlur?.(event)
+  }
 
   return (
     <RACTextField
@@ -372,6 +483,17 @@ function TextField({
       // A one-time code's input, under whatever the call site writes.
       {...code}
       {...props}
+      {...(length === undefined
+        ? null
+        : {
+            onBlur: leaves,
+            validate: codeValidation(
+              length,
+              messages.codeDigits(length),
+              left,
+              props.validate,
+            ),
+          })}
       // A password toggle's field is a password field, shown as text while
       // the toggle is on.
       {...(passwordToggle ? { type: shown ? 'text' : 'password' } : null)}
@@ -409,10 +531,33 @@ function TextField({
         description={description}
         error={error}
         isDisabled={isDisabled}
-        maxLength={props.maxLength ?? code?.maxLength}
+        // A code's own length is counted only beside a drawn count: said
+        // alone, "Up to 6 characters" is a vaguer "6-digit code".
+        maxLength={
+          props.maxLength ?? (characterCount ? code?.maxLength : undefined)
+        }
       />
     </RACTextField>
   )
+}
+
+// Listens for what is about to go into a one-time code's input, while the
+// field is one. A native listener rather than React's `onBeforeInput`, which
+// is built from older events and carries no `inputType`.
+function useCodeNormalised(
+  input: RefObject<HTMLInputElement | null>,
+  isCode: boolean,
+) {
+  useEffect(() => {
+    const element = input.current
+    if (!isCode || element === null) {
+      return undefined
+    }
+    element.addEventListener('beforeinput', normalisesCode)
+    return () => {
+      element.removeEventListener('beforeinput', normalisesCode)
+    }
+  }, [input, isCode])
 }
 
 /**
@@ -436,11 +581,18 @@ function usePasswordShown(input: RefObject<HTMLInputElement | null>) {
     flushSync(() => {
       setShown(next)
     })
+    // Read from the input's own root, so an input inside a shadow root is
+    // found there rather than as its host.
+    const root = element?.getRootNode()
+    const active =
+      root instanceof Document || root instanceof ShadowRoot
+        ? root.activeElement
+        : null
     if (
       element !== null &&
       start !== null &&
       end !== null &&
-      element.ownerDocument.activeElement === element
+      active === element
     ) {
       element.setSelectionRange(start, end, direction)
     }
@@ -459,7 +611,8 @@ function warnConflicts(
   trailingIcon: ReactNode,
   type: string | undefined,
 ) {
-  if (passwordToggle && trailingIcon !== undefined) {
+  // A wrapper forwarding `null` draws nothing there, so it is not a conflict.
+  if (passwordToggle && trailingIcon !== undefined && trailingIcon !== null) {
     warnOnce(
       'TextField:passwordToggle:trailingIcon',
       "TextField's passwordToggle takes the trailing slot, so its trailingIcon is not drawn; pass one or the other",

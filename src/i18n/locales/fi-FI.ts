@@ -28,6 +28,7 @@ const messages: LocaleMessages = {
     other: (n) => `Enintään ${n} merkkiä`,
   }),
   characterLimitReached: 'Merkkiraja saavutettu',
+  codeDigits: plural({ other: (n) => `Anna ${n}-numeroinen koodi` }),
   confirm: 'OK',
   copied: 'Kopioitu',
   copy: 'Kopioi',

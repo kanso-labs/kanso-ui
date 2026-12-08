@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: '轮播',
   characterLimit: plural({ other: (n) => `最多 ${n} 个字符` }),
   characterLimitReached: '已达到字符数上限',
+  codeDigits: plural({ other: (n) => `请输入 ${n} 位验证码` }),
   confirm: '确定',
   copied: '已复制',
   copy: '复制',

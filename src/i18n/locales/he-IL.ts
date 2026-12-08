@@ -15,6 +15,7 @@ const messages: LocaleMessages = {
     two: () => 'עד שני תווים',
   }),
   characterLimitReached: 'הגעת למגבלת התווים',
+  codeDigits: plural({ other: (n) => `הזינו את הקוד בן ${n} הספרות` }),
   confirm: 'אישור',
   copied: 'הועתק',
   copy: 'העתק',

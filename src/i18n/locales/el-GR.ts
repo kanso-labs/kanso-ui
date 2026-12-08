@@ -14,6 +14,10 @@ const messages: LocaleMessages = {
     other: (n) => `Έως ${n} χαρακτήρες`,
   }),
   characterLimitReached: 'Συμπληρώθηκε το όριο χαρακτήρων',
+  codeDigits: plural({
+    one: (n) => `Εισαγάγετε τον κωδικό ${n} ψηφίου`,
+    other: (n) => `Εισαγάγετε τον κωδικό ${n} ψηφίων`,
+  }),
   confirm: 'OK',
   copied: 'Αντιγράφηκε',
   copy: 'Αντιγραφή',

@@ -11,6 +11,7 @@ const messages: LocaleMessages = {
   carousel: 'karrusel',
   characterLimit: plural({ other: (n) => `Op til ${n} tegn` }),
   characterLimitReached: 'Grænsen for tegn er nået',
+  codeDigits: plural({ other: (n) => `Indtast den ${n}-cifrede kode` }),
   confirm: 'OK',
   copied: 'Kopieret',
   copy: 'Kopiér',

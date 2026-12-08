@@ -470,6 +470,31 @@ describe('text field', () => {
       expect(toggle.getAttribute('aria-label')).toBe('Show password')
     })
 
+    // Chromium keeps the selection across a type change by itself, so the
+    // selection staying put above cannot tell the restore apart from the
+    // browser. The call is what proves the restore runs, for the engines
+    // that reset it.
+    it('puts the selection back after a pointer press, and not after a key', async () => {
+      const { input, toggle } = password()
+      if (!(input instanceof HTMLInputElement)) {
+        throw new TypeError('expected the control to be an input')
+      }
+      const restore = vi.spyOn(HTMLInputElement.prototype, 'setSelectionRange')
+      input.focus()
+      // Backward, since Chromium reads a selection set with no direction as
+      // forward on some platforms and none on others.
+      input.setSelectionRange(2, 7, 'backward')
+      restore.mockClear()
+      await userEvent.click(toggle)
+      expect(restore).toHaveBeenCalledWith(2, 7, 'backward')
+      restore.mockClear()
+      toggle.focus()
+      await userEvent.keyboard('{Enter}')
+      expect(input.type).toBe('password')
+      expect(restore).not.toHaveBeenCalled()
+      restore.mockRestore()
+    })
+
     it('keeps focus, the caret and the selection in the input through a pointer press', async () => {
       const { input, toggle } = password()
       if (!(input instanceof HTMLInputElement)) {
@@ -552,6 +577,18 @@ describe('text field', () => {
       expect(toggle.right).toBeLessThanOrEqual(input.left)
     })
 
+    // The warnings below go through warnOnce, which says each one once per
+    // page, and every test file is one page. So each of these tests is the
+    // first in this file to reach its warning, and this one, which must not
+    // warn, runs before the one that spends the same key: moved after it, it
+    // would pass whatever the component did.
+    it('says nothing of a trailing icon a wrapper forwards as null', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(<TextField label="Label" passwordToggle trailingIcon={null} />)
+      expect(warn).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
     it('draws the toggle in place of a trailing icon, and warns', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const view = render(
@@ -591,6 +628,120 @@ describe('text field', () => {
       const { input } = setup({ oneTimeCode: 6 })
       await userEvent.type(input, '12345678')
       expect(input).toHaveProperty('value', '123456')
+    })
+
+    // A code arrives as "123 456" or "123-456", and maxLength would keep the
+    // first six characters of that, the wrong code.
+    it.each(['123 456', '123-456', ' 123456 '])(
+      'takes a pasted %j as the six digits',
+      async (text) => {
+        const onChange = vi.fn<(value: string) => void>()
+        const view = render(
+          <>
+            <input aria-label="Source" defaultValue={text} />
+            <TextField label="Label" onChange={onChange} oneTimeCode={6} />
+          </>,
+        )
+        const input = view.getByLabelText('Label')
+        if (!(input instanceof HTMLInputElement)) {
+          throw new TypeError('expected the control to be an input')
+        }
+        const types: string[] = []
+        input.addEventListener('beforeinput', (event) => {
+          types.push(event.inputType)
+        })
+        // Copied from another input rather than written to the clipboard,
+        // which the page has no permission for: the paste is the browser's
+        // own, through its clipboard pipeline, as a reader's would be.
+        const source = view.getByLabelText('Source')
+        if (!(source instanceof HTMLInputElement)) {
+          throw new TypeError('expected the source to be an input')
+        }
+        source.focus()
+        source.select()
+        await userEvent.copy()
+        input.focus()
+        await userEvent.paste()
+        expect(types).toContain('insertFromPaste')
+        expect(input).toHaveProperty('value', '123456')
+        expect(onChange).toHaveBeenLastCalledWith('123456')
+        expect(input.validity.valid).toBe(true)
+      },
+    )
+
+    it('drops a space typed between the halves', async () => {
+      const { input } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '123 456')
+      expect(input).toHaveProperty('value', '123456')
+    })
+
+    it('lets what is not a code in, for its validation to catch', async () => {
+      const { input } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '12a')
+      expect(input).toHaveProperty('value', '12a')
+    })
+
+    it('says a short code is short once the field is left', async () => {
+      const { input, ...view } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '123')
+      expect(input.getAttribute('aria-invalid')).toBeNull()
+      expect(view.queryByText('Enter the 6-digit code')).toBeNull()
+      await userEvent.tab()
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(view.getByText('Enter the 6-digit code')).toBeTruthy()
+      input.focus()
+      await userEvent.type(input, '456')
+      expect(input.getAttribute('aria-invalid')).toBeNull()
+    })
+
+    it('says a code that is not digits is not the code', async () => {
+      const { input, ...view } = setup({ oneTimeCode: 6 })
+      await userEvent.type(input, '12345a')
+      await userEvent.tab()
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(view.getByText('Enter the 6-digit code')).toBeTruthy()
+    })
+
+    it('runs the call site’s own validate first', async () => {
+      const { input, ...view } = setup({
+        oneTimeCode: 6,
+        validate: (value) => (value === '000000' ? 'Expired' : null),
+      })
+      await userEvent.type(input, '000000')
+      await userEvent.tab()
+      expect(view.getByText('Expired')).toBeTruthy()
+      await userEvent.clear(input)
+      await userEvent.type(input, '12')
+      await userEvent.tab()
+      expect(view.getByText('Enter the 6-digit code')).toBeTruthy()
+    })
+
+    it("says what the code wants in the I18nProvider's locale", async () => {
+      const view = render(
+        <I18nProvider locale="de-DE">
+          <TextField label="Label" oneTimeCode={6} />
+        </I18nProvider>,
+      )
+      const input = view.getByLabelText('Label')
+      await userEvent.type(input, '1')
+      await userEvent.tab()
+      expect(view.getByText('Gib den 6-stelligen Code ein')).toBeTruthy()
+    })
+
+    // "Up to 6 characters" is a vaguer way of saying "6-digit code", so the
+    // code's own length is said only beside a drawn count.
+    it('adds no character limit to the description unless the count is drawn', () => {
+      const view = render(
+        <>
+          <TextField label="First label" oneTimeCode={6} />
+          <TextField characterCount label="Second label" oneTimeCode={6} />
+        </>,
+      )
+      const limits = view.getAllByText('Up to 6 characters')
+      expect(limits).toHaveLength(1)
+      expect(
+        view.getByLabelText('Second label').getAttribute('aria-describedby'),
+      ).toContain(limits[0]?.id)
     })
 
     it('reports a short code through the input’s own validity', async () => {

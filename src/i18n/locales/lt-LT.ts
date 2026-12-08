@@ -16,6 +16,10 @@ const messages: LocaleMessages = {
     other: (n) => `Ne daugiau kaip ${n} simbolių`,
   }),
   characterLimitReached: 'Pasiektas simbolių limitas',
+  codeDigits: plural({
+    one: (n) => `Įveskite ${n} skaitmens kodą`,
+    other: (n) => `Įveskite ${n} skaitmenų kodą`,
+  }),
   confirm: 'Gerai',
   copied: 'Nukopijuota',
   copy: 'Kopijuoti',

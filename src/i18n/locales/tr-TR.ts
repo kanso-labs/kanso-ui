@@ -16,6 +16,7 @@ const messages: LocaleMessages = {
   carousel: 'karusel',
   characterLimit: plural({ other: (n) => `En fazla ${n} karakter` }),
   characterLimitReached: 'Karakter sınırına ulaşıldı',
+  codeDigits: plural({ other: (n) => `${n} haneli kodu girin` }),
   confirm: 'Tamam',
   copied: 'Kopyalandı',
   copy: 'Kopyala',

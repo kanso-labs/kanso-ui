@@ -15,6 +15,10 @@ const messages: LocaleMessages = {
     zero: (n) => `Līdz ${n} rakstzīmēm`,
   }),
   characterLimitReached: 'Sasniegts rakstzīmju ierobežojums',
+  codeDigits: plural({
+    one: (n) => `Ievadiet ${n} cipara kodu`,
+    other: (n) => `Ievadiet ${n} ciparu kodu`,
+  }),
   confirm: 'Labi',
   copied: 'Nokopēts',
   copy: 'Kopēt',

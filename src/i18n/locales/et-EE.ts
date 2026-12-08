@@ -28,6 +28,7 @@ const messages: LocaleMessages = {
     other: (n) => `Kuni ${n} märki`,
   }),
   characterLimitReached: 'Märkide piirang on täis',
+  codeDigits: plural({ other: (n) => `Sisesta ${n}-kohaline kood` }),
   confirm: 'OK',
   copied: 'Kopeeritud',
   copy: 'Kopeeri',
