@@ -1049,7 +1049,7 @@ export { GridLayout }
 function Highlight_2(input: HighlightProps & RefAttributes<HTMLSpanElement>): ReactElement;
 export { Highlight_2 as Highlight }
 
-// @public (undocumented)
+// @public
 export type HighlightProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
     children: string;
     query: string;
