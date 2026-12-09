@@ -112,6 +112,11 @@ const variants = stylex.create({
     borderStyle: { default: 'dashed', [FORCED_COLORS]: 'dashed' },
     borderWidth: '1px',
     color: colors.ink,
+    // The 1px border comes out of the base's 10px, so the words sit 10px
+    // from the edge and a dashed tag is as wide as a filled one with the
+    // same words. The block size needs no such care: `minBlockSize` already
+    // holds the border.
+    paddingInline: '9px',
   },
 })
 
@@ -196,7 +201,7 @@ type TagFilledProps = {
    * development.
    * @default 'filled'
    */
-  variant?: 'filled' | 'outlined'
+  variant?: Exclude<TagVariant, 'dashed'>
 }
 
 type TagProps = TagBaseProps & (TagDashedProps | TagFilledProps)

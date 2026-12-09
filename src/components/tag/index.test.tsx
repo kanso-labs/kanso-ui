@@ -211,11 +211,25 @@ describe('tag', () => {
       )
     })
 
-    it("keeps the filled tag's height, padding and type", () => {
-      const { tag } = setup({ variant: 'dashed' })
+    it("keeps the filled tag's height, width and type", () => {
+      render(
+        <div>
+          <Tag data-testid="filled">Not sent yet</Tag>
+          <Tag data-testid="tag" variant="dashed">
+            Not sent yet
+          </Tag>
+        </div>,
+      )
+      const tag = screen.getByTestId('tag')
       const style = getComputedStyle(tag)
       expect(tag.getBoundingClientRect().height).toBe(26)
-      expect(style.paddingLeft).toBe('10px')
+      // The border comes out of the padding, so the words sit 10px from the
+      // edge, as a filled tag's do.
+      expect(style.paddingLeft).toBe('9px')
+      expect(style.paddingRight).toBe('9px')
+      expect(tag.getBoundingClientRect().width).toBe(
+        screen.getByTestId('filled').getBoundingClientRect().width,
+      )
       expect(style.fontSize).toBe('12px')
       expect(style.fontWeight).toBe('700')
       expect(Number.parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(100)
@@ -323,14 +337,25 @@ describe.each(SCHEMES)('dashed tag in %s', (_name, scheme) => {
     (ground) => {
       drawn(
         scheme,
-        <Tag icon={ICON} variant="dashed">
-          Label
-        </Tag>,
+        <div>
+          <div data-testid="probe" {...stylex.props(probeStyles.outline)} />
+          <Tag icon={ICON} variant="dashed">
+            Label
+          </Tag>
+        </div>,
         (_root, probes) => {
           const style = getComputedStyle(screen.getByText('Label'))
           expect(
             contrastOf(style.color, probes[ground]),
           ).toBeGreaterThanOrEqual(4.5)
+          // The boundary is the dashed outline itself: with no border, the
+          // colour read here would be `currentColor`, ink, which clears 3:1
+          // without proving anything.
+          expect(style.borderTopStyle).toBe('dashed')
+          expect(style.borderTopWidth).toBe('1px')
+          expect(style.borderTopColor).toBe(
+            getComputedStyle(screen.getByTestId('probe')).borderTopColor,
+          )
           expect(
             contrastOf(style.borderTopColor, probes[ground]),
           ).toBeGreaterThanOrEqual(3)
