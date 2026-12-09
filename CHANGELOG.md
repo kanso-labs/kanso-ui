@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.68.0](https://github.com/kanso-labs/kanso-ui/compare/v0.67.0...v0.68.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tag:** Tag's `variant` takes `'dashed'`, which takes the `neutral` tone alone, so `TagProps` is a union. A variable typed `TagVariant` forwarded beside a `tone` no longer compiles: type it as `Exclude<TagVariant, 'dashed'>`. Spreading `TagProps` and then overriding `tone` no longer compiles: narrow the props with `props.variant !== 'dashed'` first, or drop the `tone`.
+
+### Features
+
+* **button:** an unavailable state that says why in words ([#2549](https://github.com/kanso-labs/kanso-ui/issues/2549)) ([1e77c8b](https://github.com/kanso-labs/kanso-ui/commit/1e77c8b936ae3ef3ff7d90260bb5b8133845a8f4))
+* **empty-state:** a secondary line on the done kind ([#2551](https://github.com/kanso-labs/kanso-ui/issues/2551)) ([ba91a28](https://github.com/kanso-labs/kanso-ui/commit/ba91a282e1ad6078eb4c48b7da2dc4215225b7e0))
+* **popover:** an arrow pointing at its trigger ([#2552](https://github.com/kanso-labs/kanso-ui/issues/2552)) ([551d6ae](https://github.com/kanso-labs/kanso-ui/commit/551d6aeb5abd52e0b0e74db345f1fb6478d9991b))
+* **tag:** a dashed pending variant with a glyph ([#2548](https://github.com/kanso-labs/kanso-ui/issues/2548)) ([63cc7b5](https://github.com/kanso-labs/kanso-ui/commit/63cc7b52bcd0beb2c09733bbdc4b19bba7ffd181))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.1 ([#2553](https://github.com/kanso-labs/kanso-ui/issues/2553)) ([3f1efd1](https://github.com/kanso-labs/kanso-ui/commit/3f1efd144b9f902e22f79a953897c98791f2a43d))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.2 ([#2559](https://github.com/kanso-labs/kanso-ui/issues/2559)) ([d3a585f](https://github.com/kanso-labs/kanso-ui/commit/d3a585f2dfec3c72b14b87543a17a6caf1095089))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.91 ([#2554](https://github.com/kanso-labs/kanso-ui/issues/2554)) ([89a9606](https://github.com/kanso-labs/kanso-ui/commit/89a9606d37af52b6d17a64dd505f80f2765db9cb))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.93 ([#2560](https://github.com/kanso-labs/kanso-ui/issues/2560)) ([af21d93](https://github.com/kanso-labs/kanso-ui/commit/af21d932a04876fa4837f710db15ff1ffe8448ae))
+* update node.js to v26.15.0 ([#2557](https://github.com/kanso-labs/kanso-ui/issues/2557)) ([a170de1](https://github.com/kanso-labs/kanso-ui/commit/a170de14f1c178d826fbe819379cc2a27e4868b0))
+
 ## [0.67.0](https://github.com/kanso-labs/kanso-ui/compare/v0.66.0...v0.67.0) (2026-12-08)
 
 
