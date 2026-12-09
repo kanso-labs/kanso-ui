@@ -2,6 +2,8 @@ import * as stylex from '@stylexjs/stylex'
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { TagProps } from '.'
+
 import Tag from '.'
 import { contrastOf, drawn, SCHEMES } from '../../styles/contrast.testing'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
@@ -26,6 +28,7 @@ const probeStyles = stylex.create({
     color: colors.onNegativeSoft,
   },
   neutral: { backgroundColor: colors.container, color: colors.ink },
+  outline: { borderColor: colors.outline },
   positive: {
     backgroundColor: colors.positiveSoft,
     color: colors.onPositiveSoft,
@@ -182,7 +185,86 @@ describe('tag', () => {
     })
   })
 
+  describe('dashed', () => {
+    it('draws a 1px dashed outline border with no fill, under ink', () => {
+      drawn(
+        VIOLET,
+        <div>
+          <div
+            data-testid="probe"
+            {...stylex.props(probeStyles.neutral, probeStyles.outline)}
+          />
+          <Tag data-testid="tag" icon={ICON} variant="dashed">
+            Not sent yet
+          </Tag>
+        </div>,
+        () => {
+          const probe = getComputedStyle(screen.getByTestId('probe'))
+          const tag = screen.getByTestId('tag')
+          const style = getComputedStyle(tag)
+          expect(style.borderTopStyle).toBe('dashed')
+          expect(style.borderTopWidth).toBe('1px')
+          expect(style.borderTopColor).toBe(probe.borderTopColor)
+          expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+          expect(style.color).toBe(probe.color)
+        },
+      )
+    })
+
+    it("keeps the filled tag's height, width and type", () => {
+      render(
+        <div>
+          <Tag data-testid="filled">Not sent yet</Tag>
+          <Tag data-testid="tag" variant="dashed">
+            Not sent yet
+          </Tag>
+        </div>,
+      )
+      const tag = screen.getByTestId('tag')
+      const style = getComputedStyle(tag)
+      expect(tag.getBoundingClientRect().height).toBe(26)
+      // The border comes out of the padding, so the words sit 10px from the
+      // edge, as a filled tag's do.
+      expect(style.paddingLeft).toBe('9px')
+      expect(style.paddingRight).toBe('9px')
+      expect(tag.getBoundingClientRect().width).toBe(
+        screen.getByTestId('filled').getBoundingClientRect().width,
+      )
+      expect(style.fontSize).toBe('12px')
+      expect(style.fontWeight).toBe('700')
+      expect(Number.parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(100)
+    })
+
+    it('hides its glyph from assistive technology', () => {
+      setup({ icon: ICON, variant: 'dashed' })
+      expect(
+        screen.getByTestId('icon').parentElement!.getAttribute('aria-hidden'),
+      ).toBe('true')
+    })
+
+    it('does not warn', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      setup({ variant: 'dashed' }).unmount()
+      setup({ tone: 'neutral', variant: 'dashed' })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('takes the neutral tone alone', () => {
+      // @ts-expect-error -- a dashed tag reads by its outline, not by colour
+      const props: TagProps = { tone: 'caution', variant: 'dashed' }
+      expect(props.variant).toBe('dashed')
+    })
+  })
+
   describe('forced colours', () => {
+    it('keeps the dashed border, in CanvasText', () => {
+      const { tag } = setup({ variant: 'dashed' })
+      const held = declarationsHeld(tag, FORCED_COLORS)
+      expect(held.get('border-top-style')).toBe('dashed')
+      expect(held.get('border-top-color')?.toLowerCase()).toBe('canvastext')
+      expect(held.get('forced-color-adjust')).toBe('auto')
+    })
+
     it('draws a CanvasText border in place of its fill', () => {
       const { tag } = setup({ tone: 'caution' })
       const held = declarationsHeld(tag, FORCED_COLORS)
@@ -216,7 +298,6 @@ describe('tag', () => {
       const classes = filled.tag.className
       filled.unmount()
 
-      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
       const old = setup({ tone: 'positive', variant: 'outlined' })
       expect(old.tag.className).toBe(classes)
       expect(warn).toHaveBeenCalledTimes(1)
@@ -246,4 +327,40 @@ describe.each(SCHEMES)('tag in %s', (_name, scheme) => {
       },
     )
   })
+})
+
+// A dashed tag has no fill of its own, so it is read against whatever it
+// sits on: the page and a surface are the two grounds it is drawn on.
+describe.each(SCHEMES)('dashed tag in %s', (_name, scheme) => {
+  it.each(['paper', 'surface'] as const)(
+    'reads at 4.5:1 with a 3:1 boundary on %s',
+    (ground) => {
+      drawn(
+        scheme,
+        <div>
+          <div data-testid="probe" {...stylex.props(probeStyles.outline)} />
+          <Tag icon={ICON} variant="dashed">
+            Label
+          </Tag>
+        </div>,
+        (_root, probes) => {
+          const style = getComputedStyle(screen.getByText('Label'))
+          expect(
+            contrastOf(style.color, probes[ground]),
+          ).toBeGreaterThanOrEqual(4.5)
+          // The boundary is the dashed outline itself: with no border, the
+          // colour read here would be `currentColor`, ink, which clears 3:1
+          // without proving anything.
+          expect(style.borderTopStyle).toBe('dashed')
+          expect(style.borderTopWidth).toBe('1px')
+          expect(style.borderTopColor).toBe(
+            getComputedStyle(screen.getByTestId('probe')).borderTopColor,
+          )
+          expect(
+            contrastOf(style.borderTopColor, probes[ground]),
+          ).toBeGreaterThanOrEqual(3)
+        },
+      )
+    },
+  )
 })

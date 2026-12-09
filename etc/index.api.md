@@ -2898,18 +2898,18 @@ export type TabsVariant = 'primary' | 'secondary';
 // @public
 export function Tag(input: TagProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
 
+// Warning: (ae-forgotten-export) The symbol "TagBaseProps" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "TagDashedProps" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "TagFilledProps" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-export type TagProps = {
-    icon?: ReactNode;
-    tone?: TagTone;
-    variant?: TagVariant;
-} & RenderComponentProps<'span'>;
+export type TagProps = TagBaseProps & (TagDashedProps | TagFilledProps);
 
 // @public (undocumented)
 export type TagTone = 'accent' | 'accent-soft' | 'caution' | 'critical' | 'negative' | 'neutral' | 'positive' | 'primary';
 
 // @public (undocumented)
-export type TagVariant = 'filled' | 'outlined';
+export type TagVariant = 'dashed' | 'filled' | 'outlined';
 
 // @public
 function Text_2(input: TextProps): ReactElement<unknown, string | JSXElementConstructor<any>>;

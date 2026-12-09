@@ -1164,6 +1164,19 @@ no label renders empty or in another language.
   `await loadMessages(locale)` in a `beforeAll`, so the component renders at
   once.
 
+### 0.68.0: Tag's dashed variant takes the neutral tone alone
+
+`TagVariant` gains `'dashed'`, and a dashed tag takes the `neutral` tone alone,
+so `TagProps` is a union of a dashed tag and a filled one. Two call shapes that
+compiled before no longer do:
+
+- **A variable typed `TagVariant`, forwarded beside a tone.** Type it as
+  `Exclude<TagVariant, 'dashed'>`, which is what a tag with a tone takes.
+- **`TagProps` spread, then `tone` overridden.** Narrow the props first, with
+  `props.variant !== 'dashed'`, or drop the `tone` and let the spread decide it.
+
+Calls that pass a literal `variant`, or no `variant`, are unaffected.
+
 ### Changes that shipped without a breaking mark
 
 Each of these is narrower than the ones above, but a call site written against

@@ -39,6 +39,14 @@ import {
 // `accent-soft` its quiet container. Avatar's page names its soft fill
 // `accent`, so the same word draws differently on the two components.
 //
+// The `dashed` variant is the tag for what is not settled yet: no fill, a 1px
+// dashed `outline` border and `ink` words, at the filled tag's height,
+// padding and type, with a glyph that says how it is unsettled — a cloud for
+// not sent, a clock for not joined. It reads by its outline and its glyph,
+// never by colour, so it takes the `neutral` tone alone and the types refuse
+// any other. A state that needs a look is the `caution` tone with a glyph
+// instead, and the two sit side by side.
+//
 // Material Design's `primary` tone and `outlined` variant are deprecated.
 // They draw the `accent-soft` tone and the filled tag, and say so once in
 // development.
@@ -48,7 +56,8 @@ import {
 // something that opts out of them. A selected Table or List row does, to keep
 // its `Highlight`, and the property inherits, so a tag there kept its theme
 // container on the row's `Highlight`. Handed back, it is drawn as a tag
-// anywhere else in the mode is.
+// anywhere else in the mode is. The dashed tag keeps its border dashed there,
+// in `CanvasText`, so it stays apart from a filled one in that mode too.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
 const styles = stylex.create({
@@ -91,6 +100,26 @@ const styles = stylex.create({
   },
 })
 
+// What is not settled yet: an outline and no fill. Applied after the tone, so
+// its transparent fill wins over the neutral container. The border is a
+// border, not a shadow, so forced colours keep it, dashed, in `CanvasText`.
+const variants = stylex.create({
+  dashed: {
+    backgroundColor: 'transparent',
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'CanvasText' },
+    // Named under forced colours as well, or the base's solid border there,
+    // the more specific rule, would win.
+    borderStyle: { default: 'dashed', [FORCED_COLORS]: 'dashed' },
+    borderWidth: '1px',
+    color: colors.ink,
+    // The 1px border comes out of the base's 10px, so the words sit 10px
+    // from the edge and a dashed tag is as wide as a filled one with the
+    // same words. The block size needs no such care: `minBlockSize` already
+    // holds the border.
+    paddingInline: '9px',
+  },
+})
+
 // Each tone is a soft container under its own on-colour, apart from two:
 // `neutral`, the plain `container` under `ink`, which states without
 // ranking, and `accent`, the product colour itself under `on-accent`. `positive` and `negative` are the pair Currency and Figure use;
@@ -127,12 +156,25 @@ const tones = stylex.create({
   },
 })
 
-type TagProps = {
+// What every tag takes, whichever look it has. Shared through one type, so
+// the props table describes each prop once.
+type TagBaseProps = RenderComponentProps<'span'> & {
   /**
    * An icon before the words, which the words already say: hidden from
-   * assistive technology.
+   * assistive technology. A dashed tag wants one, to say how it is not
+   * settled: a cloud for not sent, a clock for not joined.
    */
   icon?: ReactNode
+}
+
+// The dashed tag, whose tone is `neutral` alone.
+type TagDashedProps = {
+  tone?: 'neutral'
+  variant: 'dashed'
+}
+
+// The filled tag, in any tone.
+type TagFilledProps = {
   /**
    * Which state the tag names. `neutral` states without ranking — an
    * attribute; `accent` spends the product colour, and is for "Now" alone;
@@ -149,13 +191,20 @@ type TagProps = {
    */
   tone?: TagTone
   /**
-   * Kanso's tag is filled, so `outlined` draws the filled tag and warns once
-   * in development.
+   * How the tag is drawn. `filled` is the tone's container; `dashed` is an
+   * outline with no fill, for what is not settled yet — something not sent,
+   * or not joined — with a glyph that says how, beside the `caution` tone and
+   * a glyph for what needs a look. A dashed tag takes the `neutral` tone
+   * alone, since it reads by its outline and glyph rather than by colour.
+   *
+   * `outlined` is deprecated, draws the filled tag, and warns once in
+   * development.
    * @default 'filled'
-   * @deprecated Leave `variant` out: the tag is filled.
    */
-  variant?: TagVariant
-} & RenderComponentProps<'span'>
+  variant?: Exclude<TagVariant, 'dashed'>
+}
+
+type TagProps = TagBaseProps & (TagDashedProps | TagFilledProps)
 
 type TagTone =
   | 'accent'
@@ -167,7 +216,7 @@ type TagTone =
   | 'positive'
   | 'primary'
 
-type TagVariant = 'filled' | 'outlined'
+type TagVariant = 'dashed' | 'filled' | 'outlined'
 
 /**
  * A short, read-only label attached to something else, Kanso's status pill:
@@ -180,6 +229,9 @@ type TagVariant = 'filled' | 'outlined'
  * <Tag icon={<ScheduleIcon />} tone="caution">
  *   Late
  * </Tag>
+ * <Tag icon={<CloudUploadIcon />} variant="dashed">
+ *   Not sent yet
+ * </Tag>
  * ```
  */
 function Tag({
@@ -187,7 +239,6 @@ function Tag({
   icon,
   render,
   tone = 'neutral',
-  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
   variant = 'filled',
   ...props
 }: TagProps) {
@@ -210,6 +261,7 @@ function Tag({
         stylex.props(
           styles.base,
           tones[tone === 'primary' ? 'accent-soft' : tone],
+          variant === 'dashed' && variants.dashed,
         ),
         props,
       ),
