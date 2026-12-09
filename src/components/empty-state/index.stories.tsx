@@ -8,6 +8,7 @@ import EmptyState from '.'
 import { ThemeScope } from '../../theme-scope'
 import { colors, spacing } from '../../tokens/design.tokens.stylex'
 import Card from '../card'
+import Link from '../link'
 
 const styles = stylex.create({
   icon: {
@@ -143,6 +144,34 @@ const InAScope: Story = {
   ),
 }
 
-export { Default, InACard, InAScope, Rows, Status }
+// A list emptied, with a second line under the sentence: once as plain words,
+// once holding a link to what comes next. The row grows to its two-line
+// height either way.
+const DoneWithDetail: Story = {
+  render: () => (
+    <div {...stylex.props(styles.stack)}>
+      <Card padding="none" variant="outlined">
+        <EmptyState
+          description="Nothing left here"
+          detail="The last one was done just now."
+          kind="done"
+        />
+      </Card>
+      <Card padding="none" variant="outlined">
+        <EmptyState
+          description="Nothing left here"
+          detail={
+            <>
+              Next: <Link href="#next">Label</Link>
+            </>
+          }
+          kind="done"
+        />
+      </Card>
+    </div>
+  ),
+}
+
+export { Default, DoneWithDetail, InACard, InAScope, Rows, Status }
 
 export default meta

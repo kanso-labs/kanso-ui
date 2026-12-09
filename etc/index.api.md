@@ -937,23 +937,26 @@ export type EmptyStateKind = 'done' | 'first' | 'status';
 //
 // @public (undocumented)
 export type EmptyStateProps = ((EmptyStateScreenParts & {
+    detail?: never;
     kind?: 'first' | 'status';
     size?: 'default';
 }) | {
     action?: never;
     description: ReactNode;
-    headingLevel?: never;
-    icon?: ReactNode;
-    kind?: 'first';
-    size: 'inline';
-    title?: never;
-} | {
-    action?: never;
-    description: ReactNode;
+    detail?: ReactNode;
     headingLevel?: never;
     icon?: never;
     kind: 'done';
     size?: never;
+    title?: never;
+} | {
+    action?: never;
+    description: ReactNode;
+    detail?: never;
+    headingLevel?: never;
+    icon?: ReactNode;
+    kind?: 'first';
+    size: 'inline';
     title?: never;
 }) & EmptyStateBaseProps;
 

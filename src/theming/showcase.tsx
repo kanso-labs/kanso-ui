@@ -2193,7 +2193,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
+            description="The four status marks, the title and a list done's check read Kanso's ink, the lines its ink-muted and the t-section, t-body and t-body-small type steps, and the button the accent, or the container for a status, that a scheme sets."
             title="EmptyState"
           >
             <div {...stylex.props(styles.row)}>
@@ -2211,6 +2211,11 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
                 title="Headline"
               />
             </div>
+            <EmptyState
+              description="Supporting line"
+              detail="Detail line"
+              kind="done"
+            />
           </Section>
 
           <Section
