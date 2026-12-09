@@ -1265,6 +1265,35 @@ describe('popover', () => {
       expect(getComputedStyle(arrow).clipPath).toBe('inset(-40px -40px 50%)')
     })
 
+    // The square round the diamond holds the panel's fill for the diamond to
+    // inherit and paints none of it: a painted square showed as a pale box
+    // round the point wherever the diamond's shadow crossed it.
+    it('paints only the diamond, not the square round it', async () => {
+      const view = withArrow()
+
+      await waitFor(() => {
+        expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
+      })
+      const panel = panelOf(view.getByRole('dialog'))
+      const arrow = arrowOf(panel)!
+      const style = getComputedStyle(arrow)
+      const diamond = getComputedStyle(arrow.firstElementChild!)
+
+      expect(diamond.backgroundColor).toBe(
+        getComputedStyle(panel).backgroundColor,
+      )
+      expect(style.backgroundClip).toBe('content-box')
+      expect(
+        arrow.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
+      ).toBe(0)
+      expect(arrow.offsetWidth).toBe(14)
+      const square = arrow.firstElementChild
+      expect(square).toBeInstanceOf(HTMLElement)
+      expect(square instanceof HTMLElement && square.offsetWidth).toBe(14)
+    })
+
     // With no room below, React Aria turns the panel to open above, and the
     // arrow comes round to its bottom edge with it.
     it('comes round when the panel flips', async () => {

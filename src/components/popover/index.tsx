@@ -134,11 +134,18 @@ const styles = stylex.create({
   // the half under the panel, and the shadow it casts there, are never
   // drawn: the diamond covers the panel's edge from outside it, and its
   // shadow falls round the point and nowhere on the surface.
+  //
+  // The square itself paints none of that colour: it holds it only for the
+  // diamond to inherit. Its padding takes the whole square and its
+  // background is clipped to the empty content box, since a painted square
+  // showed round the point wherever the diamond's shadow fell across it.
   arrow: {
+    backgroundClip: 'content-box',
     backgroundColor: 'inherit',
     blockSize: ARROW_SIZE,
     boxSizing: 'border-box',
     inlineSize: ARROW_SIZE,
+    padding: ARROW_SIZE / 2,
     pointerEvents: 'none',
     zIndex: -1,
   },
