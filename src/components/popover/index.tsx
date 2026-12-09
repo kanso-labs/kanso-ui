@@ -48,7 +48,12 @@ import { OverlayScope } from '../../overlay'
 import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
-import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
+import {
+  colors,
+  shadows,
+  spacing,
+  typography,
+} from '../../tokens/design.tokens.stylex'
 
 // Windows High Contrast and the rest of the forced-colours modes, spelled
 // here for the reason src/styles/overlay.ts gives.
@@ -77,9 +82,17 @@ const ARROW_REACH = 9
 
 // How close the arrow's centre may come to either end of the panel's edge,
 // past its own half width, when the panel shifts along its side to fit the
-// viewport. Enough for the diamond to stay clear of the panel's 12px corner,
-// so it never hangs off the rounding.
+// viewport. Enough for the diamond to stay clear of the panel's corner as
+// long as that corner is `radii.md`'s 12px or less; a scheme rounding it
+// further lets the point reach onto the curve. A number for the same reason
+// as the two above: React Aria clamps the arrow in JavaScript.
 const ARROW_INSET = 16
+
+// How far past its box the arrow's clip reaches on the three sides away
+// from the panel, so its shadow shows there whole: the default elevation's
+// largest offset and blur together come to 28px, and a scheme's own shadow
+// has room beyond that.
+const ARROW_SHADOW_ROOM = '40px'
 
 // The surface and its entry are the overlay module's, shared with every
 // anchored overlay; what is here is Popover's own — its inset, its two
@@ -112,7 +125,15 @@ const styles = stylex.create({
   // included — and never a word of what the panel holds.
   //
   // It takes the panel's fill rather than naming the surface role again, so
-  // a panel restyled from the call site carries its arrow with it.
+  // a panel restyled from the call site carries its arrow with it — its
+  // background colour, that is: a background image the call site puts on
+  // the panel stays on the panel, since an `inherit` image would draw the
+  // whole picture again inside the point.
+  //
+  // Each side's style below also clips the arrow at the panel's edge, so
+  // the half under the panel, and the shadow it casts there, are never
+  // drawn: the diamond covers the panel's edge from outside it, and its
+  // shadow falls round the point and nowhere on the surface.
   arrow: {
     backgroundColor: 'inherit',
     blockSize: ARROW_SIZE,
@@ -124,11 +145,22 @@ const styles = stylex.create({
   // Centred on the edge it sits on. React Aria sets that side to 100%,
   // which puts the square wholly outside the panel; half its size back
   // puts its centre on the edge.
-  arrowBottom: { marginBottom: -ARROW_SIZE / 2 },
+  arrowBottom: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} 50% -${ARROW_SHADOW_ROOM})`,
+    marginBottom: -ARROW_SIZE / 2,
+  },
   // The diamond itself, a child turned 45° because React Aria sets the
   // arrow element's own `transform` inline, to centre it along the edge.
-  // The panel's shadow is not repeated on it: a shadow on the diamond would
-  // paint over the panel it sits inside, and the design draws none.
+  //
+  // It casts the panel's own shadow, the same token, so the point is edged
+  // the way the rest of the panel is — without it the point is the one part
+  // of the outline with nothing round it, and all but vanishes against a
+  // ground near the surface's colour. The token rather than a `drop-shadow`
+  // filter on the panel, because a scheme's shadow can be anything a
+  // `box-shadow` can: a hard offset, a glow, a 1px ring drawn with spread,
+  // none of which a filter can repeat. The shadow turns with the diamond, so
+  // its offset falls 45° round from the panel's, which a soft shadow hides
+  // and a hard one shows as the point's shadow falling straight down.
   //
   // Under forced colours the panel's edge is a `CanvasText` border, which
   // the diamond covers where it crosses; the two edges of the diamond that
@@ -141,6 +173,7 @@ const styles = stylex.create({
     borderRadius: 2,
     borderStyle: 'none',
     borderWidth: { default: null, [FORCED_COLORS]: '1px' },
+    boxShadow: shadows.elevation2,
     boxSizing: 'border-box',
     display: 'block',
     inset: 0,
@@ -151,11 +184,14 @@ const styles = stylex.create({
   // `overflowY` would clip the point, which sits outside the box. The
   // scrolling moves to the dialog inside, which the panel lays out as a
   // column so the dialog can shrink to the height React Aria leaves and
-  // scroll the rest.
+  // scroll the rest. The inset moves with it — see `dialogScroller`.
   arrowed: {
     display: 'flex',
     flexDirection: 'column',
     overflowY: 'visible',
+    paddingBlockEnd: 0,
+    paddingBlockStart: 0,
+    paddingInline: 0,
   },
   // Turned clockwise, the square's top left corner becomes the point above
   // and the rest follow round: its top and left edges meet at the top, its
@@ -176,9 +212,18 @@ const styles = stylex.create({
     borderLeftStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderTopStyle: { default: null, [FORCED_COLORS]: 'solid' },
   },
-  arrowLeft: { marginLeft: -ARROW_SIZE / 2 },
-  arrowRight: { marginRight: -ARROW_SIZE / 2 },
-  arrowTop: { marginTop: -ARROW_SIZE / 2 },
+  arrowLeft: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} 50%)`,
+    marginLeft: -ARROW_SIZE / 2,
+  },
+  arrowRight: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} 50% -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM})`,
+    marginRight: -ARROW_SIZE / 2,
+  },
+  arrowTop: {
+    clipPath: `inset(50% -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM})`,
+    marginTop: -ARROW_SIZE / 2,
+  },
   // The rich tooltip's inset: 12 above, 8 below and 16 at the sides. The
   // surface leaves it out, since a menu's items run to its edges.
   content: {
@@ -227,10 +272,19 @@ const styles = stylex.create({
   // The dialog as the scroller, in a panel with an arrow — see `arrowed`.
   // `minBlockSize: 0` is what lets a flex item shrink below its contents;
   // the overscroll rule is the surface's, moved with the scrolling.
+  //
+  // It takes the panel's inset too, `content`'s, so the scrollport takes
+  // the inset in as the panel's did. Left on the panel, the dialog's
+  // scrollport was its own edge, and a control flush with it — a button
+  // closing the panel, the usual last child — had its focus ring clipped
+  // on three sides.
   dialogScroller: {
     minBlockSize: 0,
     overflowY: 'auto',
     overscrollBehavior: 'contain',
+    paddingBlockEnd: spacing.sm,
+    paddingBlockStart: spacing.md,
+    paddingInline: spacing.lg,
   },
   // The width belongs to the size rather than to the surface, the same split
   // Sheet makes: StyleX merges a property whole, so one unconditional

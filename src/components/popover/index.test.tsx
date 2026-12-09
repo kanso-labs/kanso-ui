@@ -19,6 +19,10 @@ import Dialog from '../dialog'
 // A frame holding the trigger in the middle of the page, so either inline
 // side has room for the panel.
 const frameStyles = stylex.create({
+  // A trigger at the foot of the viewport, with no room under it.
+  atBottom: {
+    paddingBlockStart: 'calc(100vh - 48px)',
+  },
   centred: {
     display: 'flex',
     justifyContent: 'center',
@@ -1028,6 +1032,46 @@ describe('popover', () => {
       await loadMessages('ar-EG')
     })
 
+    // The last control in the panel is usually the one that closes it, and
+    // it sits flush with the content's edge; its ring has to stay inside
+    // whatever scrolls, which is the panel without an arrow and the dialog
+    // with one.
+    it.each([false, true])(
+      "keeps a focused last control's ring inside the scrollport, arrow %s",
+      async (arrow) => {
+        const view = render(
+          <div {...stylex.props(frameStyles.centred)}>
+            <Popover defaultOpen>
+              <Button>Open</Button>
+              <Popover.Content arrow={arrow}>
+                <Popover.Title>Headline</Popover.Title>
+                <Button slot="close">Got it</Button>
+              </Popover.Content>
+            </Popover>
+          </div>,
+        )
+        const button = await view.findByRole('button', { name: 'Got it' })
+        focusByKeyboard(button)
+        await settle()
+
+        const dialog = view.getByRole('dialog')
+        const scroller = arrow ? dialog : panelOf(dialog)
+        expect(getComputedStyle(scroller).overflowY).toBe('auto')
+        const style = getComputedStyle(button)
+        const reach =
+          Number.parseFloat(style.outlineWidth) +
+          Number.parseFloat(style.outlineOffset)
+        expect(reach).toBeGreaterThan(0)
+        const ring = button.getBoundingClientRect()
+        const port = scroller.getBoundingClientRect()
+
+        expect(ring.top - reach).toBeGreaterThanOrEqual(port.top)
+        expect(ring.left - reach).toBeGreaterThanOrEqual(port.left)
+        expect(ring.right + reach).toBeLessThanOrEqual(port.right)
+        expect(ring.bottom + reach).toBeLessThanOrEqual(port.bottom)
+      },
+    )
+
     it('draws nothing without `arrow`', async () => {
       const view = setup()
 
@@ -1170,24 +1214,83 @@ describe('popover', () => {
 
     // Under forced colours the panel's edge is a border, and the diamond
     // carries it on the two edges facing away from the panel, so the
-    // outline runs round the point. Pointing up, those are the turned
-    // square's top and left.
-    it('carries the outline round the point under forced colours', async () => {
+    // outline runs round the point. Turned clockwise, the square's top left
+    // corner is the point above, so pointing up those are its top and left.
+    it.each([
+      ['bottom', ['top', 'left']],
+      ['left', ['top', 'right']],
+      ['right', ['bottom', 'left']],
+      ['top', ['bottom', 'right']],
+    ] as const)(
+      'carries the outline round the point under forced colours, %s',
+      async (side, edges) => {
+        const view = withArrow(side)
+
+        await waitFor(() => {
+          expect(
+            arrowOf(panelOf(view.getByRole('dialog')))?.getAttribute(
+              'data-placement',
+            ),
+          ).toBe(side)
+        })
+        const diamond = arrowOf(
+          panelOf(view.getByRole('dialog')),
+        )!.firstElementChild!
+        const held = declarationsHeld(diamond, 'forced-colors: active')
+
+        for (const edge of ['top', 'right', 'bottom', 'left']) {
+          expect(held.get(`border-${edge}-style`)).toBe(
+            (edges as readonly string[]).includes(edge) ? 'solid' : undefined,
+          )
+        }
+        expect(held.get('border-top-color')).toBe('canvastext')
+      },
+    )
+
+    // The point casts the panel's own shadow, clipped at the panel's edge
+    // so none of it falls on the surface.
+    it("casts the panel's shadow round the point and not over the panel", async () => {
       const view = withArrow()
 
       await waitFor(() => {
         expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
       })
-      const diamond = arrowOf(
-        panelOf(view.getByRole('dialog')),
-      )!.firstElementChild!
-      const held = declarationsHeld(diamond, 'forced-colors: active')
+      const panel = panelOf(view.getByRole('dialog'))
+      const arrow = arrowOf(panel)!
+      const shadow = getComputedStyle(arrow.firstElementChild!).boxShadow
 
-      expect(held.get('border-top-style')).toBe('solid')
-      expect(held.get('border-left-style')).toBe('solid')
-      expect(held.get('border-bottom-style')).toBeUndefined()
-      expect(held.get('border-right-style')).toBeUndefined()
-      expect(held.get('border-top-color')).toBe('canvastext')
+      expect(shadow).not.toBe('none')
+      expect(shadow).toBe(getComputedStyle(panel).boxShadow)
+      // Clipped along the panel's top edge: nothing below the middle.
+      expect(getComputedStyle(arrow).clipPath).toBe('inset(-40px -40px 50%)')
+    })
+
+    // With no room below, React Aria turns the panel to open above, and the
+    // arrow comes round to its bottom edge with it.
+    it('comes round when the panel flips', async () => {
+      const view = render(
+        <div {...stylex.props(frameStyles.atBottom)}>
+          <Popover defaultOpen>
+            <Button>Open</Button>
+            <Popover.Content arrow side="bottom">
+              <Popover.Title>Headline</Popover.Title>
+            </Popover.Content>
+          </Popover>
+        </div>,
+      )
+
+      await waitFor(() => {
+        const panel = panelOf(view.getByRole('dialog'))
+        const arrow = arrowOf(panel)!
+        expect(panel.getAttribute('data-placement')).toBe('top')
+        expect(arrow.getAttribute('data-placement')).toBe('top')
+        const box = arrow.getBoundingClientRect()
+        expect(
+          Math.round(
+            box.top + box.height / 2 - panel.getBoundingClientRect().bottom,
+          ),
+        ).toBe(0)
+      })
     })
   })
 })
