@@ -37,6 +37,11 @@ import Popover from '../popover'
 // Narrower than a long label on one line at every size, so it has to wrap.
 const colourProbe = stylex.create({
   inkMuted: { color: colors.inkMuted },
+  outline: {
+    borderColor: colors.outline,
+    borderStyle: 'solid',
+    borderWidth: 1,
+  },
 })
 
 const layoutProbeStyles = stylex.create({
@@ -2107,7 +2112,7 @@ describe('unavailable', () => {
     expect(button.hasAttribute('disabled')).toBe(false)
   })
 
-  it('takes no press from Enter, Space or a click', async () => {
+  it('takes no press from Enter, Space, a click or a touch', async () => {
     const onClick = vi.fn<() => void>()
     const { onPress, view } = renderUnavailable({ onClick })
     const button = view.getByRole('button', { name: 'Search' })
@@ -2118,6 +2123,9 @@ describe('unavailable', () => {
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(' ')
     await userEvent.click(button, { force: true })
+    firePointer(button, 'pointerdown', { buttons: 1, pointerType: 'touch' })
+    firePointer(button, 'pointerup', { buttons: 0, pointerType: 'touch' })
+    fireEvent.click(button)
 
     expect(onPress).not.toHaveBeenCalled()
     expect(onClick).not.toHaveBeenCalled()
@@ -2141,26 +2149,70 @@ describe('unavailable', () => {
     },
   )
 
-  it('submits no form', async () => {
+  // A submit button that stays the form's default button, so Enter in a
+  // field reaches it as a click and is cancelled with it. A form whose one
+  // field has no default button submits on Enter with nothing to stop it.
+  function renderForm(fields: 1 | 2) {
     const onSubmit = vi.fn<(event: SubmitEvent) => void>((event) => {
       event.preventDefault()
     })
     const view = render(
-      <form>
+      <form aria-label="Form">
+        <input aria-label="Field 1" />
+        {fields === 2 && <input aria-label="Field 2" />}
         <Button type="submit" unavailableReason={REASON}>
           Search
         </Button>
       </form>,
     )
-    const button = view.getByRole('button', { name: 'Search' })
-    const form = button.closest('form')
-    form?.addEventListener('submit', onSubmit)
+    view.getByRole('form').addEventListener('submit', onSubmit)
+    return {
+      button: view.getByRole('button', { name: 'Search' }),
+      onSubmit,
+      view,
+    }
+  }
 
-    await userEvent.click(button, { force: true })
+  describe('in a form', () => {
+    it('stays a submit button', () => {
+      const { button } = renderForm(1)
 
-    expect(form).not.toBeNull()
-    expect(button.getAttribute('type')).toBe('button')
-    expect(onSubmit).not.toHaveBeenCalled()
+      expect(button.getAttribute('type')).toBe('submit')
+    })
+
+    it('submits nothing on Enter in its one field', async () => {
+      const { onSubmit, view } = renderForm(1)
+
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 1' }),
+        'abc{Enter}',
+      )
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits nothing on Enter in either of two fields', async () => {
+      const { onSubmit, view } = renderForm(2)
+
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 1' }),
+        'abc{Enter}',
+      )
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 2' }),
+        'abc{Enter}',
+      )
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits nothing on a click', async () => {
+      const { button, onSubmit } = renderForm(1)
+
+      await userEvent.click(button, { force: true })
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
   })
 
   it('draws the reason after its label, joined by the locale’s mark', () => {
@@ -2241,7 +2293,7 @@ describe('unavailable', () => {
     'text',
     'critical',
   ] as const)(
-    'draws %s over no fill, inside a dashed edge, in ink-muted',
+    'draws %s over no fill, inside a dashed outline edge, in ink-muted',
     (variant) => {
       const view = render(
         <>
@@ -2249,6 +2301,7 @@ describe('unavailable', () => {
             Search
           </Button>
           <span {...stylex.props(colourProbe.inkMuted)}>Probe</span>
+          <span {...stylex.props(colourProbe.outline)}>Edge</span>
         </>,
       )
       const style = getComputedStyle(
@@ -2259,6 +2312,9 @@ describe('unavailable', () => {
       expect(style.backgroundImage).toBe('none')
       expect(style.borderTopStyle).toBe('dashed')
       expect(style.borderTopWidth).toBe('1px')
+      expect(style.borderTopColor).toBe(
+        getComputedStyle(view.getByText('Edge')).borderTopColor,
+      )
       expect(style.color).toBe(getComputedStyle(view.getByText('Probe')).color)
       expect(style.cursor).toBe('not-allowed')
     },

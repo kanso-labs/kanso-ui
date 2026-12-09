@@ -158,6 +158,11 @@ function px(value: string) {
 
 const unavailableProbe = stylex.create({
   inkMuted: { color: colors.inkMuted },
+  outline: {
+    borderColor: colors.outline,
+    borderStyle: 'solid',
+    borderWidth: 1,
+  },
 })
 
 // Hoisted so neither is a new element or function per render, which is what
@@ -1449,17 +1454,23 @@ describe('unavailable', () => {
   })
 
   it.each(['standard', 'filled', 'tonal', 'outlined'] as const)(
-    'draws %s over no fill, inside a dashed ring, in ink-muted',
+    'draws %s over no fill, inside a dashed outline ring, in ink-muted',
     (variant) => {
       const { button, view } = renderUnavailable({ variant })
       const probeView = render(
-        <span {...stylex.props(unavailableProbe.inkMuted)}>Probe</span>,
+        <>
+          <span {...stylex.props(unavailableProbe.inkMuted)}>Probe</span>
+          <span {...stylex.props(unavailableProbe.outline)}>Edge</span>
+        </>,
       )
       const style = getComputedStyle(button)
 
       expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
       expect(style.borderTopStyle).toBe('dashed')
       expect(style.borderTopWidth).toBe('1px')
+      expect(style.borderTopColor).toBe(
+        getComputedStyle(probeView.getByText('Edge')).borderTopColor,
+      )
       expect(style.color).toBe(
         getComputedStyle(probeView.getByText('Probe')).color,
       )

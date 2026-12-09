@@ -1,4 +1,4 @@
-import type { AriaAttributes, KeyboardEventHandler } from 'react'
+import type { AriaAttributes, KeyboardEventHandler, MouseEvent } from 'react'
 import type {
   ButtonProps,
   LinkProps,
@@ -80,6 +80,11 @@ function buttonRenderer(
     }
     return createElement('button', merged)
   }
+}
+
+// An unavailable control's one click handler — see `withoutInteractions`.
+function cancelActivation(event: MouseEvent<HTMLElement>) {
+  event.preventDefault()
 }
 
 // React Aria's own keyboard handling comes first, then the call site's.
@@ -170,14 +175,18 @@ function withElementProps<Props extends object>(
 
 /**
  * An unavailable control's props: every handler but focus and hover taken
- * off, so no pointer, key or click presses it, and a submit button made a
- * plain one, so neither a click nor Enter in a field submits its form. Done
- * here, on the props React Aria hands its `render`, rather than on the call
- * site's: those are the element's whole set, a trigger's press from a
- * parent's context included, so a `DialogTrigger` or `MenuTrigger` around an
- * unavailable button opens nothing either. React Aria does the same for a
- * pending button, which this is not: a pending button draws a ring and says
- * it is busy.
+ * off, so no pointer, key or click presses it, and one `onClick` put back
+ * that cancels the click's default action. A submit button keeps its `type`,
+ * so it is still its form's default button: Enter in a field submits a form
+ * by firing a synthetic click on that button, and cancelling the click
+ * cancels the submit, as it does a click of the button itself. A plain
+ * button in its place would leave the form with no default button, and a
+ * form with one field and no default button submits on Enter. Done here, on the props React Aria hands its
+ * `render`, rather than on the call site's: those are the element's whole
+ * set, a trigger's press from a parent's context included, so a
+ * `DialogTrigger` or `MenuTrigger` around an unavailable button opens nothing
+ * either. React Aria does the same for a pending button, which this is not: a
+ * pending button draws a ring and says it is busy.
  */
 function withoutInteractions<Props extends object>(domProps: Props): Props {
   const props = { ...domProps }
@@ -186,9 +195,7 @@ function withoutInteractions<Props extends object>(domProps: Props): Props {
       Reflect.set(props, key, undefined)
     }
   }
-  if ('type' in props && props.type === 'submit') {
-    Reflect.set(props, 'type', 'button')
-  }
+  Reflect.set(props, 'onClick', cancelActivation)
   return props
 }
 
