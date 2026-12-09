@@ -90,7 +90,7 @@
     "@fontsource-variable/roboto-mono": "5.3.1",
     "@fontsource-variable/roboto-serif": "5.3.1",
     "@kanso-labs/kanso-ui-core": "0.10.1",
-    "@kanso-labs/unplugin-style-dictionary": "0.10.90",
+    "@kanso-labs/unplugin-style-dictionary": "0.10.92",
     "@microsoft/api-extractor": "7.60.2",
     "@rolldown/plugin-babel": "0.3.2",
     "@storybook/addon-a11y": "11.0.3",
