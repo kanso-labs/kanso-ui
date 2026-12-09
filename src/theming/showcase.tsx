@@ -2219,7 +2219,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
           </Section>
 
           <Section
-            description="The panel is anchored to the control that opened it, and takes its surface, corner and elevation from the same tokens the page does. A hovered popover holds what a tooltip cannot: its own buttons and links stay reachable while the pointer is inside it."
+            description="The panel is anchored to the control that opened it, and takes its surface, corner and elevation from the same tokens the page does. A hovered popover holds what a tooltip cannot: its own buttons and links stay reachable while the pointer is inside it. The pressed one points at its trigger with an arrow drawn in the panel's own fill."
             title="Popover"
           >
             <div {...stylex.props(styles.row)}>
@@ -2236,7 +2236,7 @@ function ShowcasePage({ name }: Pick<ShowcaseProps, 'name'>) {
               </Popover>
               <Popover>
                 <Button variant="outlined">Open popover</Button>
-                <Popover.Content>
+                <Popover.Content arrow>
                   <Popover.Title>Headline</Popover.Title>
                   <Popover.Description>
                     The panel is anchored to the control that opened it, and

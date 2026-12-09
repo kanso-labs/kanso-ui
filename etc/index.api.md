@@ -2069,6 +2069,7 @@ export function PopoverContent(input: PopoverContentProps & RefAttributes<HTMLEl
 export type PopoverContentProps = Omit<DialogProps_2, 'children' | 'className' | 'style'> & {
     align?: PopoverAlign;
     alignOffset?: number;
+    arrow?: boolean;
     children?: ReactNode;
     className?: ClassNameOrFunction<PopoverRenderProps>;
     container?: Element;

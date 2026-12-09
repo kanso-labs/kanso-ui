@@ -1,11 +1,12 @@
 'use client'
 
-import type { ReactNode, RefAttributes, RefObject } from 'react'
+import type { ComponentProps, ReactNode, RefAttributes, RefObject } from 'react'
 import type {
   ClassNameOrFunction,
   DialogProps,
   DialogTriggerProps,
   HeadingProps,
+  OverlayArrowRenderProps,
   PopoverRenderProps,
   StyleOrFunction,
   TextProps,
@@ -31,6 +32,7 @@ import {
   DialogTrigger,
   Heading,
   HeadingContext,
+  OverlayArrow,
   OverlayTriggerStateContext,
   PreviewTrigger,
   Popover as RACPopover,
@@ -46,7 +48,16 @@ import { OverlayScope } from '../../overlay'
 import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
-import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
+import {
+  colors,
+  shadows,
+  spacing,
+  typography,
+} from '../../tokens/design.tokens.stylex'
+
+// Windows High Contrast and the rest of the forced-colours modes, spelled
+// here for the reason src/styles/overlay.ts gives.
+const FORCED_COLORS = '@media (forced-colors: active)'
 
 // The gap between the anchor and the panel, matching `spacing.sm`'s default.
 // A number rather than the token, because React Aria computes the position in
@@ -55,6 +66,33 @@ import { colors, spacing, typography } from '../../tokens/design.tokens.stylex'
 // Aria's own default is 8 as well, but the value is this component's decision
 // rather than an inherited one.
 const DEFAULT_SIDE_OFFSET = 8
+
+// The arrow's square, before it is turned 45° into a diamond: 14px, with a
+// 2px corner, as the design draws it. Half of it sits under the panel's edge
+// and half outside, so what shows is a point reaching out from the panel.
+const ARROW_SIZE = 14
+
+// How far the arrow's point reaches past the panel's edge: half the turned
+// square's diagonal, less what its 2px corner rounds off. The panel moves
+// this much further from its trigger, so `sideOffset` stays the gap between
+// the trigger and the arrow's point rather than the arrow eating into it.
+// React Aria places the panel in JavaScript, so this is a number for the
+// same reason `DEFAULT_SIDE_OFFSET` is.
+const ARROW_REACH = 9
+
+// How close the arrow's centre may come to either end of the panel's edge,
+// past its own half width, when the panel shifts along its side to fit the
+// viewport. Enough for the diamond to stay clear of the panel's corner as
+// long as that corner is `radii.md`'s 12px or less; a scheme rounding it
+// further lets the point reach onto the curve. A number for the same reason
+// as the two above: React Aria clamps the arrow in JavaScript.
+const ARROW_INSET = 16
+
+// How far past its box the arrow's clip reaches on the three sides away
+// from the panel, so its shadow shows there whole: the default elevation's
+// largest offset and blur together come to 28px, and a scheme's own shadow
+// has room beyond that.
+const ARROW_SHADOW_ROOM = '40px'
 
 // The surface and its entry are the overlay module's, shared with every
 // anchored overlay; what is here is Popover's own — its inset, its two
@@ -66,11 +104,133 @@ const DEFAULT_SIDE_OFFSET = 8
 // panel offset from its anchor, with no caret drawn between the two, holding
 // a subhead over supporting text.
 //
+// The arrow is a deliberate departure from that page, and opt-in: a panel
+// that has opened on its own, beside a control the reader did not press —
+// a hint pointing out where something now lives — has to say which control
+// it belongs to, and the gap alone does not. A panel the reader opened has
+// no such question, so the default stays the rich tooltip's plain panel.
+// `WithArrow` in the stories shows it on each side.
+//
 // React Aria's popover is two elements — the positioned panel and the dialog
 // inside it — so the styles are split the same way: the surface, `content`,
 // a size and the dialog's focus ring on the panel, the dialog style on the
 // element that carries the role.
 const styles = stylex.create({
+  // The element React Aria positions: a square on the panel's edge, centred
+  // on it by the margin on the side it sits, and along it by React Aria,
+  // which points it at the middle of the trigger and keeps it inside the
+  // panel when the panel shifts. Behind the panel's contents, with a
+  // negative layer inside the panel's own stacking context, so the half
+  // under the panel covers its edge — the border under forced colours
+  // included — and never a word of what the panel holds.
+  //
+  // It takes the panel's fill rather than naming the surface role again, so
+  // a panel restyled from the call site carries its arrow with it — its
+  // background colour, that is: a background image the call site puts on
+  // the panel stays on the panel, since an `inherit` image would draw the
+  // whole picture again inside the point.
+  //
+  // Each side's style below also clips the arrow at the panel's edge, so
+  // the half under the panel, and the shadow it casts there, are never
+  // drawn: the diamond covers the panel's edge from outside it, and its
+  // shadow falls round the point and nowhere on the surface.
+  //
+  // The square itself paints none of that colour: it holds it only for the
+  // diamond to inherit. Its padding takes the whole square and its
+  // background is clipped to the empty content box, since a painted square
+  // showed round the point wherever the diamond's shadow fell across it.
+  arrow: {
+    backgroundClip: 'content-box',
+    backgroundColor: 'inherit',
+    blockSize: ARROW_SIZE,
+    boxSizing: 'border-box',
+    inlineSize: ARROW_SIZE,
+    padding: ARROW_SIZE / 2,
+    pointerEvents: 'none',
+    zIndex: -1,
+  },
+  // Centred on the edge it sits on. React Aria sets that side to 100%,
+  // which puts the square wholly outside the panel; half its size back
+  // puts its centre on the edge.
+  arrowBottom: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} 50% -${ARROW_SHADOW_ROOM})`,
+    marginBottom: -ARROW_SIZE / 2,
+  },
+  // The diamond itself, a child turned 45° because React Aria sets the
+  // arrow element's own `transform` inline, to centre it along the edge.
+  //
+  // It casts the panel's own shadow, the same token, so the point is edged
+  // the way the rest of the panel is — without it the point is the one part
+  // of the outline with nothing round it, and all but vanishes against a
+  // ground near the surface's colour. The token rather than a `drop-shadow`
+  // filter on the panel, because a scheme's shadow can be anything a
+  // `box-shadow` can: a hard offset, a glow, a 1px ring drawn with spread,
+  // none of which a filter can repeat. The shadow turns with the diamond, so
+  // its offset falls 45° round from the panel's, which a soft shadow hides
+  // and a hard one shows as the point's shadow falling straight down.
+  //
+  // Under forced colours the panel's edge is a `CanvasText` border, which
+  // the diamond covers where it crosses; the two edges of the diamond that
+  // face away from the panel take the same border, so the outline runs out
+  // round the point and back. Which two those are depends on the side, so
+  // each placement below names them.
+  arrowDiamond: {
+    backgroundColor: 'inherit',
+    borderColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+    borderRadius: 2,
+    borderStyle: 'none',
+    borderWidth: { default: null, [FORCED_COLORS]: '1px' },
+    boxShadow: shadows.elevation2,
+    boxSizing: 'border-box',
+    display: 'block',
+    inset: 0,
+    position: 'absolute',
+    transform: 'rotate(45deg)',
+  },
+  // A panel with an arrow lets it out past its edge: the surface's own
+  // `overflowY` would clip the point, which sits outside the box. The
+  // scrolling moves to the dialog inside, which the panel lays out as a
+  // column so the dialog can shrink to the height React Aria leaves and
+  // scroll the rest. The inset moves with it — see `dialogScroller`.
+  arrowed: {
+    display: 'flex',
+    flexDirection: 'column',
+    overflowY: 'visible',
+    paddingBlockEnd: 0,
+    paddingBlockStart: 0,
+    paddingInline: 0,
+  },
+  // Turned clockwise, the square's top left corner becomes the point above
+  // and the rest follow round: its top and left edges meet at the top, its
+  // right and bottom ones at the bottom, and so on.
+  arrowEdgesBottom: {
+    borderBottomStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderRightStyle: { default: null, [FORCED_COLORS]: 'solid' },
+  },
+  arrowEdgesLeft: {
+    borderBottomStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderLeftStyle: { default: null, [FORCED_COLORS]: 'solid' },
+  },
+  arrowEdgesRight: {
+    borderRightStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderTopStyle: { default: null, [FORCED_COLORS]: 'solid' },
+  },
+  arrowEdgesTop: {
+    borderLeftStyle: { default: null, [FORCED_COLORS]: 'solid' },
+    borderTopStyle: { default: null, [FORCED_COLORS]: 'solid' },
+  },
+  arrowLeft: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} 50%)`,
+    marginLeft: -ARROW_SIZE / 2,
+  },
+  arrowRight: {
+    clipPath: `inset(-${ARROW_SHADOW_ROOM} 50% -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM})`,
+    marginRight: -ARROW_SIZE / 2,
+  },
+  arrowTop: {
+    clipPath: `inset(50% -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM} -${ARROW_SHADOW_ROOM})`,
+    marginTop: -ARROW_SIZE / 2,
+  },
   // The rich tooltip's inset: 12 above, 8 below and 16 at the sides. The
   // surface leaves it out, since a menu's items run to its edges.
   content: {
@@ -115,6 +275,28 @@ const styles = stylex.create({
       default: 'none',
     },
     outlineWidth: '3px',
+  },
+  // The dialog as the scroller, in a panel with an arrow — see `arrowed`.
+  // `minBlockSize: 0` is what lets a flex item shrink below its contents;
+  // the overscroll rule is the surface's, moved with the scrolling.
+  //
+  // It takes the panel's inset too, `content`'s, so the scrollport takes
+  // the inset in as the panel's did. Left on the panel, the dialog's
+  // scrollport was its own edge, and a control flush with it — a button
+  // closing the panel, the usual last child — had its focus ring clipped
+  // on three sides.
+  //
+  // It fills the panel exactly, so it takes the panel's corner as well: a
+  // classic scrollbar drawn square at its edge would otherwise stand past
+  // the panel's rounded corners.
+  dialogScroller: {
+    borderRadius: 'inherit',
+    minBlockSize: 0,
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    paddingBlockEnd: spacing.sm,
+    paddingBlockStart: spacing.md,
+    paddingInline: spacing.lg,
   },
   // The width belongs to the size rather than to the surface, the same split
   // Sheet makes: StyleX merges a property whole, so one unconditional
@@ -252,12 +434,14 @@ function PanelDialog({
   // element cannot honour, being an element of its own rather than React
   // Aria's; left out rather than spread onto the DOM.
   render: _render,
+  scrolls,
   slot,
   ...props
 }: Omit<
   PopoverContentProps,
   | 'align'
   | 'alignOffset'
+  | 'arrow'
   | 'className'
   | 'container'
   | 'side'
@@ -271,6 +455,8 @@ function PanelDialog({
    * the document — see `PopoverContent`.
    */
   onPressWithin: () => void
+  /** Whether the dialog scrolls rather than the panel — see `arrowed`. */
+  scrolls: boolean
 }) {
   const ref = useRef<HTMLElement>(null)
   const state = useContext(OverlayTriggerStateContext)
@@ -334,7 +520,11 @@ function PanelDialog({
       role="dialog"
       slot={slot ?? undefined}
       tabIndex={-1}
-      {...stylex.props(overlay.popupDialog, styles.dialog)}
+      {...stylex.props(
+        overlay.popupDialog,
+        styles.dialog,
+        scrolls && styles.dialogScroller,
+      )}
     >
       <HeadingContext value={headings}>
         <TextContext value={TEXT_SLOTS}>
@@ -427,6 +617,7 @@ function Popover({
 function PopoverContent({
   align = 'center',
   alignOffset,
+  arrow = false,
   children,
   className,
   container,
@@ -518,9 +709,10 @@ function PopoverContent({
   return (
     <OverlayScope>
       <RACPopover
+        arrowBoundaryOffset={arrow ? ARROW_INSET : undefined}
         crossOffset={alignOffset}
         isNonModal={!modal}
-        offset={sideOffset}
+        offset={arrow ? sideOffset + ARROW_REACH : sideOffset}
         placement={placementOf(side, align)}
         // The surface, where the call site's class and style land, rather than
         // the dialog inside it, which takes the rest of the props.
@@ -537,6 +729,7 @@ function PopoverContent({
               overlay.popup,
               styles.content,
               isFocusVisible && styles.dialogRing,
+              arrow && styles.arrowed,
               styles[size],
               popupOrigin(render.placement),
             ),
@@ -547,7 +740,11 @@ function PopoverContent({
           <Dialog
             aria-describedby={describedBy}
             {...props}
-            {...stylex.props(overlay.popupDialog, styles.dialog)}
+            {...stylex.props(
+              overlay.popupDialog,
+              styles.dialog,
+              arrow && styles.dialogScroller,
+            )}
           >
             <DescriptionContext value={registerDescription}>
               {children}
@@ -557,6 +754,7 @@ function PopoverContent({
           <PanelDialog
             aria-describedby={describedBy}
             onPressWithin={markPressWithin}
+            scrolls={arrow}
             {...props}
           >
             <DescriptionContext value={registerDescription}>
@@ -564,6 +762,7 @@ function PopoverContent({
             </DescriptionContext>
           </PanelDialog>
         )}
+        {arrow && <PanelArrow />}
       </RACPopover>
     </OverlayScope>
   )
@@ -613,6 +812,62 @@ function PopoverTitle(
   )
 }
 
+// The two styles each side of the panel takes: the margin that centres the
+// arrow on that edge, and the two edges of the diamond facing away from it.
+// Keyed on the side React Aria reports, which is always a physical one, so
+// `start` and `end` arrive here already turned over for a right-to-left
+// locale, and a panel that flipped to the other side brings its arrow round
+// with it.
+const ARROW_SIDES = {
+  bottom: [styles.arrowBottom, styles.arrowEdgesTop],
+  left: [styles.arrowLeft, styles.arrowEdgesRight],
+  right: [styles.arrowRight, styles.arrowEdgesLeft],
+  top: [styles.arrowTop, styles.arrowEdgesBottom],
+} as const
+
+// The arrow's two elements, styled by the side React Aria reports. Hoisted,
+// since none of them closes over anything.
+function arrowClassName({ placement }: OverlayArrowRenderProps) {
+  return stylex.props(styles.arrow, arrowSideOf(placement)?.[0]).className ?? ''
+}
+
+function arrowDiamond({ placement }: OverlayArrowRenderProps) {
+  return (
+    <span {...stylex.props(styles.arrowDiamond, arrowSideOf(placement)?.[1])} />
+  )
+}
+
+// `center` is what React Aria reports for an anchor it could not place
+// beside, where the panel covers the trigger and there is nothing to point
+// at, so the arrow takes no side and stays behind the panel.
+function arrowSideOf(placement: OverlayArrowRenderProps['placement']) {
+  return placement === null || placement === 'center'
+    ? undefined
+    : ARROW_SIDES[placement]
+}
+
+// React Aria forwards only the labelling `aria-*` props, so the one that
+// hides the arrow goes on through its render function, onto the element it
+// would have rendered anyway.
+function hiddenArrow(props: ComponentProps<'div'>) {
+  return <div {...props} aria-hidden />
+}
+
+/**
+ * The point on the panel's edge that marks which control it belongs to.
+ * React Aria's `OverlayArrow`, which reads the panel's placement and its
+ * position along the edge from the popover around it. Hidden from
+ * assistive technology: the panel is already tied to its trigger, and the
+ * point says nothing more.
+ */
+function PanelArrow() {
+  return (
+    <OverlayArrow className={arrowClassName} render={hiddenArrow}>
+      {arrowDiamond}
+    </OverlayArrow>
+  )
+}
+
 /**
  * What a pressed trigger hands the overlay it opens: the id its
  * `aria-controls` points at, and its own id to name a panel with no title.
@@ -656,6 +911,15 @@ type PopoverContentProps = Omit<
   align?: PopoverAlign
   /** Moves the panel along that side, in pixels. */
   alignOffset?: number
+  /**
+   * Draws a point on the panel's edge, aimed at the middle of the trigger.
+   * It follows the side the panel ends up on, flipped or turned over for a
+   * right-to-left locale, and slides along the edge when the panel shifts
+   * to fit the viewport. The panel moves 9px further out to make room, so
+   * `sideOffset` is the gap between the trigger and the point.
+   * @default false
+   */
+  arrow?: boolean
   children?: ReactNode
   /** A function may compute the class from the panel's render state. */
   className?: ClassNameOrFunction<PopoverRenderProps>
@@ -676,7 +940,8 @@ type PopoverContentProps = Omit<
    */
   side?: PopoverSide
   /**
-   * The gap between the trigger and the panel, in pixels.
+   * The gap between the trigger and the panel, or the point of its arrow
+   * where it has one, in pixels.
    * @default 8
    */
   sideOffset?: number

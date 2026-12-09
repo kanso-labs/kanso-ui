@@ -34,6 +34,12 @@ function InfoIcon() {
 // for — `top` next to the edge of the frame would flip to `bottom` instead.
 const SIDES = ['top', 'right', 'left', 'bottom'] as const
 
+// The same grid by the writing direction, for `WithArrow`: `end` and `start`
+// take the places of `right` and `left`, so the story turned over for a
+// right-to-left locale shows the arrows turning over with their panels. The
+// grid mirrors with the page, so each panel still opens away from the middle.
+const LOGICAL_SIDES = ['top', 'end', 'start', 'bottom'] as const
+
 // What `Sides` hands each popover for a change of state: nothing, so each
 // stays as open as `isOpen` says.
 const stayOpen = () => {}
@@ -213,6 +219,33 @@ const Sides: Story = {
   ),
 }
 
+// The arrow, on each side, held open as `Sides` holds its panels. Each
+// arrow points at the middle of its trigger, so the four show the point
+// centred on the panel's edge. The inline sides are `start` and `end`, which
+// the Locale toolbar's Arabic turns over, arrows and all.
+const WithArrow: Story = {
+  parameters: { docs: { story: { height: '400px', inline: false } } },
+  // Let go of the focus the last panel took as it opened, so the snapshot
+  // shows the panels rather than the ring of a focus nobody gave them.
+  play: () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+  },
+  render: (args) => (
+    <div {...stylex.props(styles.sides)}>
+      {LOGICAL_SIDES.map((side) => (
+        <Popover {...args} isOpen key={side} onOpenChange={stayOpen}>
+          <Button variant="outlined">{side}</Button>
+          <Popover.Content arrow side={side}>
+            <Popover.Title>{side}</Popover.Title>
+          </Popover.Content>
+        </Popover>
+      ))}
+    </div>
+  ),
+}
+
 // The one check that runs against the real entry animation and React Aria's own
 // focus handling rather than a stubbed clock, which is why it is a story and
 // not a case in index.test.tsx. See AGENTS.md, "Controlling time".
@@ -265,6 +298,14 @@ const OpensAndCloses: Story = {
   tags: ['!autodocs', '!dev'],
 }
 
-export { Default, HoverTrigger, OnAnIconButton, OpensAndCloses, Sides, Small }
+export {
+  Default,
+  HoverTrigger,
+  OnAnIconButton,
+  OpensAndCloses,
+  Sides,
+  Small,
+  WithArrow,
+}
 
 export default meta
