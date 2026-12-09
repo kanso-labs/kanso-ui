@@ -1,10 +1,12 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { createPortal } from 'react-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import Popover from '.'
+import { loadMessages } from '../../i18n'
 import { I18nProvider } from '../../i18n/provider'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { colors, radii, typography } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Dialog from '../dialog'
@@ -133,6 +135,15 @@ function pageAround(props: Partial<Parameters<typeof Popover>[0]> = {}) {
   )
 }
 
+// How far an arrow's point reaches past the panel's edge, which the panel
+// moves out by — see ARROW_REACH in the component.
+const ARROW_REACH = 9
+
+/** The arrow React Aria positions, a direct child of the panel. */
+function arrowOf(panel: HTMLElement) {
+  return panel.querySelector<HTMLElement>(':scope > [data-placement]')
+}
+
 /**
  * The positioned panel around the element with the dialog role. React Aria
  * places, sizes and marks the panel; the dialog inside it carries the role
@@ -144,6 +155,21 @@ function panelOf(dialog: HTMLElement) {
     throw new Error('expected the dialog to sit inside its panel')
   }
   return panel
+}
+
+function withArrow(
+  side: Parameters<typeof Popover.Content>[0]['side'] = 'bottom',
+) {
+  return render(
+    <div {...stylex.props(frameStyles.centred)}>
+      <Popover defaultOpen>
+        <Button>Open</Button>
+        <Popover.Content arrow side={side}>
+          <Popover.Title>Headline</Popover.Title>
+        </Popover.Content>
+      </Popover>
+    </div>,
+  )
 }
 
 const MOUSE = {
@@ -994,6 +1020,174 @@ describe('popover', () => {
 
         expect(Math.round(gap)).toBe(24)
       })
+    })
+  })
+
+  describe('arrow', () => {
+    beforeAll(async () => {
+      await loadMessages('ar-EG')
+    })
+
+    it('draws nothing without `arrow`', async () => {
+      const view = setup()
+
+      await waitFor(() => {
+        expect(
+          panelOf(view.getByRole('dialog')).getAttribute('data-placement'),
+        ).toBe('bottom')
+      })
+      expect(arrowOf(panelOf(view.getByRole('dialog')))).toBeNull()
+    })
+
+    it('draws a point hidden from assistive technology', async () => {
+      const view = withArrow()
+
+      await waitFor(() => {
+        expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
+      })
+      const arrow = arrowOf(panelOf(view.getByRole('dialog')))!
+      expect(arrow.getAttribute('aria-hidden')).toBe('true')
+      expect(arrow.textContent).toBe('')
+    })
+
+    it.each(['top', 'right', 'bottom', 'left'] as const)(
+      'takes the side the panel opened on, %s',
+      async (side) => {
+        const view = withArrow(side)
+
+        await waitFor(() => {
+          const panel = panelOf(view.getByRole('dialog'))
+          expect(panel.getAttribute('data-placement')).toBe(side)
+          expect(arrowOf(panel)?.getAttribute('data-placement')).toBe(side)
+        })
+      },
+    )
+
+    // The point sits outside the panel's box, so a panel that clipped its
+    // overflow, as one without an arrow does, would cut it off.
+    it('lets the point out past the panel, and scrolls the dialog instead', async () => {
+      const view = withArrow()
+
+      await waitFor(() => {
+        expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
+      })
+      const dialog = view.getByRole('dialog')
+      expect(getComputedStyle(panelOf(dialog)).overflowY).toBe('visible')
+      expect(getComputedStyle(dialog).overflowY).toBe('auto')
+    })
+
+    it('points at the middle of the trigger, with the gap before its point', async () => {
+      const view = withArrow()
+      const trigger = view.getByRole('button', { name: 'Open' })
+
+      await waitFor(() => {
+        const panel = panelOf(view.getByRole('dialog'))
+        const arrow = arrowOf(panel)!.getBoundingClientRect()
+        const anchor = trigger.getBoundingClientRect()
+
+        expect(
+          Math.round(
+            arrow.left + arrow.width / 2 - anchor.left - anchor.width / 2,
+          ),
+        ).toBe(0)
+        // Centred on the panel's top edge, and the panel moved out by what
+        // the point reaches past it.
+        expect(
+          Math.round(
+            arrow.top + arrow.height / 2 - panel.getBoundingClientRect().top,
+          ),
+        ).toBe(0)
+        expect(
+          Math.round(panel.getBoundingClientRect().top - anchor.bottom),
+        ).toBe(DEFAULT_SIDE_OFFSET + ARROW_REACH)
+      })
+    })
+
+    // A trigger against the page's left edge leaves no room for a panel
+    // centred under it, so React Aria shifts the panel right; the point
+    // stays on the trigger rather than on the middle of the panel.
+    it('stays on the trigger when the panel shifts to fit', async () => {
+      const view = render(
+        <Popover defaultOpen>
+          <Button>Open</Button>
+          <Popover.Content arrow>
+            <Popover.Title>
+              A headline long enough to make the panel wider than its trigger
+            </Popover.Title>
+          </Popover.Content>
+        </Popover>,
+      )
+      const trigger = view.getByRole('button', { name: 'Open' })
+
+      await waitFor(() => {
+        const panel = panelOf(view.getByRole('dialog')).getBoundingClientRect()
+        const arrow = arrowOf(
+          panelOf(view.getByRole('dialog')),
+        )!.getBoundingClientRect()
+        const anchor = trigger.getBoundingClientRect()
+
+        // Shifted: the panel's middle is well to the right of the trigger's.
+        expect(panel.left + panel.width / 2).toBeGreaterThan(
+          anchor.left + anchor.width / 2 + 20,
+        )
+        expect(
+          Math.round(
+            arrow.left + arrow.width / 2 - anchor.left - anchor.width / 2,
+          ),
+        ).toBe(0)
+      })
+    })
+
+    // `end` resolves to the left in Arabic, and the arrow follows the side
+    // React Aria resolved rather than the one asked for.
+    it('turns over with the panel in a right-to-left locale', async () => {
+      const view = render(
+        <I18nProvider locale="ar-EG">
+          <div {...stylex.props(frameStyles.centred)}>
+            <Popover defaultOpen>
+              <Button>Open</Button>
+              <Popover.Content arrow side="end">
+                <Popover.Title>Headline</Popover.Title>
+              </Popover.Content>
+            </Popover>
+          </div>
+        </I18nProvider>,
+      )
+
+      await waitFor(() => {
+        const panel = panelOf(view.getByRole('dialog'))
+        const arrow = arrowOf(panel)!
+        expect(arrow.getAttribute('data-placement')).toBe('left')
+        // On the panel's right edge, between it and the trigger.
+        const box = arrow.getBoundingClientRect()
+        expect(
+          Math.round(
+            box.left + box.width / 2 - panel.getBoundingClientRect().right,
+          ),
+        ).toBe(0)
+      })
+    })
+
+    // Under forced colours the panel's edge is a border, and the diamond
+    // carries it on the two edges facing away from the panel, so the
+    // outline runs round the point. Pointing up, those are the turned
+    // square's top and left.
+    it('carries the outline round the point under forced colours', async () => {
+      const view = withArrow()
+
+      await waitFor(() => {
+        expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
+      })
+      const diamond = arrowOf(
+        panelOf(view.getByRole('dialog')),
+      )!.firstElementChild!
+      const held = declarationsHeld(diamond, 'forced-colors: active')
+
+      expect(held.get('border-top-style')).toBe('solid')
+      expect(held.get('border-left-style')).toBe('solid')
+      expect(held.get('border-bottom-style')).toBeUndefined()
+      expect(held.get('border-right-style')).toBeUndefined()
+      expect(held.get('border-top-color')).toBe('canvastext')
     })
   })
 })
