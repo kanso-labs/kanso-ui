@@ -53,6 +53,12 @@ const ICON = <Icon />
 const onActionPress = vi.fn<() => void>()
 const ACTION = { label: 'Label', onPress: onActionPress }
 const LINK_ACTION = { href: '#first', label: 'Label' }
+// Spread rather than written out, so only `detail?: never` refuses it.
+const INLINE_WITH_DETAIL = {
+  description: 'Supporting line',
+  detail: 'Detail',
+  size: 'inline' as const,
+}
 const LINKED_DETAIL = (
   <>
     Next: <Link href="#next">Label</Link>
@@ -101,6 +107,8 @@ function InvalidForms() {
       <EmptyState detail="Detail line" kind="status" title="Headline" />
       {/* @ts-expect-error -- only `done` draws a second line */}
       <EmptyState description="Supporting line" detail="Detail" size="inline" />
+      {/* @ts-expect-error -- a spread escapes the excess-property check */}
+      <EmptyState {...INLINE_WITH_DETAIL} />
       {/* @ts-expect-error -- an inline row draws no button */}
       <EmptyState action={ACTION} description="Supporting line" size="inline" />
       {/* @ts-expect-error -- an inline row draws no title */}
@@ -407,19 +415,24 @@ describe('empty state', () => {
       expect(getComputedStyle(line).fontSize).toBe('15px')
     })
 
-    it('keeps the one-line row when `detail` is empty', () => {
-      const view = render(
-        <EmptyState
-          data-testid="state"
-          description="Supporting line"
-          detail=""
-          kind="done"
-        />,
-      )
+    // A call site writes `detail={next && …}`, so each of the values React
+    // draws nothing for keeps the one-line row.
+    it.each(['', null, false, undefined])(
+      'keeps the one-line row when `detail` is %o',
+      (detail) => {
+        const view = render(
+          <EmptyState
+            data-testid="state"
+            description="Supporting line"
+            detail={detail}
+            kind="done"
+          />,
+        )
 
-      expect(boxOf(view.getByTestId('state')).height).toBe(56)
-      expect(view.getByTestId('state').querySelectorAll('p')).toHaveLength(1)
-    })
+        expect(boxOf(view.getByTestId('state')).height).toBe(56)
+        expect(view.getByTestId('state').querySelectorAll('p')).toHaveLength(1)
+      },
+    )
 
     it('makes a Link in `detail` a Tab stop', async () => {
       const view = render(

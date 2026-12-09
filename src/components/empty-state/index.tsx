@@ -232,8 +232,9 @@ type EmptyStateProps = (
       description: ReactNode
       /**
        * A second line under `description`, in `ink-muted` at the body-small
-       * role: what was just done, or where to go next. Inline content, so it
-       * can hold a `Link`. The row grows to its 72px two-line height.
+       * role: what was just done, or where to go next. Phrasing content
+       * only, since it is drawn in a `<p>`: words, a `Link`, emphasis, but
+       * no `<div>` or list. The row grows to its 72px two-line height.
        */
       detail?: ReactNode
       headingLevel?: never
