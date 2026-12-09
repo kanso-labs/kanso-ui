@@ -46,7 +46,10 @@ import StatusMark from '../status-mark'
 //   page's 72px row, drawn on src/row's styles as ListItem's row is.
 // - **`done`**, a list some things were in and none are left: a 24px check
 //   in `ink` and the line, in the 56px row, lined up where the rows were. No
-//   title and no button: nothing is wrong.
+//   title and no button: nothing is wrong. `detail` adds a second line under
+//   it, in `ink-muted` at the body-small role, and the row grows to the 72px
+//   two-line row ListItem's two-line row takes. It is inline content, so it
+//   can hold a Link to what comes next.
 //
 // Each form's props are its own, so a part a layout does not draw, such as
 // a title on `done`, does not compile. The marks are decorative and hidden
@@ -91,6 +94,18 @@ const styles = stylex.create({
     color: colors.ink,
     flexShrink: 0,
     inlineSize: '24px',
+  },
+  // The second line of a list done: body-small in `ink-muted`.
+  detail: {
+    boxSizing: 'border-box',
+    color: colors.inkMuted,
+    fontFamily: typography.tBodySmallFont,
+    fontSize: typography.tBodySmallSize,
+    fontWeight: typography.tBodySmallWeight,
+    letterSpacing: typography.tBodySmallTracking,
+    lineHeight: typography.tBodySmallLineHeight,
+    margin: 0,
+    overflowWrap: 'anywhere',
   },
   // A centred column sizes each line to its content, and a word with no break
   // in it — a file name, an address, a long compound — would otherwise run
@@ -141,6 +156,14 @@ const styles = stylex.create({
     flexGrow: 1,
     minInlineSize: 0,
   },
+  // A list done's two lines, stacked in the room the line would take.
+  rowLines: {
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    flexGrow: 1,
+    minInlineSize: 0,
+  },
   // The title: Kanso's section style, in the voice face.
   title: {
     boxSizing: 'border-box',
@@ -181,6 +204,7 @@ type EmptyStateBaseProps = Omit<
 // known.
 type EmptyStateFields = EmptyStateBaseProps &
   EmptyStateScreenParts & {
+    detail?: ReactNode
     kind?: EmptyStateKind
     size?: EmptyStateSize
   }
@@ -189,6 +213,7 @@ type EmptyStateKind = 'done' | 'first' | 'status'
 
 type EmptyStateProps = (
   | (EmptyStateScreenParts & {
+      detail?: never
       /**
        * `first`, nothing there yet; `done`, nothing left; `status`, what
        * was opened cannot be shown.
@@ -205,6 +230,22 @@ type EmptyStateProps = (
   | {
       action?: never
       description: ReactNode
+      /**
+       * A second line under `description`, in `ink-muted` at the body-small
+       * role: what was just done, or where to go next. Inline content, so it
+       * can hold a `Link`. The row grows to its 72px two-line height.
+       */
+      detail?: ReactNode
+      headingLevel?: never
+      icon?: never
+      kind: 'done'
+      size?: never
+      title?: never
+    }
+  | {
+      action?: never
+      description: ReactNode
+      detail?: never
       headingLevel?: never
       /**
        * The glyph in the row's 40px circle, `1em` square in `currentColor`,
@@ -213,15 +254,6 @@ type EmptyStateProps = (
       icon?: ReactNode
       kind?: 'first'
       size: 'inline'
-      title?: never
-    }
-  | {
-      action?: never
-      description: ReactNode
-      headingLevel?: never
-      icon?: never
-      kind: 'done'
-      size?: never
       title?: never
     }
 ) &
@@ -324,6 +356,7 @@ function EmptyState(props: EmptyStateProps) {
   const {
     action,
     description,
+    detail,
     headingLevel = 2,
     icon,
     kind = 'first',
@@ -335,13 +368,21 @@ function EmptyState(props: EmptyStateProps) {
   const status = kind === 'status'
   const inline = kind === 'first' && size === 'inline'
   const row = kind === 'done' || inline
+  const twoLine = inline || (kind === 'done' && hasContent(detail))
 
   let children: ReactNode
   if (kind === 'done') {
     children = (
       <>
         <CheckGlyph {...stylex.props(styles.check)} />
-        <Line xstyle={styles.rowLine}>{description}</Line>
+        {!hasContent(detail) ? (
+          <Line xstyle={styles.rowLine}>{description}</Line>
+        ) : (
+          <div {...stylex.props(styles.rowLines)}>
+            <Line xstyle={styles.fitted}>{description}</Line>
+            <p {...stylex.props(styles.detail)}>{detail}</p>
+          </div>
+        )}
       </>
     )
   } else if (inline) {
@@ -390,7 +431,7 @@ function EmptyState(props: EmptyStateProps) {
       ...mergeStyles(
         stylex.props(
           row ? [rowStyles.base, rowStyles.list] : styles.block,
-          inline && rowStyles.twoLine,
+          twoLine && rowStyles.twoLine,
         ),
         rest,
       ),

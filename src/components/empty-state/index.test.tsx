@@ -1,9 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import EmptyState from '.'
 import { colors } from '../../tokens/design.tokens.stylex'
+import Link from '../link'
 
 // The roles each part is drawn in, read off probes drawn in them.
 const roleStyles = stylex.create({
@@ -51,6 +53,11 @@ const ICON = <Icon />
 const onActionPress = vi.fn<() => void>()
 const ACTION = { label: 'Label', onPress: onActionPress }
 const LINK_ACTION = { href: '#first', label: 'Label' }
+const LINKED_DETAIL = (
+  <>
+    Next: <Link href="#next">Label</Link>
+  </>
+)
 
 function boxOf(element: Element) {
   return element.getBoundingClientRect()
@@ -88,6 +95,12 @@ function InvalidForms() {
       <EmptyState description="Supporting line" kind="done" size="inline" />
       {/* @ts-expect-error -- `done` says what is done */}
       <EmptyState kind="done" />
+      {/* @ts-expect-error -- only `done` draws a second line */}
+      <EmptyState description="Supporting line" detail="Detail line" />
+      {/* @ts-expect-error -- only `done` draws a second line */}
+      <EmptyState detail="Detail line" kind="status" title="Headline" />
+      {/* @ts-expect-error -- only `done` draws a second line */}
+      <EmptyState description="Supporting line" detail="Detail" size="inline" />
       {/* @ts-expect-error -- an inline row draws no button */}
       <EmptyState action={ACTION} description="Supporting line" size="inline" />
       {/* @ts-expect-error -- an inline row draws no title */}
@@ -134,6 +147,11 @@ function ValidForms() {
       />
       <EmptyState kind="status" size="default" title="Headline" />
       <EmptyState description="Supporting line" kind="done" />
+      <EmptyState
+        description="Supporting line"
+        detail="Detail line"
+        kind="done"
+      />
     </>
   )
 }
@@ -359,6 +377,63 @@ describe('empty state', () => {
       expect(boxOf(check).left - boxOf(state).left).toBe(16)
       expect(view.queryByRole('heading')).toBeNull()
       expect(view.queryByRole('button')).toBeNull()
+    })
+
+    it('draws `detail` under the line, body-small in ink-muted, in a 72px row', () => {
+      const view = render(
+        <EmptyState
+          data-testid="state"
+          description="Supporting line"
+          detail="Detail line"
+          kind="done"
+        />,
+      )
+      const state = view.getByTestId('state')
+      const line = view.getByText('Supporting line')
+      const detail = view.getByText('Detail line')
+      const check = state.querySelector('svg')
+      if (check === null) {
+        throw new Error('expected a check')
+      }
+
+      expect(boxOf(state).height).toBe(72)
+      // Under the line, starting where it starts, after the check.
+      expect(boxOf(detail).top).toBeGreaterThanOrEqual(boxOf(line).bottom)
+      expect(boxOf(detail).left).toBe(boxOf(line).left)
+      expect(boxOf(line).left).toBeGreaterThan(boxOf(check).right)
+      expect(getComputedStyle(detail).color).toBe(roleOf('inkMuted').color)
+      expect(getComputedStyle(detail).fontSize).toBe('14px')
+      expect(getComputedStyle(detail).lineHeight).toBe('20px')
+      expect(getComputedStyle(line).fontSize).toBe('15px')
+    })
+
+    it('keeps the one-line row when `detail` is empty', () => {
+      const view = render(
+        <EmptyState
+          data-testid="state"
+          description="Supporting line"
+          detail=""
+          kind="done"
+        />,
+      )
+
+      expect(boxOf(view.getByTestId('state')).height).toBe(56)
+      expect(view.getByTestId('state').querySelectorAll('p')).toHaveLength(1)
+    })
+
+    it('makes a Link in `detail` a Tab stop', async () => {
+      const view = render(
+        <EmptyState
+          description="Supporting line"
+          detail={LINKED_DETAIL}
+          kind="done"
+        />,
+      )
+      const link = view.getByRole('link', { name: 'Label' })
+
+      await userEvent.tab()
+      expect(document.activeElement).toBe(link)
+      expect(link).toHaveAttribute('href', '#next')
     })
   })
 
