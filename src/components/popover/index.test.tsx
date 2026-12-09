@@ -1120,6 +1120,28 @@ describe('popover', () => {
       expect(getComputedStyle(dialog).overflowY).toBe('auto')
     })
 
+    // The dialog fills the panel exactly, so a scrollbar drawn at its edge
+    // has to follow the panel's corner rather than stand past it.
+    it("rounds the scrolling dialog to the panel's corner", async () => {
+      const view = withArrow()
+
+      await waitFor(() => {
+        expect(arrowOf(panelOf(view.getByRole('dialog')))).not.toBeNull()
+      })
+      const dialog = view.getByRole('dialog')
+      const radius = getComputedStyle(panelOf(dialog)).borderTopLeftRadius
+
+      expect(Number.parseFloat(radius)).toBeGreaterThan(0)
+      for (const corner of [
+        'borderBottomLeftRadius',
+        'borderBottomRightRadius',
+        'borderTopLeftRadius',
+        'borderTopRightRadius',
+      ] as const) {
+        expect(getComputedStyle(dialog)[corner]).toBe(radius)
+      }
+    })
+
     it('points at the middle of the trigger, with the gap before its point', async () => {
       const view = withArrow()
       const trigger = view.getByRole('button', { name: 'Open' })

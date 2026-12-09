@@ -285,7 +285,12 @@ const styles = stylex.create({
   // scrollport was its own edge, and a control flush with it — a button
   // closing the panel, the usual last child — had its focus ring clipped
   // on three sides.
+  //
+  // It fills the panel exactly, so it takes the panel's corner as well: a
+  // classic scrollbar drawn square at its edge would otherwise stand past
+  // the panel's rounded corners.
   dialogScroller: {
+    borderRadius: 'inherit',
     minBlockSize: 0,
     overflowY: 'auto',
     overscrollBehavior: 'contain',
