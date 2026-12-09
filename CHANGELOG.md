@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.68.1](https://github.com/kanso-labs/kanso-ui/compare/v0.68.0...v0.68.1) (2026-12-09)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.94 ([#2561](https://github.com/kanso-labs/kanso-ui/issues/2561)) ([16ea7ce](https://github.com/kanso-labs/kanso-ui/commit/16ea7ced2a130256e65f11bebb582316e00cf477))
+
 ## [0.68.0](https://github.com/kanso-labs/kanso-ui/compare/v0.67.0...v0.68.0) (2026-12-09)
 
 
