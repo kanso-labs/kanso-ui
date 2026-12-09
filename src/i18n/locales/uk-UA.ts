@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
   noResults: 'Немає результатів',
   now: (args) => `Зараз, ${args?.time}`,
   previousSlide: 'Попередній слайд',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Перетягніть, щоб змінити порядок: ${args?.name}`,
   reorderInstructions:
     'Перетягніть рядок за маркер або перемістіть його стрілками. На маркері пробіл піднімає рядок, а клавіші зі стрілками переміщують його.',

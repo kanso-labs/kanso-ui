@@ -37,6 +37,7 @@ const messages: LocaleMessages = {
   noResults: 'No results',
   now: (args) => `Now, ${args?.time}`,
   previousSlide: 'Previous slide',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Drag to reorder ${args?.name}`,
   reorderInstructions:
     'Drag a row by its handle, or move it with the arrows. On the handle, Space picks a row up and the arrow keys move it.',

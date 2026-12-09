@@ -48,6 +48,7 @@ const messages: LocaleMessages = {
   noResults: 'Nema rezultata',
   now: (args) => `Sada, ${args?.time}`,
   previousSlide: 'Prethodni slajd',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Povucite za promjenu redoslijeda: ${args?.name}`,
   reorderInstructions:
     'Povucite redak za ručicu ili ga pomaknite strelicama. Na ručici razmaknica podiže redak, a tipke sa strelicama ga pomiču.',

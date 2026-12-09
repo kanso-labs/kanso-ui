@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: 'Ingen resultater',
   now: (args) => `Nu, ${args?.time}`,
   previousSlide: 'Forrige dias',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Træk for at flytte ${args?.name}`,
   reorderInstructions:
     'Træk en række i dens håndtag, eller flyt den med pilene. På håndtaget løfter mellemrum rækken, og piletasterne flytter den.',

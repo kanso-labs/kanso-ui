@@ -38,6 +38,7 @@ const messages: LocaleMessages = {
   noResults: 'Inga resultat',
   now: (args) => `Nu, ${args?.time}`,
   previousSlide: 'Föregående bild',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Dra för att ändra ordningen på ${args?.name}`,
   reorderInstructions:
     'Dra en rad i dess handtag, eller flytta den med pilarna. På handtaget lyfter blanksteg raden och piltangenterna flyttar den.',

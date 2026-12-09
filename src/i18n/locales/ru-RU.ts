@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
   noResults: 'Нет результатов',
   now: (args) => `Сейчас, ${args?.time}`,
   previousSlide: 'Предыдущий слайд',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Перетащите, чтобы изменить порядок: ${args?.name}`,
   reorderInstructions:
     'Перетащите строку за маркер или переместите её стрелками. На маркере пробел поднимает строку, а клавиши со стрелками перемещают её.',

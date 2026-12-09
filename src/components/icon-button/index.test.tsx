@@ -6,10 +6,18 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { ButtonContext } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
+
+import type { IconButtonVariant } from '.'
 
 import IconButton from '.'
 import { layerVars } from '../../styles/state-layer.stylex'
-import { reducedMotionOf, transitionOf } from '../../styles/stylesheet.testing'
+import {
+  reducedMotionOf,
+  rulesReaching,
+  transitionOf,
+  valueIn,
+} from '../../styles/stylesheet.testing'
 import {
   colors,
   radii,
@@ -18,6 +26,7 @@ import {
 import Dialog from '../dialog'
 import Menu from '../menu'
 import Popover from '../popover'
+import Tooltip from '../tooltip'
 
 // Compared against elements styled straight from the tokens rather than
 // literals, so the assertions pin which role each variant reaches for without
@@ -146,6 +155,15 @@ function probe(element: ReactElement) {
 function px(value: string) {
   return Number.parseFloat(value)
 }
+
+const unavailableProbe = stylex.create({
+  inkMuted: { color: colors.inkMuted },
+  outline: {
+    borderColor: colors.outline,
+    borderStyle: 'solid',
+    borderWidth: 1,
+  },
+})
 
 // Hoisted so neither is a new element or function per render, which is what
 // react-perf's rules are after.
@@ -1298,4 +1316,192 @@ describe('as an overlay trigger', () => {
       fireEvent.keyUp(trigger, { key: ' ' })
     },
   )
+})
+
+// An icon button an action cannot be taken with for now: reached and read,
+// with the reason as its description, taking no press, and showing its name
+// and the reason in a tooltip of its own.
+describe('unavailable', () => {
+  const REASON = 'Needs a connection'
+
+  function renderUnavailable(props: { variant?: IconButtonVariant } = {}) {
+    const onPress = vi.fn<() => void>()
+    const view = render(
+      <>
+        <button type="button">Before</button>
+        <IconButton
+          aria-label="Search"
+          onPress={onPress}
+          unavailableReason={REASON}
+          {...props}
+        >
+          {ICON}
+        </IconButton>
+      </>,
+    )
+    return {
+      button: view.getByRole('button', { name: 'Search' }),
+      onPress,
+      view,
+    }
+  }
+
+  it('is reached by Tab, and says it is unavailable without being disabled', async () => {
+    const { button, view } = renderUnavailable()
+    view.getByRole('button', { name: 'Before' }).focus()
+
+    await userEvent.tab()
+
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('takes no press from Enter, Space or a click', async () => {
+    const { button, onPress } = renderUnavailable()
+    act(() => {
+      button.focus()
+    })
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard(' ')
+    await userEvent.click(button, { force: true })
+
+    expect(onPress).not.toHaveBeenCalled()
+  })
+
+  it('follows no link', async () => {
+    const before = window.location.href
+    const view = render(
+      <IconButton
+        aria-label="Search"
+        href="#unavailable"
+        unavailableReason={REASON}
+      >
+        {ICON}
+      </IconButton>,
+    )
+    const link = view.getByRole('link', { name: 'Search' })
+
+    await userEvent.click(link, { force: true })
+
+    expect(window.location.href).toBe(before)
+    expect(link.hasAttribute('href')).toBe(false)
+    expect(link.getAttribute('tabindex')).toBe('0')
+  })
+
+  // React Aria renders a tooltip only while it is open, so the description
+  // cannot rest on it.
+  it('is described by the reason while its tooltip is closed', () => {
+    const { button, view } = renderUnavailable()
+
+    expect(view.queryByRole('tooltip')).toBeNull()
+    expect(button).toHaveAccessibleName('Search')
+    expect(button).toHaveAccessibleDescription(REASON)
+  })
+
+  // A tooltip opens on focus from a keyboard, so the button is reached by
+  // Tab.
+  it('shows its name and the reason in its tooltip, read once', async () => {
+    const { button, view } = renderUnavailable()
+    view.getByRole('button', { name: 'Before' }).focus()
+    await userEvent.tab()
+
+    const tooltip = await view.findByRole('tooltip')
+
+    expect(tooltip.textContent).toBe(`Search · ${REASON}`)
+    expect(button).toHaveAccessibleDescription(REASON)
+  })
+
+  it('keeps a description the call site gives, before the reason', () => {
+    const view = render(
+      <>
+        <span id="hint">Supporting line</span>
+        <IconButton
+          aria-describedby="hint"
+          aria-label="Search"
+          unavailableReason={REASON}
+        >
+          {ICON}
+        </IconButton>
+      </>,
+    )
+
+    expect(
+      view.getByRole('button', { name: 'Search' }),
+    ).toHaveAccessibleDescription(`Supporting line ${REASON}`)
+  })
+
+  it('opens nothing it triggers, inside a Tooltip of the call site’s', async () => {
+    const view = render(
+      <Tooltip label="Search">
+        <Popover>
+          <IconButton aria-label="Search" unavailableReason={REASON}>
+            {ICON}
+          </IconButton>
+          <Popover.Content>
+            <Popover.Title>Headline</Popover.Title>
+          </Popover.Content>
+        </Popover>
+      </Tooltip>,
+    )
+
+    await userEvent.click(view.getByRole('button', { name: 'Search' }), {
+      force: true,
+    })
+
+    expect(view.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each(['standard', 'filled', 'tonal', 'outlined'] as const)(
+    'draws %s over no fill, inside a dashed outline ring, in ink-muted',
+    (variant) => {
+      const { button, view } = renderUnavailable({ variant })
+      const probeView = render(
+        <>
+          <span {...stylex.props(unavailableProbe.inkMuted)}>Probe</span>
+          <span {...stylex.props(unavailableProbe.outline)}>Edge</span>
+        </>,
+      )
+      const style = getComputedStyle(button)
+
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(style.borderTopStyle).toBe('dashed')
+      expect(style.borderTopWidth).toBe('1px')
+      expect(style.borderTopColor).toBe(
+        getComputedStyle(probeView.getByText('Edge')).borderTopColor,
+      )
+      expect(style.color).toBe(
+        getComputedStyle(probeView.getByText('Probe')).color,
+      )
+      expect(style.cursor).toBe('not-allowed')
+      view.unmount()
+    },
+  )
+
+  it('keeps the dashes under forced colours, in GrayText', () => {
+    const { button } = renderUnavailable()
+    const rules = rulesReaching(button, { holding: 'forced-colors: active' })
+
+    expect(valueIn(rules, 'border-top-style')).toBe('dashed')
+    expect(valueIn(rules, 'border-top-color')?.toLowerCase()).toBe('graytext')
+    expect(valueIn(rules, 'color')?.toLowerCase()).toBe('graytext')
+  })
+
+  it('is refused beside isDisabled, isPending and a toggle', () => {
+    const disabled = (
+      // @ts-expect-error -- unavailable or disabled, never both
+      <IconButton aria-label="Search" isDisabled unavailableReason={REASON} />
+    )
+    const pending = (
+      // @ts-expect-error -- unavailable or pending, never both
+      <IconButton aria-label="Search" isPending unavailableReason={REASON} />
+    )
+    const toggle = (
+      // @ts-expect-error -- a toggle is never unavailable
+      <IconButton aria-label="Search" isSelected unavailableReason={REASON} />
+    )
+
+    expect([disabled, pending, toggle]).toHaveLength(3)
+  })
 })

@@ -35,6 +35,7 @@ const messages: LocaleMessages = {
   noResults: 'Geen resultaten',
   now: (args) => `Nu, ${args?.time}`,
   previousSlide: 'Vorige dia',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Sleep om ${args?.name} te verplaatsen`,
   reorderInstructions:
     'Sleep een rij aan de greep, of verplaats hem met de pijlen. Op de greep pakt de spatiebalk een rij op en verplaatsen de pijltoetsen hem.',

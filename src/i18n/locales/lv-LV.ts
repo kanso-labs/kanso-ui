@@ -43,6 +43,7 @@ const messages: LocaleMessages = {
   noResults: 'Nav rezultātu',
   now: (args) => `Tagad, ${args?.time}`,
   previousSlide: 'Iepriekšējais slaids',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Velciet, lai mainītu secību: ${args?.name}`,
   reorderInstructions:
     'Velciet rindu aiz tās tura vai pārvietojiet to ar bultiņām. Uz tura atstarpes taustiņš paceļ rindu, un bulttaustiņi to pārvieto.',

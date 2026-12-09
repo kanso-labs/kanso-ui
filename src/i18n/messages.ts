@@ -13,7 +13,8 @@ import type { LocalizedString } from '@internationalized/string'
 // instructions, a row's place in it, its "moving" mark, what it says while a
 // row moves and after, and what it says to a screen reader's press on a
 // handle, and a text field's password toggle and the error under a one-time
-// code that is not its length in digits.
+// code that is not its length in digits, and the mark between an unavailable
+// button's label and its reason.
 // Everything else a control says comes from React Aria's own tables, so these
 // are the strings the library has to carry.
 //
@@ -57,6 +58,7 @@ type LibraryMessage =
   | 'noResults'
   | 'now'
   | 'previousSlide'
+  | 'reasonSeparator'
   | 'reorderHandle'
   | 'reorderInstructions'
   | 'reorderMoved'

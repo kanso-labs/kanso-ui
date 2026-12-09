@@ -8,10 +8,11 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext } from 'react'
+import { useContext, useId } from 'react'
 import { ToggleGroupStateContext } from 'react-aria-components'
 
 import type {
+  ButtonAvailability,
   ButtonClassesState,
   ButtonDOMProps,
   ButtonForm,
@@ -29,6 +30,8 @@ import { groupPressHandlers } from '../../button/group'
 import { useButtonRipples, useSelection } from '../../button/hooks'
 import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
+import { useMessages } from '../../i18n'
+import { joinIds } from '../../render/aria'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
@@ -39,6 +42,7 @@ import {
   shadows,
   sizing,
 } from '../../tokens/design.tokens.stylex'
+import Tooltip from '../tooltip'
 
 // Kanso's icon button, from its IconButton page and the `k-iconbtn`
 // classes: a circle holding an icon, under the variant names this library
@@ -144,6 +148,21 @@ import {
 // `:disabled` branch, for the reason Button's header gives: given `href`
 // this renders as a link, which React Aria turns into a <span> while
 // disabled.
+//
+// **Unavailable is a button that says why, in its tooltip.** Given
+// `unavailableReason` the button is reached and read but takes no press —
+// see src/button — and is drawn as Button's unavailable state is: over no
+// fill inside a 1px dashed `outline` ring, its icon in `ink-muted`, with the
+// not-allowed cursor, and in `GrayText` with the dashes kept under forced
+// colours. An icon has no room for words, so the reason is shown in a
+// tooltip of the button's own, after its name and the locale's mark —
+// "Search · Needs a connection" — while a pointer rests on it or it holds
+// focus. The button is described by the reason whether or not the tooltip
+// is open, through a hidden copy inside it, since React Aria renders a
+// tooltip only while it is open. Its own tooltip is the one that shows, so
+// a `Tooltip` around an unavailable icon button is not needed. In a
+// selecting ButtonGroup, whose buttons are React Aria's toggles, a button
+// with a reason is disabled instead.
 //
 // The circle is half the button's edge as a length, not the pill token's
 // 999px, so the corner eases into its tight shape rather than holding round
@@ -319,6 +338,19 @@ const styles = stylex.create({
     borderStyle: { default: 'solid', [FORCED_COLORS]: 'solid' },
     borderWidth: { default: '1px', [FORCED_COLORS]: '1px' },
   },
+  // An unavailable button, of any variant — see the header. After the
+  // variant and the layers, so it replaces the fill, the ring and the image
+  // they draw.
+  unavailable: {
+    backgroundColor: 'transparent',
+    backgroundImage: 'none',
+    borderColor: { default: colors.outline, [FORCED_COLORS]: 'GrayText' },
+    borderStyle: 'dashed',
+    borderWidth: '1px',
+    boxShadow: 'none',
+    color: { default: colors.inkMuted, [FORCED_COLORS]: 'GrayText' },
+    cursor: 'not-allowed',
+  },
 })
 
 // The layers are Kanso's, in the icon's own colour, shared with the rest of
@@ -462,7 +494,8 @@ type IconButtonProps = {
    * @default 'standard'
    */
   variant?: IconButtonVariant
-} & ButtonForm &
+} & ButtonAvailability &
+  ButtonForm &
   Omit<ButtonDOMProps, 'aria-label' | 'render'>
 
 // Spelled out rather than named from src/button, so the public type reads
@@ -541,6 +574,17 @@ function groupStyles(
  *   </IconButton>
  * </Tooltip>
  * ```
+ *
+ * Given `unavailableReason` it is unavailable rather than disabled: it stays
+ * reachable and is read with the reason as its description, takes no press,
+ * and shows its name and the reason in a tooltip of its own, so it needs no
+ * `Tooltip` around it.
+ *
+ * ```tsx
+ * <IconButton aria-label="Search" unavailableReason="Needs a connection">
+ *   <SearchIcon />
+ * </IconButton>
+ * ```
  */
 function IconButton({
   defaultSelected,
@@ -552,9 +596,13 @@ function IconButton({
   rel,
   size: ownSize,
   target,
+  unavailableReason,
   variant = 'standard',
   ...props
 }: IconButtonProps & RefAttributes<HTMLAnchorElement | HTMLButtonElement>) {
+  const messages = useMessages()
+  const reasonId = useId()
+  const isUnavailable = unavailableReason !== undefined
   // A ButtonGroup around the button hands it a size, its shape at the
   // group's inner edges and the press interaction, as it does Button's; see
   // src/button/context.ts. A size named here still wins.
@@ -579,6 +627,23 @@ function IconButton({
   )
   const selection = useSelection({ defaultSelected, isSelected, onChange })
 
+  // An unavailable button is described by its reason through a hidden copy
+  // inside it — see the header — after whatever the call site's own
+  // description is.
+  const describedBy = isUnavailable
+    ? joinIds(props['aria-describedby'], reasonId)
+    : props['aria-describedby']
+  const children = isUnavailable ? (
+    <>
+      {props.children}
+      <span hidden id={reasonId}>
+        {unavailableReason}
+      </span>
+    </>
+  ) : (
+    props.children
+  )
+
   // A selecting ButtonGroup around it makes it React Aria's ToggleButton, to
   // take part in the group's selection. Whether a button sits in one does
   // not change from one render to the next.
@@ -587,9 +652,15 @@ function IconButton({
       <ToggleButtonBase
         {...props}
         {...press}
+        aria-describedby={describedBy}
         classes={toggleStyleProps(size, variant, group, ripples)}
+        // A selecting group's toggle takes no unavailable state — see the
+        // header.
+        isDisabled={isUnavailable || props.isDisabled}
         isPending={isPending}
-      />
+      >
+        {children}
+      </ToggleButtonBase>
     )
   }
 
@@ -600,15 +671,19 @@ function IconButton({
   // is the same component underneath, so a toggle whose `isSelected` is
   // still loading stays the same element when the value arrives, and keeps
   // focus.
+  // An unavailable button is never a toggle: the types refuse the two
+  // together, and one that slips past them is the unavailable button.
   const isToggle =
-    defaultSelected !== undefined ||
-    isSelected !== undefined ||
-    onChange !== undefined
+    !isUnavailable &&
+    (defaultSelected !== undefined ||
+      isSelected !== undefined ||
+      onChange !== undefined)
 
-  return (
+  const button = (
     <ButtonBase
       {...props}
       {...press}
+      aria-describedby={describedBy}
       classes={
         isToggle
           ? toggleStyleProps(size, variant, group, ripples)
@@ -617,13 +692,37 @@ function IconButton({
       href={href}
       isPending={isPending}
       isSelected={isToggle ? selection.selected : undefined}
+      isUnavailable={isUnavailable}
       onPress={
         isToggle ? pressThen(props.onPress, selection.toggle) : props.onPress
       }
       pendingLabel={pendingLabel}
       rel={rel}
       target={target}
-    />
+    >
+      {children}
+    </ButtonBase>
+  )
+
+  if (!isUnavailable) {
+    return button
+  }
+  // The tooltip shows the reason after the name, as Button draws it after
+  // its label. It is a hint rather than the name: the button keeps its
+  // `aria-label`, and its own description, the hidden copy, holds whether or
+  // not the tooltip is open.
+  const ariaLabel = props['aria-label']
+  return (
+    <Tooltip
+      label={
+        ariaLabel === undefined
+          ? unavailableReason
+          : `${ariaLabel}${messages.reasonSeparator}${unavailableReason}`
+      }
+      purpose="hint"
+    >
+      {button}
+    </Tooltip>
   )
 }
 
@@ -651,6 +750,7 @@ function iconButtonClasses(
       state.isPressed && !ripples && stateLayers.pressed,
       state.isPressed && selectedShapes[size],
       own?.(state),
+      state.isUnavailable === true && styles.unavailable,
       state.isPending === true && styles.pending,
       state.isDisabled && styles.disabled,
       state.isDisabled && kansoDisabled.borderContainerGray,

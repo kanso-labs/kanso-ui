@@ -45,6 +45,7 @@ const messages: LocaleMessages = {
   noResults: 'Rezultatų nėra',
   now: (args) => `Dabar, ${args?.time}`,
   previousSlide: 'Ankstesnė skaidrė',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Vilkite, kad pakeistumėte tvarką: ${args?.name}`,
   reorderInstructions:
     'Vilkite eilutę už rankenėlės arba perkelkite ją rodyklėmis. Ant rankenėlės tarpo klavišas pakelia eilutę, o rodyklių klavišai ją perkelia.',

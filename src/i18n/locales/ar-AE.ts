@@ -63,6 +63,7 @@ const messages: LocaleMessages = {
   noResults: 'لا توجد نتائج',
   now: (args) => `الآن، ${args?.time}`,
   previousSlide: 'الشريحة السابقة',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `اسحب لإعادة ترتيب ${args?.name}`,
   reorderInstructions:
     'اسحب صفًا من مقبضه، أو انقله بالأسهم. على المقبض، تلتقط المسافة الصف وتنقله مفاتيح الأسهم.',

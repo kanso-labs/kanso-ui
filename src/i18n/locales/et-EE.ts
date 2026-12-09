@@ -49,6 +49,7 @@ const messages: LocaleMessages = {
   noResults: 'Tulemusi pole',
   now: (args) => `Praegu, ${args?.time}`,
   previousSlide: 'Eelmine slaid',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Lohista, et muuta järjestust: ${args?.name}`,
   reorderInstructions:
     'Lohista rida selle pidemest või liiguta seda nooltega. Pidemel tõstab tühikuklahv rea üles ja nooleklahvid liigutavad seda.',

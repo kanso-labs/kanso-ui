@@ -39,6 +39,7 @@ const messages: LocaleMessages = {
   noResults: 'אין תוצאות',
   now: (args) => `עכשיו, ${args?.time}`,
   previousSlide: 'השקופית הקודמת',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `גררו כדי לשנות את הסדר: ${args?.name}`,
   reorderInstructions:
     'גררו שורה מהידית שלה, או הזיזו אותה בחצים. על הידית, מקש הרווח מרים את השורה ומקשי החצים מזיזים אותה.',

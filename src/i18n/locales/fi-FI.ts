@@ -52,6 +52,7 @@ const messages: LocaleMessages = {
   noResults: 'Ei tuloksia',
   now: (args) => `Nyt, ${args?.time}`,
   previousSlide: 'Edellinen dia',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Muuta järjestystä vetämällä: ${args?.name}`,
   reorderInstructions:
     'Vedä riviä sen kahvasta tai siirrä sitä nuolilla. Kahvassa välilyönti nostaa rivin ja nuolinäppäimet siirtävät sitä.',

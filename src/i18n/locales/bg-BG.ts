@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
   noResults: 'Няма резултати',
   now: (args) => `Сега, ${args?.time}`,
   previousSlide: 'Предишен слайд',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Плъзнете, за да преместите ${args?.name}`,
   reorderInstructions:
     'Плъзнете ред за манипулатора му или го преместете със стрелките. На манипулатора интервалът вдига реда, а клавишите със стрелки го местят.',

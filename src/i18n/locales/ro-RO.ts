@@ -48,6 +48,7 @@ const messages: LocaleMessages = {
   noResults: 'Niciun rezultat',
   now: (args) => `Acum, ${args?.time}`,
   previousSlide: 'Diapozitivul anterior',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Trageți pentru a reordona ${args?.name}`,
   reorderInstructions:
     'Trageți un rând de mâner sau mutați-l cu săgețile. Pe mâner, tasta Spațiu ridică rândul, iar tastele săgeți îl mută.',

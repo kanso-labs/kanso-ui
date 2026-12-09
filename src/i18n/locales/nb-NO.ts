@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: 'Ingen resultater',
   now: (args) => `Nå, ${args?.time}`,
   previousSlide: 'Forrige lysbilde',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Dra for å endre rekkefølgen på ${args?.name}`,
   reorderInstructions:
     'Dra en rad i håndtaket, eller flytt den med pilene. På håndtaket løfter mellomrom raden, og piltastene flytter den.',

@@ -44,6 +44,7 @@ const messages: LocaleMessages = {
   noResults: 'Δεν υπάρχουν αποτελέσματα',
   now: (args) => `Τώρα, ${args?.time}`,
   previousSlide: 'Προηγούμενη διαφάνεια',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Σύρετε για αναδιάταξη: ${args?.name}`,
   reorderInstructions:
     'Σύρετε μια γραμμή από τη λαβή της ή μετακινήστε τη με τα βέλη. Στη λαβή, το πλήκτρο διαστήματος σηκώνει τη γραμμή και τα βελάκια τη μετακινούν.',

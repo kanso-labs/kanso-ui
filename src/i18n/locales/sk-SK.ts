@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
   noResults: 'Žiadne výsledky',
   now: (args) => `Teraz, ${args?.time}`,
   previousSlide: 'Predchádzajúca snímka',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Presunutím zmeníte poradie: ${args?.name}`,
   reorderInstructions:
     'Potiahnite riadok za úchyt alebo ho posuňte šípkami. Na úchyte medzerník riadok zdvihne a klávesy so šípkami ho posúvajú.',

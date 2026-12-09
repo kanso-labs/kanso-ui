@@ -47,6 +47,7 @@ const messages: LocaleMessages = {
   noResults: 'Brak wyników',
   now: (args) => `Teraz, ${args?.time}`,
   previousSlide: 'Poprzedni slajd',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `Przeciągnij, aby zmienić kolejność: ${args?.name}`,
   reorderInstructions:
     'Przeciągnij wiersz za uchwyt lub przenieś go strzałkami. Na uchwycie spacja podnosi wiersz, a klawisze strzałek go przesuwają.',

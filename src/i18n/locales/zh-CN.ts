@@ -32,6 +32,7 @@ const messages: LocaleMessages = {
   noResults: '没有结果',
   now: (args) => `现在 ${args?.time}`,
   previousSlide: '上一张',
+  reasonSeparator: ' · ',
   reorderHandle: (args) => `拖动以重新排列${args?.name}`,
   reorderInstructions:
     '按住手柄拖动行，或用箭头移动。在手柄上，按空格键拿起行，用方向键移动。',

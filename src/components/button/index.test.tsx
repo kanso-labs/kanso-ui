@@ -5,6 +5,7 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { ButtonContext } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import Button from '.'
 import { rippleStyles } from '../../styles/ripple'
@@ -34,6 +35,15 @@ import Popover from '../popover'
 // One probe per type role a size takes, compared by computed value so the
 // assertion pins the role rather than the numbers it resolves to today.
 // Narrower than a long label on one line at every size, so it has to wrap.
+const colourProbe = stylex.create({
+  inkMuted: { color: colors.inkMuted },
+  outline: {
+    borderColor: colors.outline,
+    borderStyle: 'solid',
+    borderWidth: 1,
+  },
+})
+
 const layoutProbeStyles = stylex.create({
   // Wider than a short label by far, which is what a column stretches a
   // button to.
@@ -2063,4 +2073,309 @@ describe('as an overlay trigger', () => {
       fireEvent.keyUp(trigger, { key: ' ' })
     },
   )
+})
+
+// A button an action cannot be taken with for now, which says why in words:
+// reached and read, with the reason as its description, and taking no press.
+describe('unavailable', () => {
+  const REASON = 'Needs a connection'
+
+  function renderUnavailable(props: { onClick?: () => void } = {}) {
+    const onPress = vi.fn<() => void>()
+    const view = render(
+      <>
+        <button type="button">Before</button>
+        <Button onPress={onPress} unavailableReason={REASON} {...props}>
+          Search
+        </Button>
+      </>,
+    )
+    return { onPress, view }
+  }
+
+  it('is reached by Tab', async () => {
+    const { view } = renderUnavailable()
+    view.getByRole('button', { name: 'Before' }).focus()
+
+    await userEvent.tab()
+
+    expect(document.activeElement).toBe(
+      view.getByRole('button', { name: 'Search' }),
+    )
+  })
+
+  it('says it is unavailable without being disabled', () => {
+    const { view } = renderUnavailable()
+    const button = view.getByRole('button', { name: 'Search' })
+
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('takes no press from Enter, Space, a click or a touch', async () => {
+    const onClick = vi.fn<() => void>()
+    const { onPress, view } = renderUnavailable({ onClick })
+    const button = view.getByRole('button', { name: 'Search' })
+    act(() => {
+      button.focus()
+    })
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard(' ')
+    await userEvent.click(button, { force: true })
+    firePointer(button, 'pointerdown', { buttons: 1, pointerType: 'touch' })
+    firePointer(button, 'pointerup', { buttons: 0, pointerType: 'touch' })
+    fireEvent.click(button)
+
+    expect(onPress).not.toHaveBeenCalled()
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  // A trigger's press reaches the button through React Aria's context
+  // rather than its props, so it has to go too.
+  it.each(['dialog', 'menu', 'popover'] as const)(
+    'opens no %s it triggers',
+    async (overlay) => {
+      const view = render(
+        OVERLAYS[overlay](<Button unavailableReason={REASON}>Search</Button>),
+      )
+
+      await userEvent.click(view.getByRole('button', { name: 'Search' }), {
+        force: true,
+      })
+
+      expect(view.queryByRole('dialog')).toBeNull()
+      expect(view.queryByRole('menu')).toBeNull()
+    },
+  )
+
+  // A submit button that stays the form's default button, so Enter in a
+  // field reaches it as a click and is cancelled with it. A form whose one
+  // field has no default button submits on Enter with nothing to stop it.
+  function renderForm(fields: 1 | 2) {
+    const onSubmit = vi.fn<(event: SubmitEvent) => void>((event) => {
+      event.preventDefault()
+    })
+    const view = render(
+      <form aria-label="Form">
+        <input aria-label="Field 1" />
+        {fields === 2 && <input aria-label="Field 2" />}
+        <Button type="submit" unavailableReason={REASON}>
+          Search
+        </Button>
+      </form>,
+    )
+    view.getByRole('form').addEventListener('submit', onSubmit)
+    return {
+      button: view.getByRole('button', { name: 'Search' }),
+      onSubmit,
+      view,
+    }
+  }
+
+  describe('in a form', () => {
+    it('stays a submit button', () => {
+      const { button } = renderForm(1)
+
+      expect(button.getAttribute('type')).toBe('submit')
+    })
+
+    it('submits nothing on Enter in its one field', async () => {
+      const { onSubmit, view } = renderForm(1)
+
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 1' }),
+        'abc{Enter}',
+      )
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits nothing on Enter in either of two fields', async () => {
+      const { onSubmit, view } = renderForm(2)
+
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 1' }),
+        'abc{Enter}',
+      )
+      await userEvent.type(
+        view.getByRole('textbox', { name: 'Field 2' }),
+        'abc{Enter}',
+      )
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits nothing on a click', async () => {
+      const { button, onSubmit } = renderForm(1)
+
+      await userEvent.click(button, { force: true })
+
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+  })
+
+  it('draws the reason after its label, joined by the locale’s mark', () => {
+    const { view } = renderUnavailable()
+
+    expect(view.getByRole('button', { name: 'Search' }).textContent).toBe(
+      `Search · ${REASON}`,
+    )
+  })
+
+  it('is described by the reason, which stays out of its name', () => {
+    const { view } = renderUnavailable()
+    const button = view.getByRole('button', { name: 'Search' })
+
+    expect(button).toHaveAccessibleName('Search')
+    expect(button).toHaveAccessibleDescription(REASON)
+    const described = document.getElementById(
+      button.getAttribute('aria-describedby') ?? '',
+    )
+    expect(described?.textContent).toBe(REASON)
+  })
+
+  it('keeps a description the call site gives, before the reason', () => {
+    const view = render(
+      <>
+        <span id="hint">Supporting line</span>
+        <Button aria-describedby="hint" unavailableReason={REASON}>
+          Search
+        </Button>
+      </>,
+    )
+
+    expect(
+      view.getByRole('button', { name: 'Search' }),
+    ).toHaveAccessibleDescription(`Supporting line ${REASON}`)
+  })
+
+  it('describes nothing once the reason is gone', () => {
+    const view = render(<Button unavailableReason={undefined}>Search</Button>)
+    const button = view.getByRole('button', { name: 'Search' })
+
+    expect(button.hasAttribute('aria-describedby')).toBe(false)
+    expect(button.hasAttribute('aria-disabled')).toBe(false)
+    expect(button.textContent).toBe('Search')
+  })
+
+  describe('as a link', () => {
+    it('goes nowhere, and is still a link reached by Tab', async () => {
+      const before = window.location.href
+      const view = render(
+        <>
+          <button type="button">Before</button>
+          <Button href="#unavailable" unavailableReason={REASON}>
+            Search
+          </Button>
+        </>,
+      )
+      const link = view.getByRole('link', { name: 'Search' })
+      view.getByRole('button', { name: 'Before' }).focus()
+
+      await userEvent.tab()
+      expect(document.activeElement).toBe(link)
+      await userEvent.keyboard('{Enter}')
+      await userEvent.click(link, { force: true })
+
+      expect(window.location.href).toBe(before)
+      expect(link.hasAttribute('href')).toBe(false)
+      expect(link.getAttribute('aria-disabled')).toBe('true')
+      expect(link).toHaveAccessibleDescription(REASON)
+    })
+  })
+
+  it.each([
+    'filled',
+    'accent',
+    'tonal',
+    'outlined',
+    'text',
+    'critical',
+  ] as const)(
+    'draws %s over no fill, inside a dashed outline edge, in ink-muted',
+    (variant) => {
+      const view = render(
+        <>
+          <Button unavailableReason={REASON} variant={variant}>
+            Search
+          </Button>
+          <span {...stylex.props(colourProbe.inkMuted)}>Probe</span>
+          <span {...stylex.props(colourProbe.outline)}>Edge</span>
+        </>,
+      )
+      const style = getComputedStyle(
+        view.getByRole('button', { name: 'Search' }),
+      )
+
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(style.backgroundImage).toBe('none')
+      expect(style.borderTopStyle).toBe('dashed')
+      expect(style.borderTopWidth).toBe('1px')
+      expect(style.borderTopColor).toBe(
+        getComputedStyle(view.getByText('Edge')).borderTopColor,
+      )
+      expect(style.color).toBe(getComputedStyle(view.getByText('Probe')).color)
+      expect(style.cursor).toBe('not-allowed')
+    },
+  )
+
+  it('keeps the dashes under forced colours, in GrayText', () => {
+    const { view } = renderUnavailable()
+    const rules = rulesReaching(view.getByRole('button', { name: 'Search' }), {
+      holding: 'forced-colors: active',
+    })
+
+    expect(valueIn(rules, 'border-top-style')).toBe('dashed')
+    expect(valueIn(rules, 'border-top-width')).toBe('1px')
+    expect(valueIn(rules, 'border-top-color')?.toLowerCase()).toBe('graytext')
+    expect(valueIn(rules, 'color')?.toLowerCase()).toBe('graytext')
+  })
+
+  // The edge comes out of the padding, as an outlined button's does.
+  it('keeps the size of the button it would otherwise be', () => {
+    const view = render(
+      <>
+        <Button unavailableReason={REASON}>Search</Button>
+        <Button>Search</Button>
+      </>,
+    )
+    const [unavailable, available] = view
+      .getAllByRole('button')
+      .map((button) => getComputedStyle(button))
+
+    expect(unavailable.height).toBe(available.height)
+    expect(
+      Number.parseFloat(unavailable.paddingInlineStart) +
+        Number.parseFloat(unavailable.borderLeftWidth),
+    ).toBe(Number.parseFloat(available.paddingInlineStart))
+  })
+
+  it('draws no hover layer and no pressed corner', async () => {
+    const { view } = renderUnavailable()
+    const button = view.getByRole('button', { name: 'Search' })
+    const resting = getComputedStyle(button).borderTopLeftRadius
+
+    await userEvent.hover(button)
+    fireEvent.pointerDown(button, { button: 0, pointerId: 1 })
+
+    expect(getComputedStyle(button).backgroundImage).toBe('none')
+    expect(getComputedStyle(button).borderTopLeftRadius).toBe(resting)
+    fireEvent.pointerUp(button, { button: 0, pointerId: 1 })
+  })
+
+  // A reason beside a disabled, pending or toggle state would be two states
+  // drawn at once, so the types refuse each.
+  it('is refused beside isDisabled, isPending and a toggle', () => {
+    // @ts-expect-error -- unavailable or disabled, never both
+    const disabled = <Button isDisabled unavailableReason={REASON} />
+    // @ts-expect-error -- unavailable or pending, never both
+    const pending = <Button isPending unavailableReason={REASON} />
+    // @ts-expect-error -- a toggle is never unavailable
+    const toggle = <Button isSelected unavailableReason={REASON} />
+    const maybe = REASON as string | undefined
+    const conditional = <Button unavailableReason={maybe}>Search</Button>
+
+    expect([disabled, pending, toggle, conditional]).toHaveLength(4)
+  })
 })
