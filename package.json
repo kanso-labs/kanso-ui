@@ -80,7 +80,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.19",
     "@chromatic-com/storybook": "5.6.1",
     "@codecov/rollup-plugin": "2.0.1",
     "@commitlint/cli": "21.3.0",
