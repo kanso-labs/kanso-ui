@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.68.2](https://github.com/kanso-labs/kanso-ui/compare/v0.68.1...v0.68.2) (2026-12-12)
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.19 ([#2573](https://github.com/kanso-labs/kanso-ui/issues/2573)) ([d85c580](https://github.com/kanso-labs/kanso-ui/commit/d85c580b4ef720db65cdf94e77f4a795bfebcf9f))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.3 ([#2574](https://github.com/kanso-labs/kanso-ui/issues/2574)) ([bba696b](https://github.com/kanso-labs/kanso-ui/commit/bba696be0119a836de98fbe976cdfe107963d75c))
+* update dependency @types/node to v26.6.12 ([#2565](https://github.com/kanso-labs/kanso-ui/issues/2565)) ([9451dd4](https://github.com/kanso-labs/kanso-ui/commit/9451dd4cd6306d0007e2b32ee42734b138a2a3ad))
+* update dependency tsdown to v0.23.10 ([#2566](https://github.com/kanso-labs/kanso-ui/issues/2566)) ([2a5e3eb](https://github.com/kanso-labs/kanso-ui/commit/2a5e3eb722f1c492f3a37e9b2a1994c89da0870e))
+* update storybook to v11.0.4 ([#2567](https://github.com/kanso-labs/kanso-ui/issues/2567)) ([2402f52](https://github.com/kanso-labs/kanso-ui/commit/2402f52450ce3807a9997b7575b335ee1cd21ff7))
+* update storybook to v11.0.5 ([#2575](https://github.com/kanso-labs/kanso-ui/issues/2575)) ([88537b9](https://github.com/kanso-labs/kanso-ui/commit/88537b99cf8447694c9020d9684d5c2bd1d040ef))
+
 ## [0.68.1](https://github.com/kanso-labs/kanso-ui/compare/v0.68.0...v0.68.1) (2026-12-09)
 
 
