@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.68.3](https://github.com/kanso-labs/kanso-ui/compare/v0.68.2...v0.68.3) (2026-12-12)
+
+
+### Dependencies
+
+* update dependency @fontsource-variable/roboto-serif to v5.3.2 ([#2577](https://github.com/kanso-labs/kanso-ui/issues/2577)) ([05a84e4](https://github.com/kanso-labs/kanso-ui/commit/05a84e4d915c55f42f12673b13edebbcf71315bb))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.95 ([#2579](https://github.com/kanso-labs/kanso-ui/issues/2579)) ([a56dd09](https://github.com/kanso-labs/kanso-ui/commit/a56dd0943d165f9b27c00effa6cde4be8e08697d))
+
 ## [0.68.2](https://github.com/kanso-labs/kanso-ui/compare/v0.68.1...v0.68.2) (2026-12-12)
 
 
