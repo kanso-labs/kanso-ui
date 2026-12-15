@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.68.5](https://github.com/kanso-labs/kanso-ui/compare/v0.68.4...v0.68.5) (2026-12-15)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.96 ([#2584](https://github.com/kanso-labs/kanso-ui/issues/2584)) ([8acdc71](https://github.com/kanso-labs/kanso-ui/commit/8acdc71d618f29f272283a03112113a29931b52d))
+* update dependency vite to v8.4.3 ([#2585](https://github.com/kanso-labs/kanso-ui/issues/2585)) ([fca3ae5](https://github.com/kanso-labs/kanso-ui/commit/fca3ae596cb7011cb0222f16eb4de812cc7ef41d))
+
 ## [0.68.4](https://github.com/kanso-labs/kanso-ui/compare/v0.68.3...v0.68.4) (2026-12-14)
 
 
