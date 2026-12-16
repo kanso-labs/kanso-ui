@@ -91,7 +91,7 @@
     "@fontsource-variable/roboto-serif": "5.3.2",
     "@kanso-labs/kanso-ui-core": "0.10.4",
     "@kanso-labs/unplugin-style-dictionary": "0.10.97",
-    "@microsoft/api-extractor": "7.61.0",
+    "@microsoft/api-extractor": "7.61.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@storybook/addon-a11y": "11.0.7",
     "@storybook/addon-docs": "11.0.7",
