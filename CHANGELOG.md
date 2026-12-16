@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.68.6](https://github.com/kanso-labs/kanso-ui/compare/v0.68.5...v0.68.6) (2026-12-16)
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.20 ([#2597](https://github.com/kanso-labs/kanso-ui/issues/2597)) ([9f7abc4](https://github.com/kanso-labs/kanso-ui/commit/9f7abc475fbd0f1bf41c22d1649af285cd16c598))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.97 ([#2588](https://github.com/kanso-labs/kanso-ui/issues/2588)) ([df25657](https://github.com/kanso-labs/kanso-ui/commit/df25657cd7048704d9652fafd07b2d308290e18d))
+* update dependency @types/react to v19.3.4 ([#2589](https://github.com/kanso-labs/kanso-ui/issues/2589)) ([1165b03](https://github.com/kanso-labs/kanso-ui/commit/1165b03d494e4dd6ff2e9d3eb40322aeb71f7418))
+* update dependency vite to v8.4.4 ([#2590](https://github.com/kanso-labs/kanso-ui/issues/2590)) ([b5e8ffe](https://github.com/kanso-labs/kanso-ui/commit/b5e8ffe8e930983d7c4552d5f845439af630d8ca))
+* update storybook to v11.0.6 ([#2591](https://github.com/kanso-labs/kanso-ui/issues/2591)) ([26e030a](https://github.com/kanso-labs/kanso-ui/commit/26e030a4b619f5bc5420afab77f3dfa1c372c37b))
+* update storybook to v11.0.7 ([#2603](https://github.com/kanso-labs/kanso-ui/issues/2603)) ([9e7e31d](https://github.com/kanso-labs/kanso-ui/commit/9e7e31d9a12ab3109effc767cbe2024a1e138f8e))
+
 ## [0.68.5](https://github.com/kanso-labs/kanso-ui/compare/v0.68.4...v0.68.5) (2026-12-15)
 
 
