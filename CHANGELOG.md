@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.68.7](https://github.com/kanso-labs/kanso-ui/compare/v0.68.6...v0.68.7) (2026-12-17)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.5 ([#2604](https://github.com/kanso-labs/kanso-ui/issues/2604)) ([3812a2f](https://github.com/kanso-labs/kanso-ui/commit/3812a2faeffa8dc4f92ace48fe8fc95142adf5f4))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.98 ([#2601](https://github.com/kanso-labs/kanso-ui/issues/2601)) ([afc0de0](https://github.com/kanso-labs/kanso-ui/commit/afc0de0230a18c1777e4bc2f7c11cd0de0507f28))
+* update dependency style-dictionary to v5.8.1 ([#2602](https://github.com/kanso-labs/kanso-ui/issues/2602)) ([1427536](https://github.com/kanso-labs/kanso-ui/commit/1427536ed1f5be3197e7be81485c9ee05b9ef6e4))
+
 ## [0.68.6](https://github.com/kanso-labs/kanso-ui/compare/v0.68.5...v0.68.6) (2026-12-16)
 
 
