@@ -7,7 +7,13 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   UNSTABLE_Toast as RACToast,
   UNSTABLE_ToastContent as RACToastContent,
@@ -137,12 +143,6 @@ import IconButton from '../icon-button'
 const MESSAGE_MS = 6000
 const ACTION_MINIMUM_MS = 10_000
 const UNTIL_CLOSED = 0
-
-// How long a closing snackbar takes to fade, and so how long it stays in the
-// document once something has closed it: `durationShort2`, the token the fade
-// below runs for. A theme that lengthens that token has its fade cut short
-// here, since the queue cannot read a duration out of the stylesheet.
-const EXIT_MS = 150
 
 // Below 600px the strip runs the width of the window; above it, it takes its
 // content's width up to Kanso's 560.
@@ -486,6 +486,15 @@ type Titles = RefObject<Map<string, HTMLElement>>
  * its close button call it on the queue they were handed, as `SnackbarQueue`
  * does — so this one override covers all of them: the strip is marked as
  * fading, and React Aria closes it once the fade has run.
+ *
+ * **The fade's own end is what closes it, not a timer.** The strip reports
+ * through `finish` when the animations running on it have finished — see
+ * `useExitAnimation` — which is how React Aria waits out a closing popover's
+ * exit. A timer set for the fade's duration started as `close` ran, before
+ * the strip had even been restyled to fade, so it came due with the fade
+ * partway through and the rest of it popped out; it could also only be as
+ * long as the token's default, where the animation reads the theme's value.
+ * A strip that is not on the page has no fade to wait for, and closes at once.
  */
 class FadingToastQueue extends RACToastQueue<SnackbarMessage> {
   // The strips fading out.
@@ -496,6 +505,9 @@ class FadingToastQueue extends RACToastQueue<SnackbarMessage> {
   // Run as a strip starts to close — see `SnackbarQueue`.
   readonly #onClosing: (key: string) => void
 
+  // The strips on the page, which are the ones with a fade to run.
+  readonly #shown = new Set<string>()
+
   constructor(onClosing: (key: string) => void) {
     // One at a time, which is what the page shows. React Aria shows the
     // newest, so a message added while another is up or fading takes its
@@ -504,22 +516,47 @@ class FadingToastQueue extends RACToastQueue<SnackbarMessage> {
     this.#onClosing = onClosing
   }
 
-  /** Starts a toast fading, and closes it once the fade has run. */
+  /**
+   * Starts a toast fading. Its strip calls `finish` once the fade has run; a
+   * toast with no strip on the page is closed at once.
+   */
   override close(key: string) {
+    if (this.#fading.has(key)) {
+      return
+    }
     this.#onClosing(key)
     this.#fading.add(key)
-    setTimeout(() => {
-      this.#fading.delete(key)
-      super.close(key)
-    }, EXIT_MS)
     for (const listener of this.#listeners) {
       listener()
+    }
+    if (!this.#shown.has(key)) {
+      this.finish(key)
+    }
+  }
+
+  /** Closes a fading toast, its fade over. Does nothing for any other. */
+  finish(key: string) {
+    if (this.#fading.delete(key)) {
+      super.close(key)
     }
   }
 
   /** Whether a toast is fading out. */
   isFading(key: string) {
     return this.#fading.has(key)
+  }
+
+  /**
+   * Records a toast's strip as on the page, and returns what records it gone.
+   * A strip leaving the page mid-fade — a newer message took its place, or
+   * the region unmounted — has nothing left to draw, so its toast closes.
+   */
+  show(key: string) {
+    this.#shown.add(key)
+    return () => {
+      this.#shown.delete(key)
+      this.finish(key)
+    }
   }
 
   /** Calls `listener` whenever a toast starts to fade. */
@@ -815,10 +852,11 @@ function SnackbarToast({
 }) {
   const { action, message, showCloseButton, tone } = toast.content
   const fading = useFading(queue, toast.key)
+  const strip = useExitAnimation(queue, toast.key, fading)
 
   return (
     <RACToast
-      ref={escapeCloses(close)}
+      ref={stripRef(strip, close)}
       toast={toast}
       {...stylex.props(styles.toast, fading && styles.toastFading)}
     >
@@ -841,6 +879,22 @@ function SnackbarToast({
       />
     </RACToast>
   )
+}
+
+/**
+ * The strip's ref: it closes on Escape, and is held in `strip` for
+ * `useExitAnimation` to read its animations from.
+ */
+function stripRef(strip: RefObject<HTMLDivElement | null>, close: () => void) {
+  const closes = escapeCloses(close)
+  return (element: HTMLDivElement | null) => {
+    strip.current = element
+    const cleanup = closes(element)
+    return () => {
+      strip.current = null
+      cleanup()
+    }
+  }
 }
 
 /** A ref that keeps a strip's title in `titles` while it is on the page. */
@@ -899,6 +953,54 @@ function useAnnouncement(queue: SnackbarQueue, titles: Titles): string {
   return announced !== undefined && announced.key === current?.key
     ? announced.words
     : ''
+}
+
+/**
+ * Keeps a toast's strip registered with its queue while it is on the page,
+ * and once it starts fading, closes the toast when the animations running on
+ * the strip have finished: the fade, under reduced motion as well, since a
+ * fade moves nothing. What runs is read off the strip rather than timed, the
+ * check React Aria's own exit animation makes, so the fade is never cut short
+ * and a theme's `duration-short2` is waited out at whatever length it sets.
+ * Where nothing runs — an environment with no animations, or a stylesheet
+ * that sets none — the toast closes at once; an animation that is cancelled
+ * rather than finished closes it too, so nothing waits on a fade that will
+ * never end.
+ *
+ * Read in a layout effect, after the fading style is on the strip and before
+ * the browser paints a frame of it.
+ */
+function useExitAnimation(queue: SnackbarQueue, key: string, fading: boolean) {
+  const toasts = queue.rac instanceof FadingToastQueue ? queue.rac : undefined
+  const strip = useRef<HTMLDivElement | null>(null)
+
+  useLayoutEffect(() => toasts?.show(key), [toasts, key])
+
+  useLayoutEffect(() => {
+    const element = strip.current
+    if (!fading || toasts === undefined) {
+      return
+    }
+    const finish = () => {
+      toasts.finish(key)
+    }
+    const running =
+      element === null || !('getAnimations' in element)
+        ? []
+        : element
+            .getAnimations()
+            .filter((animation) => animation.playState === 'running')
+    if (running.length === 0) {
+      finish()
+      return
+    }
+    void Promise.all(running.map(async (animation) => animation.finished)).then(
+      finish,
+      finish,
+    )
+  }, [fading, toasts, key])
+
+  return strip
 }
 
 /**

@@ -1536,7 +1536,7 @@ describe("Kanso's menu", () => {
 
   // The closing fade, read off a surface React Aria is holding on the page
   // while it plays.
-  it('fades out over 300ms, and at once for a reader who asked for less motion', async () => {
+  it('fades out over 150ms, and at once for a reader who asked for less motion', async () => {
     const view = setup()
     const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
     const opening = getComputedStyle(surface).animationName
@@ -1553,11 +1553,37 @@ describe("Kanso's menu", () => {
 
     expect(getComputedStyle(surface).animationName).not.toBe(opening)
     expect(getComputedStyle(surface).animationName).not.toBe('none')
-    expect(getComputedStyle(surface).animationDuration).toBe('0.3s')
+    // `duration-short2`: quicker out than the 300ms it came in by.
+    expect(getComputedStyle(surface).animationDuration).toBe('0.15s')
+    expect(getComputedStyle(surface).animationTimingFunction).toBe(
+      'cubic-bezier(0.3, 0, 0.8, 0.15)',
+    )
     // It fades to begin with, so the zero is the query's doing.
     expect(resting).toBeDefined()
     expect(resting).not.toBe('0s')
     expect(reduced).toBe('0s')
+  })
+
+  // A press during the fade reaches whatever lies beneath the surface,
+  // rather than an item that is going away.
+  it('lets a press through once it starts to close', async () => {
+    const view = setup()
+    const surface = surfaceOf(view.getByRole('menu', { name: 'Open' }))
+    expect(getComputedStyle(surface).pointerEvents).not.toBe('none')
+
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      })
+    })
+    await waitFor(() => {
+      expect(surface.hasAttribute('data-exiting')).toBe(true)
+    })
+
+    expect(getComputedStyle(surface).pointerEvents).toBe('none')
+    const { height, left, top, width } = surface.getBoundingClientRect()
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2)
+    expect(hit === null || !surface.contains(hit)).toBe(true)
   })
 
   it('separates a group with a divider hairline, 4px either side', () => {

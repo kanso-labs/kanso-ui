@@ -83,8 +83,20 @@ function statusIn(view: ReturnType<typeof render>) {
 
 const UNDO = { label: 'Undo', onPress: () => {} }
 
-// How long a closed strip stays to fade out, as `EXIT_MS` in the component.
-const EXIT_MS = 150
+/**
+ * Plays out every animation on the page, a closing strip's fade among them,
+ * and lets the strip that was waiting on it leave. A strip leaves when its
+ * fade has finished, which is the animation's doing rather than a timer's, so
+ * fake timers alone never get it there.
+ */
+async function fadeOut() {
+  await act(async () => {
+    for (const animation of document.getAnimations()) {
+      animation.finish()
+    }
+    await Promise.resolve()
+  })
+}
 
 // A word longer than a phone-width strip holds, which a file name or a German
 // compound easily is.
@@ -400,7 +412,7 @@ describe('snackbar', () => {
 
     // Three messages added in quick succession are one message on screen for
     // one lifetime, not three drained one after another.
-    it('leaves nothing behind three messages added at once', () => {
+    it('leaves nothing behind three messages added at once', async () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -412,8 +424,9 @@ describe('snackbar', () => {
         expect(view.getByText('Third item')).not.toBeNull()
 
         act(() => {
-          vi.advanceTimersByTime(6000 + EXIT_MS)
+          vi.advanceTimersByTime(6000)
         })
+        await fadeOut()
 
         expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(
           0,
@@ -428,7 +441,7 @@ describe('snackbar', () => {
     // A message alone is shown for six seconds, Kanso's least; one carrying
     // an action stays until it is taken or closed — see the durations in the
     // component. It then fades, and is gone once the fade has run.
-    it('leaves on its own after six seconds', () => {
+    it('leaves on its own after six seconds', async () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -447,16 +460,14 @@ describe('snackbar', () => {
         })
         expect(isFading(view.getByText('First item'))).toBe(true)
 
-        act(() => {
-          vi.advanceTimersByTime(EXIT_MS)
-        })
+        await fadeOut()
         expect(view.queryByText('First item')).toBeNull()
       } finally {
         vi.useRealTimers()
       }
     })
 
-    it('stays until closed when there is an action to take', () => {
+    it('stays until closed when there is an action to take', async () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -473,8 +484,8 @@ describe('snackbar', () => {
 
         act(() => {
           queue.close(key)
-          vi.advanceTimersByTime(EXIT_MS)
         })
+        await fadeOut()
         expect(view.queryByText('First item')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -484,7 +495,7 @@ describe('snackbar', () => {
     it.each<[string, SnackbarOptions]>([
       ['alone', {}],
       ['with an action', { action: UNDO }],
-    ])('takes a timeout of its own, %s', (_, options) => {
+    ])('takes a timeout of its own, %s', async (_, options) => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -498,8 +509,9 @@ describe('snackbar', () => {
         expect(isFading(view.getByText('First item'))).toBe(false)
 
         act(() => {
-          vi.advanceTimersByTime(5100 + EXIT_MS)
+          vi.advanceTimersByTime(5100)
         })
+        await fadeOut()
         expect(view.queryByText('First item')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -512,32 +524,36 @@ describe('snackbar', () => {
     it.each<[string, SnackbarOptions, number]>([
       ['alone', {}, 6000],
       ['with an action', { action: UNDO }, 10_000],
-    ])('holds a shorter timeout to its least, %s', (_, options, least) => {
-      vi.useFakeTimers()
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      try {
-        const { queue, view } = setup()
-        act(() => {
-          queue.add('First item', { ...options, timeout: 1000 })
-        })
-        expect(warn).toHaveBeenCalledWith(
-          expect.stringContaining(`lengthened to ${least}ms`),
-        )
+    ])(
+      'holds a shorter timeout to its least, %s',
+      async (_, options, least) => {
+        vi.useFakeTimers()
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        try {
+          const { queue, view } = setup()
+          act(() => {
+            queue.add('First item', { ...options, timeout: 1000 })
+          })
+          expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining(`lengthened to ${least}ms`),
+          )
 
-        act(() => {
-          vi.advanceTimersByTime(least - 100)
-        })
-        expect(isFading(view.getByText('First item'))).toBe(false)
+          act(() => {
+            vi.advanceTimersByTime(least - 100)
+          })
+          expect(isFading(view.getByText('First item'))).toBe(false)
 
-        act(() => {
-          vi.advanceTimersByTime(200 + EXIT_MS)
-        })
-        expect(view.queryByText('First item')).toBeNull()
-      } finally {
-        warn.mockRestore()
-        vi.useRealTimers()
-      }
-    })
+          act(() => {
+            vi.advanceTimersByTime(200)
+          })
+          await fadeOut()
+          expect(view.queryByText('First item')).toBeNull()
+        } finally {
+          warn.mockRestore()
+          vi.useRealTimers()
+        }
+      },
+    )
 
     // React Aria runs no timer for a value below zero, as for zero itself, so
     // there is no timer to hold and the message stays.
@@ -558,7 +574,7 @@ describe('snackbar', () => {
       }
     })
 
-    it('keeps a timeout of seven seconds as it is', () => {
+    it('keeps a timeout of seven seconds as it is', async () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -572,15 +588,16 @@ describe('snackbar', () => {
         expect(isFading(view.getByText('First item'))).toBe(false)
 
         act(() => {
-          vi.advanceTimersByTime(200 + EXIT_MS)
+          vi.advanceTimersByTime(200)
         })
+        await fadeOut()
         expect(view.queryByText('First item')).toBeNull()
       } finally {
         vi.useRealTimers()
       }
     })
 
-    it('keeps a message with a timeout of 0 until it is closed', () => {
+    it('keeps a message with a timeout of 0 until it is closed', async () => {
       vi.useFakeTimers()
       try {
         const { queue, view } = setup()
@@ -596,8 +613,8 @@ describe('snackbar', () => {
 
         act(() => {
           queue.close(key)
-          vi.advanceTimersByTime(EXIT_MS)
         })
+        await fadeOut()
         expect(view.queryByText('First item')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -606,7 +623,7 @@ describe('snackbar', () => {
 
     // A message that stays until it is closed holds nothing up: the next one
     // takes its place at once, closing it, and then leaves on its own timer.
-    it('lets the next message replace one that stays until closed', () => {
+    it('lets the next message replace one that stays until closed', async () => {
       vi.useFakeTimers()
       try {
         const onClose = vi.fn<() => void>()
@@ -622,8 +639,9 @@ describe('snackbar', () => {
         expect(view.getByText('Second item')).not.toBeNull()
 
         act(() => {
-          vi.advanceTimersByTime(6000 + EXIT_MS * 2)
+          vi.advanceTimersByTime(6000)
         })
+        await fadeOut()
         expect(view.queryByRole('alertdialog')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -672,7 +690,7 @@ describe('snackbar', () => {
   // closed strip on screen for as long as its fade runs — see
   // `FadingToastQueue` in the component.
   describe('leaving', () => {
-    it('fades out before it leaves', () => {
+    it('fades out before it leaves', async () => {
       vi.useFakeTimers()
       try {
         const { key, queue, strip, view } = shownWith()
@@ -685,22 +703,77 @@ describe('snackbar', () => {
         const style = getComputedStyle(strip)
         expect(style.animationName).not.toBe(arriving)
         expect(style.animationName).not.toBe('none')
-        expect(style.animationDuration).toBe(`${EXIT_MS / 1000}s`)
+        // `duration-short2`, as the strip's other short motion is.
+        expect(style.animationDuration).toBe('0.15s')
         expect(style.animationFillMode).toBe('forwards')
         expect(style.pointerEvents).toBe('none')
 
-        act(() => {
-          vi.advanceTimersByTime(EXIT_MS - 10)
-        })
-        expect(view.queryByRole('alertdialog')).toBe(strip)
-
-        act(() => {
-          vi.advanceTimersByTime(10)
-        })
+        await fadeOut()
         expect(view.queryByRole('alertdialog')).toBeNull()
       } finally {
         vi.useRealTimers()
       }
+    })
+
+    // The strip leaves when its fade has run, however long that takes: a
+    // main thread busy elsewhere, or a theme lengthening `duration-short2`,
+    // stretches the fade, and a timer set as it started came due partway
+    // through it and cut the rest.
+    it('stays for the whole of its fade, however long it runs', async () => {
+      vi.useFakeTimers()
+      try {
+        const { key, queue, strip, view } = shownWith()
+        act(() => {
+          queue.close(key)
+        })
+        const fade = strip.getAnimations()
+        expect(fade).not.toHaveLength(0)
+        for (const animation of fade) {
+          animation.pause()
+        }
+
+        act(() => {
+          vi.advanceTimersByTime(1000)
+        })
+        expect(view.queryByRole('alertdialog')).toBe(strip)
+
+        await fadeOut()
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // With no animation to wait for — a browser that runs none, or a
+    // stylesheet that sets none — the strip leaves at once rather than never.
+    it('leaves at once where no fade runs', () => {
+      const { key, queue, strip, view } = shownWith()
+      vi.spyOn(strip, 'getAnimations').mockReturnValue([])
+
+      act(() => {
+        queue.close(key)
+      })
+      expect(view.queryByRole('alertdialog')).toBeNull()
+    })
+
+    // A fade cancelled rather than finished ends too, so nothing waits on
+    // one that will never finish.
+    it('leaves when its fade is cancelled', async () => {
+      const { key, queue, strip, view } = shownWith()
+      act(() => {
+        queue.close(key)
+      })
+      expect(view.queryByRole('alertdialog')).toBe(strip)
+
+      await act(async () => {
+        for (const animation of strip.getAnimations()) {
+          animation.cancel()
+        }
+        await Promise.resolve()
+      })
+      await waitFor(() => {
+        expect(view.queryByRole('alertdialog')).toBeNull()
+      })
     })
 
     // A fade moves nothing, so it stays for a reader who asked for less
@@ -727,7 +800,7 @@ describe('snackbar', () => {
 
     // Its close button is React Aria's, which closes the toast on the queue
     // underneath rather than through `close`.
-    it('fades out from its close button', () => {
+    it('fades out from its close button', async () => {
       vi.useFakeTimers()
       try {
         const { strip, view } = shownWith({ showCloseButton: true })
@@ -735,9 +808,7 @@ describe('snackbar', () => {
         fireEvent.click(view.getByRole('button', { name: 'Close' }))
         expect(isFading(strip)).toBe(true)
 
-        act(() => {
-          vi.advanceTimersByTime(EXIT_MS)
-        })
+        await fadeOut()
         expect(view.queryByRole('alertdialog')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -746,7 +817,7 @@ describe('snackbar', () => {
 
     // A call site committing a change unless Undo was pressed hears of the
     // close when it happens, not once the strip has finished drawing it.
-    it('runs onClose as it starts to fade, and once', () => {
+    it('runs onClose as it starts to fade, and once', async () => {
       vi.useFakeTimers()
       try {
         const { key, onClose, queue } = shownWith()
@@ -759,8 +830,8 @@ describe('snackbar', () => {
         act(() => {
           queue.close(key)
           queue.clear()
-          vi.advanceTimersByTime(EXIT_MS)
         })
+        await fadeOut()
         expect(onClose).toHaveBeenCalledTimes(1)
       } finally {
         vi.useRealTimers()
@@ -799,10 +870,8 @@ describe('snackbar', () => {
         expect(view.getByText('Second item')).not.toBeNull()
         expect(onClose).toHaveBeenCalledTimes(1)
 
-        // The older one runs out its fade unseen, and does not come back.
-        act(() => {
-          vi.advanceTimersByTime(EXIT_MS)
-        })
+        // The older one leaves as soon as it is off the page, and does not
+        // come back.
         expect(view.queryByText('First item')).toBeNull()
         expect(isFading(view.getByText('Second item'))).toBe(false)
       } finally {
