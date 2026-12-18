@@ -93,7 +93,7 @@ function useImageLoadingStatus(src: string | undefined) {
   // those. An image still loading is left to its handlers.
   const ref = useCallback(
     (image: HTMLImageElement | null) => {
-      if (image === null || !image.complete) {
+      if (!image?.complete) {
         return
       }
       if (image.naturalWidth > 0) {
