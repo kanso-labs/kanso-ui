@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.68.9](https://github.com/kanso-labs/kanso-ui/compare/v0.68.8...v0.68.9) (2026-12-18)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.6 ([#2617](https://github.com/kanso-labs/kanso-ui/issues/2617)) ([7bb7877](https://github.com/kanso-labs/kanso-ui/commit/7bb78775a3d88ad96656e8e321a1e5225fbc79f9))
+
 ## [0.68.8](https://github.com/kanso-labs/kanso-ui/compare/v0.68.7...v0.68.8) (2026-12-18)
 
 
