@@ -317,16 +317,29 @@ it contributed, and without ESLint nothing needs it. Four things follow:
   error the parser reports before any rule runs.
 - **Perfectionist and the Storybook plugin still depend on
   `@typescript-eslint/utils`**, for AST types and helpers, and it peers on
-  `typescript <6.1.0`. The `overrides` entries in `package.json` point that peer
-  at the root's TypeScript, which is what lets `npm ci` resolve. Neither plugin
-  calls the compiler for the rules configured here; perfectionist looks for the
-  compiler API only to read `tsconfig` paths for an option this config does not
-  set, and does without when the API is absent.
+  `typescript <6.1.0`. The `overrides` entries in `package.json` point the
+  `typescript` peer of each plugin's own nested `@typescript-eslint/utils` at
+  the root's TypeScript, and reach no further: the hoisted
+  `@typescript-eslint/typescript-estree`, `project-service` and `tsconfig-utils`
+  keep their `<6.1.0` peer, which `npm ls` marks invalid against the root's 7.1,
+  while `npm install` and `npm ci` still resolve. Those invalid entries go once
+  a typescript-eslint release widens its `typescript` peer, or once the plugins
+  stop depending on it. Do not widen the overrides into a global `typescript`
+  entry, which would also replace the TypeScript API Extractor and attw keep for
+  themselves. Neither plugin calls the compiler for the rules configured here;
+  perfectionist looks for the compiler API only to read `tsconfig` paths for an
+  option this config does not set, and does without when the API is absent.
 - **Never host `@typescript-eslint/eslint-plugin` itself.** Its type-aware rules
   need `parserServices`, which the JS-plugin API does not provide; the
   `typescript/` rules oxlint runs type-aware through `oxlint-tsgolint` are the
   replacement. JS plugins are also outside oxlint's semver, so a bump that
   breaks one fails `Lint` rather than landing.
+
+Nothing in `.github/renovate.json` holds TypeScript back any more, so Renovate
+opens its next minor as it does any bump. Expect a TypeScript 7.2 pull request
+to fail `Build` until tsdown and rolldown-plugin-dts widen their `typescript`
+peer, since rolldown-plugin-dts pins the 7.1 minor; that failure is the peer
+range doing its job, not a regression.
 
 ## Testing
 

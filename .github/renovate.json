@@ -22,9 +22,13 @@
       "matchPackageNames": ["@commitlint/**"]
     },
     {
-      "description": "The ESLint plugins oxlint hosts through jsPlugins in .oxlintrc.json; ESLint itself no longer runs here. They move together because oxlint loads them from one config, and a bump that breaks the JS-plugin API fails the Lint check rather than landing. eslint-plugin-storybook is negated because it moves with the storybook group.",
+      "description": "The ESLint plugins oxlint hosts through jsPlugins in .oxlintrc.json; ESLint itself no longer runs here. They move together because oxlint loads them from one config, and a bump that breaks the JS-plugin API fails the Lint check rather than landing. eslint-plugin-oxlint is negated so that this group can never take it from the shared preset's oxlint and oxfmt group, should it be installed again, and eslint-plugin-storybook because it moves with the storybook group.",
       "groupName": "eslint plugins",
-      "matchPackageNames": ["eslint-plugin-**", "!eslint-plugin-storybook"]
+      "matchPackageNames": [
+        "eslint-plugin-**",
+        "!eslint-plugin-oxlint",
+        "!eslint-plugin-storybook"
+      ]
     },
     {
       "groupName": "react",
