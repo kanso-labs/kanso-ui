@@ -118,6 +118,14 @@ function hasClasses(element: Element, classes: string[]) {
 }
 
 /**
+ * `Array.isArray` narrows to `any[]`, which would leave the values read out
+ * of a list untyped; this narrows to a list of values still to be checked.
+ */
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
+/**
  * Records every animation started while `run` runs, as the transform it
  * starts and ends at, and puts the real `animate` back afterwards.
  */
@@ -153,7 +161,7 @@ function transformsOf(keyframes: Keyframe[] | null | PropertyIndexedKeyframes) {
     keyframes === null || Array.isArray(keyframes)
       ? undefined
       : keyframes.transform
-  const [start, end] = Array.isArray(transform) ? transform : []
+  const [start, end] = isList(transform) ? transform : []
   if (typeof start !== 'string' || typeof end !== 'string') {
     throw new TypeError(
       'expected a ripple to move from one transform to another',

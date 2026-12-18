@@ -137,7 +137,7 @@ function isShownBy(
   if (edge !== null && end > edge) {
     return false
   }
-  if (body === null || !body.contains(element)) {
+  if (!body?.contains(element)) {
     return true
   }
   const shown = body.getBoundingClientRect()

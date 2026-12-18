@@ -548,7 +548,7 @@ describe('menu', () => {
 
         const checks = second.querySelectorAll('svg')
         expect(checks).toHaveLength(1)
-        expect(checks[0]?.getAttribute('aria-hidden')).toBe('true')
+        expect(checks[0].getAttribute('aria-hidden')).toBe('true')
         expect(first.querySelectorAll('svg')).toHaveLength(0)
       },
     )
