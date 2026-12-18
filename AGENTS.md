@@ -768,7 +768,7 @@ Three things about it are worth knowing:
   warning fails the run, so that split is what leaves a changed report as the
   one thing that fails the check. The `ae-forgotten-export` comments in a report
   name types a public signature uses that the entry does not export.
-- **It analyses with the TypeScript it bundles**, 5.9 against this repository's
+- **It analyses with the TypeScript it bundles**, 6.0 against this repository's
   7.1, and prints a notice saying so on every run. It reads declaration files
   rather than source, which is why the gap costs nothing today; a declaration
   the bundled compiler could not read would surface as a compiler message, and
