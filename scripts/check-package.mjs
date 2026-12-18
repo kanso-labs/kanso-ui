@@ -31,12 +31,13 @@
 // which an app with layered CSS of its own orders the library by — see
 // tsdown.config.ts.
 //
-// The sixth is the published types under TypeScript 6's defaults, which turn
-// `noUncheckedSideEffectImports` on. attw reports whether each entry resolves
-// to a declaration; it does not compile a consumer, and a declaration that
-// imports a stylesheet is what TS2882 is about. So the types are read for
-// that import, and a consumer with no `*.css` declaration of its own is
-// compiled against them with `skipLibCheck` off — see scripts/consumer-types.
+// The sixth is the published types under the defaults TypeScript has had
+// since 6.0, which turn `noUncheckedSideEffectImports` on. attw reports whether
+// each entry resolves to a declaration; it does not compile a consumer, and a
+// declaration that imports a stylesheet is what TS2882 is about. So the types
+// are read for that import, and a consumer with no `*.css` declaration of its
+// own is compiled against them with `skipLibCheck` off — see
+// scripts/consumer-types.
 //
 // The fifth is the client boundary a server component meets. Every component
 // module has to open with "use client" in dist, not only in src, since that is
@@ -84,6 +85,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
@@ -912,11 +914,14 @@ check('no published declaration imports a stylesheet', () => {
   }
 })
 
-check('a consumer type-checks under TypeScript 6 defaults', () => {
+check("a consumer type-checks under TypeScript's defaults", () => {
+  // TypeScript 7's exports map names no `bin/tsc`, so the binary is found
+  // beside its package.json, which it does export.
+  const manifest = require.resolve('typescript/package.json')
   const result = spawnSync(
     process.execPath,
     [
-      require.resolve('typescript/bin/tsc'),
+      join(dirname(manifest), 'bin', 'tsc'),
       '-p',
       new URL('consumer-types/tsconfig.json', import.meta.url).pathname,
     ],

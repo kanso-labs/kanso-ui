@@ -155,13 +155,13 @@ symptom -> root cause -> fix. `[GENERAL]` applies beyond one component.
   second in the brand stack behind the shipped Roboto Serif, as a system font,
   as validate already treats Georgia.
 
-- `.design-sync/` sits outside the repo's linters and formatter (oxlint,
-  ESLint and oxfmt ignore it, and its own `.lintstagedrc.json` gives the
+- `.design-sync/` sits outside the repo's linter and formatter (oxlint and
+  oxfmt ignore it, and its own `.lintstagedrc.json` gives the
   pre-commit hook nothing to run) -> the fork's exact bytes are part of the
   grade contract, so a reformat would re-key every grade, and the generated
   docs and the converter's own conventions are not the library's. The same
   ignore lists skip `ds-bundle/` and `.ds-sync/`, the sync's local outputs,
-  which ESLint would otherwise walk.
+  which oxlint would otherwise walk.
 
 ## Re-sync risks
 
