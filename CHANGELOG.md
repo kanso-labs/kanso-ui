@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.68.8](https://github.com/kanso-labs/kanso-ui/compare/v0.68.7...v0.68.8) (2026-12-18)
+
+
+### Dependencies
+
+* move to TypeScript 7.1 ([#2614](https://github.com/kanso-labs/kanso-ui/issues/2614)) ([fa6435f](https://github.com/kanso-labs/kanso-ui/commit/fa6435fb111ec0e7c4d4d9872308bde57cd4f6d5))
+* update node.js to v26.15.1 ([#2610](https://github.com/kanso-labs/kanso-ui/issues/2610)) ([fa661e0](https://github.com/kanso-labs/kanso-ui/commit/fa661e06bf0c29e8522e077046322757b56b8b6d))
+
 ## [0.68.7](https://github.com/kanso-labs/kanso-ui/compare/v0.68.6...v0.68.7) (2026-12-17)
 
 
