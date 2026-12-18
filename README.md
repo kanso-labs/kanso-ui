@@ -975,7 +975,7 @@ mise exec node@"$(awk '/^nodejs/{print $2}' .tool-versions)" -- npm install
 Between them these are the whole gate:
 
 ```shell
-npm run lint   # oxlint, then ESLint, then oxfmt --check
+npm run lint   # oxlint, then oxfmt --check
 npm run build  # tsc -b, then tsdown into dist/
 npm test       # Storybook story tests, vitest in headless Chromium
 ```

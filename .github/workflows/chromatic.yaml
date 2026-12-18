@@ -34,12 +34,12 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.8.6
+        uses: kanso-labs/actions/setup-node@v4.9.0
         with:
           ignore-scripts: true
 
       - name: Run Chromatic
-        uses: chromaui/action@v19.0.1
+        uses: chromaui/action@v19.0.3
         with:
           exitOnceUploaded: true
           onlyChanged: true
