@@ -665,7 +665,7 @@ function PopoverContent({
     return !(trigger?.contains(element) ?? false)
   }, [])
   useInteractOutside({
-    isDisabled: modal || state === null || !state.isOpen,
+    isDisabled: modal || !state?.isOpen,
     onInteractOutside: (event) => {
       if (pressedWithin.current) {
         pressedWithin.current = false

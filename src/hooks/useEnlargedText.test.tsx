@@ -60,7 +60,7 @@ describe('useEnlargedText', () => {
     await settle()
 
     expect(probes()).toHaveLength(1)
-    expect(probes()[0]?.getAttribute('aria-hidden')).toBe('true')
+    expect(probes()[0].getAttribute('aria-hidden')).toBe('true')
 
     view.unmount()
 
