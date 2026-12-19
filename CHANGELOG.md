@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.68.10](https://github.com/kanso-labs/kanso-ui/compare/v0.68.9...v0.68.10) (2026-12-19)
+
+
+### Bug Fixes
+
+* **progress-indicator:** move the indeterminate arc by transforms alone ([#2627](https://github.com/kanso-labs/kanso-ui/issues/2627)) ([f06a77c](https://github.com/kanso-labs/kanso-ui/commit/f06a77c1fc9d16dd470900655cfed1ec80ebc1f9))
+* **snackbar,menu:** wait out the snackbar exit fade and shorten the menu exit ([#2626](https://github.com/kanso-labs/kanso-ui/issues/2626)) ([3e50e9c](https://github.com/kanso-labs/kanso-ui/commit/3e50e9cc30f6c597d9a4623b0f46ce26261b20aa))
+* **tabs:** move the indicator's width with its position ([#2625](https://github.com/kanso-labs/kanso-ui/issues/2625)) ([8af0ebf](https://github.com/kanso-labs/kanso-ui/commit/8af0ebf7636c1b4937b3b643abc1d6bce3455c1e))
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.21 ([#2621](https://github.com/kanso-labs/kanso-ui/issues/2621)) ([9bee30c](https://github.com/kanso-labs/kanso-ui/commit/9bee30cd023349fa45ed46fe96318c86add20107))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.100 ([#2618](https://github.com/kanso-labs/kanso-ui/issues/2618)) ([55a1590](https://github.com/kanso-labs/kanso-ui/commit/55a159069191a513b927ad7e03b7d84b8c7bd4b2))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.101 ([#2624](https://github.com/kanso-labs/kanso-ui/issues/2624)) ([5d5ab2b](https://github.com/kanso-labs/kanso-ui/commit/5d5ab2bfa06de07ba4b0d16b5354fe41ba50cbea))
+* update dependency tsdown to v0.23.11 ([#2629](https://github.com/kanso-labs/kanso-ui/issues/2629)) ([dfe6a54](https://github.com/kanso-labs/kanso-ui/commit/dfe6a544b3fb07c572e1c67b6408adb4abeae6dc))
+
 ## [0.68.9](https://github.com/kanso-labs/kanso-ui/compare/v0.68.8...v0.68.9) (2026-12-18)
 
 
