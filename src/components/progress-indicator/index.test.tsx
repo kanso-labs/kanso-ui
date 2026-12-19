@@ -945,6 +945,50 @@ describe('progress indicator', () => {
   // The indeterminate ring is built from parts that only turn, so the
   // compositor runs all of it and a busy main thread cannot stop it.
   describe('the indeterminate ring', () => {
+    // The compositor runs a transform or an opacity without the main thread,
+    // so an indicator built from them keeps moving through a long task. A
+    // dash pattern or a dash offset is not on that list, and an arc animated
+    // by either stood still while a script ran. Every animation each
+    // indeterminate form starts is read here, keyframe by keyframe, so a
+    // property the compositor cannot take fails whichever part it lands on.
+    it.each([
+      ['the flat ring', { variant: 'circular' }],
+      ['the wavy ring', { shape: 'wavy', variant: 'circular' }],
+      ['the wavy line', { shape: 'wavy' }],
+      ['the flat line', {}],
+    ] as const)('animates %s by transforms alone', (_, props) => {
+      const view = render(
+        <ProgressIndicator isIndeterminate label="Label" {...props} />,
+      )
+      const animations = view
+        .getByRole('progressbar', { name: 'Label' })
+        .getAnimations({ subtree: true })
+      // No animation at all would pass the loop below without reading it.
+      expect(animations).not.toHaveLength(0)
+
+      const timing = new Set([
+        'composite',
+        'computedOffset',
+        'easing',
+        'offset',
+      ])
+      const animated = new Set(
+        animations.flatMap((animation) => {
+          if (!(animation.effect instanceof KeyframeEffect)) return []
+          return animation.effect
+            .getKeyframes()
+            .flatMap((keyframe) =>
+              Object.keys(keyframe).filter((key) => !timing.has(key)),
+            )
+        }),
+      )
+      // `translate`, `rotate` and `scale` are transforms written on their
+      // own, which the compositor takes as it takes `transform`.
+      const transforms = new Set(['rotate', 'scale', 'transform', 'translate'])
+      expect(animated.size).toBeGreaterThan(0)
+      expect([...animated].filter((p) => !transforms.has(p))).toEqual([])
+    })
+
     it.each(['flat', 'wavy'] as const)(
       'draws one arc over a whole ring of track, %s',
       (shape) => {
