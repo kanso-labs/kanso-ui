@@ -262,8 +262,9 @@ describe.each(ALL)('the navigation bar in %s', (_name, scheme) => {
       ).backgroundColor
       const pill = pillOf(root.querySelector('a[aria-current="page"]')!)
 
+      // The ink is the pill's fill, drawn under its layers.
       expect(
-        contrastOf(settle(pill).backgroundColor, surface),
+        contrastOf(getComputedStyle(pill, '::before').backgroundColor, surface),
       ).toBeGreaterThanOrEqual(3)
     })
   })

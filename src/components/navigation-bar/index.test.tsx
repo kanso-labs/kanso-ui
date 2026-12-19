@@ -113,6 +113,30 @@ function Counted({ count }: { count: number }) {
   )
 }
 
+// The pill's fill, drawn under its layers and its icon: its colour, and
+// whether it is shown — grown to the pill's width and opaque — or shrunk
+// into the pill's centre and transparent.
+function fillOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    background: fill.backgroundColor,
+    shown: fill.opacity === '1' && fill.transform === 'none',
+  }
+}
+
+// The properties of the pill's fill that are moving.
+function fillTransitionsOf(pill: HTMLElement) {
+  return pill
+    .getAnimations({ subtree: true })
+    .flatMap((animation) =>
+      animation instanceof CSSTransition &&
+      animation.effect instanceof KeyframeEffect &&
+      animation.effect.pseudoElement === '::before'
+        ? [animation.transitionProperty]
+        : [],
+    )
+}
+
 // Focus as a keyboard brings it, which is what React Aria reports as
 // focus-visible and what the layer and the ring are drawn from.
 function focusByKeyboard(element: HTMLElement) {
@@ -355,13 +379,12 @@ describe('navigation bar', () => {
       const second = view.getByRole('link', { name: 'Second item' })
 
       expect(first).toHaveAttribute('aria-current', 'page')
-      expect(settled(indicatorOf(first)).backgroundColor).toBe(
-        probe(probeStyles.inkFill).background,
-      )
+      expect(fillOf(indicatorOf(first))).toEqual({
+        background: probe(probeStyles.inkFill).background,
+        shown: true,
+      })
       expect(second).not.toHaveAttribute('aria-current')
-      expect(getComputedStyle(indicatorOf(second)).backgroundColor).toBe(
-        'rgba(0, 0, 0, 0)',
-      )
+      expect(fillOf(indicatorOf(second)).shown).toBe(false)
     })
 
     it('leaves a destination marked not current off, whatever the match', async () => {
@@ -515,6 +538,35 @@ describe('navigation bar', () => {
         expect(reduced).toBe('0s')
       },
     )
+
+    // The current destination's ink fill grows from the pill's centre as it
+    // becomes current, as Material Design's navigation bar draws its active
+    // indicator, and lands at once for a reader who asked for less motion.
+    it("grows the current destination's fill, at once under reduced motion", () => {
+      const view = render(<Bar />)
+      const pill = indicatorOf(view.getByRole('link', { name: 'First item' }))
+
+      expect(
+        reducedMotionOf(pill, 'transition-property', 'before').resting,
+      ).toBe('transform, opacity')
+      const { reduced, resting } = reducedMotionOf(
+        pill,
+        'transition-duration',
+        'before',
+      )
+      expect(resting).toBeDefined()
+      expect(resting).not.toBe('0s')
+      expect(reduced).toBe('0s')
+      // At rest it waits in the centre at 40% of the pill's width.
+      expect(getComputedStyle(pill, '::before').transform).toBe(
+        'matrix(0.4, 0, 0, 1, 0, 0)',
+      )
+
+      view.rerender(<Bar selectedRoute="#first" />)
+
+      const growing = fillTransitionsOf(pill)
+      expect(new Set(growing)).toEqual(new Set(['opacity', 'transform']))
+    })
 
     // The ripple takes the press's handlers, so the call site's own go
     // through it rather than beside it.
@@ -680,7 +732,10 @@ describe('navigation bar', () => {
       const pill = settled(indicatorOf(current))
       const label = settled(labelOf(current))
 
-      expect(pill.backgroundColor).toBe(probe(probeStyles.inkFill).background)
+      expect(fillOf(indicatorOf(current))).toEqual({
+        background: probe(probeStyles.inkFill).background,
+        shown: true,
+      })
       expect(pill.color).toBe(probe(probeStyles.onInk).color)
       expect(label.color).toBe(probe(probeStyles.ink).color)
       expect(label.fontWeight).toBe('700')

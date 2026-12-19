@@ -32,8 +32,8 @@ import IconButton from '../icon-button'
 const FORCED_COLORS = 'forced-colors: active'
 
 const probeStyles = stylex.create({
-  focusedOverCurrent: {
-    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondaryContainer})`,
+  focusedOverNothing: {
+    backgroundColor: `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), transparent)`,
   },
   labelLarge: { fontSize: typography.labelLargeSize },
   labelMedium: { fontSize: typography.labelMediumSize },
@@ -86,6 +86,30 @@ const TEN = Array.from({ length: 10 }, (_, index) => (
 /** The block the rail scrolls its destinations in: their list. */
 function destinationsOf(view: RenderResult) {
   return view.getByRole('list')
+}
+
+// The pill's fill, drawn under the pill's layers and its icon: its colour,
+// and whether it is shown — grown to the pill's width and opaque — or
+// shrunk into the pill's centre and transparent.
+function fillOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    background: fill.backgroundColor,
+    shown: fill.opacity === '1' && fill.transform === 'none',
+  }
+}
+
+// The properties of the pill's fill that are moving.
+function fillTransitionsOf(pill: HTMLElement) {
+  return pill
+    .getAnimations({ subtree: true })
+    .flatMap((animation) =>
+      animation instanceof CSSTransition &&
+      animation.effect instanceof KeyframeEffect &&
+      animation.effect.pseudoElement === '::before'
+        ? [animation.transitionProperty]
+        : [],
+    )
 }
 
 // Focus as a keyboard brings it, which is what React Aria reports as
@@ -271,13 +295,12 @@ describe('navigation rail', () => {
       const second = view.getByRole('link', { name: 'Second item' })
 
       expect(first).toHaveAttribute('aria-current', 'page')
-      expect(getComputedStyle(partsOf(first).indicator).backgroundColor).toBe(
-        probe(probeStyles.secondaryContainer).background,
-      )
+      expect(fillOf(partsOf(first).indicator)).toEqual({
+        background: probe(probeStyles.secondaryContainer).background,
+        shown: true,
+      })
       expect(second).not.toHaveAttribute('aria-current')
-      expect(getComputedStyle(partsOf(second).indicator).backgroundColor).toBe(
-        'rgba(0, 0, 0, 0)',
-      )
+      expect(fillOf(partsOf(second).indicator).shown).toBe(false)
     })
 
     it('leaves a destination marked not current off, whatever the match', () => {
@@ -285,9 +308,7 @@ describe('navigation rail', () => {
       const first = view.getByRole('link', { name: 'First item' })
 
       expect(first).not.toHaveAttribute('aria-current')
-      expect(getComputedStyle(partsOf(first).indicator).backgroundColor).toBe(
-        'rgba(0, 0, 0, 0)',
-      )
+      expect(fillOf(partsOf(first).indicator).shown).toBe(false)
     })
 
     it('matches the route exactly when no destination says otherwise', () => {
@@ -359,6 +380,43 @@ describe('navigation rail', () => {
         }
       },
     )
+    // The current destination's fill grows from the pill's centre as it
+    // becomes current, as Material Design's rail draws it, and lands at once
+    // for a reader who asked for less motion. The pill is the indicator in
+    // the collapsed form and the whole destination in the expanded one.
+    it.each([
+      ['collapsed', false],
+      ['expanded', true],
+    ] as const)(
+      "grows the current destination's fill in the %s form, at once under reduced motion",
+      (_form, isExpanded) => {
+        const pillOf = (link: HTMLElement) =>
+          isExpanded ? link : partsOf(link).indicator
+        const view = render(<Rail isExpanded={isExpanded} />)
+        const first = pillOf(view.getByRole('link', { name: 'First item' }))
+
+        expect(
+          reducedMotionOf(first, 'transition-property', 'before').resting,
+        ).toBe('transform, opacity')
+        const { reduced, resting } = reducedMotionOf(
+          first,
+          'transition-duration',
+          'before',
+        )
+        expect(resting).toBeDefined()
+        expect(resting).not.toBe('0s')
+        expect(reduced).toBe('0s')
+        // At rest it waits in the centre at 40% of the pill's width.
+        expect(getComputedStyle(first, '::before').transform).toBe(
+          'matrix(0.4, 0, 0, 1, 0, 0)',
+        )
+
+        view.rerender(<Rail isExpanded={isExpanded} selectedRoute="#first" />)
+
+        const growing = fillTransitionsOf(first)
+        expect(new Set(growing)).toEqual(new Set(['opacity', 'transform']))
+      },
+    )
   })
 
   describe('collapsed', () => {
@@ -380,9 +438,10 @@ describe('navigation rail', () => {
       const box = indicator.getBoundingClientRect()
 
       expect([box.width, box.height]).toEqual([56, 32])
-      expect(getComputedStyle(indicator).backgroundColor).toBe(
-        probe(probeStyles.secondaryContainer).background,
-      )
+      expect(fillOf(indicator)).toEqual({
+        background: probe(probeStyles.secondaryContainer).background,
+        shown: true,
+      })
       expect(label.getBoundingClientRect().top - box.bottom).toBe(4)
       expect(getComputedStyle(label).fontSize).toBe(
         probe(probeStyles.labelMedium).fontSize,
@@ -396,9 +455,14 @@ describe('navigation rail', () => {
 
       focusByKeyboard(current)
 
+      // The layer is the pill's own background, over its fill.
       expect(settled(indicator).backgroundColor).toBe(
-        probe(probeStyles.focusedOverCurrent).background,
+        probe(probeStyles.focusedOverNothing).background,
       )
+      expect(fillOf(indicator)).toEqual({
+        background: probe(probeStyles.secondaryContainer).background,
+        shown: true,
+      })
       expect(getComputedStyle(indicator).outlineStyle).toBe('solid')
       expect(getComputedStyle(current).outlineStyle).toBe('none')
     })
@@ -542,9 +606,10 @@ describe('navigation rail', () => {
       const { indicator, label } = partsOf(current)
 
       expect(current.getBoundingClientRect().height).toBe(56)
-      expect(getComputedStyle(current).backgroundColor).toBe(
-        probe(probeStyles.secondaryContainer).background,
-      )
+      expect(fillOf(current)).toEqual({
+        background: probe(probeStyles.secondaryContainer).background,
+        shown: true,
+      })
       expect(
         label.getBoundingClientRect().left -
           indicator.getBoundingClientRect().right,
@@ -565,8 +630,12 @@ describe('navigation rail', () => {
       focusByKeyboard(current)
 
       expect(settled(current).backgroundColor).toBe(
-        probe(probeStyles.focusedOverCurrent).background,
+        probe(probeStyles.focusedOverNothing).background,
       )
+      expect(fillOf(current)).toEqual({
+        background: probe(probeStyles.secondaryContainer).background,
+        shown: true,
+      })
       expect(getComputedStyle(current).outlineStyle).toBe('solid')
       expect(getComputedStyle(partsOf(current).indicator).outlineStyle).toBe(
         'none',
