@@ -67,16 +67,33 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // scrolling dots, the ring's 1333ms arc, its four-arc cycle and its 1568ms
 // rotation, and the 250ms and 500ms a determinate value moves over.
 //
-// Two things are decided differently, both after reading the two of them.
+// The indeterminate ring and both flat lines move by transforms alone,
+// which the compositor runs without the main thread, so a page busy with
+// work of its own — the work the indicator is there to stand for — does not
+// stop them. A dash pattern or a dash offset is redrawn on the main thread
+// each frame, which is what the indeterminate ring used to animate, and an
+// arc that froze whenever a script ran said the opposite of what it meant.
+// The wavy indeterminate line still sweeps dashes along its wave, and so
+// still stands still through a long task: its round ends sit on the wave,
+// and a dash's round cap is the one thing that puts them there. A window
+// moved by transforms cuts the wave straight across, and a cap riding the
+// window's edge would have to stand at the wave's height under that edge,
+// which depends on the row's width in pixels where the edge moves in shares
+// of the row — something CSS cannot turn into an angle.
 //
-// The ring is one dashed arc rather than two halves. Material Web draws it
-// as a pair of bordered half-circles, Angular as a pair of clipped SVG
-// circles with a patch over the seam between them; both constructions exist
-// to work around that split, and a single arc whose dash pattern is
-// animated needs neither and shares its geometry with the determinate ring.
-// The three effects it composes are still theirs: the arc grows and shrinks
-// over the arc's duration, its start travels the circle over four of those,
-// and the whole thing turns over the rotation's.
+// The determinate ring is one dashed arc rather than two halves. Material
+// Web draws its ring as a pair of bordered half-circles, Angular as a pair
+// of clipped SVG circles with a patch over the seam between them, and a
+// determinate arc moves only when its value does, so a dash serves it and
+// shares its geometry with the track's. The indeterminate ring is built as
+// theirs is, from halves that turn: a window in each half turns over a
+// circle held still inside it, and the halves mirror each other about the
+// top — see `LONGEST_EDGE`. The three effects it composes are theirs too:
+// the arc grows and shrinks over the arc's duration, the layer holding it
+// steps it round the circle over four of those, and the whole thing turns
+// over the rotation's. What is Kanso's is the round end the page draws,
+// which a window's straight edge cannot, so a dot rides each end — see
+// `IndeterminateRing`.
 //
 // Under `prefers-reduced-motion` the indicators do what Kanso's page says.
 // A bar whose length is unknown stands still as the whole track, the wavy
@@ -176,9 +193,9 @@ const TRACK_REACH = 200
 
 // What an indeterminate ring does under `prefers-reduced-motion`: Kanso's
 // spinner, one turn every 2.4s, with the arc held at a quarter of the
-// circle rather than growing, shrinking and travelling round it.
+// circle rather than growing, shrinking and travelling round it — see
+// `HELD_EDGE`.
 const REDUCED_TURN_MS = 2400
-const REDUCED_ARC = '25 75'
 
 // Kanso's indeterminate bar (`k-progress--indeterminate`): 40% of the track,
 // sliding across it in 1.4s on the standard easing, from a bar's width
@@ -211,14 +228,16 @@ const WAVE_UNTIL = 95
 // pulled in by the amplitude so its crests stay inside the box. Material
 // draws it in a 48dp box with a 1.6dp amplitude and a 15dp wavelength;
 // Kanso's range stops at 40px, so it is drawn in the flat ring's 40 with
-// both scaled by the same 40/48, which keeps the wave's proportions. The
-// wave count is the wavelength's share of that circle, rounded — eight.
+// both scaled by the same 40/48, which keeps the wave's proportions: a
+// 1.3 amplitude and a 12.5 wavelength. The wave count is that wavelength's
+// share of the circle, rounded — eight. It is written as the number because
+// the indeterminate ring's keyframes turn by it, and StyleX, which works
+// those out as it compiles, cannot evaluate the rounding.
 const WAVY_SIZE = 40
 const RING_AMPLITUDE = 1.3
-const RING_WAVELENGTH = 12.5
 const WAVY_RADIUS = (WAVY_SIZE - THICKNESS) / 2 - RING_AMPLITUDE
 const WAVY_CIRCUMFERENCE = 2 * Math.PI * WAVY_RADIUS
-const RING_WAVES = Math.round(WAVY_CIRCUMFERENCE / RING_WAVELENGTH)
+const RING_WAVES = 8
 
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
 const TOO_WIDE = `@container (inline-size > ${WAVE_REACH}px)`
@@ -226,7 +245,11 @@ const TOO_WIDE = `@container (inline-size > ${WAVE_REACH}px)`
 // The paths the waves are drawn along, built once.
 const DETERMINATE_WAVE = linearWave(WAVE_WAVELENGTH)
 const INDETERMINATE_WAVE = linearWave(INDETERMINATE_WAVELENGTH)
-const RING_WAVE = ringWave()
+const RING_WAVE = ringWave(0)
+// The indeterminate ring's, a quarter of a wave on, so its crests stand
+// mirrored about the top as the two halves the ring is drawn in do — see
+// `riseOnWave`.
+const HELD_RING_WAVE = ringWave(Math.PI / 2)
 
 // The two bars of the indeterminate line, translated and scaled at once.
 const primaryTranslate = stylex.keyframes({
@@ -434,47 +457,79 @@ const buffering = stylex.keyframes({
   to: { backgroundPositionX: '0px' },
 })
 
-// The arc's own length, written against a path the circle normalises to 100
-// with `pathLength`, so these are percentages of the circumference rather
-// than lengths StyleX would have to work out.
+// The indeterminate ring is drawn from parts that only turn, as Material's
+// own was before it, since a turn is something the compositor can run and a
+// dash pattern is not: an arc whose dash grows and travels is redrawn on the
+// main thread every frame, so it stood still whenever the page was busy.
 //
-// Material contracts to 10 degrees of turn and grows to 270. The 270 is 75
-// of the circumference and is written as it is; the 10 is not, because the
-// page's rounded ends change what a short dash draws. A round cap adds half
-// the stroke at each end, so a 10-degree dash on the 40dp ring is 3px of
-// path inside a 7px capsule of 4px stroke — a dot rather than the sliver
-// Material's square-cut ends give at the same angle. 8 is the shortest the
-// cap still draws as an arc, and it is the floor for that reason rather
-// than because the page names it.
-//
-// Each pattern's dash and gap sum to the circle's 100, at every step of the
-// interpolation between them, so the pattern repeats exactly once round
-// the ring. A dash does not wrap past the start of a closed path, so with a
-// longer period — the dash and a gap of 100 — an arc that had travelled late
-// round the ring was cut off at the path's end, down to a dot, and grew back
-// from somewhere else. And the 100 is what makes `travelArc`'s last offset,
-// -300, the same position as its first, so the loop has no seam.
-const expandArc = stylex.keyframes({
-  '0%': { strokeDasharray: '8 92' },
-  '50%': { strokeDasharray: '75 25' },
-  '100%': { strokeDasharray: '8 92' },
+// Each half of the ring is a clip, and inside it a window over the circle
+// turns, showing the circle from the window's edge up to the top; the circle
+// inside the window turns back by as much, so it holds still while the edge
+// moves. The two halves mirror each other about the top, so the arc grows and
+// shrinks either side of it. These are where the left half's edge stands, in
+// degrees clockwise from three o'clock: the arc at its longest, Material's 270
+// degrees, which is 75 of the circle's 100; at its shortest, 8 of them; and at
+// the quarter it holds under reduced motion. Material contracts to 10 degrees
+// rather than to 8 of 100; the page's rounded ends change what a short arc
+// draws, since a round cap adds half the stroke at each end, and 10 degrees
+// on the 40dp ring is 3px of arc inside a 7px capsule of 4px stroke — a dot
+// rather than the sliver Material's square-cut ends give at the same angle.
+// 8 is the shortest the cap still draws as an arc, and it is the floor for
+// that reason rather than because the page names it.
+const LONGEST_EDGE = 270 - (75 * 180) / 100
+const SHORTEST_EDGE = 270 - (8 * 180) / 100
+const HELD_EDGE = 270 - (25 * 180) / 100
+
+// The arc growing and shrinking over the arc's duration: the left window's
+// edge, and the circle inside it held still against it.
+const growArc = stylex.keyframes({
+  '0%': { transform: `rotate(${SHORTEST_EDGE}deg)` },
+  '50%': { transform: `rotate(${LONGEST_EDGE}deg)` },
+  '100%': { transform: `rotate(${SHORTEST_EDGE}deg)` },
 })
 
-// Where the arc starts. Material turns it in eight increments of 135 degrees
+const holdArc = stylex.keyframes({
+  '0%': { transform: `rotate(${-SHORTEST_EDGE}deg)` },
+  '50%': { transform: `rotate(${-LONGEST_EDGE}deg)` },
+  '100%': { transform: `rotate(${-SHORTEST_EDGE}deg)` },
+})
+
+// Where the arc is. Material turns it in eight increments of 135 degrees
 // rather than at a constant rate, each eased with the same curve the arc's
-// growth uses, so it settles at each position and springs to the next; three
-// full turns over the cycle, under the rotation's own single turn. The
-// numbers here are those angles along a path of 100: 135 degrees is 37.5 of
-// it, and 1080 degrees is 300.
+// growth uses and in step with it, so one end of the arc holds nearly still
+// while the other runs, then the other way about; three full turns over the
+// cycle, under the rotation's own single turn. 1080 degrees is three turns,
+// so the loop has no seam.
 const travelArc = stylex.keyframes({
-  '12.5%': { strokeDashoffset: '-37.5' },
-  '25%': { strokeDashoffset: '-75' },
-  '37.5%': { strokeDashoffset: '-112.5' },
-  '50%': { strokeDashoffset: '-150' },
-  '62.5%': { strokeDashoffset: '-187.5' },
-  '75%': { strokeDashoffset: '-225' },
-  '87.5%': { strokeDashoffset: '-262.5' },
-  '100%': { strokeDashoffset: '-300' },
+  '0%': { transform: 'rotate(0deg)' },
+  '12.5%': { transform: 'rotate(135deg)' },
+  '25%': { transform: 'rotate(270deg)' },
+  '37.5%': { transform: 'rotate(405deg)' },
+  '50%': { transform: 'rotate(540deg)' },
+  '62.5%': { transform: 'rotate(675deg)' },
+  '75%': { transform: 'rotate(810deg)' },
+  '87.5%': { transform: 'rotate(945deg)' },
+  '100%': { transform: 'rotate(1080deg)' },
+})
+
+// The wavy ring's caps, which sit on the wave rather than on the circle it
+// runs round. The wave is drawn as `RING_WAVES` crests of a cosine, so at the
+// window's edge it stands `RING_AMPLITUDE` times the cosine of `RING_WAVES`
+// times the edge's angle out from that circle. Two arms of half the
+// amplitude, the first turned by that multiple of the angle and the second
+// back by twice it, add up to exactly that and nothing across: the turns are
+// the edge's own keyframes scaled, at the same times and on the same curve,
+// so the cap is on the wave at every moment.
+const riseOnWave = stylex.keyframes({
+  '0%': { transform: `rotate(${RING_WAVES * SHORTEST_EDGE}deg)` },
+  '50%': { transform: `rotate(${RING_WAVES * LONGEST_EDGE}deg)` },
+  '100%': { transform: `rotate(${RING_WAVES * SHORTEST_EDGE}deg)` },
+})
+
+const returnOnWave = stylex.keyframes({
+  '0%': { transform: `rotate(${-2 * RING_WAVES * SHORTEST_EDGE}deg)` },
+  '50%': { transform: `rotate(${-2 * RING_WAVES * LONGEST_EDGE}deg)` },
+  '100%': { transform: `rotate(${-2 * RING_WAVES * SHORTEST_EDGE}deg)` },
 })
 
 const spin = stylex.keyframes({
@@ -619,22 +674,16 @@ const styles = stylex.create({
   arcFade: {
     transitionProperty: 'stroke-dasharray, stroke-dashoffset, opacity',
   },
-  // Two of the ring's three animations: the arc's length, and its start
-  // travelling the circle.
-  //
-  // Under reduced motion both stop and the arc holds a quarter of the
-  // circle, which the rotation alone turns — see `REDUCED_TURN_MS`.
-  arcIndeterminate: {
-    animationDuration: `${ARC_MS}ms, ${CYCLE_MS}ms`,
-    animationIterationCount: 'infinite, infinite',
-    animationName: {
-      default: `${expandArc}, ${travelArc}`,
-      [REDUCED_MOTION]: 'none',
-    },
-    animationTimingFunction: `${RING_EASING}, ${RING_EASING}`,
-    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
-    strokeDasharray: { default: null, [REDUCED_MOTION]: REDUCED_ARC },
-    transitionProperty: 'none',
+  // The wave inside a window, turned back as far as the window turns so it
+  // holds still — see `growArc`. Under reduced motion it holds the quarter.
+  // Only the wavy ring takes it: the flat ring's circle looks the same at
+  // every turn, so turning it back would change nothing on the screen.
+  arcHold: {
+    animationDuration: `${ARC_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: holdArc, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: RING_EASING,
+    transform: { default: null, [REDUCED_MOTION]: `rotate(${-HELD_EDGE}deg)` },
   },
   // Material's own transition for a determinate ring, on both arcs rather
   // than on the active one alone. `arcsFor` moves the track's dash pattern
@@ -657,6 +706,55 @@ const styles = stylex.create({
       [FORCED_COLORS]: 'CanvasText',
     },
   },
+  // The second of the ring's three animations: the arc's place, stepped round
+  // the circle — see `travelArc`. Under reduced motion it stays put, and the
+  // rotation alone turns the held quarter.
+  arcTravel: {
+    animationDuration: `${CYCLE_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: travelArc, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: RING_EASING,
+  },
+  // The first: a window's edge and the cap riding it, which is the arc's
+  // length — see `growArc`. Under reduced motion the edge holds a quarter of
+  // the circle.
+  arcTurn: {
+    animationDuration: `${ARC_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: growArc, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: RING_EASING,
+    transform: { default: null, [REDUCED_MOTION]: `rotate(${HELD_EDGE}deg)` },
+  },
+  // Each of the two arms that lift a wavy ring's cap onto the wave: half the
+  // amplitude, as a share of the box — see `riseOnWave`.
+  capArm: {
+    transform: `translateX(${(RING_AMPLITUDE / 2 / WAVY_SIZE) * 100}%)`,
+  },
+  // Out from the middle to the circle the arc is drawn round, as a share of
+  // the box.
+  capOnCircle: {
+    transform: `translateX(${(RADIUS / CIRCULAR_SIZE) * 100}%)`,
+  },
+  capOnWave: {
+    transform: `translateX(${(WAVY_RADIUS / WAVY_SIZE) * 100}%)`,
+  },
+  capReturn: {
+    animationDuration: `${ARC_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: returnOnWave, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: RING_EASING,
+    transform: { default: null, [REDUCED_MOTION]: 'rotate(-180deg)' },
+  },
+  // The arms' turns. Under reduced motion the ring is drawn flat, and the
+  // arms stand at right angles to the radius and back, which adds up to
+  // nothing, so the cap is on the circle.
+  capRise: {
+    animationDuration: `${ARC_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: riseOnWave, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: RING_EASING,
+    transform: { default: null, [REDUCED_MOTION]: 'rotate(90deg)' },
+  },
   circular: {
     boxSizing: 'border-box',
     display: 'block',
@@ -674,7 +772,6 @@ const styles = stylex.create({
     animationIterationCount: 'infinite',
     animationName: spin,
     animationTimingFunction: 'linear',
-    transform: 'none',
   },
   // How wide the ring is drawn. The circle inside keeps its 40 user units,
   // so the stroke and the gap scale with it rather than needing numbers of
@@ -861,8 +958,42 @@ const styles = stylex.create({
     animationName: `${primaryWaveOffset}, ${primaryWaveStart}, ${primaryWaveLength}`,
     animationTimingFunction: 'linear, linear, linear',
     stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+  }, // The full ring of track an indeterminate ring turns over, as Kanso's
+  // The indeterminate ring's box, the container its layers are measured in.
+  ringBox: {
+    boxSizing: 'border-box',
+    containerType: 'inline-size',
+    display: 'block',
+    flexShrink: 0,
+    position: 'relative',
   },
-  // The full ring of track an indeterminate ring turns over, as Kanso's
+  // A half of the ring: the left half and a hair past the middle, so the two
+  // halves overlap at the top, where the arc always is, and the
+  // antialiased edges of the two clips never leave a seam through it.
+  ringHalf: {
+    boxSizing: 'border-box',
+    insetBlock: 0,
+    left: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    width: 'calc(50% + 1px)',
+  },
+  // One of the ring's layers: the whole box, whatever holds it, and turned
+  // about its middle. Physical rather than logical, as the ring turns the
+  // same way in either writing direction.
+  ringLayer: {
+    blockSize: '100%',
+    boxSizing: 'border-box',
+    display: 'block',
+    insetBlockStart: 0,
+    left: 0,
+    position: 'absolute',
+    width: '100cqi',
+  },
+  // The right half, the left one mirrored about the top.
+  ringMirror: {
+    transform: 'scaleX(-1)',
+  },
   // spinner draws its arc on a `container` ring.
   ringTrack: {
     stroke: { default: colors.container, [FORCED_COLORS]: 'CanvasText' },
@@ -871,6 +1002,25 @@ const styles = stylex.create({
   // beneath it is drawn instead.
   ringWave: {
     display: { default: null, [REDUCED_MOTION]: 'none' },
+  },
+  // The window: the lower half of the box, turned about the middle of its
+  // top edge, which is the ring's middle, so it shows half the circle from
+  // the angle it is turned to — see `growArc`.
+  ringWindow: {
+    blockSize: '50%',
+    boxSizing: 'border-box',
+    insetBlockStart: '50%',
+    left: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    transformOrigin: '50% 0',
+    width: '100cqi',
+  },
+  // The circle inside a window: the whole box again, from the window's top
+  // edge, which is the box's middle.
+  ringWindowContent: {
+    blockSize: '200%',
+    insetBlockStart: '-100%',
   },
   // A circular indicator is its own size rather than the room it is given:
   // as wide as the wider of its ring and its label row, and set in a line
@@ -1016,6 +1166,7 @@ const styles = stylex.create({
   waveFlat: {
     opacity: 0,
   },
+
   // The wave over the line: the row's whole box, mirrored under a
   // right-to-left writing mode so it starts at the inline start, and gone
   // under reduced motion or once the row is wider than the wave reaches.
@@ -1208,23 +1359,186 @@ function CircularTrack({
 }) {
   const inherit = tone === 'inherit'
   const wavy = shape === 'wavy'
+  if (isIndeterminate) {
+    return (
+      <IndeterminateRing diameter={diameter} inherit={inherit} wavy={wavy} />
+    )
+  }
   const size = wavy ? WAVY_SIZE : CIRCULAR_SIZE
   const radius = wavy ? WAVY_RADIUS : RADIUS
   const circumference = wavy ? WAVY_CIRCUMFERENCE : CIRCUMFERENCE
   const arcs = arcsFor(percentage, circumference)
-  const waving = wavy && (isIndeterminate || isWaving(percentage))
+  const waving = wavy && isWaving(percentage)
 
   return (
     <svg
       aria-hidden="true"
       viewBox={`0 0 ${size} ${size}`}
-      {...stylex.props(
-        styles.circular,
-        styles.circularSize(diameter),
-        isIndeterminate && styles.circularIndeterminate,
-      )}
+      {...stylex.props(styles.circular, styles.circularSize(diameter))}
     >
-      {isIndeterminate ? (
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        fill="none"
+        r={radius}
+        strokeDasharray={arcs.track.strokeDasharray}
+        strokeDashoffset={arcs.track.strokeDashoffset}
+        strokeLinecap={arcs.track.strokeLinecap}
+        strokeWidth={THICKNESS}
+        {...stylex.props(
+          styles.arcMotion,
+          styles.arcTrack,
+          inherit && indicatorStyles.inheritTrack,
+        )}
+      />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        fill="none"
+        r={radius}
+        strokeDasharray={arcs.active.strokeDasharray}
+        strokeDashoffset={arcs.active.strokeDashoffset}
+        strokeLinecap={arcs.active.strokeLinecap}
+        strokeWidth={THICKNESS}
+        {...stylex.props(
+          styles.arcMotion,
+          styles.arcActive,
+          inherit && indicatorStyles.inheritActive,
+          wavy && styles.arcFade,
+          waving && styles.flatUnderWave,
+        )}
+      />
+      {wavy ? (
+        // The wave, over the flat arc and cut by the same dashes. Measured
+        // as the circle it runs round, so a length along it is a share of
+        // the way round.
+        <path
+          d={RING_WAVE}
+          fill="none"
+          pathLength={circumference}
+          strokeDasharray={arcs.active.strokeDasharray}
+          strokeLinecap={arcs.active.strokeLinecap}
+          strokeWidth={THICKNESS}
+          {...stylex.props(
+            styles.arcMotion,
+            styles.arcActive,
+            styles.arcFade,
+            inherit && indicatorStyles.inheritActive,
+            styles.ringWave,
+            !waving && styles.waveFlat,
+          )}
+        />
+      ) : null}
+    </svg>
+  )
+}
+
+// The indeterminate ring: a whole ring of track, and over it the arc, built
+// from parts that only turn — see `LONGEST_EDGE`. Outermost to innermost:
+// the rotation, the arc's travel round the circle, then the two halves, the
+// right one the left mirrored. In each half a window shows the circle from
+// its edge, and a cap rides the edge, since a window cuts the arc straight
+// across and the page's ends are round: a dot of the stroke's width, turned
+// with the window and set out on the circle — or, on the wavy ring, lifted
+// onto the wave by `riseOnWave`'s two arms.
+function IndeterminateRing({
+  diameter,
+  inherit,
+  wavy,
+}: {
+  diameter: string
+  inherit: boolean
+  wavy: boolean
+}) {
+  const size = wavy ? WAVY_SIZE : CIRCULAR_SIZE
+  const radius = wavy ? WAVY_RADIUS : RADIUS
+  const viewBox = `0 0 ${size} ${size}`
+  const ink = [styles.arcActive, inherit && indicatorStyles.inheritActive]
+  const dot = (
+    <svg
+      aria-hidden="true"
+      viewBox={viewBox}
+      {...stylex.props(styles.ringLayer)}
+    >
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        fill="none"
+        r={THICKNESS / 4}
+        strokeWidth={THICKNESS / 2}
+        {...stylex.props(ink)}
+      />
+    </svg>
+  )
+  const half = (
+    <div {...stylex.props(styles.ringHalf)}>
+      <div {...stylex.props(styles.ringWindow, styles.arcTurn)}>
+        <div
+          {...stylex.props(
+            styles.ringLayer,
+            styles.ringWindowContent,
+            wavy && styles.arcHold,
+          )}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox={viewBox}
+            {...stylex.props(styles.ringLayer)}
+          >
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              fill="none"
+              r={radius}
+              strokeWidth={THICKNESS}
+              {...stylex.props(ink, wavy && styles.flatUnderWave)}
+            />
+            {wavy ? (
+              <path
+                d={HELD_RING_WAVE}
+                fill="none"
+                strokeWidth={THICKNESS}
+                {...stylex.props(ink, styles.ringWave)}
+              />
+            ) : null}
+          </svg>
+        </div>
+      </div>
+      <div {...stylex.props(styles.ringLayer, styles.arcTurn)}>
+        <div
+          {...stylex.props(
+            styles.ringLayer,
+            wavy ? styles.capOnWave : styles.capOnCircle,
+          )}
+        >
+          {wavy ? (
+            <div {...stylex.props(styles.ringLayer, styles.capRise)}>
+              <div {...stylex.props(styles.ringLayer, styles.capArm)}>
+                <div {...stylex.props(styles.ringLayer, styles.capReturn)}>
+                  <div {...stylex.props(styles.ringLayer, styles.capArm)}>
+                    {dot}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            dot
+          )}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <div
+      aria-hidden="true"
+      {...stylex.props(styles.ringBox, styles.circularSize(diameter))}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox={viewBox}
+        {...stylex.props(styles.ringLayer)}
+      >
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -1236,68 +1550,16 @@ function CircularTrack({
             inherit && indicatorStyles.inheritTrack,
           )}
         />
-      ) : (
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          fill="none"
-          r={radius}
-          strokeDasharray={arcs.track.strokeDasharray}
-          strokeDashoffset={arcs.track.strokeDashoffset}
-          strokeLinecap={arcs.track.strokeLinecap}
-          strokeWidth={THICKNESS}
-          {...stylex.props(
-            styles.arcMotion,
-            styles.arcTrack,
-            inherit && indicatorStyles.inheritTrack,
-          )}
-        />
-      )}
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        fill="none"
-        pathLength={isIndeterminate ? 100 : undefined}
-        r={radius}
-        strokeDasharray={
-          isIndeterminate ? undefined : arcs.active.strokeDasharray
-        }
-        strokeDashoffset={
-          isIndeterminate ? undefined : arcs.active.strokeDashoffset
-        }
-        strokeLinecap={isIndeterminate ? 'round' : arcs.active.strokeLinecap}
-        strokeWidth={THICKNESS}
-        {...stylex.props(
-          isIndeterminate ? styles.arcIndeterminate : styles.arcMotion,
-          isIndeterminate ? null : styles.arcActive,
-          inherit && indicatorStyles.inheritActive,
-          wavy && !isIndeterminate && styles.arcFade,
-          waving && styles.flatUnderWave,
-        )}
-      />
-      {wavy ? (
-        // The wave, over the flat arc and cut by the same dashes. Measured
-        // as the circle it runs round, so a length along it is a share of
-        // the way round.
-        <path
-          d={RING_WAVE}
-          fill="none"
-          pathLength={isIndeterminate ? 100 : circumference}
-          strokeDasharray={
-            isIndeterminate ? undefined : arcs.active.strokeDasharray
-          }
-          strokeLinecap={isIndeterminate ? 'round' : arcs.active.strokeLinecap}
-          strokeWidth={THICKNESS}
-          {...stylex.props(
-            isIndeterminate ? styles.arcIndeterminate : styles.arcMotion,
-            isIndeterminate ? null : [styles.arcActive, styles.arcFade],
-            inherit && indicatorStyles.inheritActive,
-            styles.ringWave,
-            !waving && styles.waveFlat,
-          )}
-        />
-      ) : null}
-    </svg>
+      </svg>
+      <div {...stylex.props(styles.ringLayer, styles.circularIndeterminate)}>
+        <div {...stylex.props(styles.ringLayer, styles.arcTravel)}>
+          {half}
+          <div {...stylex.props(styles.ringLayer, styles.ringMirror)}>
+            {half}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -1678,14 +1940,15 @@ function ProgressIndicator({
 
 // The wavy ring's path: `RING_WAVES` crests round the circle the wave runs
 // round, as 20 points to a wave, starting at three o'clock and running
-// clockwise as the circle's own dashes do.
-function ringWave() {
+// clockwise as the circle's own dashes do, `phase` into its first wave.
+function ringWave(phase: number) {
   const points = RING_WAVES * 20
   const centre = WAVY_SIZE / 2
   let path = ''
   for (let index = 0; index < points; index++) {
     const angle = (index / points) * 2 * Math.PI
-    const radius = WAVY_RADIUS + RING_AMPLITUDE * Math.sin(RING_WAVES * angle)
+    const radius =
+      WAVY_RADIUS + RING_AMPLITUDE * Math.sin(RING_WAVES * angle + phase)
     path += `${index === 0 ? 'M' : 'L'}${round(centre + radius * Math.cos(angle))} ${round(centre + radius * Math.sin(angle))}`
   }
   return `${path}Z`
