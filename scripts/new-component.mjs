@@ -476,7 +476,7 @@ function main() {
 
   // The fixers, so what was written lands the way the pre-commit hook would
   // leave it: imports in order, the exact-name lists as they were found.
-  for (const fixer of [['eslint', '--fix'], ['oxfmt']]) {
+  for (const fixer of [['oxlint', '--type-aware', '--fix'], ['oxfmt']]) {
     spawnSync('npx', [...fixer, ...written], { cwd: ROOT, stdio: 'ignore' })
   }
 
