@@ -68,8 +68,10 @@ import Divider from '../divider'
 // Kanso's menu, from its Menu page and the `k-menu` classes: a short list
 // of actions floating over the page from a button. The surface is
 // `kanso-surface` with Kanso's 12px corner and `shadow-2`, at least 220px
-// wide and at most 280, with 4px above and below its items. It fades in and
-// out over 300ms and nothing slides; reduced motion turns the fade off.
+// wide and at most 280, with 4px above and below its items. It fades in over
+// 300ms and out over 150ms, and nothing slides; reduced motion turns the fade
+// off. Kanso's page fades it out over the same 300ms it fades in by; the
+// shorter exit is a deliberate departure, see `exiting`.
 //
 // An item is 44px, 16px in at either end with 12px between its parts: a
 // 20px icon in `ink-muted`, the label in `t-body` and `ink`, and a shortcut
@@ -205,15 +207,25 @@ const styles = stylex.create({
   divider: {
     marginBlock: spacing.kansoXs,
   },
-  // A closing menu fades out over the same 300ms, which React Aria waits
-  // for before it unmounts the surface.
+  // A closing menu fades out, which React Aria waits for before it unmounts
+  // the surface. Over `duration-short2` on the accelerating curve, as
+  // Material Design has a surface leave: quicker than it arrived, since the
+  // person has already moved on, and gathering speed as it goes. The same
+  // 300ms as the entrance left a surface that was no longer a menu over the
+  // page for longer than it took to appear.
+  //
+  // Nothing on it answers a press once it starts to close: a press meant for
+  // what lies beneath would otherwise land on an item that is going away,
+  // or on the fading surface itself, and do nothing.
   exiting: {
     animationDuration: {
       '@media (prefers-reduced-motion: reduce)': '0s',
-      default: motion.durationMedium2,
+      default: motion.durationShort2,
     },
     animationFillMode: 'forwards',
     animationName: fadeOut,
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
   // A section's heading, at the item's own inline padding so it lines up
   // with the labels under it. Kanso's page names no heading, so it is a
