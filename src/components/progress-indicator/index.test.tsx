@@ -27,6 +27,8 @@ const probeStyles = stylex.create({
   // A row of a known width, for the gaps a share of it decides: 400 left
   // once the stop and the gap before it are taken.
   measured: { inlineSize: '408px' },
+  // A narrower row, for the caps following a resize.
+  narrow: { inlineSize: '250px' },
   track: { backgroundColor: colors.container },
   trackArc: { stroke: colors.container },
   // Wider than the wave reaches, for the line that draws flat beyond it.
@@ -72,27 +74,23 @@ function arcsOf(bar: HTMLElement) {
   return { active, svg, track }
 }
 
-/**
- * Where a wave's dash is drawn across its row, round caps and all: the dash
- * is read off the path's computed pattern and offset, in the path's own
- * `pathLength`, and placed along the path itself, so a dash is measured where
- * the wave carries it rather than where its length alone would put it.
- */
-function drawnDashOf(wave: SVGPathElement): Span[] {
-  const style = getComputedStyle(wave)
-  const [dash = 0] = patternOf(style.strokeDasharray)
-  const start = -Number.parseFloat(style.strokeDashoffset)
-  const end = start + dash
-  const extent = Number(wave.getAttribute('pathLength'))
-  const cap = Number(wave.getAttribute('stroke-width')) / 2
-  if (end < 0 || start > extent) {
-    return []
+/** The middle of a round cap's dot, in the page's pixels. */
+function dotMiddleOf(cap: Element) {
+  const dot = cap.querySelector('svg')
+  if (dot === null) {
+    throw new Error('expected the cap to draw its dot')
   }
-  const xAt = (length: number) =>
-    wave.getPointAtLength(
-      (Math.min(Math.max(length, 0), extent) / extent) * wave.getTotalLength(),
-    ).x
-  return [[xAt(start) - cap, xAt(end) + cap]]
+  const { bottom, left, right, top } = dot.getBoundingClientRect()
+  return { x: (left + right) / 2, y: (top + bottom) / 2 }
+}
+
+/** The layer the buffer's dots are drawn on, inside the room they fill. */
+function dotsLayerOf(dots: HTMLElement) {
+  const layer = dots.firstElementChild
+  if (!(layer instanceof HTMLElement)) {
+    throw new Error('expected the dots to be drawn on a layer')
+  }
+  return layer
 }
 
 /**
@@ -127,6 +125,20 @@ function drawnTrackOf(track: Element, row: Element) {
     }
   }
   return spans
+}
+
+/**
+ * What one window onto the indeterminate wave shows across the row: the
+ * stretch both of its clips let through, from the one that starts it to the
+ * one inside it that ends it.
+ */
+function drawnWindowOf(window: Element, box: DOMRect): Span[] {
+  const [start] = spanOf(window, box)
+  const [, end] = spanOf(
+    window.firstElementChild?.firstElementChild ?? null,
+    box,
+  )
+  return start < end ? [[start, end]] : []
 }
 
 function hasClasses(element: Element, classes: string[]) {
@@ -315,6 +327,27 @@ function halfOf(half: Element | null): RingHalf {
   return { capTurn, circle, dot, held, rotors, wave, window }
 }
 
+/**
+ * The indeterminate wavy line's parts: the flat row, the wave over it with
+ * its two windows and four caps — the primary bar's start and end, then the
+ * secondary's — and the still bar reduced motion draws instead.
+ */
+function indeterminateWaveOf(bar: HTMLElement) {
+  const [flat, wave, still] = [...(bar.lastElementChild?.children ?? [])]
+  if (
+    !(flat instanceof HTMLElement) ||
+    !(wave instanceof HTMLElement) ||
+    !(still instanceof HTMLElement)
+  ) {
+    throw new Error('expected the flat row, the wave and the still bar')
+  }
+  if (wave.children.length !== 6) {
+    throw new Error('expected two windows and four caps over the wave')
+  }
+  const [primary, secondary, ...caps] = [...wave.children]
+  return { caps, flat, still, wave, windows: [primary, secondary] }
+}
+
 /** The track and the one bar it holds. */
 function kansoLineOf(bar: HTMLElement) {
   const track = bar.lastElementChild
@@ -336,6 +369,34 @@ function keyframesOf(element: Element) {
         ? animation.effect.getKeyframes()
         : [],
     )
+}
+
+/**
+ * How far a cap's dot stands off the wave, in pixels: the wave is read where
+ * the dot's middle is across the row, from the path itself.
+ */
+function offWave(cap: Element, window: Element) {
+  const path = window.querySelector('path')
+  const svg = path?.ownerSVGElement
+  if (path === null || svg === null || svg === undefined) {
+    throw new Error('expected the window to show the wave')
+  }
+  const origin = svg.getBoundingClientRect()
+  const dot = dotMiddleOf(cap)
+  const across = dot.x - origin.left
+  // The path runs left to right, so its length finds a place across it by
+  // halving.
+  let low = 0
+  let high = path.getTotalLength()
+  for (let step = 0; step < 40; step++) {
+    const middle = (low + high) / 2
+    if (path.getPointAtLength(middle).x < across) {
+      low = middle
+    } else {
+      high = middle
+    }
+  }
+  return Math.abs(path.getPointAtLength(low).y + origin.top - dot.y)
 }
 
 function radians(degrees: number) {
@@ -960,13 +1021,11 @@ describe('progress indicator', () => {
     // by either stood still while a script ran. Every animation each
     // indeterminate form starts is read here, keyframe by keyframe, so a
     // property the compositor cannot take fails whichever part it lands on.
-    // The wavy line is the exception and is left out: its dashes are what
-    // put round ends on the wave — see "sweeps two dashes along a wave
-    // while indeterminate".
     it.each([
       ['the flat ring', { variant: 'circular' }],
       ['the wavy ring', { shape: 'wavy', variant: 'circular' }],
       ['the flat line', {}],
+      ['the wavy line', { shape: 'wavy' }],
     ] as const)('animates %s by transforms alone', (_, props) => {
       const view = render(
         <ProgressIndicator isIndeterminate label="Label" {...props} />,
@@ -1428,7 +1487,44 @@ describe('progress indicator', () => {
       const width = track.getBoundingClientRect().width
       expect(solid.getBoundingClientRect().width).toBeCloseTo(width * 0.625, 0)
       expect(dots.getBoundingClientRect().width).toBeCloseTo(width * 0.375, 0)
-      expect(getComputedStyle(dots).animationName).not.toBe('none')
+      expect(getComputedStyle(dotsLayerOf(dots)).animationName).not.toBe('none')
+    })
+
+    // The dots are drawn on a layer a pitch wider than the room they fill,
+    // which moves back by that pitch, so they scroll by a transform the
+    // compositor runs rather than by a background position it repaints.
+    it('scrolls the dots by a transform alone', () => {
+      const { bar } = setup({ buffer: 70, value: 20 })
+      const [, dots] = [...linearPartsOf(bar).track.children]
+      if (!(dots instanceof HTMLElement)) {
+        throw new Error('expected the track to hold the dots')
+      }
+      const layer = dotsLayerOf(dots)
+
+      expect(getComputedStyle(dots).overflow).toBe('hidden')
+      expect(layer.getBoundingClientRect().width).toBeCloseTo(
+        dots.getBoundingClientRect().width + 10,
+        1,
+      )
+      const animation = layer.getAnimations().at(0)
+      if (!(animation?.effect instanceof KeyframeEffect)) {
+        throw new Error('expected the dots to scroll')
+      }
+      const keyframes = animation.effect.getKeyframes()
+      expect(keyframes.map((keyframe) => keyframe.transform)).toEqual([
+        'translateX(0px)',
+        'translateX(-10px)',
+      ])
+      expect(
+        keyframes.flatMap((keyframe) =>
+          Object.keys(keyframe).filter(
+            (key) =>
+              !['composite', 'computedOffset', 'easing', 'offset'].includes(
+                key,
+              ),
+          ),
+        ),
+      ).toEqual(['transform', 'transform'])
     })
 
     // Under `inherit` the track is a quarter of the colour around it, and the
@@ -1466,7 +1562,9 @@ describe('progress indicator', () => {
         throw new Error('expected the track to hold the buffer and the dots')
       }
       expect(getComputedStyle(solid).backgroundColor).toBe(inherited)
-      expect(getComputedStyle(dots).backgroundImage).toContain(inherited)
+      expect(getComputedStyle(dotsLayerOf(dots)).backgroundImage).toContain(
+        inherited,
+      )
     })
 
     // At rest the dots scroll a pitch every 250ms. Under reduced motion they
@@ -1474,10 +1572,11 @@ describe('progress indicator', () => {
     // on a determinate line it is the value that says work is going on.
     it('stops the dots under reduced motion', () => {
       const { bar } = setup({ buffer: 70, value: 20 })
-      const [, dots] = [...linearPartsOf(bar).track.children]
-      if (!(dots instanceof HTMLElement)) {
+      const [, track] = [...linearPartsOf(bar).track.children]
+      if (!(track instanceof HTMLElement)) {
         throw new Error('expected the track to hold the dots')
       }
+      const dots = dotsLayerOf(track)
 
       const resting = getComputedStyle(dots)
       expect(resting.animationDuration).toBe('0.25s')
@@ -1648,7 +1747,7 @@ describe('progress indicator', () => {
       if (
         !(bars instanceof HTMLElement) ||
         !(still instanceof HTMLElement) ||
-        !(wave instanceof SVGSVGElement)
+        !(wave instanceof HTMLElement)
       ) {
         throw new Error('expected the bars, the still bar and the wave')
       }
@@ -1761,107 +1860,166 @@ describe('progress indicator', () => {
       expect(getComputedStyle(active).opacity).toBe('1')
     })
 
-    // The indeterminate line's two bars become two dashes along a wave of
-    // half the wavelength, moved by the bars' own keyframes.
-    it('sweeps two dashes along a wave while indeterminate', () => {
+    // The indeterminate line's two bars become two windows onto a wave of
+    // half the wavelength, moved by the bars' own keyframes, with a round
+    // cap riding each end of each window.
+    it('shows the wave through a window per bar while indeterminate', () => {
       const view = render(
         <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
       )
-      const row = view.getByRole('progressbar', {
-        name: 'Label',
-      }).lastElementChild
-      const [bars, svg] = [...(row?.children ?? [])]
-      if (!(bars instanceof HTMLElement) || !(svg instanceof SVGElement)) {
-        throw new Error('expected the flat bars and the waves over them')
-      }
-      const waves = [...svg.children].filter(
-        (wave) => wave instanceof SVGPathElement,
+      const { caps, flat, wave, windows } = indeterminateWaveOf(
+        view.getByRole('progressbar', { name: 'Label' }),
       )
 
-      expect(waves).toHaveLength(2)
-      // Three moves each: the bar's middle, the half scale before it added
-      // on, and the dash's length.
-      for (const wave of waves) {
-        const style = getComputedStyle(wave)
-        expect(style.animationName.split(',')).toHaveLength(3)
-        expect(style.animationDuration).toBe('2s, 2s, 2s')
-        expect(style.animationComposition).toBe('replace, add, replace')
+      for (const window of windows) {
+        // Each clip and the frame inside it move by the bar's travel and the
+        // shift of the end it cuts at, over the bars' 2s.
+        const clip = getComputedStyle(window)
+        expect(clip.overflow).toBe('hidden')
+        expect(clip.animationName.split(',')).toHaveLength(2)
+        expect(clip.animationDuration).toBe('2s, 2s')
+        const path = window.querySelector('path')
+        if (path === null) {
+          throw new Error('expected the window to show the wave')
+        }
+        // The window cuts the wave, and the caps round it.
+        expect(getComputedStyle(path).strokeLinecap).toBe('butt')
+        expect(getComputedStyle(path).strokeDasharray).toBe('none')
+        // Two crests where the determinate wave has one: half its
+        // wavelength along, the wave is back at the middle.
+        const midway = path.getPointAtLength(
+          path.getTotalLength() * (10 / path.getBBox().width),
+        )
+        expect(midway.y).toBeCloseTo(5, 0)
       }
-      // Two crests where the determinate wave has one: half its wavelength
-      // along, the wave is back at the middle.
-      const first = waves.at(0)
-      if (first === undefined) {
-        throw new Error('expected the primary wave')
+      for (const cap of caps) {
+        const dot = cap.querySelector('circle')
+        if (dot === null) {
+          throw new Error('expected the cap to draw its dot')
+        }
+        // A disc the stroke's width across, drawn as a ring whose stroke
+        // fills it, as the ring's caps are.
+        expect(dot.getAttribute('r')).toBe('1')
+        expect(dot.getAttribute('stroke-width')).toBe('2')
+        expect(hasClasses(dot, CLASSES.activeArc)).toBe(true)
       }
-      const midway = first.getPointAtLength(
-        first.getTotalLength() * (10 / first.getBBox().width),
-      )
-      expect(midway.y).toBeCloseTo(5, 0)
 
       // The flat bars are out of sight under the wave; reduced motion draws
       // Kanso's still bar instead of either — see "stands still as Kanso's
       // bar under reduced motion".
-      const [, primary, secondary] = [...bars.children]
+      const [, primary, secondary] = [...flat.children]
       for (const bar of [primary, secondary]) {
         if (!(bar instanceof HTMLElement)) {
           throw new Error('expected the two flat bars')
         }
         expect(getComputedStyle(bar).opacity).toBe('0')
       }
-      expect(declarationsHeld(svg, REDUCED_MOTION).get('display')).toBe('none')
+      expect(declarationsHeld(wave, REDUCED_MOTION).get('display')).toBe('none')
     })
 
-    // Each dash stands in for a flat bar, so it is drawn where that bar is:
-    // entering and leaving where the bar does, and gone at the end of a
-    // cycle rather than left mid-row. Frozen at moments across the cycle,
-    // what each dash draws of the row, round caps and all, is what its bar
-    // draws.
-    it('moves each dash with its flat bar', () => {
+    // Each window and its caps stand in for a flat bar, so they are drawn
+    // where that bar is: entering and leaving where the bar does, and gone at
+    // the end of a cycle rather than left mid-row. Frozen at moments across
+    // the cycle, what each window and its two caps draw of the row is what
+    // its bar draws.
+    it('moves each window and its caps with its flat bar', () => {
       const view = render(
         <div {...stylex.props(probeStyles.measured)}>
           <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
         </div>,
       )
       const indicator = view.getByRole('progressbar', { name: 'Label' })
-      const [flat, svg] = [...(indicator.lastElementChild?.children ?? [])]
-      if (!(flat instanceof HTMLElement) || !(svg instanceof SVGElement)) {
-        throw new Error('expected the flat row and the waves over it')
-      }
+      const { caps, flat, windows } = indeterminateWaveOf(indicator)
       const [, ...bars] = [...flat.children]
-      const waves = [...svg.children].filter(
-        (wave) => wave instanceof SVGPathElement,
-      )
       expect(bars).toHaveLength(2)
-      expect(waves).toHaveLength(2)
       const animations = indicator.getAnimations({ subtree: true })
 
-      let dashesSeen = 0
+      let windowsSeen = 0
       for (let time = 0; time < 2000; time += 100) {
         for (const animation of animations) {
           animation.pause()
           animation.currentTime = time
         }
         const box = flat.getBoundingClientRect()
-        for (const [index, wave] of waves.entries()) {
+        for (const [index, window] of windows.entries()) {
           const bar = visibleIn(
             [spanOf(bars[index]?.firstElementChild ?? null, box)],
             box.width,
           )
-          const dash = visibleIn(drawnDashOf(wave), box.width)
-          dashesSeen += dash.length
+          // The arms turn the dot's box with them, so a dot is measured from
+          // its middle, a disc the stroke's width across.
+          const ends = caps.slice(index * 2, index * 2 + 2).map((cap): Span => {
+            const { x } = dotMiddleOf(cap)
+            return [x - box.left - 2, x - box.left + 2]
+          })
+          const drawn = visibleIn(
+            [...drawnWindowOf(window, box), ...ends],
+            box.width,
+          )
+          windowsSeen += drawnWindowOf(window, box).length > 0 ? 1 : 0
 
-          // Within a pixel, for the wave's length along it being a little
-          // uneven against its width across; the moment and the dash ride
-          // along so a failure names them.
+          // Within a pixel; the moment and the window ride along so a
+          // failure names them.
           expect({
-            close: mismatchOf(dash, bar) < 1,
-            dash: index,
+            close: mismatchOf(drawn, bar) < 1,
             time,
-          }).toEqual({ close: true, dash: index, time })
+            window: index,
+          }).toEqual({ close: true, time, window: index })
         }
       }
-      // A cycle with no dash in sight would pass whatever the bars did.
-      expect(dashesSeen).toBeGreaterThan(10)
+      // A cycle with no window in sight would pass whatever the bars did.
+      expect(windowsSeen).toBeGreaterThan(10)
+    })
+
+    // A dash's round cap sits on the wave, and so does each dot: frozen at
+    // moments across the cycle, every dot in the row stands where the wave
+    // is under its middle, at the width the row is drawn at and again once
+    // the row is resized, which the caps learn of by measuring it.
+    it('keeps each cap on the wave as the row changes width', async () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.measured)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const indicator = view.getByRole('progressbar', { name: 'Label' })
+
+      const furthest = () => {
+        const { caps, flat, windows } = indeterminateWaveOf(indicator)
+        const animations = indicator.getAnimations({ subtree: true })
+        let worst = 0
+        let seen = 0
+        for (let time = 0; time < 2000; time += 50) {
+          for (const animation of animations) {
+            animation.pause()
+            animation.currentTime = time
+          }
+          const box = flat.getBoundingClientRect()
+          for (const [index, cap] of caps.entries()) {
+            const { x } = dotMiddleOf(cap)
+            const window = windows.at(Math.floor(index / 2))
+            if (window === undefined || x < box.left || x > box.right) {
+              continue
+            }
+            seen++
+            worst = Math.max(worst, offWave(cap, window))
+          }
+        }
+        // A cycle with no cap in the row would pass wherever they stood.
+        expect(seen).toBeGreaterThan(40)
+        return worst
+      }
+
+      expect(furthest()).toBeLessThan(0.25)
+
+      view.rerender(
+        <div {...stylex.props(probeStyles.narrow)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      await vi.waitFor(() => {
+        expect(indicator.getBoundingClientRect().width).toBe(250)
+        expect(furthest()).toBeLessThan(0.25)
+      })
     })
 
     it('mirrors the wave under a right-to-left writing mode', () => {

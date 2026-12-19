@@ -7,6 +7,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ProgressBar } from 'react-aria-components'
 
 import type { IndicatorTone } from '../../indicator/styles'
@@ -55,8 +56,9 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // the pieces the two bars leave before, between and after them, each the gap
 // clear of the bar beside it and following it as it moves — see
 // `primaryTravel` and `trackAfterPrimary`. The wavy line draws the same
-// pieces under its wave, whose dashes are drawn where the flat bars are — see
-// `primaryWaveOffset`.
+// pieces under its wave, which is shown through a window per bar, moved
+// where the flat bars are, with a round cap riding each end of the window —
+// see `waveClip` and `capTravel`.
 //
 // The animations are Material's own rather than something assembled from
 // the motion tokens: an indeterminate indicator is a piece of choreography,
@@ -67,19 +69,14 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // scrolling dots, the ring's 1333ms arc, its four-arc cycle and its 1568ms
 // rotation, and the 250ms and 500ms a determinate value moves over.
 //
-// The indeterminate ring and both flat lines move by transforms alone,
-// which the compositor runs without the main thread, so a page busy with
-// work of its own — the work the indicator is there to stand for — does not
-// stop them. A dash pattern or a dash offset is redrawn on the main thread
-// each frame, which is what the indeterminate ring used to animate, and an
+// Every indeterminate form moves by transforms alone, which the compositor
+// runs without the main thread, so a page busy with work of its own — the
+// work the indicator is there to stand for — does not stop it. A dash
+// pattern or a dash offset is redrawn on the main thread each frame, which
+// is what the indeterminate ring and the wavy line used to animate, and an
 // arc that froze whenever a script ran said the opposite of what it meant.
-// The wavy indeterminate line still sweeps dashes along its wave, and so
-// still stands still through a long task: its round ends sit on the wave,
-// and a dash's round cap is the one thing that puts them there. A window
-// moved by transforms cuts the wave straight across, and a cap riding the
-// window's edge would have to stand at the wave's height under that edge,
-// which depends on the row's width in pixels where the edge moves in shares
-// of the row — something CSS cannot turn into an angle.
+// The buffer's dots move by a transform too, rather than by their
+// background's position, which is repainted each frame.
 //
 // The determinate ring is one dashed arc rather than two halves. Material
 // Web draws its ring as a pair of bordered half-circles, Angular as a pair
@@ -451,10 +448,12 @@ const secondaryEndShift = stylex.keyframes({
   '100%': { transform: 'translateX(4cqi)' },
 })
 
-// The buffer's dots scroll by one pitch of the pattern and start again.
+// The buffer's dots scroll by one pitch of the pattern and start again: the
+// layer they are drawn on is a pitch wider than the track, and moves back by
+// that pitch, which the compositor runs as it runs the bars — see `dots`.
 const buffering = stylex.keyframes({
-  from: { backgroundPositionX: `${THICKNESS * 2.5}px` },
-  to: { backgroundPositionX: '0px' },
+  from: { transform: 'translateX(0px)' },
+  to: { transform: `translateX(${-THICKNESS * 2.5}px)` },
 })
 
 // The indeterminate ring is drawn from parts that only turn, as Material's
@@ -536,117 +535,139 @@ const spin = stylex.keyframes({
   to: { transform: 'rotate(360deg)' },
 })
 
-// The indeterminate line's two bars, as dashes along the wave, drawn where
-// the flat bars are. A flat bar is its translation and its scale about its
-// own middle, so it starts half its scale's share of the row before that
-// middle; its dash starts there too, which takes the dash's offset from both
-// moves at once. The offset is the two added together — the middle on the
-// translation's keyframes, and the half scale before it on the scale's,
-// composed onto it with `add` — and the length is the scale, on its
-// keyframes too; every one at the bar keyframes' times and on their curves,
-// turned from shares of the row into lengths of it. The middles start where
-// `PRIMARY_MIDDLE` and `SECONDARY_MIDDLE` put them, and travel the 200.611%
-// and 160.278% of the row the bars do.
+// The round caps on the indeterminate wave's windows. A window cuts the wave
+// straight across, half a stroke inside its bar's end, and a dot of the
+// stroke's width rides that cut, which rounds the end as a dash's round cap
+// does. The dot moves with the cut as the window does — see `primaryTravel`
+// — and has to stand at the wave's height under it, which is the amplitude
+// times the sine of the cut's place in wavelengths. That place is the cut's
+// share of the row times the row's width over the wavelength, and CSS cannot
+// divide one length by another, so `WavyIndeterminateLine` measures the row
+// and hands that ratio down as `--progress-wave-ratio`.
 //
-// The path starts the half stroke a round cap reaches into the row, so a
-// dash's cap begins where its bar does, and the length is the bar's less
-// that cap at each end, which ends the second cap where the bar ends. The
-// gap after the dash is four rows long, so the dash after it never reaches
-// the row.
-const primaryWaveOffset = stylex.keyframes({
-  '0%': { strokeDashoffset: '95.167cqi' },
+// The height is then made as the wavy ring makes its caps' — see
+// `riseOnWave`: two arms of half the amplitude, the first turned by the
+// wave's angle under the cut and the second back by twice it, add up to the
+// amplitude times that angle's cosine and nothing across. The angle is the
+// cut's place, so it is two moves added together, as the cut is: the bar's
+// travel, as `rotate` on the travel's keyframes, and the end's shift either
+// side of the bar's middle, as a `transform` on the shift's. Each runs at its
+// bar keyframes' times and on their curves, with every value a share of the
+// row turned into degrees by `--progress-cap-turn`, so the dot is on the wave
+// at every moment. The first arm's turn is the ratio times 3.6, a share of
+// the row being a hundredth of it and a wavelength 360 degrees; the second
+// arm's is minus twice that. `--progress-cap-phase` is the rest of the angle,
+// which does not move: the quarter turn from a cosine to the wave's sine,
+// and, at the end of a bar, the cap's stroke the cut stands inside its end.
+//
+// The travel's keyframes start at the bar's middle before it moves — see
+// `PRIMARY_MIDDLE` — and the shift's are half the bar's scale either side of
+// it, the same numbers as `primaryStartShift` and `primaryEndShift`.
+const primaryCapTravel = stylex.keyframes({
+  '0%': {
+    rotate:
+      'calc(var(--progress-cap-turn) * -95.167 + var(--progress-cap-phase))',
+  },
   '20%': {
     animationTimingFunction: 'cubic-bezier(0.5, 0, 0.701732, 0.495819)',
-    strokeDashoffset: '95.167cqi',
+    rotate:
+      'calc(var(--progress-cap-turn) * -95.167 + var(--progress-cap-phase))',
   },
   '59.15%': {
     animationTimingFunction: 'cubic-bezier(0.302435, 0.381352, 0.55, 0.956352)',
-    strokeDashoffset: '11.4956cqi',
+    rotate:
+      'calc(var(--progress-cap-turn) * -11.4956 + var(--progress-cap-phase))',
   },
-  '100%': { strokeDashoffset: '-105.444cqi' },
+  '100%': {
+    rotate:
+      'calc(var(--progress-cap-turn) * 105.444 + var(--progress-cap-phase))',
+  },
 })
 
-// Half the primary bar's scale, which is how far before its middle the bar
-// starts — the same numbers as `primaryEndShift`.
-const primaryWaveStart = stylex.keyframes({
-  '0%': { strokeDashoffset: '4cqi' },
+const primaryCapStart = stylex.keyframes({
+  '0%': { transform: 'rotate(calc(var(--progress-cap-turn) * -4))' },
   '36.65%': {
     animationTimingFunction: 'cubic-bezier(0.334731, 0.12482, 0.785844, 1)',
-    strokeDashoffset: '4cqi',
+    transform: 'rotate(calc(var(--progress-cap-turn) * -4))',
   },
   '69.15%': {
     animationTimingFunction: 'cubic-bezier(0.06, 0.11, 0.6, 1)',
-    strokeDashoffset: '33.07395cqi',
+    transform: 'rotate(calc(var(--progress-cap-turn) * -33.07395))',
   },
-  '100%': { strokeDashoffset: '4cqi' },
+  '100%': { transform: 'rotate(calc(var(--progress-cap-turn) * -4))' },
 })
 
-const primaryWaveLength = stylex.keyframes({
-  '0%': { strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi` },
+const primaryCapEnd = stylex.keyframes({
+  '0%': { transform: 'rotate(calc(var(--progress-cap-turn) * 4))' },
   '36.65%': {
     animationTimingFunction: 'cubic-bezier(0.334731, 0.12482, 0.785844, 1)',
-    strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi`,
+    transform: 'rotate(calc(var(--progress-cap-turn) * 4))',
   },
   '69.15%': {
     animationTimingFunction: 'cubic-bezier(0.06, 0.11, 0.6, 1)',
-    strokeDasharray: `calc(66.1479cqi - ${THICKNESS}px) 400cqi`,
+    transform: 'rotate(calc(var(--progress-cap-turn) * 33.07395))',
   },
-  '100%': { strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi` },
+  '100%': { transform: 'rotate(calc(var(--progress-cap-turn) * 4))' },
 })
 
-const secondaryWaveOffset = stylex.keyframes({
+const secondaryCapTravel = stylex.keyframes({
   '0%': {
     animationTimingFunction: 'cubic-bezier(0.15, 0, 0.515058, 0.409685)',
-    strokeDashoffset: '4.8889cqi',
+    rotate:
+      'calc(var(--progress-cap-turn) * -4.8889 + var(--progress-cap-phase))',
   },
   '25%': {
     animationTimingFunction: 'cubic-bezier(0.31033, 0.284058, 0.8, 0.733712)',
-    strokeDashoffset: '-32.763cqi',
+    rotate:
+      'calc(var(--progress-cap-turn) * 32.763 + var(--progress-cap-phase))',
   },
   '48.35%': {
     animationTimingFunction: 'cubic-bezier(0.4, 0.627035, 0.6, 0.902026)',
-    strokeDashoffset: '-79.4973cqi',
+    rotate:
+      'calc(var(--progress-cap-turn) * 79.4973 + var(--progress-cap-phase))',
   },
-  '100%': { strokeDashoffset: '-155.3891cqi' },
+  '100%': {
+    rotate:
+      'calc(var(--progress-cap-turn) * 155.3891 + var(--progress-cap-phase))',
+  },
 })
 
-// Half the secondary bar's scale — the same numbers as `secondaryEndShift`.
-const secondaryWaveStart = stylex.keyframes({
+const secondaryCapStart = stylex.keyframes({
   '0%': {
     animationTimingFunction:
       'cubic-bezier(0.205028, 0.057051, 0.57661, 0.453971)',
-    strokeDashoffset: '4cqi',
+    transform: 'rotate(calc(var(--progress-cap-turn) * -4))',
   },
   '19.15%': {
     animationTimingFunction:
       'cubic-bezier(0.152313, 0.196432, 0.648374, 1.00432)',
-    strokeDashoffset: '22.8552cqi',
+    transform: 'rotate(calc(var(--progress-cap-turn) * -22.8552))',
   },
   '44.15%': {
     animationTimingFunction:
       'cubic-bezier(0.257759, -0.003163, 0.211762, 1.38179)',
-    strokeDashoffset: '36.398cqi',
+    transform: 'rotate(calc(var(--progress-cap-turn) * -36.398))',
   },
-  '100%': { strokeDashoffset: '4cqi' },
+  '100%': { transform: 'rotate(calc(var(--progress-cap-turn) * -4))' },
 })
 
-const secondaryWaveLength = stylex.keyframes({
+const secondaryCapEnd = stylex.keyframes({
   '0%': {
     animationTimingFunction:
       'cubic-bezier(0.205028, 0.057051, 0.57661, 0.453971)',
-    strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi`,
+    transform: 'rotate(calc(var(--progress-cap-turn) * 4))',
   },
   '19.15%': {
     animationTimingFunction:
       'cubic-bezier(0.152313, 0.196432, 0.648374, 1.00432)',
-    strokeDasharray: `calc(45.7104cqi - ${THICKNESS}px) 400cqi`,
+    transform: 'rotate(calc(var(--progress-cap-turn) * 22.8552))',
   },
   '44.15%': {
     animationTimingFunction:
       'cubic-bezier(0.257759, -0.003163, 0.211762, 1.38179)',
-    strokeDasharray: `calc(72.796cqi - ${THICKNESS}px) 400cqi`,
+    transform: 'rotate(calc(var(--progress-cap-turn) * 36.398))',
   },
-  '100%': { strokeDasharray: `calc(8cqi - ${THICKNESS}px) 400cqi` },
+  '100%': { transform: 'rotate(calc(var(--progress-cap-turn) * 4))' },
 })
 
 // Kanso's `k-slide`: the bar from a whole width before the track's start to
@@ -730,6 +751,36 @@ const styles = stylex.create({
   capArm: {
     transform: `translateX(${(RING_AMPLITUDE / 2 / WAVY_SIZE) * 100}%)`,
   },
+  // A round cap on the indeterminate wave — see `primaryCapTravel`. The
+  // first arm's turn is the ratio times 3.6 degrees for each share of the
+  // row, and the second's minus twice that, phase and all.
+  capArmOnLine: {
+    boxSizing: 'border-box',
+    left: 0,
+    position: 'absolute',
+    top: 0,
+    transform: `translateY(${WAVE_AMPLITUDE / 2}px)`,
+  },
+  // The dot: the stroke's width, with its middle on the point the arms
+  // reach.
+  capDot: {
+    blockSize: `${THICKNESS}px`,
+    boxSizing: 'border-box',
+    display: 'block',
+    inlineSize: `${THICKNESS}px`,
+    left: `${-THICKNESS / 2}px`,
+    overflow: 'visible',
+    position: 'absolute',
+    top: `${-THICKNESS / 2}px`,
+  },
+  // At a bar's end the cut stands a stroke's width further back along the
+  // wave than at its start, and a stroke is a fifth of its wavelength.
+  capEndPhase: {
+    '--progress-cap-phase': `${90 - (360 * THICKNESS) / INDETERMINATE_WAVELENGTH}deg`,
+  },
+  capEndReturnPhase: {
+    '--progress-cap-phase': `${-2 * (90 - (360 * THICKNESS) / INDETERMINATE_WAVELENGTH)}deg`,
+  },
   // Out from the middle to the circle the arc is drawn round, as a share of
   // the box.
   capOnCircle: {
@@ -738,12 +789,28 @@ const styles = stylex.create({
   capOnWave: {
     transform: `translateX(${(WAVY_RADIUS / WAVY_SIZE) * 100}%)`,
   },
+  // Where a cap rides: a point at the middle of the row, carried with the
+  // window's cut by the same two moves over the bars' 2s — see
+  // `wavePrimaryStart`.
+  capPoint: {
+    animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
+    animationIterationCount: 'infinite, infinite',
+    animationTimingFunction: 'linear, linear',
+    blockSize: 0,
+    boxSizing: 'border-box',
+    inlineSize: 0,
+    insetBlockStart: '50%',
+    position: 'absolute',
+  },
   capReturn: {
     animationDuration: `${ARC_MS}ms`,
     animationIterationCount: 'infinite',
     animationName: { default: returnOnWave, [REDUCED_MOTION]: 'none' },
     animationTimingFunction: RING_EASING,
     transform: { default: null, [REDUCED_MOTION]: 'rotate(-180deg)' },
+  },
+  capReturnOnLine: {
+    '--progress-cap-turn': 'calc(var(--progress-wave-ratio) * -7.2deg)',
   },
   // The arms' turns. Under reduced motion the ring is drawn flat, and the
   // arms stand at right angles to the radius and back, which adds up to
@@ -754,6 +821,29 @@ const styles = stylex.create({
     animationName: { default: riseOnWave, [REDUCED_MOTION]: 'none' },
     animationTimingFunction: RING_EASING,
     transform: { default: null, [REDUCED_MOTION]: 'rotate(90deg)' },
+  },
+  capRiseOnLine: {
+    '--progress-cap-turn': 'calc(var(--progress-wave-ratio) * 3.6deg)',
+  },
+  // The phase at a bar's start: a quarter turn, from the arms' cosine to the
+  // wave's sine.
+  capStartPhase: {
+    '--progress-cap-phase': '90deg',
+  },
+  capStartReturnPhase: {
+    '--progress-cap-phase': '-180deg',
+  },
+  // The two turns of an arm, on the bar's keyframes, and moved over its 2s.
+  capTurnMotion: {
+    animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
+    animationIterationCount: 'infinite, infinite',
+    animationTimingFunction: 'linear, linear',
+    blockSize: 0,
+    boxSizing: 'border-box',
+    inlineSize: 0,
+    left: 0,
+    position: 'absolute',
+    top: 0,
   },
   circular: {
     boxSizing: 'border-box',
@@ -781,25 +871,22 @@ const styles = stylex.create({
     inlineSize: size,
   }),
   // The scrolling dots beyond the buffer: the track's colour, at half the
-  // thickness, one pitch of five apart. Under reduced motion they hold
-  // still as a pattern, which says "not loaded yet" just as well.
+  // thickness, one pitch of five apart, drawn on a layer a pitch wider than
+  // the room they fill, which clips it, so the layer can move back a pitch
+  // and start again — see `buffering`. Under reduced motion they hold still
+  // as a pattern, which says "not loaded yet" just as well.
   //
   // Under forced colours the buffer draws nothing, the dots and the solid
   // part before them alike, since both are the track's own colour and the
   // mode draws the track as its edge alone. What the line keeps there is the
   // value, in `Highlight`, which is the one thing a reader has to have.
   dots: {
-    animationDuration: `${BUFFER_MS}ms`,
-    animationIterationCount: 'infinite',
-    animationName: { default: buffering, [REDUCED_MOTION]: 'none' },
-    animationTimingFunction: 'linear',
-    backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, ${colors.container} ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
-    backgroundRepeat: 'repeat-x',
-    backgroundSize: `${THICKNESS * 2.5}px ${THICKNESS}px`,
     blockSize: '100%',
     boxSizing: 'border-box',
     flexGrow: 1,
     minInlineSize: 0,
+    overflow: 'hidden',
+    position: 'relative',
   },
   // The dots under `inherit`, in the quarter of the surrounding colour that
   // `indicatorStyles.inheritTrack` gives the rest of the track. Written out
@@ -807,6 +894,20 @@ const styles = stylex.create({
   // gradient; the buffer's test holds the two to the same colour.
   dotsInherit: {
     backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, color-mix(in srgb, currentColor 25%, transparent) ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
+  },
+  dotsLayer: {
+    animationDuration: `${BUFFER_MS}ms`,
+    animationIterationCount: 'infinite',
+    animationName: { default: buffering, [REDUCED_MOTION]: 'none' },
+    animationTimingFunction: 'linear',
+    backgroundImage: `radial-gradient(circle at ${THICKNESS / 2}px 50%, ${colors.container} ${THICKNESS / 2}px, transparent ${THICKNESS / 2}px)`,
+    backgroundRepeat: 'repeat-x',
+    backgroundSize: `${THICKNESS * 2.5}px ${THICKNESS}px`,
+    boxSizing: 'border-box',
+    insetBlock: 0,
+    left: 0,
+    position: 'absolute',
+    width: `calc(100% + ${THICKNESS * 2.5}px)`,
   },
   // The wavy indeterminate line, which reduced motion swaps for Kanso's
   // still bar: a wave is motion even standing still, and so are bars that
@@ -947,18 +1048,12 @@ const styles = stylex.create({
     animationName: primaryScale,
     animationTimingFunction: 'linear',
   },
-  // The indeterminate line's waves, one per bar, each placed by its middle
-  // and the half scale before it added together — see `primaryWaveOffset`.
-  // Under reduced motion the whole wavy row gives way to Kanso's still bar —
-  // see `expressiveMotion`.
-  primaryWave: {
-    animationComposition: 'replace, add, replace',
-    animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
-    animationIterationCount: 'infinite, infinite, infinite',
-    animationName: `${primaryWaveOffset}, ${primaryWaveStart}, ${primaryWaveLength}`,
-    animationTimingFunction: 'linear, linear, linear',
-    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
-  }, // The full ring of track an indeterminate ring turns over, as Kanso's
+  primaryCapEndTurn: {
+    animationName: `${primaryCapTravel}, ${primaryCapEnd}`,
+  },
+  primaryCapStartTurn: {
+    animationName: `${primaryCapTravel}, ${primaryCapStart}`,
+  },
   // The indeterminate ring's box, the container its layers are measured in.
   ringBox: {
     boxSizing: 'border-box',
@@ -994,6 +1089,7 @@ const styles = stylex.create({
   ringMirror: {
     transform: 'scaleX(-1)',
   },
+  // The full ring of track an indeterminate ring turns over, as Kanso's
   // spinner draws its arc on a `container` ring.
   ringTrack: {
     stroke: { default: colors.container, [FORCED_COLORS]: 'CanvasText' },
@@ -1048,13 +1144,11 @@ const styles = stylex.create({
     animationName: secondaryScale,
     animationTimingFunction: 'linear',
   },
-  secondaryWave: {
-    animationComposition: 'replace, add, replace',
-    animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
-    animationIterationCount: 'infinite, infinite, infinite',
-    animationName: `${secondaryWaveOffset}, ${secondaryWaveStart}, ${secondaryWaveLength}`,
-    animationTimingFunction: 'linear, linear, linear',
-    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+  secondaryCapEndTurn: {
+    animationName: `${secondaryCapTravel}, ${secondaryCapEnd}`,
+  },
+  secondaryCapStartTurn: {
+    animationName: `${secondaryCapTravel}, ${secondaryCapStart}`,
   },
   stillOnly: {
     display: { default: 'none', [REDUCED_MOTION]: 'block' },
@@ -1162,11 +1256,34 @@ const styles = stylex.create({
   waveAt: (percentage: number) => ({
     strokeDasharray: `max(0px, (100cqi - ${GAP + THICKNESS}px) * ${percentage / 100} - ${THICKNESS}px) ${WAVE_REACH * 2}px`,
   }),
+  // The indeterminate line's wave is drawn whole and shown through a window
+  // per bar, which the compositor can move where it cannot move a dash: two
+  // clips, the first from half a stroke inside the bar's start onward and
+  // the second, inside it, up to half a stroke inside the bar's end, each
+  // placed and moved as the track's pieces are — see `primaryTravel` — and
+  // each handing its contents back to the row's frame, as
+  // `trackBeforeSecondaryFrame` does, so the wave holds still while the
+  // windows cross it. The half strokes are where a dash's round caps would
+  // start, and a dot rides each — see `primaryCapTravel`.
+  waveClip: {
+    inlineSize: `${TRACK_REACH}cqi`,
+    overflow: 'hidden',
+  },
+  // The wave inside the windows, across the row.
+  waveContent: {
+    blockSize: '100%',
+    boxSizing: 'border-box',
+    display: 'block',
+    inlineSize: '100%',
+    overflow: 'hidden',
+  },
   // A wave lying down, at either end of a determinate value.
   waveFlat: {
     opacity: 0,
   },
-
+  waveInk: {
+    stroke: { default: colors.accent, [FORCED_COLORS]: 'Highlight' },
+  },
   // The wave over the line: the row's whole box, mirrored under a
   // right-to-left writing mode so it starts at the inline start, and gone
   // under reduced motion or once the row is wider than the wave reaches.
@@ -1190,6 +1307,55 @@ const styles = stylex.create({
     transitionDuration: motion.durationMedium1,
     transitionProperty: 'stroke-dasharray, opacity',
     transitionTimingFunction: DETERMINATE_EASING,
+  },
+  // Where each window's cuts are, and the frames handing their contents
+  // back: the bar's middle before it moves, the half scale on either side of
+  // it, and the half stroke inside it — see `waveClip`. A cap's point stands
+  // where its cut does.
+  wavePrimaryEnd: {
+    animationName: `${primaryTravel}, ${primaryEndShift}`,
+    left: `calc(${PRIMARY_MIDDLE - TRACK_REACH}cqi - ${THICKNESS / 2}px)`,
+  },
+  wavePrimaryEndFrame: {
+    animationName: `${primaryReturn}, ${primaryStartShift}`,
+    left: `calc(${TRACK_REACH - PRIMARY_MIDDLE}cqi + ${THICKNESS / 2}px)`,
+  },
+  wavePrimaryEndPoint: {
+    animationName: `${primaryTravel}, ${primaryEndShift}`,
+    left: `calc(${PRIMARY_MIDDLE}cqi - ${THICKNESS / 2}px)`,
+  },
+  wavePrimaryStart: {
+    animationName: `${primaryTravel}, ${primaryStartShift}`,
+    left: `calc(${PRIMARY_MIDDLE}cqi + ${THICKNESS / 2}px)`,
+  },
+  wavePrimaryStartFrame: {
+    animationName: `${primaryReturn}, ${primaryEndShift}`,
+    left: `calc(${-PRIMARY_MIDDLE}cqi - ${THICKNESS / 2}px)`,
+  },
+  // The row's width over the indeterminate wavelength, which turns a share
+  // of the row into degrees along the wave — see `primaryCapTravel`.
+  waveRatio: (ratio: string) => ({
+    '--progress-wave-ratio': ratio,
+  }),
+  waveSecondaryEnd: {
+    animationName: `${secondaryTravel}, ${secondaryEndShift}`,
+    left: `calc(${SECONDARY_MIDDLE - TRACK_REACH}cqi - ${THICKNESS / 2}px)`,
+  },
+  waveSecondaryEndFrame: {
+    animationName: `${secondaryReturn}, ${secondaryStartShift}`,
+    left: `calc(${TRACK_REACH - SECONDARY_MIDDLE}cqi + ${THICKNESS / 2}px)`,
+  },
+  waveSecondaryEndPoint: {
+    animationName: `${secondaryTravel}, ${secondaryEndShift}`,
+    left: `calc(${SECONDARY_MIDDLE}cqi - ${THICKNESS / 2}px)`,
+  },
+  waveSecondaryStart: {
+    animationName: `${secondaryTravel}, ${secondaryStartShift}`,
+    left: `calc(${SECONDARY_MIDDLE}cqi + ${THICKNESS / 2}px)`,
+  },
+  waveSecondaryStartFrame: {
+    animationName: `${secondaryReturn}, ${secondaryEndShift}`,
+    left: `calc(${-SECONDARY_MIDDLE}cqi - ${THICKNESS / 2}px)`,
   },
   // The wavy line's row: the wave's 10dp, with the flat line through its
   // middle, and the container the wave's dash is measured against.
@@ -1563,6 +1729,83 @@ function IndeterminateRing({
   )
 }
 
+// The indeterminate wave over the line: the wave shown through a window per
+// bar, and a round cap riding each end of each window — see `waveClip` and
+// `primaryCapTravel`. The caps need the row's width in wavelengths, which
+// CSS cannot work out from a length, so it is measured here before the first
+// paint and again whenever the row changes size. A row that is not drawn —
+// under reduced motion, or wider than the wave reaches — has no width to
+// read, and draws no wave to need one.
+function IndeterminateWave({ inherit }: { inherit: boolean }) {
+  const lineRef = useRef<HTMLDivElement>(null)
+  const [ratio, setRatio] = useState<number>()
+
+  useLayoutEffect(() => {
+    const line = lineRef.current
+    if (line === null) {
+      return undefined
+    }
+    const measure = () => {
+      const width = Number.parseFloat(getComputedStyle(line).inlineSize)
+      if (Number.isFinite(width) && width > 0) {
+        setRatio(width / INDETERMINATE_WAVELENGTH)
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(line)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  return (
+    <div
+      aria-hidden="true"
+      ref={lineRef}
+      {...stylex.props(
+        styles.waveLine,
+        ratio === undefined ? null : styles.waveRatio(String(ratio)),
+      )}
+    >
+      {waveWindow(
+        [styles.wavePrimaryStart, styles.wavePrimaryStartFrame],
+        [styles.wavePrimaryEnd, styles.wavePrimaryEndFrame],
+        inherit,
+      )}
+      {waveWindow(
+        [styles.waveSecondaryStart, styles.waveSecondaryStartFrame],
+        [styles.waveSecondaryEnd, styles.waveSecondaryEndFrame],
+        inherit,
+      )}
+      {waveCap(
+        styles.wavePrimaryStart,
+        styles.primaryCapStartTurn,
+        'start',
+        inherit,
+      )}
+      {waveCap(
+        styles.wavePrimaryEndPoint,
+        styles.primaryCapEndTurn,
+        'end',
+        inherit,
+      )}
+      {waveCap(
+        styles.waveSecondaryStart,
+        styles.secondaryCapStartTurn,
+        'start',
+        inherit,
+      )}
+      {waveCap(
+        styles.waveSecondaryEndPoint,
+        styles.secondaryCapEndTurn,
+        'end',
+        inherit,
+      )}
+    </div>
+  )
+}
+
 // What the indicator draws, from React Aria's render state. Built by a call
 // rather than written inline at the prop, which is what react-perf's
 // no-new-function-as-prop is after; the React Compiler memoises the result
@@ -1676,7 +1919,7 @@ function LinearTrack({
 
   if (isIndeterminate) {
     // Material Design's two bars, with the track's pieces kept 4dp clear of
-    // them, under the wave whose dashes are drawn where those bars are.
+    // them, under the wave shown where those bars are.
     const fill = [styles.trackFill, inherit && indicatorStyles.inheritTrack]
     const bars = (
       <div {...stylex.props(styles.indeterminateRow, styles.expressiveMotion)}>
@@ -1781,30 +2024,7 @@ function LinearTrack({
     return (
       <div {...stylex.props(styles.wavyRow)}>
         {bars}
-        <svg aria-hidden="true" {...stylex.props(styles.waveLine)}>
-          <path
-            d={INDETERMINATE_WAVE.path}
-            fill="none"
-            pathLength={INDETERMINATE_WAVE.extent}
-            strokeLinecap="round"
-            strokeWidth={THICKNESS}
-            {...stylex.props(
-              styles.primaryWave,
-              inherit && indicatorStyles.inheritActive,
-            )}
-          />
-          <path
-            d={INDETERMINATE_WAVE.path}
-            fill="none"
-            pathLength={INDETERMINATE_WAVE.extent}
-            strokeLinecap="round"
-            strokeWidth={THICKNESS}
-            {...stylex.props(
-              styles.secondaryWave,
-              inherit && indicatorStyles.inheritActive,
-            )}
-          />
-        </svg>
+        <IndeterminateWave inherit={inherit} />
         <div {...stylex.props(styles.stillOnly)}>
           <KansoLine isIndeterminate percentage={undefined} tone={tone} />
         </div>
@@ -1830,7 +2050,11 @@ function LinearTrack({
               inherit && indicatorStyles.inheritTrack,
             )}
           />
-          <span {...stylex.props(styles.dots, inherit && styles.dotsInherit)} />
+          <span {...stylex.props(styles.dots)}>
+            <span
+              {...stylex.props(styles.dotsLayer, inherit && styles.dotsInherit)}
+            />
+          </span>
         </>
       )}
     </IndicatorLine>
@@ -1958,6 +2182,96 @@ function ringWave(phase: number) {
 // by anything a screen could show.
 function round(value: number) {
   return Math.round(value * 1000) / 1000
+}
+
+// One round cap on the indeterminate wave: a point carried with a window's
+// cut, and the two arms that lift a dot from it onto the wave, each turned by
+// the bar's two moves, with the phase of the bar end it rides — see
+// `primaryCapTravel`.
+function waveCap(
+  point: stylex.StyleXStyles,
+  turn: stylex.StyleXStyles,
+  edge: 'end' | 'start',
+  inherit: boolean,
+) {
+  return (
+    <span {...stylex.props(styles.capPoint, point)}>
+      <span
+        {...stylex.props(
+          styles.capTurnMotion,
+          turn,
+          styles.capRiseOnLine,
+          edge === 'start' ? styles.capStartPhase : styles.capEndPhase,
+        )}
+      >
+        <span {...stylex.props(styles.capArmOnLine)}>
+          <span
+            {...stylex.props(
+              styles.capTurnMotion,
+              turn,
+              styles.capReturnOnLine,
+              edge === 'start'
+                ? styles.capStartReturnPhase
+                : styles.capEndReturnPhase,
+            )}
+          >
+            <span {...stylex.props(styles.capArmOnLine)}>
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${THICKNESS} ${THICKNESS}`}
+                {...stylex.props(styles.capDot)}
+              >
+                <circle
+                  cx={THICKNESS / 2}
+                  cy={THICKNESS / 2}
+                  fill="none"
+                  r={THICKNESS / 4}
+                  strokeWidth={THICKNESS / 2}
+                  {...stylex.props(
+                    styles.waveInk,
+                    inherit && indicatorStyles.inheritActive,
+                  )}
+                />
+              </svg>
+            </span>
+          </span>
+        </span>
+      </span>
+    </span>
+  )
+}
+
+// One bar's window onto the indeterminate wave: the clip from the bar's start
+// and the frame handing it back to the row, then the clip up to the bar's end
+// and its frame, with the whole wave inside — see `waveClip`.
+function waveWindow(
+  start: [stylex.StyleXStyles, stylex.StyleXStyles],
+  end: [stylex.StyleXStyles, stylex.StyleXStyles],
+  inherit: boolean,
+) {
+  return (
+    <span {...stylex.props(styles.trackMotion, styles.waveClip, start[0])}>
+      <span {...stylex.props(styles.trackMotion, styles.trackFrame, start[1])}>
+        <span {...stylex.props(styles.trackMotion, styles.waveClip, end[0])}>
+          <span
+            {...stylex.props(styles.trackMotion, styles.trackFrame, end[1])}
+          >
+            <svg aria-hidden="true" {...stylex.props(styles.waveContent)}>
+              <path
+                d={INDETERMINATE_WAVE.path}
+                fill="none"
+                strokeWidth={THICKNESS}
+                {...stylex.props(
+                  styles.waveInk,
+                  inherit && indicatorStyles.inheritActive,
+                )}
+              />
+            </svg>
+          </span>
+        </span>
+      </span>
+    </span>
+  )
 }
 
 export type {
