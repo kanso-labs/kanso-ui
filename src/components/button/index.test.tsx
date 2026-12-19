@@ -158,6 +158,26 @@ async function advance(ms: number) {
 
 // The classes a style compiles to, for asserting that a state's style reached
 // the button without reading a value a transition is still moving.
+/** A computed colour's alpha, 1 for an opaque one. */
+function alphaOf(color: string) {
+  const alpha =
+    /\/\s*(?<alpha>[\d.]+)\s*\)$/u.exec(color)?.groups?.alpha ??
+    /^rgba\(.*,\s*(?<alpha>[\d.]+)\s*\)$/u.exec(color)?.groups?.alpha
+  return alpha === undefined ? 1 : Number(alpha)
+}
+
+/**
+ * The indeterminate ring's arc: the circle a window in its first half shows,
+ * after the whole ring of track drawn under it.
+ */
+function arcOf(button: HTMLElement) {
+  const [, arc] = button.querySelectorAll('[role="progressbar"] svg circle')
+  if (!(arc instanceof SVGCircleElement)) {
+    throw new Error('expected the ring to draw an arc over its track')
+  }
+  return arc
+}
+
 function classesOf(style: stylex.StyleXStyles) {
   return (stylex.props(style).className ?? '').split(' ').filter(Boolean)
 }
@@ -1232,16 +1252,34 @@ describe('pending', () => {
   it("draws the ring in the button's colour, not the page's primary", () => {
     const view = render(<Button isPending>Label</Button>)
     const button = view.getByRole('button')
-    // The arc, after the whole ring of track the indeterminate ring draws
-    // under it.
-    const arc = button.querySelector('svg [pathLength="100"]')
-    if (!(arc instanceof SVGElement)) {
-      throw new Error('expected the ring to draw an arc')
-    }
+    const arc = arcOf(button)
 
     const label = getComputedStyle(button).color
     expect(getComputedStyle(arc).stroke).toBe(label)
     expect(label).not.toBe(getComputedStyle(button).backgroundColor)
+  })
+
+  // A disabled button's content is translucent, and the ring's halves and
+  // caps overlap, so a translucent ring would draw the overlaps twice. The
+  // ring is drawn opaque and faded once instead, to the same strength as the
+  // label.
+  it('fades a disabled ring once rather than drawing it translucent', () => {
+    const view = render(
+      <Button isDisabled isPending>
+        Label
+      </Button>,
+    )
+    const button = view.getByRole('button')
+    const arc = arcOf(button)
+    const ring = arc.closest('[role="progressbar"]')?.parentElement
+    if (!(ring instanceof HTMLElement)) {
+      throw new Error('expected the ring to sit in its own wrapper')
+    }
+
+    const label = alphaOf(getComputedStyle(button).color)
+    expect(label).toBeLessThan(1)
+    expect(alphaOf(getComputedStyle(arc).stroke)).toBe(1)
+    expect(Number(getComputedStyle(ring).opacity)).toBeCloseTo(label, 2)
   })
 
   // Kanso's spinner is 24px in buttons, so every size draws the same ring,

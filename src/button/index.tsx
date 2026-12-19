@@ -24,6 +24,7 @@ import {
   linkRenderer,
   toggleButtonRenderer,
 } from '../render/aria'
+import { kansoDisabled } from '../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../styles/merge'
 import { useRadioItem } from '../toggle-group'
 import { useButtonBase, useOwnPress } from './hooks'
@@ -390,7 +391,13 @@ function buttonContent(
         {children}
       </span>
       {state.isPending ? (
-        <span {...stylex.props(buttonBaseStyles.pending)}>
+        <span
+          {...stylex.props(
+            buttonBaseStyles.pending,
+            state.isDisabled && buttonBaseStyles.pendingDisabled,
+            state.isDisabled && kansoDisabled.opacityContent,
+          )}
+        >
           <ProgressIndicator
             aria-label={pendingLabel}
             diameter="24px"

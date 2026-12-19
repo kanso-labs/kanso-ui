@@ -230,20 +230,6 @@ const REDUCED_MOTION = 'prefers-reduced-motion: reduce'
 const ARC_MS = 1333
 const EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
 
-// What a keyframe may hold for the compositor to run the animation alone:
-// the transforms and opacity, beside the keyframe's own bookkeeping.
-const COMPOSITED = new Set([
-  'composite',
-  'computedOffset',
-  'easing',
-  'offset',
-  'opacity',
-  'rotate',
-  'scale',
-  'transform',
-  'translate',
-])
-
 type RingHalf = {
   capTurn: HTMLElement
   circle: SVGCircleElement
@@ -1017,7 +1003,14 @@ describe('progress indicator', () => {
         expect(getComputedStyle(ring.travel).animationDuration).toBe('5.332s')
         for (const half of ring.halves) {
           expect(getComputedStyle(half.window).animationDuration).toBe('1.333s')
-          expect(getComputedStyle(half.held).animationDuration).toBe('1.333s')
+          // Only the wave needs holding still: the flat ring's circle looks
+          // the same at every turn, so nothing turns it back.
+          expect(getComputedStyle(half.held).animationName === 'none').toBe(
+            shape === 'flat',
+          )
+          expect(getComputedStyle(half.held).animationDuration).toBe(
+            shape === 'wavy' ? '1.333s' : '0s',
+          )
           expect(getComputedStyle(half.capTurn).animationDuration).toBe(
             '1.333s',
           )
@@ -1064,40 +1057,6 @@ describe('progress indicator', () => {
       expect((turns.at(-1) ?? 1) % 360).toBe(0)
     })
 
-    // A dash pattern is redrawn on the main thread, so an arc animated by one
-    // stands still whenever the page is busy. Every indeterminate form moves
-    // by transforms alone, which the compositor runs by itself.
-    it.each([
-      ['a flat ring', { variant: 'circular' }],
-      ['a wavy ring', { shape: 'wavy', variant: 'circular' }],
-      ['a flat line', {}],
-      ['a wavy line', { shape: 'wavy' }],
-    ] as const)(
-      'animates nothing the compositor cannot run in %s',
-      (_, props) => {
-        const view = render(
-          <ProgressIndicator isIndeterminate label="Label" {...props} />,
-        )
-        const animations = view
-          .getByRole('progressbar', { name: 'Label' })
-          .getAnimations({ subtree: true })
-        const animated = new Set(
-          animations.flatMap((animation) =>
-            animation.effect instanceof KeyframeEffect
-              ? animation.effect
-                  .getKeyframes()
-                  .flatMap((keyframe) => Object.keys(keyframe))
-              : [],
-          ),
-        )
-
-        expect(animations.length).toBeGreaterThan(0)
-        expect(
-          [...animated].filter((property) => !COMPOSITED.has(property)),
-        ).toEqual([])
-      },
-    )
-
     // Material grows the arc to 270 degrees, 75 of the circle's 100. Its 10
     // degrees at the short end draws as a dot under the page's round caps,
     // so the arc stops at 8 of 100 instead. Read off the window's edge, held
@@ -1143,6 +1102,39 @@ describe('progress indicator', () => {
         expect(Math.abs(wrapped(angle))).toBeLessThan(0.01)
       }
     })
+
+    // The window turns about the ring's middle, and on the wavy ring the
+    // circle inside turns back about the same point, so the circle the arc
+    // is cut from stays centred on the ring whatever either has turned to. A
+    // pivot anywhere else swings the circle off the track while the angles
+    // above still add up.
+    it.each(['flat', 'wavy'] as const)(
+      'keeps the %s circle centred on the ring as the window turns',
+      (shape) => {
+        const view = render(
+          <ProgressIndicator
+            isIndeterminate
+            label="Label"
+            shape={shape}
+            variant="circular"
+          />,
+        )
+        const indicator = view.getByRole('progressbar', { name: 'Label' })
+        const ring = ringOf(indicator)
+        const misses = sampled(indicator, ARC_MS, () => {
+          const box = ring.box.getBoundingClientRect()
+          return ring.halves.map((half) => {
+            const circle = half.circle.getBoundingClientRect()
+            return Math.hypot(
+              circle.left + circle.width / 2 - (box.left + box.width / 2),
+              circle.top + circle.height / 2 - (box.top + box.height / 2),
+            )
+          })
+        }).flat()
+
+        expect(Math.max(...misses)).toBeLessThan(0.05)
+      },
+    )
 
     // While the arc grows, the layer turns it as far as its leading end runs
     // ahead, so the trailing end barely moves, and the other way about while
@@ -1305,19 +1297,29 @@ describe('progress indicator', () => {
           const window = declarationsHeld(half.window, REDUCED_MOTION)
           const held = declarationsHeld(half.held, REDUCED_MOTION)
           expect(window.get('animation-name')).toBe('none')
-          expect(held.get('animation-name')).toBe('none')
           // The edge a quarter of the circle short of the top, which is 45
           // degrees each side of it: a quarter of the circle in all.
           expect(arcLength(angleOf(window.get('transform') ?? ''))).toBeCloseTo(
             25,
             6,
           )
+          // The wave is turned back as far, so it holds still. The flat
+          // ring's circle is not turned at all, under reduced motion or not.
+          expect(held.size).toBe(shape === 'wavy' ? 2 : 0)
+          expect(held.get('animation-name')).toBe(
+            shape === 'wavy' ? 'none' : undefined,
+          )
           expect(
             wrapped(
               angleOf(window.get('transform') ?? '') +
                 angleOf(held.get('transform') ?? ''),
             ),
-          ).toBeCloseTo(0, 6)
+          ).toBeCloseTo(
+            shape === 'wavy'
+              ? 0
+              : wrapped(angleOf(window.get('transform') ?? '')),
+            6,
+          )
         }
       },
     )

@@ -554,8 +554,10 @@ const styles = stylex.create({
   arcFade: {
     transitionProperty: 'stroke-dasharray, stroke-dashoffset, opacity',
   },
-  // The circle inside a window, turned back as far as the window turns so it
+  // The wave inside a window, turned back as far as the window turns so it
   // holds still — see `growArc`. Under reduced motion it holds the quarter.
+  // Only the wavy ring takes it: the flat ring's circle looks the same at
+  // every turn, so turning it back would change nothing on the screen.
   arcHold: {
     animationDuration: `${ARC_MS}ms`,
     animationIterationCount: 'infinite',
@@ -1394,7 +1396,7 @@ function IndeterminateRing({
           {...stylex.props(
             styles.ringLayer,
             styles.ringWindowContent,
-            styles.arcHold,
+            wavy && styles.arcHold,
           )}
         >
           <svg
