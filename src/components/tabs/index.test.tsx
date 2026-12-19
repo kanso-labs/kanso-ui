@@ -597,6 +597,55 @@ describe('tabs', () => {
       expect(indicatorOf(first)).toBeNull()
     })
 
+    // The indicator's width moves with its position. It was sized by two
+    // insets, `auto`, which no transition reaches from the old width in
+    // pixels, so it took the new label's width in the first frame while only
+    // `translate` slid. The arriving indicator starts on the old one's box,
+    // at either writing direction, and then transitions its width.
+    it.each(['ltr', 'rtl'] as const)(
+      "starts the arriving indicator on the old one's box, %s",
+      (dir) => {
+        const view = render(
+          <div dir={dir}>
+            <Tabs defaultSelectedKey="first">
+              <Tabs.List>
+                <Tabs.Tab id="first">First</Tabs.Tab>
+                <Tabs.Tab id="second">Second item</Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+          </div>,
+        )
+        const [first, second] = view.getAllByRole('tab')
+        const before = indicatorOf(first)!.getBoundingClientRect()
+
+        fireEvent.click(second)
+
+        const start = indicatorOf(second)!.getBoundingClientRect()
+        const end = textBoxOf(second, 'Second item')
+        // The two labels differ, so a width that jumped cannot pass.
+        expect(Math.abs(end.width - before.width)).toBeGreaterThan(20)
+        expect(start.width).toBeCloseTo(before.width, 0)
+        expect(start.left).toBeCloseTo(before.left, 0)
+      },
+    )
+
+    it('transitions its width as it slides to a wider label', async () => {
+      const { second } = setup()
+      fireEvent.click(second)
+      const arriving = indicatorOf(second)!
+
+      await waitFor(() => {
+        const sliding = arriving
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.transitionProperty)
+        // Chromium reports the transition by the physical longhand
+        // `inline-size` resolves to in a horizontal writing mode.
+        expect(sliding).toContain('width')
+        expect(sliding).toContain('translate')
+      })
+    })
+
     // React Aria's shared element snapshots only the properties a transition
     // names, and reads `none` as an element that does not animate.
     it('names the properties it slides on, which is what animates it', () => {

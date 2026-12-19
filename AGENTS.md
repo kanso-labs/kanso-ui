@@ -16,7 +16,7 @@ are developed and documented in Storybook.
 | Dev server | `npm run storybook`                       | Storybook at http://localhost:6006 (`npm run dev` is an alias)                                     |
 | Test       | `npm test`                                | Vitest in headless Chromium                                                                        |
 | Coverage   | `npm run test:coverage`                   | Same suite with v8 coverage; writes Cobertura XML to `coverage/`                                   |
-| Lint       | `npm run lint`                            | oxlint, then ESLint, then oxfmt formatting check                                                   |
+| Lint       | `npm run lint`                            | oxlint, hosting the ESLint plugins, then oxfmt formatting check                                    |
 | Build      | `npm run build`                           | Type-checks (`tsc -b`) then builds ESM into `dist/`                                                |
 | Format     | `npm run format`                          | oxfmt; `npm run format:check` is the check `lint` already runs                                     |
 | Verify     | `npm run package:check`                   | publint, attw, then `scripts/check-package.mjs`; reads `dist/`, so build first                     |
@@ -86,8 +86,9 @@ exception in practice — pinned in `devDependencies` and a range in
 `.tool-versions` is the lockfile hazard described under "Commands" above.
 
 In TypeScript the ordering rule is enforced rather than trusted:
-`eslint-plugin-perfectionist` runs at `recommended-natural`, so object keys,
-imports and union members are sorted by the linter.
+`eslint-plugin-perfectionist`'s rules run at `natural` order, so object keys,
+imports and union members are sorted by the linter — oxlint hosts the plugin, as
+"Linting" below explains.
 
 The formatter is not shared: **oxfmt formats this repository**, not Prettier, so
 the command is `npm run format` and the check runs inside `npm run lint`.
@@ -256,12 +257,12 @@ Specific to this repository:
 - Commit messages and pull request titles must follow Conventional Commits — see
   "Commits and pull requests" below, since which of the two reaches `main` is
   not what you would guess.
-- Staged `.cjs`, `.js`, `.mjs`, `.ts` and `.tsx` files are linted (oxlint, then
-  ESLint) and formatted (oxfmt) automatically on commit via a husky pre-commit
-  hook running lint-staged (config in `.lintstagedrc.json`). Staged `.json`,
-  `.md`, `.yaml`, and `.yml` files are formatted (oxfmt) wherever they live,
-  since `npm run lint` ends in `oxfmt --check` over the whole repo. oxlint and
-  ESLint are absent from that entry because neither reads those formats.
+- Staged `.cjs`, `.js`, `.mjs`, `.ts` and `.tsx` files are linted (oxlint) and
+  formatted (oxfmt) automatically on commit via a husky pre-commit hook running
+  lint-staged (config in `.lintstagedrc.json`). Staged `.json`, `.md`, `.yaml`,
+  and `.yml` files are formatted (oxfmt) wherever they live, since
+  `npm run lint` ends in `oxfmt --check` over the whole repo. oxlint is absent
+  from that entry because it does not read those formats.
 - **That entry's glob excludes lock files on purpose.** It reads
   `!(*-lock|*.api).{json,md,yaml,yml}`, not `*.{json,md,yaml,yml}`, because
   oxfmt exits non-zero when every path handed to it is one of its own ignores —
@@ -281,6 +282,64 @@ Specific to this repository:
   release PR, at which point `Lint` fails again on a branch nobody hand-edits.
   Exempting it is what makes that stop recurring, so reformat the changelog only
   by teaching `release-please` to emit a different style, never by hand.
+
+## Linting
+
+**oxlint is the one linter, and it hosts the ESLint plugins.** ESLint used to
+run after it, for the four plugins oxlint has no native port of and for the
+handful of core and `@typescript-eslint` rules `eslint-plugin-oxlint` had not
+already handed to oxlint. `jsPlugins` in `.oxlintrc.json` now loads
+`eslint-plugin-perfectionist`, `eslint-plugin-react-hooks`,
+`eslint-plugin-react-refresh` and `eslint-plugin-storybook` unmodified, and its
+`overrides` carry the rules and options ESLint applied, scoped as ESLint's
+`files` were: `**/*.{ts,tsx}` for most, `**/*.stories.tsx` for Storybook's.
+Widen the first and perfectionist starts on `scripts/*.mjs`, which ESLint never
+linted. The core and `@typescript-eslint` rules are oxlint natives, the
+`typescript/` ones under that prefix.
+
+What changed this was TypeScript 7. typescript-eslint refuses to load when the
+`typescript` package is 7 or newer, and its TypeScript 7.1 support is an
+experimental backend that still wants TypeScript 6 installed as `typescript`
+([typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)).
+The ESLint config here used none of its type-aware rules, so the parser was all
+it contributed, and without ESLint nothing needs it. Four things follow:
+
+- **`eslint-plugin-react-hooks` loads under the name `react-hooks-js`**, because
+  oxlint has a native plugin called `react-hooks` and refuses the clash. Its
+  `rules-of-hooks` is off for stories, as Storybook's recommended config had it,
+  since a story's `render` calls hooks without being named like a component.
+- **`scripts/lint-rules.mjs` is a plugin of the repository's own**, loaded as
+  `kanso`, for a rule neither oxlint nor a hosted plugin can say. It holds
+  `kanso/no-global-react-namespace`, which ESLint ran as a
+  `no-restricted-syntax` selector — oxlint has no `no-restricted-syntax`.
+  ESLint's `no-octal` had no counterpart and was dropped: every file here is a
+  module (`moduleDetection: force`), where a legacy octal literal is a syntax
+  error the parser reports before any rule runs.
+- **Perfectionist and the Storybook plugin still depend on
+  `@typescript-eslint/utils`**, for AST types and helpers, and it peers on
+  `typescript <6.1.0`. The `overrides` entries in `package.json` point the
+  `typescript` peer of each plugin's own nested `@typescript-eslint/utils` at
+  the root's TypeScript, and reach no further: the hoisted
+  `@typescript-eslint/typescript-estree`, `project-service` and `tsconfig-utils`
+  keep their `<6.1.0` peer, which `npm ls` marks invalid against the root's 7.1,
+  while `npm install` and `npm ci` still resolve. Those invalid entries go once
+  a typescript-eslint release widens its `typescript` peer, or once the plugins
+  stop depending on it. Do not widen the overrides into a global `typescript`
+  entry, which would also replace the TypeScript API Extractor and attw keep for
+  themselves. Neither plugin calls the compiler for the rules configured here;
+  perfectionist looks for the compiler API only to read `tsconfig` paths for an
+  option this config does not set, and does without when the API is absent.
+- **Never host `@typescript-eslint/eslint-plugin` itself.** Its type-aware rules
+  need `parserServices`, which the JS-plugin API does not provide; the
+  `typescript/` rules oxlint runs type-aware through `oxlint-tsgolint` are the
+  replacement. JS plugins are also outside oxlint's semver, so a bump that
+  breaks one fails `Lint` rather than landing.
+
+Nothing in `.github/renovate.json` holds TypeScript back any more, so Renovate
+opens its next minor as it does any bump. Expect a TypeScript 7.2 pull request
+to fail `Build` until tsdown and rolldown-plugin-dts widen their `typescript`
+peer, since rolldown-plugin-dts pins the 7.1 minor; that failure is the peer
+range doing its job, not a regression.
 
 ## Testing
 
@@ -722,8 +781,8 @@ Three things about it are worth knowing:
   warning fails the run, so that split is what leaves a changed report as the
   one thing that fails the check. The `ae-forgotten-export` comments in a report
   name types a public signature uses that the entry does not export.
-- **It analyses with the TypeScript it bundles**, 5.9 against this repository's
-  6.0, and prints a notice saying so on every run. It reads declaration files
+- **It analyses with the TypeScript it bundles**, 6.0 against this repository's
+  7.1, and prints a notice saying so on every run. It reads declaration files
   rather than source, which is why the gap costs nothing today; a declaration
   the bundled compiler could not read would surface as a compiler message, and
   that fails the check rather than passing it quietly.

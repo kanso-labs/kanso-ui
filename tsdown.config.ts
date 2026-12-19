@@ -135,8 +135,8 @@ export default defineConfig({
       presets: [reactCompilerPreset({ panicThreshold: 'all_errors' })],
     }),
     // The published types, made to stand without a `*.css` declaration of a
-    // consumer's own. TypeScript 6 turns `noUncheckedSideEffectImports` on by
-    // default, which makes a side-effect import of a file with no
+    // consumer's own. TypeScript has turned `noUncheckedSideEffectImports` on
+    // by default since 6.0, which makes a side-effect import of a file with no
     // declaration error TS2882 — and the entry's declaration kept
     // `import "./styles.css"` from src/index.ts, which types never need, while
     // the README tells a consumer to write two such imports of its own.
@@ -145,7 +145,7 @@ export default defineConfig({
     // `dist/index.js`, where it carries the stylesheet, and the two
     // stylesheet subpaths take a `types` condition pointing at an empty
     // declaration this writes. `scripts/check-package.mjs` type-checks a
-    // consumer of both under TypeScript 6's defaults.
+    // consumer of both under those defaults.
     {
       closeBundle() {
         const entry = 'dist/index.d.ts'

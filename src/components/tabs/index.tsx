@@ -141,8 +141,27 @@ const styles = stylex.create({
   // draws, in the right place, without ever moving.
   //
   // `translate` is the one React Aria computes itself, from the gap between
-  // where the indicator was and where it now is; `inline-size` is the plain
-  // kind, for two tabs whose labels are different widths.
+  // where the indicator was and where it now is. Every other property it
+  // treats the plain way: it puts back the value the old indicator had for
+  // one frame, then clears it, and the transition carries it to whatever the
+  // stylesheet says. That is why the indicator's width is an explicit
+  // `inline-size: 100%` of the label rather than the `auto` two insets would
+  // give it: a transition has no way from a length to `auto`, so the width
+  // jumped to the new label's in the first frame while only the position
+  // slid. A percentage interpolates with the old width in pixels, so the
+  // indicator grows or shrinks to the new label as it moves, as Material
+  // Design's tab indicator does.
+  //
+  // It is anchored to the physical left, not to the inline start, and that
+  // matters under right-to-left alone. React Aria measures the arriving
+  // indicator for `translate` while the width it put back is itself just
+  // starting to transition, so the box it reads still has the new width; it
+  // then cancels that transition and the old width lands. Anchored on the
+  // right, that moved the left edge the translate was measured from, and the
+  // indicator began off by the difference in width. Anchored on the left,
+  // a change of width never moves the edge it measures, at either direction.
+  // At rest the indicator fills the label, so which side holds it is
+  // otherwise invisible.
   //
   // Under forced colours, which paint the fill in `Canvas`, the indicator is
   // a `Highlight` border filling the same 3px instead.
@@ -158,20 +177,23 @@ const styles = stylex.create({
     borderStartEndRadius: '3px',
     borderStartStartRadius: '3px',
     boxSizing: 'border-box',
+    inlineSize: '100%',
     insetBlockEnd: 0,
-    insetInline: 0,
+    left: 0,
     position: 'absolute',
     transitionDuration: motion.durationMedium1,
     transitionProperty: 'translate, inline-size',
     transitionTimingFunction: motion.easingEmphasized,
   },
   // The indicator on a vertical bar: 3px along the tab's inline end, rounded
-  // toward the tab, which is the horizontal one turned on its side.
+  // toward the tab, which is the horizontal one turned on its side — its
+  // length an explicit `block-size: 100%` for the same reason.
   indicatorVertical: {
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0s',
     },
     backgroundColor: colors.ink,
+    blockSize: '100%',
     borderEndStartRadius: '3px',
     borderInlineEndColor: { default: null, [FORCED_COLORS]: 'Highlight' },
     borderInlineEndStyle: { default: null, [FORCED_COLORS]: 'solid' },
@@ -179,7 +201,7 @@ const styles = stylex.create({
     borderStartStartRadius: '3px',
     boxSizing: 'border-box',
     inlineSize: '3px',
-    insetBlock: 0,
+    insetBlockStart: 0,
     insetInlineEnd: 0,
     position: 'absolute',
     transitionDuration: motion.durationMedium1,

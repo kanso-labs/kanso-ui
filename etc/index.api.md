@@ -268,8 +268,7 @@ export function Breadcrumbs<T extends object = object>(props: BreadcrumbsProps<T
 
 // @public (undocumented)
 export namespace Breadcrumbs {
-    var // (undocumented)
-    Item: typeof BreadcrumbsItem;
+    export { BreadcrumbsItem as Item };
 }
 
 // @public
@@ -393,8 +392,7 @@ export function Carousel(input: CarouselProps & RefAttributes<HTMLElement>): JSX
 
 // @public (undocumented)
 export namespace Carousel {
-    var // (undocumented)
-    Item: typeof CarouselItem;
+    export { CarouselItem as Item };
 }
 
 // @public
@@ -472,8 +470,7 @@ export function ChipGroup<T extends object = object>(input: ChipGroupProps<T> & 
 
 // @public (undocumented)
 export namespace ChipGroup {
-    var // (undocumented)
-    Chip: typeof ChipGroupChip;
+    export { ChipGroupChip as Chip };
 }
 
 // @public
@@ -621,8 +618,7 @@ export function ColorSwatchPicker(props: ColorSwatchPickerProps & RefAttributes<
 
 // @public (undocumented)
 export namespace ColorSwatchPicker {
-    var // (undocumented)
-    Item: typeof ColorSwatchPickerItem;
+    export { ColorSwatchPickerItem as Item };
 }
 
 // @public
@@ -804,16 +800,11 @@ export function Dialog(input: DialogProps): JSX;
 
 // @public (undocumented)
 export namespace Dialog {
-    var // (undocumented)
-    Body: typeof DialogBody;
-    var // (undocumented)
-    Content: typeof DialogContent;
-    var // (undocumented)
-    Footer: typeof DialogFooter;
-    var // (undocumented)
-    Header: typeof DialogHeader;
-    var // (undocumented)
-    Title: typeof DialogTitle;
+    export { DialogBody as Body };
+    export { DialogContent as Content };
+    export { DialogFooter as Footer };
+    export { DialogHeader as Header };
+    export { DialogTitle as Title };
 }
 
 // @public (undocumented)
@@ -854,10 +845,8 @@ export function Disclosure(input: DisclosureProps & RefAttributes<HTMLDivElement
 
 // @public (undocumented)
 export namespace Disclosure {
-    var // (undocumented)
-    Header: typeof DisclosureHeader;
-    var // (undocumented)
-    Panel: typeof DisclosurePanel;
+    export { DisclosureHeader as Header };
+    export { DisclosurePanel as Panel };
 }
 
 // @public
@@ -971,8 +960,7 @@ export function FabMenu(input: FabMenuProps): JSX;
 
 // @public (undocumented)
 export namespace FabMenu {
-    var // (undocumented)
-    Item: typeof FabMenuItem;
+    export { FabMenuItem as Item };
 }
 
 // @public
@@ -1092,8 +1080,7 @@ export function GlyphPicker(input: GlyphPickerProps & RefAttributes<HTMLDivEleme
 
 // @public (undocumented)
 export namespace GlyphPicker {
-    var // (undocumented)
-    Item: typeof GlyphPickerItem;
+    export { GlyphPickerItem as Item };
 }
 
 // @public
@@ -1609,12 +1596,9 @@ export function List<T extends object>(input: ListProps<T> & RefAttributes<HTMLD
 
 // @public (undocumented)
 export namespace List {
-    var // (undocumented)
-    Item: typeof ListRow;
-    var // (undocumented)
-    LoadMore: typeof ListLoadMore;
-    var // (undocumented)
-    Section: typeof ListSection;
+    export { ListRow as Item };
+    export { ListLoadMore as LoadMore };
+    export { ListSection as Section };
 }
 
 // @public
@@ -1622,12 +1606,9 @@ export function ListBox<T extends object>(props: ListBoxProps<T> & RefAttributes
 
 // @public (undocumented)
 export namespace ListBox {
-    var // (undocumented)
-    Item: typeof ListBoxItem;
-    var // (undocumented)
-    LoadMore: typeof ListBoxLoadMore;
-    var // (undocumented)
-    Section: typeof ListBoxSection;
+    export { ListBoxItem as Item };
+    export { ListBoxLoadMore as LoadMore };
+    export { ListBoxSection as Section };
 }
 
 // @public
@@ -1773,18 +1754,12 @@ export function Menu(input: MenuProps): JSX;
 
 // @public (undocumented)
 export namespace Menu {
-    var // (undocumented)
-    Content: typeof MenuContent;
-    var // (undocumented)
-    Divider: typeof MenuDivider;
-    var // (undocumented)
-    Item: typeof MenuItem;
-    var // (undocumented)
-    LoadMore: typeof MenuLoadMore;
-    var // (undocumented)
-    Section: typeof MenuSection;
-    var // (undocumented)
-    Submenu: typeof MenuSubmenu;
+    export { MenuContent as Content };
+    export { MenuDivider as Divider };
+    export { MenuItem as Item };
+    export { MenuLoadMore as LoadMore };
+    export { MenuSection as Section };
+    export { MenuSubmenu as Submenu };
 }
 
 // Warning: (ae-forgotten-export) The symbol "OverlayAlign" needs to be exported by the entry point index.d.ts
@@ -1894,8 +1869,7 @@ export function NavigationBar(input: NavigationBarProps): JSX;
 
 // @public (undocumented)
 export namespace NavigationBar {
-    var // (undocumented)
-    Item: typeof NavigationBarItem;
+    export { NavigationBarItem as Item };
 }
 
 // @public
@@ -1926,10 +1900,8 @@ export function NavigationPane(input: NavigationPaneProps): JSX;
 
 // @public (undocumented)
 export namespace NavigationPane {
-    var // (undocumented)
-    Item: typeof NavigationPaneItem;
-    var // (undocumented)
-    Section: typeof NavigationPaneSection;
+    export { NavigationPaneItem as Item };
+    export { NavigationPaneSection as Section };
 }
 
 // @public
@@ -1959,10 +1931,8 @@ export function NavigationRail(input: NavigationRailProps): JSX;
 
 // @public (undocumented)
 export namespace NavigationRail {
-    var // (undocumented)
-    Fab: typeof NavigationRailFab;
-    var // (undocumented)
-    Item: typeof NavigationRailItem;
+    export { NavigationRailFab as Fab };
+    export { NavigationRailItem as Item };
 }
 
 // @public
@@ -1990,10 +1960,8 @@ export function NavigationTree<T extends object>(props: NavigationTreeProps<T> &
 
 // @public (undocumented)
 export namespace NavigationTree {
-    var // (undocumented)
-    Item: typeof NavigationTreeItem;
-    var // (undocumented)
-    Section: typeof NavigationTreeSection;
+    export { NavigationTreeItem as Item };
+    export { NavigationTreeSection as Section };
 }
 
 // @public
@@ -2051,12 +2019,9 @@ export function Popover(input: PopoverProps): JSX;
 
 // @public (undocumented)
 export namespace Popover {
-    var // (undocumented)
-    Content: typeof PopoverContent;
-    var // (undocumented)
-    Description: typeof PopoverDescription;
-    var // (undocumented)
-    Title: typeof PopoverTitle;
+    export { PopoverContent as Content };
+    export { PopoverDescription as Description };
+    export { PopoverTitle as Title };
 }
 
 // @public (undocumented)
@@ -2314,8 +2279,7 @@ export function SearchView(input: SearchViewProps): JSX;
 
 // @public (undocumented)
 export namespace SearchView {
-    var // (undocumented)
-    Content: typeof SearchViewContent;
+    export { SearchViewContent as Content };
 }
 
 // @public
@@ -2343,8 +2307,7 @@ export function SegmentedControl(input: RefAttributes<HTMLDivElement> & Segmente
 
 // @public (undocumented)
 export namespace SegmentedControl {
-    var // (undocumented)
-    Segment: typeof SegmentedControlSegment;
+    export { SegmentedControlSegment as Segment };
 }
 
 // Warning: (ae-forgotten-export) The symbol "LabelledByAttribute" needs to be exported by the entry point index.d.ts
@@ -2396,18 +2359,12 @@ export function Sheet(input: SheetProps): JSX;
 
 // @public (undocumented)
 export namespace Sheet {
-    var // (undocumented)
-    Body: typeof SheetBody;
-    var // (undocumented)
-    Content: typeof SheetContent;
-    var // (undocumented)
-    Footer: typeof SheetFooter;
-    var // (undocumented)
-    Handle: typeof SheetHandle;
-    var // (undocumented)
-    Header: typeof SheetHeader;
-    var // (undocumented)
-    Title: typeof SheetTitle;
+    export { SheetBody as Body };
+    export { SheetContent as Content };
+    export { SheetFooter as Footer };
+    export { SheetHandle as Handle };
+    export { SheetHeader as Header };
+    export { SheetTitle as Title };
 }
 
 // @public (undocumented)
@@ -2451,12 +2408,9 @@ export function Skeleton(input: SkeletonProps): ReactElement<unknown, string | J
 
 // @public (undocumented)
 export namespace Skeleton {
-    var // (undocumented)
-    Bar: typeof SkeletonBar;
-    var // (undocumented)
-    Circle: typeof SkeletonCircle;
-    var // (undocumented)
-    Row: typeof SkeletonRow;
+    export { SkeletonBar as Bar };
+    export { SkeletonCircle as Circle };
+    export { SkeletonRow as Row };
 }
 
 // @public
@@ -2515,8 +2469,7 @@ export function Snackbar(input: RefAttributes<HTMLDivElement> & SnackbarProps): 
 
 // @public (undocumented)
 export namespace Snackbar {
-    var // (undocumented)
-    Queue: typeof SnackbarQueue;
+    export { SnackbarQueue as Queue };
 }
 
 // @public (undocumented)
@@ -2572,10 +2525,8 @@ export function SplitButton(input: SplitButtonProps): JSX;
 
 // @public (undocumented)
 export namespace SplitButton {
-    var // (undocumented)
-    Action: typeof SplitButtonAction;
-    var // (undocumented)
-    Menu: typeof SplitButtonMenu;
+    export { SplitButtonAction as Action };
+    export { SplitButtonMenu as Menu };
 }
 
 // @public
@@ -2617,8 +2568,7 @@ export function SpotlightCard(input: SpotlightCardProps): ReactElement<unknown, 
 
 // @public (undocumented)
 export namespace SpotlightCard {
-    var // (undocumented)
-    Action: typeof SpotlightCardAction;
+    export { SpotlightCardAction as Action };
 }
 
 // @public
@@ -2696,8 +2646,7 @@ export function StepList(input: StepListProps): JSX;
 
 // @public (undocumented)
 export namespace StepList {
-    var // (undocumented)
-    Item: typeof StepListItem;
+    export { StepListItem as Item };
 }
 
 // @public
@@ -2744,20 +2693,13 @@ export function Table(input: RefAttributes<HTMLDivElement | HTMLTableElement> & 
 
 // @public (undocumented)
 export namespace Table {
-    var // (undocumented)
-    Body: typeof TableBody;
-    var // (undocumented)
-    Cell: typeof TableCell;
-    var // (undocumented)
-    Column: typeof TableColumn;
-    var // (undocumented)
-    Footer: typeof TableFooter;
-    var // (undocumented)
-    Header: typeof TableHeader;
-    var // (undocumented)
-    LoadMore: typeof TableLoadMore;
-    var // (undocumented)
-    Row: typeof TableRow;
+    export { TableBody as Body };
+    export { TableCell as Cell };
+    export { TableColumn as Column };
+    export { TableFooter as Footer };
+    export { TableHeader as Header };
+    export { TableLoadMore as LoadMore };
+    export { TableRow as Row };
 }
 
 // @public
@@ -2848,14 +2790,10 @@ export function Tabs(input: RefAttributes<HTMLDivElement> & TabsProps): JSX;
 
 // @public (undocumented)
 export namespace Tabs {
-    var // (undocumented)
-    List: typeof TabsList;
-    var // (undocumented)
-    Panel: typeof TabsPanel;
-    var // (undocumented)
-    Panels: typeof TabsPanels;
-    var // (undocumented)
-    Tab: typeof TabsTab;
+    export { TabsList as List };
+    export { TabsPanel as Panel };
+    export { TabsPanels as Panels };
+    export { TabsTab as Tab };
 }
 
 // @public
@@ -3007,8 +2945,7 @@ export function Timeline(input: RefAttributes<HTMLDivElement> & TimelineProps): 
 
 // @public (undocumented)
 export namespace Timeline {
-    var // (undocumented)
-    Item: typeof TimelineItem;
+    export { TimelineItem as Item };
 }
 
 // @public
@@ -3136,12 +3073,9 @@ export function Tree<T extends object>(input: RefAttributes<HTMLDivElement> & Tr
 
 // @public (undocumented)
 export namespace Tree {
-    var // (undocumented)
-    Item: typeof TreeItem;
-    var // (undocumented)
-    LoadMore: typeof TreeLoadMore;
-    var // (undocumented)
-    Section: typeof TreeSection;
+    export { TreeItem as Item };
+    export { TreeLoadMore as LoadMore };
+    export { TreeSection as Section };
 }
 
 // @public
