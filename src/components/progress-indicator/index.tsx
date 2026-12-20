@@ -789,9 +789,6 @@ const styles = stylex.create({
   capOnWave: {
     transform: `translateX(${(WAVY_RADIUS / WAVY_SIZE) * 100}%)`,
   },
-  // Where a cap rides: a point at the middle of the row, carried with the
-  // window's cut by the same two moves over the bars' 2s — see
-  // `wavePrimaryStart`.
   capPoint: {
     animationDuration: `${INDETERMINATE_MS}ms, ${INDETERMINATE_MS}ms`,
     animationIterationCount: 'infinite, infinite',
@@ -844,6 +841,15 @@ const styles = stylex.create({
     left: 0,
     position: 'absolute',
     top: 0,
+  },
+  // Where a cap rides: a point at the middle of the row, carried with the
+  // window's cut by the same two moves over the bars' 2s — see
+  // `wavePrimaryStart`.
+  // A cap before the row is measured, which server-rendered markup is until
+  // it hydrates: with no ratio its turns resolve to none and the dot would
+  // run along the wave's trough, so it is not drawn until it can be placed.
+  capUnmeasured: {
+    visibility: 'hidden',
   },
   circular: {
     boxSizing: 'border-box',
@@ -905,8 +911,14 @@ const styles = stylex.create({
     backgroundSize: `${THICKNESS * 2.5}px ${THICKNESS}px`,
     boxSizing: 'border-box',
     insetBlock: 0,
-    left: 0,
+    insetInlineStart: 0,
     position: 'absolute',
+    // Mirrored under a right-to-left writing mode, so the dots scroll toward
+    // the inline start there too, as Material's do. `scale` rather than
+    // `transform`, which the scroll animates: the two compose, and the layer
+    // starts at the inline start, so its spare pitch is on the side it moves
+    // away from.
+    scale: { ':dir(rtl)': '-1 1', default: null },
     width: `calc(100% + ${THICKNESS * 2.5}px)`,
   },
   // The wavy indeterminate line, which reduced motion swaps for Kanso's
@@ -1746,9 +1758,17 @@ function IndeterminateWave({ inherit }: { inherit: boolean }) {
       return undefined
     }
     const measure = () => {
+      // A row that is not laid out, under an ancestor with no box, reads
+      // back its specified `100%` rather than a length, so it is measured
+      // only once it has a box.
+      if (line.getClientRects().length === 0) {
+        return
+      }
       const width = Number.parseFloat(getComputedStyle(line).inlineSize)
       if (Number.isFinite(width) && width > 0) {
-        setRatio(width / INDETERMINATE_WAVELENGTH)
+        // Rounded, so a row resized by a fraction of a pixel draws nothing
+        // again.
+        setRatio(Math.round((width / INDETERMINATE_WAVELENGTH) * 1000) / 1000)
       }
     }
     measure()
@@ -1783,24 +1803,28 @@ function IndeterminateWave({ inherit }: { inherit: boolean }) {
         styles.primaryCapStartTurn,
         'start',
         inherit,
+        ratio !== undefined,
       )}
       {waveCap(
         styles.wavePrimaryEndPoint,
         styles.primaryCapEndTurn,
         'end',
         inherit,
+        ratio !== undefined,
       )}
       {waveCap(
         styles.waveSecondaryStart,
         styles.secondaryCapStartTurn,
         'start',
         inherit,
+        ratio !== undefined,
       )}
       {waveCap(
         styles.waveSecondaryEndPoint,
         styles.secondaryCapEndTurn,
         'end',
         inherit,
+        ratio !== undefined,
       )}
     </div>
   )
@@ -2193,9 +2217,16 @@ function waveCap(
   turn: stylex.StyleXStyles,
   edge: 'end' | 'start',
   inherit: boolean,
+  measured: boolean,
 ) {
   return (
-    <span {...stylex.props(styles.capPoint, point)}>
+    <span
+      {...stylex.props(
+        styles.capPoint,
+        point,
+        measured ? null : styles.capUnmeasured,
+      )}
+    >
       <span
         {...stylex.props(
           styles.capTurnMotion,

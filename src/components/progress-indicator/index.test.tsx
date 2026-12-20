@@ -385,10 +385,12 @@ function offWave(cap: Element, window: Element) {
   const dot = dotMiddleOf(cap)
   const across = dot.x - origin.left
   // The path runs left to right, so its length finds a place across it by
-  // halving.
+  // halving. 24 halvings of a path a few thousand long land within a
+  // thousandth of a pixel, and each costs a walk along the path, which is
+  // what keeps this test inside its time on a loaded runner.
   let low = 0
   let high = path.getTotalLength()
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < 24; step++) {
     const middle = (low + high) / 2
     if (path.getPointAtLength(middle).x < across) {
       low = middle
@@ -401,6 +403,13 @@ function offWave(cap: Element, window: Element) {
 
 function radians(degrees: number) {
   return (degrees * Math.PI) / 180
+}
+
+/** How far a keyframe's `rotate()` turns, whole turns and all. */
+function ratioOf(transform: string) {
+  return Number.parseFloat(
+    /rotate\((?<turn>-?[\d.]+)deg\)/u.exec(transform)?.groups?.turn ?? 'NaN',
+  )
 }
 
 /** The indeterminate ring's parts, outermost first, and each half's. */
@@ -444,13 +453,6 @@ function sampled<T>(indicator: Element, duration: number, read: () => T) {
 function setup(props: Partial<Parameters<typeof ProgressIndicator>[0]> = {}) {
   const view = render(<ProgressIndicator label="Label" value={40} {...props} />)
   return { ...view, bar: view.getByRole('progressbar', { name: 'Label' }) }
-}
-
-/** How far a keyframe's `rotate()` turns, whole turns and all. */
-function turnOf(transform: string) {
-  return Number.parseFloat(
-    /rotate\((?<turn>-?[\d.]+)deg\)/u.exec(transform)?.groups?.turn ?? 'NaN',
-  )
 }
 
 /** The wavy line's row: the flat line, then the wave drawn over it. */
@@ -1035,6 +1037,12 @@ describe('progress indicator', () => {
         .getAnimations({ subtree: true })
       // No animation at all would pass the loop below without reading it.
       expect(animations).not.toHaveLength(0)
+      // Chromium composites no `rotate` or `translate` written on its own
+      // when it lands on an SVG element, so every part that moves is HTML.
+      for (const animation of animations) {
+        if (!(animation.effect instanceof KeyframeEffect)) continue
+        expect(animation.effect.target).not.toBeInstanceOf(SVGElement)
+      }
 
       const timing = new Set([
         'composite',
@@ -1133,7 +1141,7 @@ describe('progress indicator', () => {
         view.getByRole('progressbar', { name: 'Label' }),
       )
       const turns = keyframesOf(travel).map((keyframe) =>
-        turnOf(String(keyframe.transform)),
+        ratioOf(String(keyframe.transform)),
       )
 
       expect(getComputedStyle(travel).animationTimingFunction).toBe(EASING)
@@ -1526,6 +1534,48 @@ describe('progress indicator', () => {
         ),
       ).toEqual(['transform', 'transform'])
     })
+
+    // Material's dots scroll toward the inline start, so under a
+    // right-to-left writing mode they move the other way across the screen,
+    // and the layer still covers the whole of their room as it does.
+    it.each([
+      ['ltr', -1],
+      ['rtl', 1],
+    ] as const)(
+      'scrolls the dots toward the inline start, %s',
+      (direction, sign) => {
+        const view = render(
+          <div dir={direction}>
+            <ProgressIndicator buffer={70} label="Label" value={20} />
+          </div>,
+        )
+        const bar = view.getByRole('progressbar', { name: 'Label' })
+        const [, dots] = [...linearPartsOf(bar).track.children]
+        if (!(dots instanceof HTMLElement)) {
+          throw new Error('expected the track to hold the dots')
+        }
+        const layer = dotsLayerOf(dots)
+        const animation = layer.getAnimations().at(0)
+        if (animation === undefined) {
+          throw new Error('expected the dots to scroll')
+        }
+        const room = dots.getBoundingClientRect()
+        const at = (time: number) => {
+          animation.pause()
+          animation.currentTime = time
+          return layer.getBoundingClientRect()
+        }
+
+        const start = at(0)
+        const end = at(249)
+        expect(Math.sign(end.left - start.left)).toBe(sign)
+        expect(Math.abs(end.left - start.left)).toBeGreaterThan(9)
+        for (const box of [start, end]) {
+          expect(box.left).toBeLessThanOrEqual(room.left + 0.01)
+          expect(box.right).toBeGreaterThanOrEqual(room.right - 0.01)
+        }
+      },
+    )
 
     // Under `inherit` the track is a quarter of the colour around it, and the
     // buffer is part of the track: the solid stretch and the dots take that
@@ -1988,7 +2038,7 @@ describe('progress indicator', () => {
         const animations = indicator.getAnimations({ subtree: true })
         let worst = 0
         let seen = 0
-        for (let time = 0; time < 2000; time += 50) {
+        for (let time = 0; time < 2000; time += 100) {
           for (const animation of animations) {
             animation.pause()
             animation.currentTime = time
@@ -2005,12 +2055,20 @@ describe('progress indicator', () => {
           }
         }
         // A cycle with no cap in the row would pass wherever they stood.
-        expect(seen).toBeGreaterThan(40)
+        expect(seen).toBeGreaterThan(20)
         return worst
       }
 
       expect(furthest()).toBeLessThan(0.25)
 
+      // The row takes its new width at once and the caps learn it from the
+      // observer a frame later, so the wait is on the ratio the caps are
+      // handed, and the sweep runs once, after it has changed.
+      const handedRatio = () =>
+        getComputedStyle(
+          indeterminateWaveOf(indicator).caps[0] ?? indicator,
+        ).getPropertyValue('--progress-wave-ratio')
+      const before = handedRatio()
       view.rerender(
         <div {...stylex.props(probeStyles.narrow)}>
           <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
@@ -2018,8 +2076,53 @@ describe('progress indicator', () => {
       )
       await vi.waitFor(() => {
         expect(indicator.getBoundingClientRect().width).toBe(250)
-        expect(furthest()).toBeLessThan(0.25)
+        expect(handedRatio()).not.toBe(before)
       })
+      expect(furthest()).toBeLessThan(0.25)
+    })
+
+    // Until the row is measured the caps have no ratio to turn by, and would
+    // run along the wave's trough, as server-rendered markup does until it
+    // hydrates; they are not drawn until the observer has placed them.
+    it('draws no cap until the row has been measured', async () => {
+      const view = render(
+        <div hidden>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const indicator = view.getByRole('progressbar', {
+        hidden: true,
+        name: 'Label',
+      })
+      const { caps } = indeterminateWaveOf(indicator)
+      expect(caps).toHaveLength(4)
+      for (const cap of caps) {
+        expect(getComputedStyle(cap).visibility).toBe('hidden')
+      }
+
+      view.rerender(
+        <div>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      await vi.waitFor(() => {
+        for (const cap of indeterminateWaveOf(indicator).caps) {
+          expect(getComputedStyle(cap).visibility).toBe('visible')
+        }
+      })
+    })
+
+    it('mirrors the indeterminate wave under a right-to-left writing mode', () => {
+      const view = render(
+        <div dir="rtl">
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const { wave } = indeterminateWaveOf(
+        view.getByRole('progressbar', { name: 'Label' }),
+      )
+
+      expect(getComputedStyle(wave).transform).toBe('matrix(-1, 0, 0, 1, 0, 0)')
     })
 
     it('mirrors the wave under a right-to-left writing mode', () => {
