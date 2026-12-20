@@ -1755,9 +1755,18 @@ function IndeterminateRing({
 // renew that copy, after a resize of the row's container or of the viewport
 // alike: traced through a long task, the dots stayed on the old ratio, up to
 // the wave's whole height off it. So the caps are mounted afresh for each
-// ratio, which starts their animations on the new one, and are then set to
-// the time the windows' animations have reached, which kept running, so they
-// stay with their bars.
+// ratio, which starts their animations on the new one, and are then given the
+// start time of the windows' animations, which kept running, so they stay with
+// their bars.
+//
+// The start time rather than the current time, because a new animation waits
+// for its first frame before it plays. Its current time, set in that wait,
+// holds until the frame arrives, and only then does it start counting from
+// it, while the windows' time has moved on: on a busy page the caps fell a
+// frame or two behind the wave. Setting the start time ends the wait at once,
+// so the caps share the windows' start on the same timeline and draw the same
+// time on every frame. A window still waiting for its own first frame has no
+// start time yet, and its current time is the one there is to copy.
 function IndeterminateWave({ inherit }: { inherit: boolean }) {
   const lineRef = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState<number>()
@@ -1790,24 +1799,29 @@ function IndeterminateWave({ inherit }: { inherit: boolean }) {
   }, [])
 
   // Every animation of the windows and the caps runs on the same cycle from
-  // the same start, so a window's time is where the caps' new animations
+  // the same start, so a window's start is where the caps' new animations
   // belong.
   useLayoutEffect(() => {
     const line = lineRef.current
     // Hidden caps have nothing to keep up with; they are set when the ratio
     // they wait for arrives and mounts them again.
-    if (ratio === undefined) {
+    if (line === null || ratio === undefined) {
       return
     }
-    const time = line?.firstElementChild
+    const windowAnimation = line.firstElementChild
       ?.getAnimations({ subtree: true })
-      .at(0)?.currentTime
-    if (line === null || time === null || time === undefined) {
+      .at(0)
+    if (windowAnimation === undefined) {
       return
     }
+    const { currentTime, startTime } = windowAnimation
     for (const cap of [...line.children].slice(2)) {
       for (const animation of cap.getAnimations({ subtree: true })) {
-        animation.currentTime = time
+        if (startTime !== null) {
+          animation.startTime = startTime
+        } else if (currentTime !== null) {
+          animation.currentTime = currentTime
+        }
       }
     }
   }, [ratio])
