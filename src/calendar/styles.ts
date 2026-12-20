@@ -67,6 +67,11 @@ const TARGET_REACH = `calc((${DATE_SIZE} - ${ROW_BLOCK_SIZE}) / 2)`
 // Today's outline, which `cellToday` draws around its date.
 const TODAY_RULE = '1px'
 
+// How far a date's focus ring reaches past its box: `focus.ring`'s 2px
+// offset and 3px width. A date in range fills its whole column, so this is
+// also how far the ring reaches past the column.
+const RING_REACH = '5px'
+
 // The weeks the grid holds room for, which is the most any month occupies: a
 // 31-day month beginning on the last day of a week runs one day, then four
 // whole weeks, then two days. February 2026 is the other end at four. Holding
@@ -510,10 +515,22 @@ const calendarStyles = stylex.create({
   // ignores a maximum width, and a percentage width leaves a container sized
   // to its content nothing to size to, which ran the calendar the width of
   // the page.
+  //
+  // It clips what overflows it sideways, which is the weeks while they slide
+  // in from beside the month — see ./slide.ts. Unclipped, a popover that
+  // scrolls its content showed a scrollbar for the length of the slide. A
+  // `clip` rather than a `hidden`, so the month is not a scroll container of
+  // its own. The focus ring around a date in the first or last column
+  // reaches past the column, so the month leaves it that much room inside
+  // its edges, given back by a negative margin so the dates sit where they
+  // did.
   month: {
     boxSizing: 'border-box',
-    inlineSize: WEEK_INLINE_SIZE,
-    maxInlineSize: '100%',
+    inlineSize: `calc(${WEEK_INLINE_SIZE} + ${RING_REACH} * 2)`,
+    marginInline: `calc(${RING_REACH} * -1)`,
+    maxInlineSize: `calc(100% + ${RING_REACH} * 2)`,
+    overflowX: 'clip',
+    paddingInline: RING_REACH,
   },
   // The name of a month while two or more stack below the expanded
   // breakpoint. The heading between the chevrons names the whole range, and

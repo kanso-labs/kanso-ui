@@ -191,6 +191,39 @@ describe('date picker', () => {
       ).not.toBeNull()
     })
 
+    // The weeks slide 30px in from the side the next month comes from, and
+    // the popover scrolls whatever overflows it. Held at the slide's first
+    // frame, the weeks are still inside the month, so no scrollbar flashes
+    // up for the length of the slide.
+    it('keeps the sliding weeks inside the popover', () => {
+      const { view } = openPicker()
+      const next = view.getByRole('dialog').querySelector('button[slot="next"]')
+      if (!(next instanceof HTMLElement)) {
+        throw new Error('expected the calendar to draw a Next chevron')
+      }
+
+      fireEvent.click(next)
+      const weeks = view.getByRole('grid').querySelector('tbody')
+      const slide = weeks?.getAnimations().at(0)
+      if (slide === undefined) {
+        throw new Error('expected the weeks to slide in')
+      }
+      slide.pause()
+      slide.currentTime = 0
+
+      let surface = weeks?.parentElement ?? null
+      while (
+        surface !== null &&
+        getComputedStyle(surface).overflowY !== 'auto'
+      ) {
+        surface = surface.parentElement
+      }
+      if (surface === null) {
+        throw new Error('expected the popover to scroll its content')
+      }
+      expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth)
+    })
+
     it('hands its calendar the month and year menus', () => {
       const view = render(
         <DatePicker

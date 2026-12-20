@@ -22,6 +22,7 @@ import {
   tokenScope,
   typography,
 } from '../../tokens/design.tokens.stylex'
+import { motionDurationMs, motionEasing } from '../../tokens/values'
 
 const FORCED_COLORS = 'forced-colors: active'
 
@@ -271,6 +272,25 @@ function rowPitch(grid: HTMLElement) {
     throw new Error('expected the grid to draw at least two weeks')
   }
   return second.getBoundingClientRect().top - first.getBoundingClientRect().top
+}
+
+// The slide running on a grid's weeks, as its first keyframe — where the
+// weeks start from — and its timing, or `undefined` while none runs.
+function slideOf(grid: HTMLElement) {
+  const animations = grid.querySelector('tbody')?.getAnimations() ?? []
+  expect(animations.length).toBeLessThanOrEqual(1)
+  const slide = animations.at(0)
+  if (!(slide?.effect instanceof KeyframeEffect)) {
+    return undefined
+  }
+  const from = slide.effect.getKeyframes().at(0)
+  const timing = slide.effect.getTiming()
+  return {
+    duration: timing.duration,
+    easing: timing.easing,
+    opacity: from?.opacity,
+    transform: from?.transform,
+  }
 }
 
 describe('calendar', () => {
@@ -970,6 +990,162 @@ describe('calendar', () => {
       expect(
         view.getByRole('grid', { name: 'Label, August 2026' }),
       ).not.toBeNull()
+    })
+
+    // The weeks slide in from the side the new month comes from, by
+    // transform and opacity, while the weekday row over them stays still.
+    it('slides the weeks in from the end on Next and from the start on Previous', () => {
+      const view = render(
+        <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+      )
+      // Nothing moves as the calendar opens.
+      expect(slideOf(view.getByRole('grid'))).toBeUndefined()
+
+      fireEvent.click(headerButton(view, 'Next'))
+      const october = view.getByRole('grid', { name: 'Label, October 2026' })
+      expect(slideOf(october)).toEqual({
+        duration: motionDurationMs.medium2,
+        easing: motionEasing.emphasizedDecelerate,
+        opacity: '0',
+        transform: 'translateX(30px)',
+      })
+      expect(october.querySelector('thead')?.getAnimations()).toEqual([])
+
+      fireEvent.click(headerButton(view, 'Previous'))
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(-30px)',
+      )
+    })
+
+    it('slides a later month in from the end in a right-to-left locale', () => {
+      const view = render(
+        <I18nProvider locale="ar-EG">
+          <div dir="rtl">
+            <Calendar aria-label="Label" defaultValue={SEPTEMBER} />
+          </div>
+        </I18nProvider>,
+      )
+      const next = view.container.querySelector('button[slot="next"]')
+      if (!(next instanceof HTMLElement)) {
+        throw new Error('expected the calendar to draw a Next chevron')
+      }
+
+      fireEvent.click(next)
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(-30px)',
+      )
+    })
+
+    // The same press slides the weeks in until the reader asks for less
+    // motion, which the calendar reads on each change rather than once.
+    it('changes the month at once for a reader who asked for less motion', () => {
+      const view = render(
+        <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+      )
+      fireEvent.click(headerButton(view, 'Next'))
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(30px)',
+      )
+
+      const matchMedia = window.matchMedia.bind(window)
+      const spy = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation((query) =>
+          matchMedia(query.includes('prefers-reduced-motion') ? 'all' : query),
+        )
+      try {
+        view
+          .getByRole('grid')
+          .querySelector('tbody')
+          ?.getAnimations()
+          .at(0)
+          ?.finish()
+        fireEvent.click(headerButton(view, 'Next'))
+        const november = view.getByRole('grid', {
+          name: 'Label, November 2026',
+        })
+        expect(slideOf(november)).toBeUndefined()
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    // The month clips the sliding weeks at its edges, and a date's focus
+    // ring reaches past its column, so the month leaves the ring room: a
+    // ring around a date in the first or last column stays whole.
+    it.each([
+      ['first', 'Sunday, September 6, 2026'],
+      ['last', 'Saturday, September 5, 2026'],
+    ])(
+      "keeps the %s column's focus ring inside the month",
+      (_column, label) => {
+        const view = render(
+          <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+        )
+        const month = view.getByRole('grid').parentElement
+        if (month === null) {
+          throw new Error('expected the grid to sit in its month')
+        }
+        const date = cellFor(view, label)
+        const ring = getComputedStyle(date)
+        const reach =
+          Number.parseFloat(ring.outlineOffset) +
+          Number.parseFloat(ring.outlineWidth)
+        const box = date.getBoundingClientRect()
+        const edges = month.getBoundingClientRect()
+
+        expect(getComputedStyle(month).overflowX).toBe('clip')
+        expect(reach).toBeGreaterThan(0)
+        expect(box.left - reach).toBeGreaterThanOrEqual(edges.left)
+        expect(box.right + reach).toBeLessThanOrEqual(edges.right)
+      },
+    )
+
+    // The slide moves the weeks without taking the dates out of their cells,
+    // so React Aria's focus follows the keyboard into the next month, and on
+    // again while the first slide is still running, which starts over.
+    it('keeps the keyboard moving across months while the weeks slide', () => {
+      const view = render(
+        <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+      )
+      act(() => {
+        cellFor(view, 'September 15, 2026').focus()
+      })
+
+      press('PageDown')
+      expect(document.activeElement).toBe(cellFor(view, 'October 15, 2026'))
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(30px)',
+      )
+
+      press('PageDown')
+      expect(document.activeElement).toBe(cellFor(view, 'November 15, 2026'))
+      expect(
+        view.getByRole('grid', { name: 'Label, November 2026' }),
+      ).not.toBeNull()
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(30px)',
+      )
+    })
+
+    // An arrow key off the month's last date crosses into the next month as
+    // PageDown does, and the weeks slide in from the end.
+    it('slides the next month in when an arrow key crosses into it', () => {
+      const view = render(
+        <Calendar aria-label="Label" defaultValue={SEPTEMBER} />,
+      )
+      act(() => {
+        cellFor(view, 'September 30, 2026').focus()
+      })
+
+      press('ArrowRight')
+      expect(document.activeElement).toBe(cellFor(view, 'October 1, 2026'))
+      expect(
+        view.getByRole('grid', { name: 'Label, October 2026' }),
+      ).not.toBeNull()
+      expect(slideOf(view.getByRole('grid'))?.transform).toBe(
+        'translateX(30px)',
+      )
     })
 
     it('draws one chevron per direction in the header, not two', () => {

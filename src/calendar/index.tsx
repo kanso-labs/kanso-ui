@@ -34,6 +34,7 @@ import { focus } from '../styles/focus'
 import { iconButton } from '../styles/icon-button'
 import { GridOffsetContext } from './context'
 import { monthOffsets } from './months'
+import { useMonthSlide } from './slide'
 import { calendarStyles, dateLayers, menuLayers } from './styles'
 
 // The parts Calendar and RangeCalendar both render: the row that moves the
@@ -291,6 +292,9 @@ function CalendarMenus({ children }: { children: ReactNode }): ReactElement {
  *
  * The date's cell is the one thing the two calendars draw differently, so it
  * is the child.
+ *
+ * Each month's weeks slide in as the month changes, while the weekday row
+ * over them stays where it is — see `MonthWeeks`.
  */
 function CalendarMonths({
   children,
@@ -320,7 +324,7 @@ function CalendarMonths({
               {...stylex.props(calendarStyles.grid)}
             >
               <CalendarGridHeader />
-              <RACCalendarGridBody>{children}</RACCalendarGridBody>
+              <MonthWeeks offset={offset}>{children}</MonthWeeks>
             </RACCalendarGrid>
           </GridOffsetContext>
         </div>
@@ -638,6 +642,25 @@ function MonthCaption({
       {formatter.format(month.toDate(state.timeZone))}
     </div>
   )
+}
+
+/**
+ * One month's weeks, which slide in from the side the month comes from as it
+ * changes — see `useMonthSlide`.
+ */
+function MonthWeeks({
+  children,
+  offset,
+}: {
+  /** The cell each date of the month renders in. */
+  children: (date: CalendarDate) => ReactElement
+  offset: { months: number }
+}): ReactElement {
+  const single = useContext(CalendarStateContext)
+  const range = useContext(RangeCalendarStateContext)
+  const weeks = useMonthSlide((single ?? range)?.visibleRange.start.add(offset))
+
+  return <RACCalendarGridBody ref={weeks}>{children}</RACCalendarGridBody>
 }
 
 export { CalendarFrame, CalendarMonths }
