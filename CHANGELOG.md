@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.69.0](https://github.com/kanso-labs/kanso-ui/compare/v0.68.10...v0.69.0) (2026-12-20)
+
+
+### Features
+
+* **calendar:** slide the weeks in as the month changes ([#2636](https://github.com/kanso-labs/kanso-ui/issues/2636)) ([b89eb09](https://github.com/kanso-labs/kanso-ui/commit/b89eb0924699c78ab218f51e87bafa07238d0aec))
+* **navigation:** grow the active indicator from its centre ([#2635](https://github.com/kanso-labs/kanso-ui/issues/2635)) ([373c9a4](https://github.com/kanso-labs/kanso-ui/commit/373c9a4db20dc4baff66d2bebe39a569d2ed0fbb))
+
+
+### Bug Fixes
+
+* **progress-indicator:** move the wavy line and the buffer dots by transforms alone ([#2634](https://github.com/kanso-labs/kanso-ui/issues/2634)) ([eab26d1](https://github.com/kanso-labs/kanso-ui/commit/eab26d116a3115cd9de063650610103091c1f05a))
+* **progress-indicator:** start new caps in step with the wave ([#2637](https://github.com/kanso-labs/kanso-ui/issues/2637)) ([471a68a](https://github.com/kanso-labs/kanso-ui/commit/471a68ae119246a1297e6ad2d95bce9daf60043d))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.7 ([#2632](https://github.com/kanso-labs/kanso-ui/issues/2632)) ([5b8199f](https://github.com/kanso-labs/kanso-ui/commit/5b8199fb350724bbef67cb8b2b09518fb5cdfc3b))
+
 ## [0.68.10](https://github.com/kanso-labs/kanso-ui/compare/v0.68.9...v0.68.10) (2026-12-19)
 
 
