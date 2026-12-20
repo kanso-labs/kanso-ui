@@ -2105,16 +2105,72 @@ describe('progress indicator', () => {
         expect(indeterminateWaveOf(indicator).caps[0]).not.toBe(first)
       })
       const { caps, windows } = indeterminateWaveOf(indicator)
-      const time = Number(
-        windows[0]?.getAnimations({ subtree: true }).at(0)?.currentTime,
-      )
+      const windowAnimation = windows[0]?.getAnimations({ subtree: true }).at(0)
+      const time = Number(windowAnimation?.currentTime)
       expect(time).toBeGreaterThan(300)
       const capAnimations = caps.flatMap((cap) =>
         cap.getAnimations({ subtree: true }),
       )
       expect(capAnimations.length).toBeGreaterThan(0)
       for (const animation of capAnimations) {
-        expect(Math.abs(Number(animation.currentTime) - time)).toBeLessThan(20)
+        // One start on one timeline, so the same time to the millisecond,
+        // however many frames the new caps waited for.
+        expect(animation.startTime).toBe(windowAnimation?.startTime)
+        expect(Math.abs(Number(animation.currentTime) - time)).toBeLessThan(1)
+      }
+    })
+
+    // A new animation waits for its first frame before it plays, and a
+    // current time set in that wait holds until the frame arrives, so caps
+    // set that way start behind the windows by however long the frame took.
+    // Read as the caps mount, before any frame can pass, they have to be
+    // playing already, from the windows' start.
+    it('starts the new caps with no wait for a frame', async () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.measured)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const indicator = view.getByRole('progressbar', { name: 'Label' })
+      const { caps, wave, windows } = indeterminateWaveOf(indicator)
+      await vi.waitFor(() => {
+        for (const cap of caps) {
+          expect(getComputedStyle(cap).visibility).toBe('visible')
+        }
+      })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      // React mounts the new caps and runs its layout effects in one task;
+      // a mutation observer reads them in the microtask after it, which no
+      // frame can come between.
+      const mounted = new Promise<
+        { pending: boolean; startTime: CSSNumberish | null }[]
+      >((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect()
+          resolve(
+            [...wave.children]
+              .slice(2)
+              .flatMap((cap) => cap.getAnimations({ subtree: true }))
+              .map(({ pending, startTime }) => ({ pending, startTime })),
+          )
+        })
+        observer.observe(wave, { childList: true })
+      })
+      view.rerender(
+        <div {...stylex.props(probeStyles.narrow)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const capAnimations = await mounted
+      const startTime = windows[0]
+        ?.getAnimations({ subtree: true })
+        .at(0)?.startTime
+
+      expect(startTime).toEqual(expect.any(Number))
+      expect(capAnimations.length).toBeGreaterThan(0)
+      for (const animation of capAnimations) {
+        expect(animation).toEqual({ pending: false, startTime })
       }
     })
 
