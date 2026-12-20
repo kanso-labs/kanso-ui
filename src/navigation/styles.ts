@@ -39,11 +39,12 @@ import {
 // duration on the standard curve, rather than landing in one frame, in
 // every form. The current destination's pill fill does more: it grows out
 // from the pill's centre as its destination becomes current and shrinks
-// back into it as it stops being current — see `fill`. A press also draws the library's ripple over the pressed
-// layer, clipped to the pill: inside the indicator where the indicator is
-// the pill, which positions it, and across the whole destination in an
-// expanded one, whose indicator is left unpositioned so the ripple fills
-// the link and takes the indicator's pill corner.
+// back into it as it stops being current — see `fill`. A press also draws
+// the library's ripple over the pressed layer, clipped to the pill: inside
+// the indicator where the indicator is the pill, which positions it, and
+// across the whole destination in an expanded one, whose indicator is left
+// unpositioned so the ripple fills the link and takes the indicator's pill
+// corner.
 //
 // Under forced colours the mode paints the pill over in its background,
 // which left the current destination looking like every other. The pill
@@ -65,11 +66,23 @@ const HOVERED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} 
 const FOCUSED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), transparent)`
 const PRESSED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), transparent)`
 
-// The fill's width as it starts to grow, as a share of the whole, and the
-// share of the move it fades over: in over the first fifth as it grows, and
-// out over the last fifth as it shrinks. react-native-kanso-ui's rail draws
-// the same figures.
+// The fill's width as it starts to grow, as a share of the whole, and how
+// it fades: in over the first fifth of the move as it grows, and out over
+// the last fifth as it shrinks. react-native-kanso-ui's rail draws the same
+// figures. The fade is an easing over the move's whole duration rather than
+// a shorter, delayed transition, so the opacity and the transform share one
+// timeline: a change that reverses the move part-way reverses both
+// together, where a delay would hold a shrunken fill in view for as long as
+// it lasted.
 const GROWN_FROM = 0.4
+const FADE_IN = 'linear(0, 1 20%, 1)'
+const FADE_OUT = 'linear(0, 0 80%, 1)'
+
+// A browser without `linear()` drops the whole timing-function list that
+// names it, which would leave the fade on the default `ease`. There the fade
+// is a fifth of the duration instead, delayed to the last fifth as the fill
+// shrinks.
+const NO_LINEAR = '@supports not (transition-timing-function: linear(0, 1))'
 const FADE = `calc(${motion.durationLong2} * 0.2)`
 const FADE_OUT_AFTER = `calc(${motion.durationLong2} * 0.8)`
 
@@ -118,15 +131,25 @@ const navigationItemStyles = stylex.create({
       position: 'absolute',
       transform: `scaleX(${GROWN_FROM})`,
       transitionDelay: {
-        default: `0s, ${FADE_OUT_AFTER}`,
-        [REDUCED_MOTION]: '0s',
+        default: '0s',
+        [NO_LINEAR]: {
+          default: `0s, ${FADE_OUT_AFTER}`,
+          [REDUCED_MOTION]: '0s',
+        },
       },
       transitionDuration: {
-        default: `${motion.durationLong2}, ${FADE}`,
+        default: motion.durationLong2,
+        [NO_LINEAR]: {
+          default: `${motion.durationLong2}, ${FADE}`,
+          [REDUCED_MOTION]: '0s',
+        },
         [REDUCED_MOTION]: '0s',
       },
       transitionProperty: 'transform, opacity',
-      transitionTimingFunction: motion.easingEmphasized,
+      transitionTimingFunction: {
+        default: `${motion.easingEmphasized}, ${FADE_OUT}`,
+        [NO_LINEAR]: motion.easingEmphasized,
+      },
       zIndex: -1,
     },
   },
@@ -135,6 +158,10 @@ const navigationItemStyles = stylex.create({
       opacity: 1,
       transform: 'none',
       transitionDelay: '0s',
+      transitionTimingFunction: {
+        default: `${motion.easingEmphasized}, ${FADE_IN}`,
+        [NO_LINEAR]: motion.easingEmphasized,
+      },
     },
   },
   // An icon at the pages' 24dp. An icon drawn in `em` takes its size from

@@ -124,6 +124,37 @@ function fillOf(pill: HTMLElement) {
   }
 }
 
+// The duration and curves the pill's fill moves on, as the browser computes
+// them, and what it computes for the motion tokens they should be.
+function fillTimingOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    duration: fill.transitionDuration,
+    easing: fill.transitionTimingFunction,
+  }
+}
+
+// The fill's transitions by property, paused at `ms` into the move, or as
+// they stand when `ms` is left out.
+function fillTransitionsAt(pill: HTMLElement, ms?: number) {
+  return new Map(
+    pill.getAnimations({ subtree: true }).flatMap((animation) => {
+      if (
+        !(animation instanceof CSSTransition) ||
+        !(animation.effect instanceof KeyframeEffect) ||
+        animation.effect.pseudoElement !== '::before'
+      ) {
+        return []
+      }
+      if (ms !== undefined) {
+        animation.pause()
+        animation.currentTime = ms
+      }
+      return [[animation.transitionProperty, animation] as const]
+    }),
+  )
+}
+
 // The properties of the pill's fill that are moving.
 function fillTransitionsOf(pill: HTMLElement) {
   return pill
@@ -546,17 +577,19 @@ describe('navigation bar', () => {
       const view = render(<Bar />)
       const pill = indicatorOf(view.getByRole('link', { name: 'First item' }))
 
+      // Nothing grows as the bar first draws.
+      expect(fillTransitionsOf(pill)).toEqual([])
       expect(
         reducedMotionOf(pill, 'transition-property', 'before').resting,
       ).toBe('transform, opacity')
-      const { reduced, resting } = reducedMotionOf(
-        pill,
-        'transition-duration',
-        'before',
-      )
-      expect(resting).toBeDefined()
-      expect(resting).not.toBe('0s')
+      const { reduced } = reducedMotionOf(pill, 'transition-duration', 'before')
       expect(reduced).toBe('0s')
+      // The long duration on the emphasized curve, with the fade shaped over
+      // the same duration: out over its last fifth while it rests.
+      expect(fillTimingOf(pill)).toEqual({
+        duration: `${motionDurationMs.long2 / 1000}s`,
+        easing: `${motionEasing.emphasized}, linear(0 0%, 0 80%, 1 100%)`,
+      })
       // At rest it waits in the centre at 40% of the pill's width.
       expect(getComputedStyle(pill, '::before').transform).toBe(
         'matrix(0.4, 0, 0, 1, 0, 0)',
@@ -566,6 +599,42 @@ describe('navigation bar', () => {
 
       const growing = fillTransitionsOf(pill)
       expect(new Set(growing)).toEqual(new Set(['opacity', 'transform']))
+      // In over the first fifth as it grows.
+      expect(fillTimingOf(pill).easing).toBe(
+        `${motionEasing.emphasized}, linear(0 0%, 1 20%, 1 100%)`,
+      )
+    })
+
+    // A destination that stops being current part-way through growing
+    // shrinks back with its fade on the same timeline, so the two reverse
+    // together. A fade delayed to the move's last fifth held the shrunken
+    // fill in view for the whole delay.
+    it("reverses the fill's fade with its growth", () => {
+      const view = render(<Bar />)
+      const pill = indicatorOf(view.getByRole('link', { name: 'First item' }))
+
+      view.rerender(<Bar selectedRoute="#first" />)
+      fillTransitionsAt(pill, motionDurationMs.long2 / 10)
+      view.rerender(<Bar />)
+
+      const shrinking = fillTransitionsAt(pill)
+      const endOf = (property: string) => {
+        const timing = shrinking.get(property)?.effect?.getComputedTiming()
+        return Number(timing?.endTime)
+      }
+      expect(new Set(shrinking.keys())).toEqual(
+        new Set(['opacity', 'transform']),
+      )
+      expect(
+        [...shrinking.values()].map(
+          (transition) => transition.effect?.getTiming().delay,
+        ),
+      ).toEqual([0, 0])
+      // Both are cut short by how little of the move had run. The fade is
+      // over before the point a delayed fade would only have started, the
+      // move's last fifth.
+      expect(endOf('transform')).toBeLessThan(motionDurationMs.long2 / 2)
+      expect(endOf('opacity')).toBeLessThan(motionDurationMs.long2 * 0.8)
     })
 
     // The ripple takes the press's handlers, so the call site's own go

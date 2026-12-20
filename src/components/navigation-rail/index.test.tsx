@@ -27,6 +27,7 @@ import {
   stateLayerOpacity,
   typography,
 } from '../../tokens/design.tokens.stylex'
+import { motionDurationMs, motionEasing } from '../../tokens/values'
 import IconButton from '../icon-button'
 
 const FORCED_COLORS = 'forced-colors: active'
@@ -96,6 +97,16 @@ function fillOf(pill: HTMLElement) {
   return {
     background: fill.backgroundColor,
     shown: fill.opacity === '1' && fill.transform === 'none',
+  }
+}
+
+// The duration and curves the pill's fill moves on, as the browser computes
+// them.
+function fillTimingOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    duration: fill.transitionDuration,
+    easing: fill.transitionTimingFunction,
   }
 }
 
@@ -395,17 +406,23 @@ describe('navigation rail', () => {
         const view = render(<Rail isExpanded={isExpanded} />)
         const first = pillOf(view.getByRole('link', { name: 'First item' }))
 
+        // Nothing grows as the rail first draws.
+        expect(fillTransitionsOf(first)).toEqual([])
         expect(
           reducedMotionOf(first, 'transition-property', 'before').resting,
         ).toBe('transform, opacity')
-        const { reduced, resting } = reducedMotionOf(
+        const { reduced } = reducedMotionOf(
           first,
           'transition-duration',
           'before',
         )
-        expect(resting).toBeDefined()
-        expect(resting).not.toBe('0s')
         expect(reduced).toBe('0s')
+        // The long duration on the emphasized curve, with the fade shaped
+        // over the same duration: out over its last fifth while it rests.
+        expect(fillTimingOf(first)).toEqual({
+          duration: `${motionDurationMs.long2 / 1000}s`,
+          easing: `${motionEasing.emphasized}, linear(0 0%, 0 80%, 1 100%)`,
+        })
         // At rest it waits in the centre at 40% of the pill's width.
         expect(getComputedStyle(first, '::before').transform).toBe(
           'matrix(0.4, 0, 0, 1, 0, 0)',
@@ -415,6 +432,10 @@ describe('navigation rail', () => {
 
         const growing = fillTransitionsOf(first)
         expect(new Set(growing)).toEqual(new Set(['opacity', 'transform']))
+        // In over the first fifth as it grows.
+        expect(fillTimingOf(first).easing).toBe(
+          `${motionEasing.emphasized}, linear(0 0%, 1 20%, 1 100%)`,
+        )
       },
     )
   })
