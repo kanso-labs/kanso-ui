@@ -7,7 +7,7 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { ProgressBar } from 'react-aria-components'
 
 import type { IndicatorTone } from '../../indicator/styles'
@@ -1748,6 +1748,16 @@ function IndeterminateRing({
 // paint and again whenever the row changes size. A row that is not drawn —
 // under reduced motion, or wider than the wave reaches — has no width to
 // read, and draws no wave to need one.
+//
+// A new ratio alone does not reach a running cap. Chromium hands the
+// compositor a copy of an animation's keyframes with their values resolved
+// when it starts, and a change of the custom property they read does not
+// renew that copy, after a resize of the row's container or of the viewport
+// alike: traced through a long task, the dots stayed on the old ratio, up to
+// the wave's whole height off it. So the caps are mounted afresh for each
+// ratio, which starts their animations on the new one, and are then set to
+// the time the windows' animations have reached, which kept running, so they
+// stay with their bars.
 function IndeterminateWave({ inherit }: { inherit: boolean }) {
   const lineRef = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState<number>()
@@ -1779,6 +1789,29 @@ function IndeterminateWave({ inherit }: { inherit: boolean }) {
     }
   }, [])
 
+  // Every animation of the windows and the caps runs on the same cycle from
+  // the same start, so a window's time is where the caps' new animations
+  // belong.
+  useLayoutEffect(() => {
+    const line = lineRef.current
+    // Hidden caps have nothing to keep up with; they are set when the ratio
+    // they wait for arrives and mounts them again.
+    if (ratio === undefined) {
+      return
+    }
+    const time = line?.firstElementChild
+      ?.getAnimations({ subtree: true })
+      .at(0)?.currentTime
+    if (line === null || time === null || time === undefined) {
+      return
+    }
+    for (const cap of [...line.children].slice(2)) {
+      for (const animation of cap.getAnimations({ subtree: true })) {
+        animation.currentTime = time
+      }
+    }
+  }, [ratio])
+
   return (
     <div
       aria-hidden="true"
@@ -1798,34 +1831,36 @@ function IndeterminateWave({ inherit }: { inherit: boolean }) {
         [styles.waveSecondaryEnd, styles.waveSecondaryEndFrame],
         inherit,
       )}
-      {waveCap(
-        styles.wavePrimaryStart,
-        styles.primaryCapStartTurn,
-        'start',
-        inherit,
-        ratio !== undefined,
-      )}
-      {waveCap(
-        styles.wavePrimaryEndPoint,
-        styles.primaryCapEndTurn,
-        'end',
-        inherit,
-        ratio !== undefined,
-      )}
-      {waveCap(
-        styles.waveSecondaryStart,
-        styles.secondaryCapStartTurn,
-        'start',
-        inherit,
-        ratio !== undefined,
-      )}
-      {waveCap(
-        styles.waveSecondaryEndPoint,
-        styles.secondaryCapEndTurn,
-        'end',
-        inherit,
-        ratio !== undefined,
-      )}
+      <Fragment key={ratio ?? 'unmeasured'}>
+        {waveCap(
+          styles.wavePrimaryStart,
+          styles.primaryCapStartTurn,
+          'start',
+          inherit,
+          ratio !== undefined,
+        )}
+        {waveCap(
+          styles.wavePrimaryEndPoint,
+          styles.primaryCapEndTurn,
+          'end',
+          inherit,
+          ratio !== undefined,
+        )}
+        {waveCap(
+          styles.waveSecondaryStart,
+          styles.secondaryCapStartTurn,
+          'start',
+          inherit,
+          ratio !== undefined,
+        )}
+        {waveCap(
+          styles.waveSecondaryEndPoint,
+          styles.secondaryCapEndTurn,
+          'end',
+          inherit,
+          ratio !== undefined,
+        )}
+      </Fragment>
     </div>
   )
 }

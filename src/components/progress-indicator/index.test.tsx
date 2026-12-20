@@ -2081,6 +2081,43 @@ describe('progress indicator', () => {
       expect(furthest()).toBeLessThan(0.25)
     })
 
+    // The compositor keeps the keyframe values a running animation started
+    // with, so a new ratio reaches the caps only through new animations: the
+    // caps are mounted afresh, at the time the windows have reached, so they
+    // stay with their bars rather than starting the cycle over.
+    it("starts the caps afresh on a new ratio, at the windows' time", async () => {
+      const view = render(
+        <div {...stylex.props(probeStyles.measured)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      const indicator = view.getByRole('progressbar', { name: 'Label' })
+      const [first] = indeterminateWaveOf(indicator).caps
+      // Far enough into the cycle that a cap starting over would show.
+      await new Promise((resolve) => setTimeout(resolve, 400))
+
+      view.rerender(
+        <div {...stylex.props(probeStyles.narrow)}>
+          <ProgressIndicator isIndeterminate label="Label" shape="wavy" />
+        </div>,
+      )
+      await vi.waitFor(() => {
+        expect(indeterminateWaveOf(indicator).caps[0]).not.toBe(first)
+      })
+      const { caps, windows } = indeterminateWaveOf(indicator)
+      const time = Number(
+        windows[0]?.getAnimations({ subtree: true }).at(0)?.currentTime,
+      )
+      expect(time).toBeGreaterThan(300)
+      const capAnimations = caps.flatMap((cap) =>
+        cap.getAnimations({ subtree: true }),
+      )
+      expect(capAnimations.length).toBeGreaterThan(0)
+      for (const animation of capAnimations) {
+        expect(Math.abs(Number(animation.currentTime) - time)).toBeLessThan(20)
+      }
+    })
+
     // Until the row is measured the caps have no ratio to turn by, and would
     // run along the wave's trough, as server-rendered markup does until it
     // hydrates; they are not drawn until the observer has placed them.
