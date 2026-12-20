@@ -37,11 +37,14 @@ import {
 //
 // A change from one of those states to another fades, over the short
 // duration on the standard curve, rather than landing in one frame, in
-// every form. A press also draws the library's ripple over the pressed
-// layer, clipped to the pill: inside the indicator where the indicator is
-// the pill, which positions it, and across the whole destination in an
-// expanded one, whose indicator is left unpositioned so the ripple fills
-// the link and takes the indicator's pill corner.
+// every form. The current destination's pill fill does more: it grows out
+// from the pill's centre as its destination becomes current and shrinks
+// back into it as it stops being current — see `fill`. A press also draws
+// the library's ripple over the pressed layer, clipped to the pill: inside
+// the indicator where the indicator is the pill, which positions it, and
+// across the whole destination in an expanded one, whose indicator is left
+// unpositioned so the ripple fills the link and takes the indicator's pill
+// corner.
 //
 // Under forced colours the mode paints the pill over in its background,
 // which left the current destination looking like every other. The pill
@@ -55,14 +58,35 @@ import {
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
 
-// The pill's ground and the layers over it, written out whole for each
-// ground, since StyleX replaces a property whole.
+// The layers a pill draws over its ground, in on secondary container at the
+// pages' opacities. Over the current destination they are drawn over its
+// fill — see `fill` — which composites to the same colour the page gives a
+// layer over the secondary container.
 const HOVERED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.hover} * 100%), transparent)`
 const FOCUSED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), transparent)`
 const PRESSED_OVER_NOTHING = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), transparent)`
-const HOVERED_OVER_CURRENT = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.hover} * 100%), ${colors.secondaryContainer})`
-const FOCUSED_OVER_CURRENT = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.focus} * 100%), ${colors.secondaryContainer})`
-const PRESSED_OVER_CURRENT = `color-mix(in srgb, ${colors.onSecondaryContainer} calc(${stateLayerOpacity.pressed} * 100%), ${colors.secondaryContainer})`
+
+// The fill's width as it starts to grow, as a share of the whole, and how
+// it fades: in over the first fifth of the move as it grows, and out over
+// the last fifth as it shrinks. react-native-kanso-ui's rail draws the same
+// figures. The fade is an easing over the move's whole duration rather than
+// a shorter, delayed transition, so the opacity and the transform share one
+// timeline: a change that reverses the move part-way reverses both
+// together, where a delay would hold a shrunken fill in view for as long as
+// it lasted.
+const GROWN_FROM = 0.4
+const FADE_IN = 'linear(0, 1 20%, 1)'
+const FADE_OUT = 'linear(0, 0 80%, 1)'
+
+// A browser without `linear()` drops the whole timing-function list that
+// names it, which would leave the fade on the default `ease`. There the fade
+// is a fifth of the duration instead, delayed to the last fifth as the fill
+// shrinks.
+const NO_LINEAR = '@supports not (transition-timing-function: linear(0, 1))'
+const FADE = `calc(${motion.durationLong2} * 0.2)`
+const FADE_OUT_AFTER = `calc(${motion.durationLong2} * 0.8)`
+
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)'
 
 // What every destination draws whatever its form.
 const navigationItemStyles = stylex.create({
@@ -78,6 +102,67 @@ const navigationItemStyles = stylex.create({
     },
     transitionProperty: 'background-color, color',
     transitionTimingFunction: motion.easingStandard,
+  },
+  // The current destination's pill fill, drawn on whichever element is the
+  // pill — the indicator, or the whole destination in an expanded rail —
+  // under its layers and its icon. Each form gives its colour as its own
+  // `fill`. It is there in every destination, scaled to `GROWN_FROM` of its
+  // width and transparent, so it has somewhere to grow from: as its
+  // destination becomes current it grows from the centre to the pill's
+  // width, the indicator Material Design's navigation bar and rail draw,
+  // over the long duration on the emphasized curve, the move
+  // react-native-kanso-ui's rail makes. A `transform` and an `opacity`, so
+  // the compositor runs it and a busy page does not hold it up.
+  //
+  // It sits under the pill's own background, where the state layers are
+  // drawn, at `zIndex: -1` in the stacking context the list item opens —
+  // see `navigationListStyles.item`. In the pill's own stacking context it
+  // would cover them.
+  //
+  // At once for a reader who asked for less motion.
+  fill: {
+    '::before': {
+      borderRadius: 'inherit',
+      boxSizing: 'border-box',
+      content: '""',
+      inset: 0,
+      opacity: 0,
+      pointerEvents: 'none',
+      position: 'absolute',
+      transform: `scaleX(${GROWN_FROM})`,
+      transitionDelay: {
+        default: '0s',
+        [NO_LINEAR]: {
+          default: `0s, ${FADE_OUT_AFTER}`,
+          [REDUCED_MOTION]: '0s',
+        },
+      },
+      transitionDuration: {
+        default: motion.durationLong2,
+        [NO_LINEAR]: {
+          default: `${motion.durationLong2}, ${FADE}`,
+          [REDUCED_MOTION]: '0s',
+        },
+        [REDUCED_MOTION]: '0s',
+      },
+      transitionProperty: 'transform, opacity',
+      transitionTimingFunction: {
+        default: `${motion.easingEmphasized}, ${FADE_OUT}`,
+        [NO_LINEAR]: motion.easingEmphasized,
+      },
+      zIndex: -1,
+    },
+  },
+  fillCurrent: {
+    '::before': {
+      opacity: 1,
+      transform: 'none',
+      transitionDelay: '0s',
+      transitionTimingFunction: {
+        default: `${motion.easingEmphasized}, ${FADE_IN}`,
+        [NO_LINEAR]: motion.easingEmphasized,
+      },
+    },
   },
   // An icon at the pages' 24dp. An icon drawn in `em` takes its size from
   // here.
@@ -157,9 +242,12 @@ const navigationItemStyles = stylex.create({
 // destination's place in the bar's row or the rail's column, which each form
 // gives as its `listItem`, and the link fills it.
 const navigationListStyles = stylex.create({
+  // A stacking context of its own, which the pill's fill is drawn at the
+  // bottom of — see `navigationItemStyles.fill`.
   item: {
     boxSizing: 'border-box',
     display: 'flex',
+    isolation: 'isolate',
   },
   list: {
     boxSizing: 'border-box',
@@ -199,6 +287,12 @@ const kansoBarItemStyles = stylex.create({
     },
     cursor: 'default',
   },
+  // The pill's fill — see `navigationItemStyles.fill`.
+  fill: {
+    '::before': {
+      backgroundColor: colors.ink,
+    },
+  },
   // The pill, which places the ripple and clips it to its corners.
   indicator: {
     alignItems: 'center',
@@ -213,7 +307,6 @@ const kansoBarItemStyles = stylex.create({
     position: 'relative',
   },
   indicatorCurrent: {
-    backgroundColor: colors.ink,
     borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '2px' },
@@ -438,6 +531,12 @@ const kansoPaneItemStyles = stylex.create({
 const collapsedItemStyles = stylex.create({
   // The label is under the icon, so the badge places its own mark.
   badgeMark: {},
+  // The pill's fill — see `navigationItemStyles.fill`.
+  fill: {
+    '::before': {
+      backgroundColor: colors.secondaryContainer,
+    },
+  },
   // The pill, which places the ripple.
   indicator: {
     alignItems: 'center',
@@ -451,7 +550,6 @@ const collapsedItemStyles = stylex.create({
     position: 'relative',
   },
   indicatorCurrent: {
-    backgroundColor: colors.secondaryContainer,
     borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '2px' },
@@ -461,19 +559,19 @@ const collapsedItemStyles = stylex.create({
     backgroundColor: FOCUSED_OVER_NOTHING,
   },
   indicatorFocusedCurrent: {
-    backgroundColor: FOCUSED_OVER_CURRENT,
+    backgroundColor: FOCUSED_OVER_NOTHING,
   },
   indicatorHovered: {
     backgroundColor: HOVERED_OVER_NOTHING,
   },
   indicatorHoveredCurrent: {
-    backgroundColor: HOVERED_OVER_CURRENT,
+    backgroundColor: HOVERED_OVER_NOTHING,
   },
   indicatorPressed: {
     backgroundColor: PRESSED_OVER_NOTHING,
   },
   indicatorPressedCurrent: {
-    backgroundColor: PRESSED_OVER_CURRENT,
+    backgroundColor: PRESSED_OVER_NOTHING,
   },
   // The page's 64dp destination: 6dp above the indicator and below the
   // label. Nothing either side, so the label has the rail's whole 96dp.
@@ -546,6 +644,13 @@ const expandedItemStyles = stylex.create({
     marginInlineStart: '-12px',
     position: 'relative',
   },
+  // The pill's fill, drawn across the whole destination — see
+  // `navigationItemStyles.fill`.
+  fill: {
+    '::before': {
+      backgroundColor: colors.secondaryContainer,
+    },
+  },
   // Just the icon's box. The pill is the whole destination, which places the
   // ripple.
   indicator: {
@@ -576,7 +681,6 @@ const expandedItemStyles = stylex.create({
     paddingInline: spacing.lg,
   },
   itemCurrent: {
-    backgroundColor: colors.secondaryContainer,
     borderColor: { default: null, [FORCED_COLORS]: 'Highlight' },
     borderStyle: { default: null, [FORCED_COLORS]: 'solid' },
     borderWidth: { default: null, [FORCED_COLORS]: '2px' },
@@ -585,19 +689,19 @@ const expandedItemStyles = stylex.create({
     backgroundColor: FOCUSED_OVER_NOTHING,
   },
   itemFocusedCurrent: {
-    backgroundColor: FOCUSED_OVER_CURRENT,
+    backgroundColor: FOCUSED_OVER_NOTHING,
   },
   itemHovered: {
     backgroundColor: HOVERED_OVER_NOTHING,
   },
   itemHoveredCurrent: {
-    backgroundColor: HOVERED_OVER_CURRENT,
+    backgroundColor: HOVERED_OVER_NOTHING,
   },
   itemPressed: {
     backgroundColor: PRESSED_OVER_NOTHING,
   },
   itemPressedCurrent: {
-    backgroundColor: PRESSED_OVER_CURRENT,
+    backgroundColor: PRESSED_OVER_NOTHING,
   },
   label: {
     fontFamily: typography.labelLargeFont,

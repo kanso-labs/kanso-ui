@@ -66,6 +66,7 @@ type FormStyles = Record<
   | 'badgeMark'
   | 'count'
   | 'disabled'
+  | 'fill'
   | 'icon'
   | 'indicator'
   | 'indicatorCurrent'
@@ -131,6 +132,7 @@ const FORMS: Record<NavigationForm, FormStyles> = {
   // Kanso's pane lays the layers on the whole row, in the row's own colour.
   pane: {
     ...kansoPaneItemStyles,
+    fill: null,
     indicatorFocused: null,
     indicatorFocusedCurrent: null,
     indicatorHovered: null,
@@ -179,6 +181,16 @@ const RIPPLE_OPACITY = {
   expanded: 'standard',
   pane: 'kanso',
 } as const
+
+// Where each form draws its pill's growing fill: in the indicator, or across
+// the whole destination where that is the pill. The pane draws none; its
+// current row is marked by its own surface and selection bar.
+const FILL_ON: Record<NavigationForm, 'indicator' | 'item' | null> = {
+  bar: 'indicator',
+  collapsed: 'indicator',
+  expanded: 'item',
+  pane: null,
+}
 
 // Kanso's pane has no motion: no fade between states and no ripple.
 const STILL: Record<NavigationForm, boolean> = {
@@ -259,6 +271,8 @@ function itemClasses(
       navigationItemStyles.link,
       !STILL[form] && navigationItemStyles.fade,
       styles.item,
+      FILL_ON[form] === 'item' && [navigationItemStyles.fill, styles.fill],
+      FILL_ON[form] === 'item' && isCurrent && navigationItemStyles.fillCurrent,
       isEnlarged && ENLARGED[form],
       isCurrent && styles.itemCurrent,
       state.isHovered &&
@@ -314,6 +328,13 @@ function itemContent(
           navigationItemStyles.pill,
           fade,
           styles.indicator,
+          FILL_ON[form] === 'indicator' && [
+            navigationItemStyles.fill,
+            styles.fill,
+          ],
+          FILL_ON[form] === 'indicator' &&
+            isCurrent &&
+            navigationItemStyles.fillCurrent,
           isCurrent && styles.indicatorCurrent,
           state.isHovered &&
             (isCurrent

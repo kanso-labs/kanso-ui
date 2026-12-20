@@ -113,6 +113,61 @@ function Counted({ count }: { count: number }) {
   )
 }
 
+// The pill's fill, drawn under its layers and its icon: its colour, and
+// whether it is shown — grown to the pill's width and opaque — or shrunk
+// into the pill's centre and transparent.
+function fillOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    background: fill.backgroundColor,
+    shown: fill.opacity === '1' && fill.transform === 'none',
+  }
+}
+
+// The duration and curves the pill's fill moves on, as the browser computes
+// them, and what it computes for the motion tokens they should be.
+function fillTimingOf(pill: HTMLElement) {
+  const fill = getComputedStyle(pill, '::before')
+  return {
+    duration: fill.transitionDuration,
+    easing: fill.transitionTimingFunction,
+  }
+}
+
+// The fill's transitions by property, paused at `ms` into the move, or as
+// they stand when `ms` is left out.
+function fillTransitionsAt(pill: HTMLElement, ms?: number) {
+  return new Map(
+    pill.getAnimations({ subtree: true }).flatMap((animation) => {
+      if (
+        !(animation instanceof CSSTransition) ||
+        !(animation.effect instanceof KeyframeEffect) ||
+        animation.effect.pseudoElement !== '::before'
+      ) {
+        return []
+      }
+      if (ms !== undefined) {
+        animation.pause()
+        animation.currentTime = ms
+      }
+      return [[animation.transitionProperty, animation] as const]
+    }),
+  )
+}
+
+// The properties of the pill's fill that are moving.
+function fillTransitionsOf(pill: HTMLElement) {
+  return pill
+    .getAnimations({ subtree: true })
+    .flatMap((animation) =>
+      animation instanceof CSSTransition &&
+      animation.effect instanceof KeyframeEffect &&
+      animation.effect.pseudoElement === '::before'
+        ? [animation.transitionProperty]
+        : [],
+    )
+}
+
 // Focus as a keyboard brings it, which is what React Aria reports as
 // focus-visible and what the layer and the ring are drawn from.
 function focusByKeyboard(element: HTMLElement) {
@@ -355,13 +410,12 @@ describe('navigation bar', () => {
       const second = view.getByRole('link', { name: 'Second item' })
 
       expect(first).toHaveAttribute('aria-current', 'page')
-      expect(settled(indicatorOf(first)).backgroundColor).toBe(
-        probe(probeStyles.inkFill).background,
-      )
+      expect(fillOf(indicatorOf(first))).toEqual({
+        background: probe(probeStyles.inkFill).background,
+        shown: true,
+      })
       expect(second).not.toHaveAttribute('aria-current')
-      expect(getComputedStyle(indicatorOf(second)).backgroundColor).toBe(
-        'rgba(0, 0, 0, 0)',
-      )
+      expect(fillOf(indicatorOf(second)).shown).toBe(false)
     })
 
     it('leaves a destination marked not current off, whatever the match', async () => {
@@ -515,6 +569,73 @@ describe('navigation bar', () => {
         expect(reduced).toBe('0s')
       },
     )
+
+    // The current destination's ink fill grows from the pill's centre as it
+    // becomes current, as Material Design's navigation bar draws its active
+    // indicator, and lands at once for a reader who asked for less motion.
+    it("grows the current destination's fill, at once under reduced motion", () => {
+      const view = render(<Bar />)
+      const pill = indicatorOf(view.getByRole('link', { name: 'First item' }))
+
+      // Nothing grows as the bar first draws.
+      expect(fillTransitionsOf(pill)).toEqual([])
+      expect(
+        reducedMotionOf(pill, 'transition-property', 'before').resting,
+      ).toBe('transform, opacity')
+      const { reduced } = reducedMotionOf(pill, 'transition-duration', 'before')
+      expect(reduced).toBe('0s')
+      // The long duration on the emphasized curve, with the fade shaped over
+      // the same duration: out over its last fifth while it rests.
+      expect(fillTimingOf(pill)).toEqual({
+        duration: `${motionDurationMs.long2 / 1000}s`,
+        easing: `${motionEasing.emphasized}, linear(0 0%, 0 80%, 1 100%)`,
+      })
+      // At rest it waits in the centre at 40% of the pill's width.
+      expect(getComputedStyle(pill, '::before').transform).toBe(
+        'matrix(0.4, 0, 0, 1, 0, 0)',
+      )
+
+      view.rerender(<Bar selectedRoute="#first" />)
+
+      const growing = fillTransitionsOf(pill)
+      expect(new Set(growing)).toEqual(new Set(['opacity', 'transform']))
+      // In over the first fifth as it grows.
+      expect(fillTimingOf(pill).easing).toBe(
+        `${motionEasing.emphasized}, linear(0 0%, 1 20%, 1 100%)`,
+      )
+    })
+
+    // A destination that stops being current part-way through growing
+    // shrinks back with its fade on the same timeline, so the two reverse
+    // together. A fade delayed to the move's last fifth held the shrunken
+    // fill in view for the whole delay.
+    it("reverses the fill's fade with its growth", () => {
+      const view = render(<Bar />)
+      const pill = indicatorOf(view.getByRole('link', { name: 'First item' }))
+
+      view.rerender(<Bar selectedRoute="#first" />)
+      fillTransitionsAt(pill, motionDurationMs.long2 / 10)
+      view.rerender(<Bar />)
+
+      const shrinking = fillTransitionsAt(pill)
+      const endOf = (property: string) => {
+        const timing = shrinking.get(property)?.effect?.getComputedTiming()
+        return Number(timing?.endTime)
+      }
+      expect(new Set(shrinking.keys())).toEqual(
+        new Set(['opacity', 'transform']),
+      )
+      expect(
+        [...shrinking.values()].map(
+          (transition) => transition.effect?.getTiming().delay,
+        ),
+      ).toEqual([0, 0])
+      // Both are cut short by how little of the move had run. The fade is
+      // over before the point a delayed fade would only have started, the
+      // move's last fifth.
+      expect(endOf('transform')).toBeLessThan(motionDurationMs.long2 / 2)
+      expect(endOf('opacity')).toBeLessThan(motionDurationMs.long2 * 0.8)
+    })
 
     // The ripple takes the press's handlers, so the call site's own go
     // through it rather than beside it.
@@ -680,7 +801,10 @@ describe('navigation bar', () => {
       const pill = settled(indicatorOf(current))
       const label = settled(labelOf(current))
 
-      expect(pill.backgroundColor).toBe(probe(probeStyles.inkFill).background)
+      expect(fillOf(indicatorOf(current))).toEqual({
+        background: probe(probeStyles.inkFill).background,
+        shown: true,
+      })
       expect(pill.color).toBe(probe(probeStyles.onInk).color)
       expect(label.color).toBe(probe(probeStyles.ink).color)
       expect(label.fontWeight).toBe('700')

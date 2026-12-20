@@ -89,11 +89,19 @@ function entriesOf(list: string) {
  * `@media (prefers-reduced-motion: reduce)` gives it — the pair a test of a
  * transition or an animation pins together, since a duration of `0s` in both
  * is a transition nobody wrote rather than a query doing its job.
+ *
+ * The element's own box by default; name `pseudoElement`, `before` for
+ * `::before`, to read the box drawn for it instead, as `declarationsHeld`
+ * does.
  */
-function reducedMotionOf(element: Element, property: string) {
+function reducedMotionOf(
+  element: Element,
+  property: string,
+  pseudoElement = '',
+) {
   const rules = rulesReaching(element, {
     holding: 'prefers-reduced-motion: reduce',
-  })
+  }).filter((rule) => rule.pseudoElement === pseudoElement)
 
   return {
     reduced: valueIn(
