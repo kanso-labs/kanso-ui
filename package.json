@@ -1,6 +1,6 @@
 {
   "name": "@kanso-labs/kanso-ui",
-  "version": "0.68.9",
+  "version": "0.68.10",
   "description": "A React component library built on React Aria Components primitives and styled with StyleX, with design tokens sourced from a single W3C DTCG file and compiled via Style Dictionary",
   "keywords": [
     "react",
@@ -88,7 +88,7 @@
     "@fontsource-variable/roboto-flex": "5.3.2",
     "@fontsource-variable/roboto-mono": "5.3.1",
     "@fontsource-variable/roboto-serif": "5.3.2",
-    "@kanso-labs/kanso-ui-core": "0.10.6",
+    "@kanso-labs/kanso-ui-core": "0.10.7",
     "@kanso-labs/unplugin-style-dictionary": "0.10.101",
     "@microsoft/api-extractor": "7.61.1",
     "@rolldown/plugin-babel": "0.3.2",
@@ -127,7 +127,7 @@
     "rimraf": "6.1.5",
     "storybook": "11.0.7",
     "style-dictionary": "5.8.1",
-    "tsdown": "0.23.10",
+    "tsdown": "0.23.11",
     "typescript": "7.1.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
