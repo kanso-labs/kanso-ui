@@ -1,7 +1,7 @@
 import type { CalendarDate } from '@internationalized/date'
 import type { RefObject } from 'react'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocale } from 'react-aria'
 
 import { motionDurationMs, motionEasing } from '../tokens/values'
@@ -72,6 +72,11 @@ function useMonthSlide(
       },
     )
   }, [direction, start])
+
+  // A grid that unmounts mid-slide, as it does when a month or year list
+  // opens or a picker closes, takes its slide with it rather than leaving it
+  // on the timeline holding the detached weeks.
+  useEffect(() => () => slide.current?.cancel(), [])
 
   return body
 }
