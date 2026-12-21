@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Disclosure from '.'
@@ -13,7 +13,10 @@ import {
   isPressed,
   MINIMUM_PRESS_MS,
 } from '../../hooks/useRipple.testing'
-import { rulesReaching } from '../../styles/stylesheet.testing'
+import {
+  declarationsHeld,
+  rulesReaching,
+} from '../../styles/stylesheet.testing'
 import { colors, stateLayerOpacity } from '../../tokens/design.tokens.stylex'
 
 // StyleX hashes an atomic class from the property and value, so the same
@@ -25,7 +28,6 @@ const probeStyles = stylex.create({
   disabled: {
     color: `color-mix(in srgb, ${colors.onSurface} calc(${stateLayerOpacity.disabledContent} * 100%), ${colors.surface})`,
   },
-  open: { gridTemplateRows: '1fr' },
   turned: {
     transform: {
       ':dir(rtl)': 'rotate(-90deg) scaleX(-1)',
@@ -46,7 +48,6 @@ function classesOf(props: { className?: string | undefined }) {
 
 const CLASSES = {
   disabled: classesOf(stylex.props(probeStyles.disabled)),
-  open: classesOf(stylex.props(probeStyles.open)),
   turned: classesOf(stylex.props(probeStyles.turned)),
 }
 
@@ -91,10 +92,10 @@ function setup(props: Partial<Parameters<typeof Disclosure>[0]> = {}) {
     </Disclosure>,
   )
   const trigger = view.getByRole('button')
-  const panel = () => view.container.querySelector('[role="group"]')
-  const track = () => panel()?.parentElement ?? null
+  const panel = () =>
+    view.container.querySelector<HTMLElement>('[role="group"]')
 
-  return { ...view, panel, track, trigger }
+  return { ...view, panel, trigger }
 }
 
 describe('disclosure', () => {
@@ -327,29 +328,23 @@ describe('disclosure', () => {
       expect(hasClasses(view.trigger, CLASSES.disabled)).toBe(true)
     })
 
-    // The track goes from nothing to the content's own height, so no height
-    // is read from the DOM and none is written down. The closed measurement
-    // is what the panel's padding placement buys: `hidden="until-found"`
-    // skips an element's contents but keeps its own box, so padding on the
-    // panel itself would leave a closed section a band of empty space tall.
+    // React Aria writes the content's height to the panel, so none is read
+    // here. The closed measurement is what the panel's padding placement
+    // buys: `hidden="until-found"` skips an element's contents but keeps its
+    // own box, so padding on the panel itself would leave a closed section a
+    // band of empty space tall.
     it('measures nothing while the section is closed', () => {
-      const view = setup()
-      const track = view.track()
+      const panel = setup().panel()!
 
-      expect(track).not.toBeNull()
-      expect(getComputedStyle(track!).gridTemplateRows).toBe('0px')
-      expect(hasClasses(track!, CLASSES.open)).toBe(false)
+      expect(panel.getBoundingClientRect().height).toBe(0)
+      expect(panel.getAttribute('hidden')).toBe('until-found')
     })
 
     it('opens to the height its content turns out to have', () => {
-      const view = setup({ defaultExpanded: true })
-      const track = view.track()!
-      const rows = getComputedStyle(track).gridTemplateRows
+      const panel = setup({ defaultExpanded: true }).panel()!
 
-      // The `1fr` is what makes the height the content's own rather than one
-      // read from the DOM; the resolved pixels are what it turns into.
-      expect(hasClasses(track, CLASSES.open)).toBe(true)
-      expect(Number.parseFloat(rows)).toBeGreaterThan(0)
+      expect(panel.getBoundingClientRect().height).toBeGreaterThan(0)
+      expect(panel.hasAttribute('hidden')).toBe(false)
     })
 
     it('puts the panel padding inside what React Aria hides', () => {
@@ -359,6 +354,68 @@ describe('disclosure', () => {
 
       expect(getComputedStyle(panel!).paddingLeft).toBe('0px')
       expect(getComputedStyle(inner!).paddingLeft).toBe('16px')
+    })
+  })
+
+  // React Aria marks a closed panel `hidden="until-found"` only once the
+  // animations running on the panel itself have finished, so the transition
+  // sits on the panel: on an element around it, the attribute landed in the
+  // first frame and the section snapped shut.
+  describe('closing', () => {
+    it('keeps the panel laid out while it closes, then hides it findable', async () => {
+      const view = setup({ defaultExpanded: true })
+      const panel = view.panel()!
+      const open = panel.getBoundingClientRect().height
+
+      fireEvent.click(view.trigger)
+
+      const animations = panel.getAnimations()
+      expect(animations.length).toBeGreaterThan(0)
+      expect(panel.hasAttribute('hidden')).toBe(false)
+      expect(getComputedStyle(panel).transitionProperty).toBe('block-size')
+      expect(panel.getBoundingClientRect().height).toBe(open)
+
+      await act(async () => {
+        for (const animation of animations) animation.finish()
+        await Promise.all(
+          animations.map(async (animation) => animation.finished),
+        )
+      })
+
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.getBoundingClientRect().height).toBe(0)
+    })
+
+    it('opens again when pressed partway through closing', async () => {
+      const view = setup({ defaultExpanded: true })
+      const panel = view.panel()!
+
+      fireEvent.click(view.trigger)
+      const closing = panel.getAnimations()
+      fireEvent.click(view.trigger)
+
+      await act(async () => {
+        await Promise.allSettled(
+          closing.map(async (animation) => animation.finished),
+        )
+      })
+
+      expect(view.trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(panel.hasAttribute('hidden')).toBe(false)
+    })
+
+    // At rest the panel moves, so the query is doing its job rather than a
+    // transition nobody wrote; under it there is nothing for React Aria to
+    // wait for, and the attribute lands at once.
+    it('snaps under reduced motion', () => {
+      const panel = setup().panel()!
+
+      expect(getComputedStyle(panel).transitionDuration).not.toBe('0s')
+      expect(
+        declarationsHeld(panel, 'prefers-reduced-motion: reduce').get(
+          'transition-duration',
+        ),
+      ).toBe('0s')
     })
   })
 

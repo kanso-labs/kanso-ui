@@ -143,10 +143,12 @@ import StatusMark from '../status-mark'
 // through the library's own `Disclosure`, since that one's header is a
 // heading, which a fold inside a timeline is not, and its panel insets what
 // it holds, which would pull the earlier rows off the columns. What it shares
-// with that one is the behaviour: the panel opens to its own height through a
-// grid row going from `0fr` to `1fr`, `hidden="until-found"` keeps it
-// searchable while closed, and under `prefers-reduced-motion` the panel and
-// the chevron snap. The trigger is Kanso's interactive row: its hover and
+// with that one is the behaviour: the panel opens and closes to the height
+// React Aria writes to `--disclosure-panel-height`, through a transition on
+// the panel itself, which React Aria waits for before marking it
+// `hidden="until-found"` — so the closing animates and a closed fold stays
+// searchable — and under `prefers-reduced-motion` the panel and the chevron
+// snap. The trigger is Kanso's interactive row: its hover and
 // focus layers, its inset ring and its ripple. Its title and its count sit on
 // two lines, so its name joins them with the locale's own pause, "Earlier,
 // 5 done", rather than leaving a reader to run them together.
@@ -421,13 +423,20 @@ const styles = stylex.create({
     flexGrow: 1,
     minInlineSize: 0,
   },
-  // What React Aria hides while the fold is closed. Clipped 4px past its
-  // edge, so a focusable first row keeps its whole ring — Disclosure's.
+  // What React Aria hides while the fold is closed. Its block size follows
+  // the height React Aria writes, and the transition sits here, on React
+  // Aria's panel, because that is the element whose animations it waits for
+  // before hiding the panel — Disclosure's. Clipped 4px past its edge, so a
+  // focusable first row keeps its whole ring — Disclosure's too.
   panel: {
+    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
+    blockSize: 'var(--disclosure-panel-height, auto)',
     boxSizing: 'border-box',
-    minBlockSize: 0,
     overflow: 'clip',
     overflowClipMargin: '4px',
+    transitionDuration: motion.durationMedium2,
+    transitionProperty: 'block-size',
+    transitionTimingFunction: motion.easingEmphasized,
   },
   // The list comma in the fold's name, which the trigger reads and never
   // draws: inline, so it joins the title with no space of its own, at no
@@ -525,18 +534,6 @@ const styles = stylex.create({
     lineHeight: typography.tFigureSmallLineHeight,
     overflowWrap: 'anywhere',
     textAlign: { default: 'end', [STACKED]: 'start' },
-  },
-  // The grid whose one row goes from nothing to the panel's own height.
-  track: {
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    display: 'grid',
-    gridTemplateRows: '0fr',
-    transitionDuration: motion.durationMedium2,
-    transitionProperty: 'grid-template-rows',
-    transitionTimingFunction: motion.easingEmphasized,
-  },
-  trackExpanded: {
-    gridTemplateRows: '1fr',
   },
   // A row's action, beside both the time and the title when stacked.
   trailSlot: {
@@ -736,11 +733,9 @@ function EarlierPart({
             </RowContent>
             {ripple.surface}
           </RACButton>
-          <div {...stylex.props(styles.track, open && styles.trackExpanded)}>
-            <RACDisclosurePanel {...stylex.props(styles.panel)}>
-              <ul {...stylex.props(styles.list)}>{children}</ul>
-            </RACDisclosurePanel>
-          </div>
+          <RACDisclosurePanel {...stylex.props(styles.panel)}>
+            <ul {...stylex.props(styles.list)}>{children}</ul>
+          </RACDisclosurePanel>
         </>
       )}
     </RACDisclosure>

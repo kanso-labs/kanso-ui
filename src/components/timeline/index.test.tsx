@@ -228,6 +228,17 @@ function nowParts() {
   return { dot, line, pill }
 }
 
+/** The panel the disclosure's trigger opens. */
+function panelOf(trigger: HTMLElement) {
+  const panel = document.getElementById(
+    trigger.getAttribute('aria-controls') ?? '',
+  )
+  if (panel === null) {
+    throw new Error('expected the panel the trigger controls')
+  }
+  return panel
+}
+
 /** A list's rows, each as its title or `now` for the now mark. */
 function rowsIn(list: Element) {
   return [...list.children].map((row) =>
@@ -287,15 +298,6 @@ function timesAt(width: { inlineSize: number }, theme: KuiTheme = {}) {
     pillColumn: pill.parentElement!.getBoundingClientRect().width,
     time,
   }
-}
-
-/** The grid after the disclosure's trigger, which opens the panel. */
-function trackOf(trigger: HTMLElement) {
-  const track = trigger.nextElementSibling
-  if (!(track instanceof HTMLElement)) {
-    throw new Error('expected the track after the trigger')
-  }
-  return track
 }
 
 /**
@@ -1135,9 +1137,9 @@ describe('timeline', () => {
     // its job rather than a transition nobody wrote.
     it('snaps the panel and the chevron under reduced motion', () => {
       const view = setup()
-      const track = trackOf(view.trigger())
+      const panel = panelOf(view.trigger())
       const chevron = [...view.trigger().querySelectorAll('svg')].at(-1)!
-      for (const element of [track, chevron]) {
+      for (const element of [panel, chevron]) {
         expect(getComputedStyle(element).transitionDuration).not.toBe('0s')
         expect(
           declarationsHeld(element, REDUCED_MOTION).get('transition-duration'),
@@ -1147,12 +1149,30 @@ describe('timeline', () => {
 
     it('opens the panel to its own height', () => {
       const view = setup()
-      const track = trackOf(view.trigger())
-      expect(getComputedStyle(track).gridTemplateRows).toBe('0px')
+      const panel = panelOf(view.trigger())
+      expect(panel.getBoundingClientRect().height).toBe(0)
       fireEvent.click(view.trigger())
-      expect(getComputedStyle(track).transitionProperty).toBe(
-        'grid-template-rows',
-      )
+      expect(getComputedStyle(panel).transitionProperty).toBe('block-size')
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+    })
+
+    // React Aria hides the panel only once the panel's own animations have
+    // finished, so the fold stays laid out while it closes.
+    it('keeps the panel laid out while it closes, then hides it findable', async () => {
+      const view = setup({ defaultEarlierExpanded: true })
+      const panel = panelOf(view.trigger())
+      fireEvent.click(view.trigger())
+      const animations = panel.getAnimations()
+      expect(animations.length).toBeGreaterThan(0)
+      expect(panel.hasAttribute('hidden')).toBe(false)
+      expect(panel.getBoundingClientRect().height).toBeGreaterThan(0)
+      await act(async () => {
+        for (const animation of animations) animation.finish()
+        await Promise.all(
+          animations.map(async (animation) => animation.finished),
+        )
+      })
+      expect(panel.getAttribute('hidden')).toBe('until-found')
     })
   })
 

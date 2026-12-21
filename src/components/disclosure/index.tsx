@@ -53,18 +53,22 @@ import { colors, motion, spacing } from '../../tokens/design.tokens.stylex'
 // leaving a call site to remember. `headingLevel` says where in the page's
 // outline it sits.
 //
-// **The panel opens to its own height, without one being measured.** A grid
-// whose single row goes from `0fr` to `1fr` interpolates between nothing and
-// the content's natural height, so no height is read from the DOM and no
-// number is written down. Under `prefers-reduced-motion` the row snaps
-// instead.
+// **The panel opens and closes to its own height, and React Aria measures
+// it.** It writes the content's height to `--disclosure-panel-height` on the
+// panel, in pixels while the section moves and `auto` once it rests open, and
+// the panel's block size follows that property through a transition, so a
+// call site's content is never measured here. Under `prefers-reduced-motion`
+// the panel snaps instead.
 //
-// **Only the opening animates, and that is React Aria's doing rather than a
-// choice here.** It marks the collapsed panel `hidden="until-found"`, so on
-// the way closed the content stops being laid out at once and the track has
-// nothing left to shrink. Worth knowing before reaching for a closing
-// animation: it needs the panel kept in the layout, which would cost the
-// find-in-page behaviour that attribute buys.
+// **The closing animates too, and find-in-page still reaches a closed
+// panel.** React Aria marks the collapsed panel `hidden="until-found"`, which
+// leaves it searchable but stops its content being laid out, so set at the
+// start of the closing it would leave nothing to shrink. It sets the
+// attribute only once every animation running on the panel itself has
+// finished, which is why the transition sits on React Aria's panel rather
+// than on an element around it: one there is an animation React Aria never
+// waits for, and the panel then snapped shut in the first frame. With no
+// transition to wait for, under reduced motion, the attribute lands at once.
 //
 // **The panel's content starts where the headline does.** With nothing in
 // the header's leading slot that is the row's own 16dp inset. With an avatar
@@ -131,7 +135,7 @@ const styles = stylex.create({
     margin: 0,
   },
   // The padding sits here rather than on the panel above, and that placement
-  // is what makes the closed track measure nothing. `hidden="until-found"`
+  // is what makes the closed panel measure nothing. `hidden="until-found"`
   // skips an element's contents but keeps its own box, so padding on the
   // panel would leave the closed section a band of empty space tall.
   //
@@ -148,8 +152,11 @@ const styles = stylex.create({
     },
     paddingInline: spacing.lg,
   },
-  // What React Aria hides while the section is closed. `minBlockSize: 0` is
-  // what lets the grid track above shrink past the content's own minimum.
+  // What React Aria hides while the section is closed. Its block size is the
+  // height React Aria writes — `auto` before it has written one — and the
+  // transition on it is what React Aria waits for before hiding the panel,
+  // so both directions animate. The library lays out horizontally, where the
+  // height React Aria measures is the block size.
   //
   // Clipped rather than hidden, and 4px past the edge: a focus ring sits 2px
   // outside its control and is 2px wide, so a focusable first child flush
@@ -157,29 +164,19 @@ const styles = stylex.create({
   // it. `clip` is also not a scroll container, so focusing something inside
   // cannot scroll the panel out from under it.
   panel: {
+    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
+    blockSize: 'var(--disclosure-panel-height, auto)',
     boxSizing: 'border-box',
-    minBlockSize: 0,
     overflow: 'clip',
     overflowClipMargin: '4px',
+    transitionDuration: motion.durationMedium2,
+    transitionProperty: 'block-size',
+    transitionTimingFunction: motion.easingEmphasized,
   },
   root: {
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
-  },
-  // The grid whose one row goes from nothing to the content's own height.
-  // `1fr` resolves to what the panel wants, so the height is never measured
-  // and never written down.
-  track: {
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
-    display: 'grid',
-    gridTemplateRows: '0fr',
-    transitionDuration: motion.durationMedium2,
-    transitionProperty: 'grid-template-rows',
-    transitionTimingFunction: motion.easingEmphasized,
-  },
-  trackExpanded: {
-    gridTemplateRows: '1fr',
   },
 })
 
@@ -237,8 +234,8 @@ function chevronFor(isExpanded: boolean) {
  * ```
  *
  * The header is the row every list here draws, so a section above a list of
- * rows lines up with them. The panel opens to whatever height its content
- * turns out to have, and snaps rather than sliding under
+ * rows lines up with them. The panel opens and closes to whatever height its
+ * content turns out to have, and snaps rather than sliding under
  * `prefers-reduced-motion`.
  *
  * The call site's `className` and `style` land on the container, which is the
@@ -339,36 +336,25 @@ function DisclosurePanel({
   children,
   ...props
 }: DisclosurePanelProps & RefAttributes<HTMLDivElement>) {
-  // The track has to know, and React Aria hands the render state to the panel
-  // rather than to what wraps it — so the state comes from its context, the
-  // same one its own panel reads.
-  const state = useContext(DisclosureStateContext)
   const leadingWidth = useContext(LeadingSlotContext)?.width ?? null
 
   return (
-    <div
-      {...stylex.props(
-        styles.track,
-        state?.isExpanded === true && styles.trackExpanded,
-      )}
+    <RACDisclosurePanel
+      {...props}
+      {...mergeStatefulStyles(stylex.props(styles.panel), props)}
     >
-      <RACDisclosurePanel
-        {...props}
-        {...mergeStatefulStyles(stylex.props(styles.panel), props)}
+      <div
+        {...stylex.props(
+          styles.inner,
+          leadingWidth !== null &&
+            insetStyles.inner(
+              `calc(${spacing.lg} + ${leadingWidth}px + ${spacing.lg})`,
+            ),
+        )}
       >
-        <div
-          {...stylex.props(
-            styles.inner,
-            leadingWidth !== null &&
-              insetStyles.inner(
-                `calc(${spacing.lg} + ${leadingWidth}px + ${spacing.lg})`,
-              ),
-          )}
-        >
-          {children}
-        </div>
-      </RACDisclosurePanel>
-    </div>
+        {children}
+      </div>
+    </RACDisclosurePanel>
   )
 }
 
