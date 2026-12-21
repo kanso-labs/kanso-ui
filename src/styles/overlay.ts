@@ -36,14 +36,21 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // from src/styles/layers.stylex.ts, which sets the order every overlay
 // stacks in over the page.
 //
-// Entry only, and no exit animation, for the same reason in every overlay:
-// React Aria keeps a closing surface mounted only while an animation is
-// running on it, and a popover in particular is dismissed far more often than
-// it is closed deliberately — usually by pressing something else, where a
-// lingering surface is in the way of whatever the press was for. A sheet is
-// the one that leaves with movement, and none of it is a CSS animation: its
-// panel is moved by scrolling, since a scroll is what a swipe makes, so it
-// scrolls out as it scrolled in — see src/components/sheet/index.tsx.
+// An anchored surface leaves as it arrived, the other way round and quicker:
+// back down to the scale it grew from as it fades, over `duration-short2`
+// on the accelerating curve, against an entry of `duration-short3` on the
+// decelerating one. That is how Material Design has a surface leave — the
+// person has already moved on, so it gets out of the way faster than it
+// came — and how react-native-kanso-ui's panels leave. React Aria keeps a
+// closing surface mounted only while an animation is running on it, and a
+// popover is dismissed far more often than it is closed deliberately,
+// usually by pressing something else; so a closing surface takes
+// `pointer-events: none` from the moment it starts to leave, and that press
+// reaches what lies beneath rather than a surface that is going away. A
+// sheet leaves with movement of another kind, and none of it is a CSS
+// animation: its panel is moved by scrolling, since a scroll is what a swipe
+// makes, so it scrolls out as it scrolled in — see
+// src/components/sheet/index.tsx.
 
 // The scrim settles before the panel it sits behind arrives: shorter than
 // any panel's entry, so the two do not finish together.
@@ -56,9 +63,23 @@ const fadeIn = stylex.keyframes({
 // its own centre, which is what makes it read as coming out of the trigger.
 // The origin is a separate style, chosen from the placement React Aria
 // reports, so the same keyframes serve all four sides.
+//
+// It grows from 80% of its size. Kanso's motion tokens hold durations and
+// curves but no scale, so the figure is Material Design's: its menu grows
+// from and shrinks back to 0.8 (`ClosedScaleTarget` in Compose Material 3's
+// `Menu.kt`, and `scale(0.8)` on MDC Web's menu surface).
+// react-native-kanso-ui's panels take the same figure, so a surface opens
+// the same way on both.
 const scaleIn = stylex.keyframes({
-  from: { opacity: 0, transform: 'scale(0.95)' },
+  from: { opacity: 0, transform: 'scale(0.8)' },
   to: { opacity: 1, transform: 'scale(1)' },
+})
+
+// The same path back, for a surface React Aria is holding on the page while
+// it closes.
+const scaleOut = stylex.keyframes({
+  from: { opacity: 1, transform: 'scale(1)' },
+  to: { opacity: 0, transform: 'scale(0.8)' },
 })
 
 const overlay = stylex.create({
@@ -184,6 +205,23 @@ const overlay = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     gap: spacing.sm,
+  },
+  // A closing surface, laid over `popup` by every consumer from the
+  // `isExiting` React Aria reports — see the note on exits at the top of
+  // this module. The fill mode holds it at the end of the path for the frame
+  // between the animation ending and React Aria unmounting it, so it does
+  // not flash back to full size. Reduced motion zeroes it, as it zeroes the
+  // entry, so the surface goes at once.
+  popupExiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    animationFillMode: 'forwards',
+    animationName: scaleOut,
+    // Accelerating, so the surface gathers speed as it goes.
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
   // The scrim is the scrim role as it is: the token carries its own alpha, 0.4
   // in light and 0.6 in dark, so it is not mixed down again here.

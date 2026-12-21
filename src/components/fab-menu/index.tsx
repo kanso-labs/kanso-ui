@@ -5,6 +5,7 @@ import type {
   ClassNameOrFunction,
   Key,
   MenuItemRenderProps,
+  PopoverRenderProps,
   MenuItemProps as RACMenuItemProps,
   StyleOrFunction,
 } from 'react-aria-components'
@@ -98,6 +99,12 @@ const riseIn = stylex.keyframes({
   to: { opacity: 1, transform: 'translateY(0)' },
 })
 
+// And sink back the same way as they leave.
+const sinkOut = stylex.keyframes({
+  from: { opacity: 1, transform: 'translateY(0)' },
+  to: { opacity: 0, transform: 'translateY(8px)' },
+})
+
 const styles = stylex.create({
   // The close button the FAB becomes while the menu is open: the page's
   // 56dp circle. Its corner is half its edge rather than the pill, so it
@@ -109,6 +116,20 @@ const styles = stylex.create({
   },
   closeIcon: {
     fontSize: sizing.kansoIconMd,
+  },
+  // A closing menu sinks back over `duration-short2` on the accelerating
+  // curve, quicker than it rose, as every anchored surface here leaves — see
+  // the note on exits in src/styles/overlay.ts — and takes no press while it
+  // goes.
+  exiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    animationFillMode: 'forwards',
+    animationName: sinkOut,
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
   glyph: {
     blockSize: '1em',
@@ -372,11 +393,11 @@ function FabMenu({
         </ButtonBase>
         <OverlayScope>
           <RACPopover
+            className={popoverClassName}
             offset={8}
             placement="top end"
             // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
             UNSTABLE_portalContainer={container}
-            {...stylex.props(styles.popover)}
           >
             <RACMenu onAction={onAction} {...stylex.props(styles.menu)}>
               {children}
@@ -453,12 +474,6 @@ function FabMenuItem({
   )
 }
 
-// An action's classes, from React Aria's render state: the tone's action
-// pair, and the layers over it, the flat pressed one only where the ripple
-// does not draw the press. The hover and focus layers give way to a press:
-// an action is focused whenever a pointer is over it, so either would lie
-// under the ripple otherwise. Built by a call rather than written inline at
-// the prop, which is what react-perf's no-new-function-as-prop is after.
 function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
   return (state: MenuItemRenderProps) =>
     stylex.props(
@@ -471,6 +486,21 @@ function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
       state.isPressed && !ripples && stateLayers.pressed,
       state.isDisabled && styles.itemDisabled,
     )
+}
+
+// An action's classes, from React Aria's render state: the tone's action
+// pair, and the layers over it, the flat pressed one only where the ripple
+// does not draw the press. The hover and focus layers give way to a press:
+// an action is focused whenever a pointer is over it, so either would lie
+// under the ripple otherwise. Built by a call rather than written inline at
+// the prop, which is what react-perf's no-new-function-as-prop is after.
+// The surface's classes, from React Aria's render state: the rise in, and the
+// way back while it closes.
+function popoverClassName(state: PopoverRenderProps) {
+  return (
+    stylex.props(styles.popover, state.isExiting && styles.exiting).className ??
+    ''
+  )
 }
 
 // An action's style with its theme declared under the call site's own, as

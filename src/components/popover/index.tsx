@@ -732,6 +732,7 @@ function PopoverContent({
               arrow && styles.arrowed,
               styles[size],
               popupOrigin(render.placement),
+              render.isExiting && overlay.popupExiting,
             ),
           { className, style },
         )}

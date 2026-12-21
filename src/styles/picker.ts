@@ -98,10 +98,9 @@ const picker = stylex.create({
   // where even a negative `z-index` paints over the surface's fill, and the
   // entry animation's scale would place it against the surface while it ran.
   // A spread shadow is drawn outside the surface's own edge and no further
-  // in, so it dims the page and leaves the surface whole. It fades in with
-  // the surface and goes when the surface does, since no overlay here
-  // animates out, and it takes no press, which is right: the underlay
-  // beneath it already does.
+  // in, so it dims the page and leaves the surface whole. It fades in and
+  // out with the surface, and it takes no press, which is right: the
+  // underlay beneath it already does.
   //
   // `100vmax` is the window's longer side, which is as far as any edge of the
   // window can be from any edge of the surface. Forced colours drops it, as
@@ -191,6 +190,7 @@ function datePopoverClassName(state: PopoverRenderProps) {
       picker.popover,
       picker.datePopover,
       originOf(state.placement),
+      state.isExiting && overlay.popupExiting,
     ).className ?? ''
   )
 }
@@ -204,8 +204,12 @@ function originOf(placement: PopoverRenderProps['placement']) {
 // The colour picker's surface, from React Aria's render state.
 function popoverClassName(state: PopoverRenderProps) {
   return (
-    stylex.props(overlay.popup, picker.popover, originOf(state.placement))
-      .className ?? ''
+    stylex.props(
+      overlay.popup,
+      picker.popover,
+      originOf(state.placement),
+      state.isExiting && overlay.popupExiting,
+    ).className ?? ''
   )
 }
 

@@ -64,6 +64,11 @@ const fadeIn = stylex.keyframes({
   to: { opacity: 1 },
 })
 
+const fadeOut = stylex.keyframes({
+  from: { opacity: 1 },
+  to: { opacity: 0 },
+})
+
 const styles = stylex.create({
   container: {
     animationDuration: {
@@ -88,6 +93,20 @@ const styles = stylex.create({
     overflowY: 'visible',
     paddingBlock: '6px',
     paddingInline: '10px',
+  },
+  // A closing tooltip fades out over `duration-short1` on the accelerating
+  // curve, quicker than the `duration-short2` it fades in by, as every
+  // anchored surface here leaves — see the note on exits in
+  // src/styles/overlay.ts — and takes no press while it goes.
+  exiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort1,
+    },
+    animationFillMode: 'forwards',
+    animationName: fadeOut,
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
 })
 
@@ -243,6 +262,7 @@ function Tooltip({
                 overlay.popup,
                 styles.container,
                 popupOrigin(state.placement),
+                state.isExiting && styles.exiting,
               ),
             { className, style },
           )}

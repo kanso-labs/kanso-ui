@@ -81,6 +81,18 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // The gap between what opened the view and the docked view, Popover's.
 const SIDE_OFFSET = 8
 
+// The view's classes, from React Aria's render state: the shared surface,
+// and the shared exit while it closes. Built by a call rather than written
+// inline at the prop, which is what react-perf's no-new-function-as-prop is
+// after.
+function viewStyles(state: PopoverRenderProps) {
+  return stylex.props(
+    overlay.popup,
+    styles.view,
+    state.isExiting && overlay.popupExiting,
+  )
+}
+
 const styles = stylex.create({
   // The back button, 4dp in from the header's padding so its icon sits 28dp
   // in, where the search bar draws its magnifier.
@@ -340,10 +352,7 @@ function SearchViewContent<T extends object = object>({
         ref={ref}
         // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
         UNSTABLE_portalContainer={container}
-        {...mergeStatefulStyles(stylex.props(overlay.popup, styles.view), {
-          className,
-          style,
-        })}
+        {...mergeStatefulStyles(viewStyles, { className, style })}
       >
         <Dialog aria-label={label} {...stylex.props(styles.dialog)}>
           <Autocomplete<T> {...props}>

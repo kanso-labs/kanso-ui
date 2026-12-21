@@ -483,11 +483,15 @@ function ComboToggle() {
 
 // The list's classes, from React Aria's render state: it grows from the
 // edge it is anchored by, as every anchored overlay does, so a list that
-// opens above the field grows upward.
+// opens above the field grows upward, and shrinks back into it as it closes.
 function listClassName(state: PopoverRenderProps) {
   return (
-    stylex.props(overlay.popup, styles.list, popupOrigin(state.placement))
-      .className ?? ''
+    stylex.props(
+      overlay.popup,
+      styles.list,
+      popupOrigin(state.placement),
+      state.isExiting && overlay.popupExiting,
+    ).className ?? ''
   )
 }
 
