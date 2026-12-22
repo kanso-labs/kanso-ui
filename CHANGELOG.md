@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.69.2](https://github.com/kanso-labs/kanso-ui/compare/v0.69.1...v0.69.2) (2026-12-22)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.103 ([#2646](https://github.com/kanso-labs/kanso-ui/issues/2646)) ([a8d6ae3](https://github.com/kanso-labs/kanso-ui/commit/a8d6ae3d4fa623b995f1de67095542469356571f))
+* update dependency @vitejs/plugin-react to v6.4.0 ([#2649](https://github.com/kanso-labs/kanso-ui/issues/2649)) ([9c0d8e6](https://github.com/kanso-labs/kanso-ui/commit/9c0d8e64e92b4ede21f832008877138a608541bf))
+* update storybook to v11.1.0 ([#2650](https://github.com/kanso-labs/kanso-ui/issues/2650)) ([77c7558](https://github.com/kanso-labs/kanso-ui/commit/77c75589f9e05c8f9cb44f9d9fa2acb2ca2897e2))
+
 ## [0.69.1](https://github.com/kanso-labs/kanso-ui/compare/v0.69.0...v0.69.1) (2026-12-21)
 
 
