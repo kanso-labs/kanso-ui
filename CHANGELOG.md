@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.69.3](https://github.com/kanso-labs/kanso-ui/compare/v0.69.2...v0.69.3) (2026-12-23)
+
+
+### Dependencies
+
+* update dependency @chromatic-com/storybook to v5.6.2 ([#2651](https://github.com/kanso-labs/kanso-ui/issues/2651)) ([8ed5879](https://github.com/kanso-labs/kanso-ui/commit/8ed5879c12ee6256cadadf628905cda74a690083))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.104 ([#2652](https://github.com/kanso-labs/kanso-ui/issues/2652)) ([9f7989c](https://github.com/kanso-labs/kanso-ui/commit/9f7989ccdefd7ad579ea965dc5245639989891d9))
+
 ## [0.69.2](https://github.com/kanso-labs/kanso-ui/compare/v0.69.1...v0.69.2) (2026-12-22)
 
 
