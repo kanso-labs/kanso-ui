@@ -436,9 +436,9 @@ const [iconButtonBundle, fieldBundle, selectBundle] = await Promise.all([
 // the component does not need on every page, which goes, or is worth its
 // weight, and raises the ceiling here in the same pull request.
 const CEILINGS = {
-  Button: 0,
-  IconButton: 0,
-  TextField: 0,
+  Button: 29_500,
+  IconButton: 33_000,
+  TextField: 43_500,
 }
 
 // What a component must not bring along however little it weighs, by the module

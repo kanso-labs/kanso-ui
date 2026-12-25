@@ -7,6 +7,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
+import Button from '../components/button'
 import Dialog from '../components/dialog'
 import IconButton from '../components/icon-button'
 import Tooltip from '../components/tooltip'
@@ -22,9 +23,10 @@ const LONG_REASON =
 const ICON = <svg aria-hidden="true" />
 
 // Where the two are put, and so what React Aria's positioning sets and
-// `placeTooltip` need not: the offsets it is moved by, and the height it caps.
+// `placeTooltip` need not: the offsets it is moved by, the height it caps, and
+// the point of the button it hands an entry that grows from there.
 const PLACE =
-  /^(?:top|right|bottom|left|inset-.*|max-height|max-block-size|transform-origin)$/u
+  /^(?:top|right|bottom|left|inset-.*|max-height|max-block-size|transform-origin|--trigger-anchor-point)$/u
 
 const WINDOW = { height: window.innerHeight, width: window.innerWidth }
 
@@ -33,6 +35,9 @@ const BOTH = [
   ['Tooltip', referenceButton],
   ["a reason's tooltip", reasonButton],
 ] as const
+
+// What a dialog puts focus on as it opens, so the next Tab reaches the button.
+const FIRST = <Button>First item</Button>
 
 const AT_ITS_END = { position: 'absolute', right: 0 } as const
 const DOWN_THE_PAGE = {
@@ -271,7 +276,10 @@ describe("a reason's tooltip", () => {
           <Dialog.Header>
             <Dialog.Title>Headline</Dialog.Title>
           </Dialog.Header>
-          <Dialog.Body>{button}</Dialog.Body>
+          <Dialog.Body>
+            {FIRST}
+            {button}
+          </Dialog.Body>
         </Dialog.Content>
       ),
     ],
@@ -315,24 +323,39 @@ describe("a reason's tooltip", () => {
   })
 
   it('follows its button as Tooltip does, as the window is resized', async () => {
-    const frame = framed(at({ bottom: '40%', right: '10%' }))
+    const frame = framed(at({ bottom: '40%', left: '30%' }))
     const shrink = async () => {
       await page.viewport(WINDOW.width - 100, WINDOW.height - 100)
       await painted()
     }
-    const still = await pairOf(LONG_REASON, frame)
+    const still = await pairOf(REASON, frame)
     const expected = await drawnIn(
-      render(frame(referenceButton(LONG_REASON))),
+      render(frame(referenceButton(REASON))),
       shrink,
     )
     await page.viewport(WINDOW.width, WINDOW.height)
-    const actual = await drawnIn(
-      render(frame(reasonButton(LONG_REASON))),
-      shrink,
-    )
+    const actual = await drawnIn(render(frame(reasonButton(REASON))), shrink)
 
     expect(expected.box).not.toEqual(still.expected.box)
     expect(actual).toEqual(expected)
+  })
+
+  // React Aria measures Tooltip again from where it was, so beside an edge that
+  // moves in it wraps narrower than it needs to and meets the edge.
+  it('keeps its width and its room as the window closes in on it', async () => {
+    const view = render(
+      framed(at({ right: 0, top: '40%' }))(reasonButton(LONG_REASON)),
+    )
+    await userEvent.tab()
+    const tooltip = view.getByRole('tooltip')
+    const { width } = tooltip.getBoundingClientRect()
+
+    await page.viewport(WINDOW.width - 100, WINDOW.height)
+    await painted()
+
+    const after = tooltip.getBoundingClientRect()
+    expect(after.width).toBe(width)
+    expect(after.right).toBe(document.documentElement.clientWidth - 12)
   })
 
   describe('while the page is pinched', () => {
@@ -463,9 +486,14 @@ describe("a reason's tooltip", () => {
           <Dialog.Header>
             <Dialog.Title>Headline</Dialog.Title>
           </Dialog.Header>
-          <Dialog.Body>{buttonOf(REASON)}</Dialog.Body>
+          <Dialog.Body>
+            {FIRST}
+            {buttonOf(REASON)}
+          </Dialog.Body>
         </Dialog.Content>,
       )
+      // Once focus has moved into the dialog.
+      await painted()
       await userEvent.tab()
       await view.findByRole('tooltip', { hidden: true })
 
@@ -487,7 +515,11 @@ describe("a reason's tooltip", () => {
       const tooltip = settled(await view.findByRole('tooltip'))
 
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-      expect(tooltip.isConnected).toBe(true)
+      // Until it has drawn a frame there is nothing to cancel.
+      await waitFor(() => {
+        const exit = tooltip.getAnimations().at(0)
+        expect(Number(exit?.currentTime ?? 0)).toBeGreaterThan(0)
+      })
       tooltip.style.display = 'none'
 
       await waitFor(() => {
@@ -526,6 +558,7 @@ describe("a reason's tooltip", () => {
       </IconButton>,
     )
 
+    fireEvent.pointerMove(document.body, { pointerType: 'mouse' })
     await userEvent.hover(view.getByRole('button'), { force: true })
 
     expect((await view.findByRole('tooltip')).textContent).toContain(REASON)
