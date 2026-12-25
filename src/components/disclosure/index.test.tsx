@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render } from '@testing-library/react'
@@ -78,8 +78,33 @@ function chevronUnder(
   return { a: Math.round(a), b: Math.round(b) }
 }
 
+// Every animation on the panel finished, and what React Aria does after.
+async function finished(panel: HTMLElement) {
+  const animations = panel.getAnimations()
+  await act(async () => {
+    for (const animation of animations) animation.finish()
+    await Promise.all(animations.map(async (animation) => animation.finished))
+  })
+}
+
 function hasClasses(element: Element, classes: string[]) {
   return classes.every((name) => element.classList.contains(name))
+}
+
+function hit(element: HTMLElement) {
+  const box = element.getBoundingClientRect()
+  return document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  )
+}
+
+// Two frames, which is when a cancelled transition reports its cancel.
+async function settled() {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  })
 }
 
 function setup(props: Partial<Parameters<typeof Disclosure>[0]> = {}) {
@@ -96,6 +121,24 @@ function setup(props: Partial<Parameters<typeof Disclosure>[0]> = {}) {
     view.container.querySelector<HTMLElement>('[role="group"]')
 
   return { ...view, panel, trigger }
+}
+
+function withAction(style?: CSSProperties) {
+  const onPress = vi.fn<() => void>()
+  const view = render(
+    <Disclosure defaultExpanded>
+      <Disclosure.Header>Headline</Disclosure.Header>
+      <Disclosure.Panel style={style}>
+        <button onClick={onPress} type="button">
+          Action
+        </button>
+      </Disclosure.Panel>
+    </Disclosure>,
+  )
+  const trigger = view.getAllByRole('button')[0]
+  const action = view.getByText('Action')
+  const panel = view.container.querySelector<HTMLElement>('[role="group"]')!
+  return { action, onPress, panel, trigger }
 }
 
 describe('disclosure', () => {
@@ -416,6 +459,106 @@ describe('disclosure', () => {
           'transition-duration',
         ),
       ).toBe('0s')
+    })
+  })
+
+  // A transition cancelled rather than finished — an ancestor going
+  // `display: none` partway — still leaves the panel where React Aria would
+  // have: hidden and findable once closed, at its own height once open.
+  describe('a cancelled transition', () => {
+    it('still hides the panel findable when it was closing', async () => {
+      const view = setup({ defaultExpanded: true })
+      const panel = view.panel()!
+
+      fireEvent.click(view.trigger)
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+      view.container.style.display = 'none'
+      await settled()
+
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(false)
+    })
+
+    it('still lets the panel follow its content when it was opening', async () => {
+      const view = setup()
+      const panel = view.panel()!
+
+      fireEvent.click(view.trigger)
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+      view.container.style.display = 'none'
+      await settled()
+
+      expect(panel.style.getPropertyValue('--disclosure-panel-height')).toBe(
+        'auto',
+      )
+    })
+  })
+
+  // React Aria marks the panel `aria-hidden` as the close starts, while its
+  // content stays laid out until the transition ends. It takes neither a
+  // press nor focus meanwhile, and stops being inert once the panel is
+  // hidden, since an inert subtree is not searchable.
+  describe('while closing', () => {
+    it('takes no press on its content', () => {
+      const { action, panel, trigger } = withAction()
+      expect(hit(action)).toBe(action)
+
+      fireEvent.click(trigger)
+
+      expect(action.getBoundingClientRect().height).toBeGreaterThan(0)
+      expect(hit(action)).not.toBe(action)
+      // Inert would block the hit on its own; the pointer is taken off
+      // as well, for the whole time the panel is collapsed.
+      expect(getComputedStyle(panel).pointerEvents).toBe('none')
+    })
+
+    it('takes no focus, then stops being inert once hidden', async () => {
+      const { action, panel, trigger } = withAction()
+
+      fireEvent.click(trigger)
+      trigger.focus()
+      action.focus()
+      expect(document.activeElement).toBe(trigger)
+      expect(panel.inert).toBe(true)
+
+      await finished(panel)
+
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(false)
+
+      // Find-in-page reaches it again: the browser's match opens it.
+      act(() => {
+        panel.dispatchEvent(new Event('beforematch', { bubbles: true }))
+      })
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    // A zero duration stands in for the reduced-motion query, which a test
+    // cannot set: React Aria then hides the panel with nothing to wait for.
+    it('is not left inert when nothing animates', async () => {
+      const { action, panel, trigger } = withAction({
+        transitionDuration: '0s',
+      })
+
+      fireEvent.click(trigger)
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(false)
+      expect(hit(action)).not.toBe(action)
+
+      fireEvent.click(trigger)
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      expect(panel.hasAttribute('hidden')).toBe(false)
+      expect(panel.inert).toBe(false)
+      action.focus()
+      expect(document.activeElement).toBe(action)
+      expect(hit(action)).toBe(action)
     })
   })
 

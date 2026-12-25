@@ -162,6 +162,15 @@ function day(props: Props = {}) {
   )
 }
 
+/** The panel the disclosure's trigger opens. */
+// Two frames, which is when a cancelled transition reports its cancel.
+async function frames() {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  })
+}
+
 /** Each row's top hairline, as its title and the width drawn. */
 function hairlines() {
   return screen
@@ -228,7 +237,6 @@ function nowParts() {
   return { dot, line, pill }
 }
 
-/** The panel the disclosure's trigger opens. */
 function panelOf(trigger: HTMLElement) {
   const panel = document.getElementById(
     trigger.getAttribute('aria-controls') ?? '',
@@ -1173,6 +1181,62 @@ describe('timeline', () => {
         )
       })
       expect(panel.getAttribute('hidden')).toBe('until-found')
+    })
+  })
+
+  // A cancelled transition still settles the fold, and a closing fold takes
+  // neither a press nor focus until it is hidden — Disclosure's, whose tests
+  // walk each case.
+  describe('settling', () => {
+    it('hides the fold findable when its closing is cancelled', async () => {
+      const view = setup({ defaultEarlierExpanded: true })
+      const panel = panelOf(view.trigger())
+      fireEvent.click(view.trigger())
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+      view.container.style.display = 'none'
+      await frames()
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(false)
+    })
+
+    it('lets the fold follow its rows when its opening is cancelled', async () => {
+      const view = setup()
+      const panel = panelOf(view.trigger())
+      fireEvent.click(view.trigger())
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+      view.container.style.display = 'none'
+      await frames()
+      expect(panel.style.getPropertyValue('--disclosure-panel-height')).toBe(
+        'auto',
+      )
+    })
+
+    it('takes no press or focus while closing, and is not inert once hidden', async () => {
+      const view = setup({ defaultEarlierExpanded: true })
+      const panel = panelOf(view.trigger())
+      const row = panel.querySelector('li')!
+      fireEvent.click(view.trigger())
+      const box = row.getBoundingClientRect()
+      expect(box.height).toBeGreaterThan(0)
+      expect(
+        row.contains(
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ),
+        ),
+      ).toBe(false)
+      expect(getComputedStyle(panel).pointerEvents).toBe('none')
+      expect(panel.inert).toBe(true)
+      const animations = panel.getAnimations()
+      await act(async () => {
+        for (const animation of animations) animation.finish()
+        await Promise.all(
+          animations.map(async (animation) => animation.finished),
+        )
+      })
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(false)
     })
   })
 

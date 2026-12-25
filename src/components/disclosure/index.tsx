@@ -25,7 +25,9 @@ import {
 } from 'react-aria-components'
 
 import { ChevronEndGlyph } from '../../glyphs'
+import { settleDisclosurePanel } from '../../hooks/settleDisclosurePanel'
 import { useRipple } from '../../hooks/useRipple'
+import { mergeRefs } from '../../render/ref'
 import { RowContent } from '../../row'
 import { rowStyles } from '../../row/styles'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -53,12 +55,20 @@ import { colors, motion, spacing } from '../../tokens/design.tokens.stylex'
 // leaving a call site to remember. `headingLevel` says where in the page's
 // outline it sits.
 //
-// **The panel opens and closes to its own height, and React Aria measures
-// it.** It writes the content's height to `--disclosure-panel-height` on the
-// panel, in pixels while the section moves and `auto` once it rests open, and
-// the panel's block size follows that property through a transition, so a
-// call site's content is never measured here. Under `prefers-reduced-motion`
-// the panel snaps instead.
+// **The panel opens to its own height and closes again, and React Aria
+// measures it.** It writes the content's height to `--disclosure-panel-height`
+// on the panel, in pixels while the section moves and `auto` once it rests
+// open, and the panel's block size follows that property through a
+// transition, so a call site's content is never measured here. Under
+// `prefers-reduced-motion` the panel snaps instead. The height is read once,
+// as the opening starts, so content that grows during the opening is reached
+// in one step at its end, and an absolutely positioned child reaching past
+// the content counts towards it, so the panel overshoots and settles back.
+//
+// **What the panel does around that transition is `settleDisclosurePanel`'s**,
+// in `src/hooks`, shared with Timeline's fold: it ends the move as React Aria
+// would when the transition is cancelled rather than finished, and keeps
+// focus out of a closing panel. `panelCollapsed` below keeps the pointer out.
 //
 // **The closing animates too, and find-in-page still reaches a closed
 // panel.** React Aria marks the collapsed panel `hidden="until-found"`, which
@@ -173,6 +183,11 @@ const styles = stylex.create({
     transitionProperty: 'block-size',
     transitionTimingFunction: motion.easingEmphasized,
   },
+  // A closing panel is still laid out, under a pointer, until its transition
+  // ends; it takes no press meanwhile. Focus is `settleDisclosurePanel`'s.
+  panelCollapsed: {
+    pointerEvents: 'none',
+  },
   root: {
     boxSizing: 'border-box',
     display: 'flex',
@@ -234,8 +249,8 @@ function chevronFor(isExpanded: boolean) {
  * ```
  *
  * The header is the row every list here draws, so a section above a list of
- * rows lines up with them. The panel opens and closes to whatever height its
- * content turns out to have, and snaps rather than sliding under
+ * rows lines up with them. The panel opens to whatever height its content
+ * turns out to have, and closes again, and snaps rather than sliding under
  * `prefers-reduced-motion`.
  *
  * The call site's `className` and `style` land on the container, which is the
@@ -337,11 +352,23 @@ function DisclosurePanel({
   ...props
 }: DisclosurePanelProps & RefAttributes<HTMLDivElement>) {
   const leadingWidth = useContext(LeadingSlotContext)?.width ?? null
+  const isExpanded = useContext(DisclosureStateContext)?.isExpanded ?? false
+  // The call site's ref lands on the panel beside the one settling it. Read
+  // off `props`, so the compiler sees a prop holding still.
+  const ref = useMemo(
+    () =>
+      mergeRefs<HTMLDivElement>(settleDisclosurePanel, props.ref ?? undefined),
+    [props.ref],
+  )
 
   return (
     <RACDisclosurePanel
       {...props}
-      {...mergeStatefulStyles(stylex.props(styles.panel), props)}
+      {...mergeStatefulStyles(
+        stylex.props(styles.panel, !isExpanded && styles.panelCollapsed),
+        props,
+      )}
+      ref={ref}
     >
       <div
         {...stylex.props(

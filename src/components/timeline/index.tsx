@@ -31,6 +31,7 @@ import type { StatusMarkShape, StatusMarkState } from '../status-mark'
 
 import { warnOnce } from '../../deprecation'
 import { ChevronEndGlyph, ClockGlyph } from '../../glyphs'
+import { settleDisclosurePanel } from '../../hooks/settleDisclosurePanel'
 import { useRipple } from '../../hooks/useRipple'
 import { listSeparatorOf, useMessages } from '../../i18n'
 import { RowContent, type RowSlotStyles } from '../../row'
@@ -143,12 +144,13 @@ import StatusMark from '../status-mark'
 // through the library's own `Disclosure`, since that one's header is a
 // heading, which a fold inside a timeline is not, and its panel insets what
 // it holds, which would pull the earlier rows off the columns. What it shares
-// with that one is the behaviour: the panel opens and closes to the height
-// React Aria writes to `--disclosure-panel-height`, through a transition on
-// the panel itself, which React Aria waits for before marking it
-// `hidden="until-found"` — so the closing animates and a closed fold stays
+// with that one is the behaviour: the panel opens to the height React Aria
+// writes to `--disclosure-panel-height` and closes again, through a
+// transition on the panel itself, which React Aria waits for before marking
+// it `hidden="until-found"` — so the closing animates and a closed fold stays
 // searchable — and under `prefers-reduced-motion` the panel and the chevron
-// snap. The trigger is Kanso's interactive row: its hover and
+// snap. `settleDisclosurePanel` settles it when that transition is cancelled
+// and keeps focus out while it closes, as it does for Disclosure. The trigger is Kanso's interactive row: its hover and
 // focus layers, its inset ring and its ripple. Its title and its count sit on
 // two lines, so its name joins them with the locale's own pause, "Earlier,
 // 5 done", rather than leaving a reader to run them together.
@@ -437,6 +439,10 @@ const styles = stylex.create({
     transitionDuration: motion.durationMedium2,
     transitionProperty: 'block-size',
     transitionTimingFunction: motion.easingEmphasized,
+  },
+  // A closing fold takes no press while it is still laid out — Disclosure's.
+  panelCollapsed: {
+    pointerEvents: 'none',
   },
   // The list comma in the fold's name, which the trigger reads and never
   // draws: inline, so it joins the title with no space of its own, at no
@@ -733,7 +739,10 @@ function EarlierPart({
             </RowContent>
             {ripple.surface}
           </RACButton>
-          <RACDisclosurePanel {...stylex.props(styles.panel)}>
+          <RACDisclosurePanel
+            {...stylex.props(styles.panel, !open && styles.panelCollapsed)}
+            ref={settleDisclosurePanel}
+          >
             <ul {...stylex.props(styles.list)}>{children}</ul>
           </RACDisclosurePanel>
         </>
