@@ -16,15 +16,17 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 
 import type { CarouselLayout, Placement } from '../../carousel/arrangement'
 
-import { arrange, GAP, placements } from '../../carousel/arrangement'
+import { arrange, GAP, placements, rests } from '../../carousel/arrangement'
 import { ChevronEndGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
+import { mergeRefs } from '../../render/ref'
 import { focus } from '../../styles/focus'
 import { mergeStyles } from '../../styles/merge'
 import { radii, spacing } from '../../tokens/design.tokens.stylex'
@@ -62,9 +64,32 @@ import IconButton from '../icon-button'
 // which stays put while it scrolls, and a run of empty markers one item
 // apart after it, which is what gives the scroller its length and its rests:
 // each marker's end is a scroll-snap point, and a mark at the scroller's
-// start is the first. The position the scroller reports is what the items
-// are drawn from. Uncontained has no rests and no masks, so its items scroll
-// in the track themselves, snapping to their own starts.
+// start is the first. Uncontained has no rests and no masks, so its items
+// scroll in the track themselves, snapping to their own starts.
+//
+// **Two things say where an item is drawn, one over the other.** React
+// writes how far it is moved and how much of it is masked from each scroll
+// event, a frame or more after the browser has scrolled. Where the browser
+// has `ScrollTimeline`, an animation of the same two lengths runs over what
+// React wrote, with a keyframe at each rest and the scroller's own progress
+// as its clock, so the items are drawn in the frame that scrolls and wait
+// for no render. It is made through the Web Animations API rather than as
+// CSS `animation-timeline`: the keyframes are numbers worked out from the
+// carousel's width and how many items it has, which no stylesheet can hold.
+// Where there is no `ScrollTimeline`, and on a server, what React wrote is
+// what shows.
+//
+// **The animation moves two variables, not `translate` and `clip-path`.** A
+// browser runs `translate` on its compositor and a scroll-driven `clip-path`
+// on the main thread. Animated by name, the place ran ahead of the mask on a
+// busy page, and the items slid past masks still drawn for where they had
+// been, with gaps between them many times the 8dp: in Chromium with an
+// animation for each, and in Firefox even with both in one. Variables, both
+// run on the main thread, and there the two stay together, in WebKit as
+// well. They are registered from here, as lengths so that they interpolate
+// and as not inherited, so a frame of a scroll restyles the items and
+// nothing they hold. StyleX registers a typed variable of its own as
+// inherited.
 //
 // **It is the ARIA carousel pattern**, since React Aria has no carousel: a
 // region named by `label` and described as a carousel, each item a group
@@ -91,6 +116,12 @@ import IconButton from '../icon-button'
 const PADDING = 16
 
 const DEFAULT_ITEM_SIZE = 240
+
+/** How much of an item is masked off each side. */
+const INSET = '--carousel-item-inset'
+
+/** How far along the text an item is moved from where its track lays it. */
+const SHIFT = '--carousel-item-shift'
 
 type CarouselItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   /**
@@ -181,6 +212,16 @@ const styles = stylex.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  // Where a masking layout draws an item: moved along from where the track
+  // lays it out, and cut to its width at both sides with the page's corner.
+  // By `translate` rather than an inset, which would lay the track out again
+  // at every step of a scroll, and rather than `transform`, which is left to
+  // the call site.
+  itemMasked: {
+    clipPath: `inset(0 var(--carousel-item-inset) round ${radii.xl})`,
+    translate:
+      'calc(var(--carousel-item-shift) * var(--carousel-item-direction))',
+  },
   // An uncontained item, which scrolls in the track and rests at its start.
   itemUncontained: {
     scrollSnapAlign: 'start',
@@ -209,6 +250,12 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacing.sm,
     minInlineSize: 0,
+  },
+  // What the scroller scrolls: the track and the markers after it.
+  runway: {
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexShrink: 0,
   },
   // No scrollbar, as a carousel draws none: what is cut off at the edge is
   // what says there is more.
@@ -247,8 +294,21 @@ const styles = stylex.create({
   // its start while it scrolls, so the items are drawn against what shows.
   // It clips, which is what keeps the items it places past either edge from
   // lengthening the scroller.
+  //
+  // A translation knows nothing of the text's direction, so the track says
+  // which way along the text is, for its items: the track rather than each
+  // item, since it is the track's direction that lays them out, whatever an
+  // item's own `dir`. The direction is the one `dir` gives, on the carousel
+  // or anything round it. `:dir()` reads no other, so a `direction` set in
+  // CSS alone places the items the wrong way.
+  //
+  // The runway round it is as long as the scroll, and the track gives that
+  // length back to be as wide as the scroller. A sticky box is held inside
+  // its containing block, and WebKit takes a scroller's own to end at its
+  // width where the text runs right to left, so a track directly in the
+  // scroller went with the scroll and left nothing on screen.
   trackMasked: {
-    inlineSize: '100%',
+    '--carousel-item-direction': { ':dir(rtl)': '-1', default: '1' },
     insetInlineStart: 0,
     overflow: 'clip',
     position: 'sticky',
@@ -256,15 +316,20 @@ const styles = stylex.create({
 })
 
 const placed = stylex.create({
-  // Where a masking layout draws an item: moved along from where the track
-  // lays it out, and cut to its width at both sides with the page's corner.
-  item: (inlineSize: string, shift: string, clip: string) => ({
-    clipPath: clip,
+  item: (inlineSize: string, inset: string, shift: string) => ({
     inlineSize,
-    insetInlineStart: shift,
+    [INSET]: inset,
+    [SHIFT]: shift,
   }),
   marker: (inlineSize: string) => ({
     inlineSize,
+  }),
+  // As wide as the scroller and as far again as it scrolls.
+  runway: (scroll: string) => ({
+    inlineSize: `calc(100% + ${scroll})`,
+  }),
+  track: (scroll: string) => ({
+    inlineSize: `calc(100% - ${scroll})`,
   }),
   uncontained: (inlineSize: string) => ({
     inlineSize,
@@ -279,6 +344,10 @@ type Slot = {
   layout: CarouselLayout
   /** Where it is drawn, for a layout that masks. */
   placement: Placement | undefined
+  /** Where every item is drawn at each rest, for a layout that masks. */
+  resting: Placement[][]
+  /** What scrolls, whose progress the items are animated by. */
+  scroller: HTMLDivElement | null
 }
 
 const SlotContext = createContext<null | Slot>(null)
@@ -338,6 +407,15 @@ function Carousel({
 }: CarouselProps & RefAttributes<HTMLElement>) {
   const messages = useMessages()
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // The scroller as state too, for the items' animations. An item's effect
+  // runs before React attaches the ref of the scroller round it, on the
+  // first mount and again whenever a Suspense boundary or an Activity shows
+  // the carousel after hiding it, so an item that read the ref found none.
+  const [source, setSource] = useState<HTMLDivElement | null>(null)
+  const attachScroller = useMemo(
+    () => mergeRefs<HTMLDivElement>(scrollerRef, setSource),
+    [],
+  )
   const previousRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
   const nextRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
   // The button that has just lost focus by disabling, until the effect
@@ -368,6 +446,7 @@ function Carousel({
   const drawn = masked
     ? placements(layout, arrangement, room, PADDING, count, position)
     : []
+  const resting = useRests(layout, room, itemSize, count)
 
   // Measured before the first paint, again on every scroll, and whenever
   // the scroller's width changes. A right-to-left scroller counts its offset
@@ -473,6 +552,8 @@ function Carousel({
     large: arrangement.large,
     layout,
     placement: drawn[index],
+    resting,
+    scroller: source,
   }))
 
   return (
@@ -485,7 +566,7 @@ function Carousel({
     >
       <div
         onScroll={measure}
-        ref={scrollerRef}
+        ref={attachScroller}
         // A tab stop while there is anywhere to scroll, so the arrow keys
         // move it from rest to rest whatever its items hold. A scroll
         // container with nothing focusable inside is otherwise out of a
@@ -502,24 +583,32 @@ function Carousel({
           <div aria-hidden="true" {...stylex.props(styles.origin)} />
         ) : null}
         <div
-          onFocus={reveal}
-          {...stylex.props(styles.track, masked && styles.trackMasked)}
+          {...stylex.props(styles.runway, masked && placed.runway(`${end}px`))}
         >
-          {items.map((item, index) => (
-            <SlotContext key={item.key ?? index} value={slots[index] ?? null}>
-              {item}
-            </SlotContext>
-          ))}
+          <div
+            onFocus={reveal}
+            {...stylex.props(
+              styles.track,
+              masked && styles.trackMasked,
+              masked && placed.track(`${end}px`),
+            )}
+          >
+            {items.map((item, index) => (
+              <SlotContext key={item.key ?? index} value={slots[index] ?? null}>
+                {item}
+              </SlotContext>
+            ))}
+          </div>
+          {masked
+            ? Array.from({ length: arrangement.steps }, (_, rest) => (
+                <div
+                  aria-hidden="true"
+                  key={rest}
+                  {...stylex.props(styles.marker, placed.marker(`${step}px`))}
+                />
+              ))
+            : null}
         </div>
-        {masked
-          ? Array.from({ length: arrangement.steps }, (_, rest) => (
-              <div
-                aria-hidden="true"
-                key={rest}
-                {...stylex.props(styles.marker, placed.marker(`${step}px`))}
-              />
-            ))
-          : null}
       </div>
       <div ref={controlsRef} {...stylex.props(styles.controls)}>
         <IconButton
@@ -547,7 +636,9 @@ function Carousel({
  * One item. It is named by which of how many it is — "2 of 6" — unless it is
  * given an `aria-label` of its own.
  *
- * The call site's `className` and `style` land on the item.
+ * The call site's `className` and `style` land on the item. In a layout that
+ * masks, the carousel places the item by its `translate` and masks it by its
+ * `clip-path`, so set neither; `transform` is free.
  */
 function CarouselItem({
   children,
@@ -560,14 +651,48 @@ function CarouselItem({
   const index = slot?.index ?? 0
   const large = slot?.large ?? 0
   const placement = slot?.placement
+  const resting = slot?.resting
+  const source = slot?.scroller ?? null
   const visibleWidth = placement === undefined ? large : placement.width
-  const inset = (large - visibleWidth) / 2
+  const at =
+    placement === undefined ? undefined : drawnAt(placement, index, large)
+  const itemRef = useRef<HTMLDivElement>(null)
+  const mergedRef = useMemo(() => mergeRefs(itemRef, ref ?? undefined), [ref])
+
+  // The animation that places and masks the item as the scroller moves; see
+  // the header. The scroller's progress runs from its first rest to its last
+  // and the rests are evenly apart, as keyframes without offsets are.
+  useLayoutEffect(() => {
+    const item = itemRef.current
+    if (
+      item === null ||
+      source === null ||
+      resting === undefined ||
+      resting.length < 2 ||
+      typeof ScrollTimeline === 'undefined'
+    ) {
+      return undefined
+    }
+    registerPlacement()
+    const keyframes = resting.flatMap((places) =>
+      places
+        .slice(index, index + 1)
+        .map((place) => keyframeOf(place, index, large)),
+    )
+    const animation = item.animate(keyframes, {
+      fill: 'both',
+      timeline: new ScrollTimeline({ axis: 'inline', source }),
+    })
+    return () => {
+      animation.cancel()
+    }
+  }, [index, large, resting, source])
 
   return (
     <div
       aria-label={messages.slideLabel(index + 1, count)}
       aria-roledescription={messages.slide}
-      ref={ref}
+      ref={mergedRef}
       // The pattern's own role for a slide. Its suggested `fieldset` is a
       // form's grouping, with a legend and a border of its own.
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
@@ -578,12 +703,8 @@ function CarouselItem({
           styles.item,
           slot?.layout === 'uncontained' && styles.itemUncontained,
           slot?.layout === 'uncontained' && placed.uncontained(`${large}px`),
-          placement !== undefined &&
-            placed.item(
-              `${large}px`,
-              `${placement.left - inset - index * (large + GAP)}px`,
-              `inset(0 ${inset}px round ${radii.xl})`,
-            ),
+          at !== undefined && styles.itemMasked,
+          at !== undefined && placed.item(`${large}px`, at.inset, at.shift),
         ),
         props,
       )}
@@ -593,6 +714,17 @@ function CarouselItem({
         : children}
     </div>
   )
+}
+
+// The two lengths that draw an item where a masking layout places it: laid
+// out at the large width, moved along from where the track lays it out, and
+// cut to its own width at both sides.
+function drawnAt({ left, width }: Placement, index: number, large: number) {
+  const inset = (large - width) / 2
+  return {
+    inset: `${inset}px`,
+    shift: `${left - inset - index * (large + GAP)}px`,
+  }
 }
 
 // Focus to the button other than the one that has just disabled, unless
@@ -607,6 +739,38 @@ function handFocus(to: HTMLAnchorElement | HTMLButtonElement | null) {
 // controls noted, or it holds it still.
 function holds(button: Element, dropped: Element | null) {
   return dropped === button || document.activeElement === button
+}
+
+// An item's place at one rest, as a keyframe of its animation.
+function keyframeOf(
+  placement: Placement,
+  index: number,
+  large: number,
+): Keyframe {
+  const { inset, shift } = drawnAt(placement, index, large)
+  return {
+    [INSET]: inset,
+    [SHIFT]: shift,
+  }
+}
+
+// Registers the two variables, for the document and once in it: a second
+// registration throws, as one by another copy of the library does, and that
+// one says the same. Without `registerProperty` there is no `ScrollTimeline`
+// either, and React's lengths are read unregistered.
+function registerPlacement() {
+  for (const name of [INSET, SHIFT]) {
+    try {
+      CSS.registerProperty({
+        inherits: false,
+        initialValue: '0px',
+        name,
+        syntax: '<length>',
+      })
+    } catch {
+      // Registered already.
+    }
+  }
 }
 
 // The nearest rest that draws the item at `index` large, from the rest
@@ -635,6 +799,22 @@ function scrollAlong(scroller: HTMLElement | null, offset: number) {
   }
   const sign = getComputedStyle(scroller).direction === 'rtl' ? -1 : 1
   scroller.scrollTo({ left: sign * offset })
+}
+
+// Where every item is drawn at each rest, as one array for as long as the
+// geometry holds: a new one makes every item's animation again. A hook of
+// its own, since the carousel's render reads the scroll too, and memoized
+// there the array was a new one at every scroll event.
+function useRests(
+  layout: CarouselLayout,
+  room: number,
+  itemSize: number,
+  count: number,
+): Placement[][] {
+  return useMemo(
+    () => rests(arrange(layout, room, itemSize, count), room, PADDING, count),
+    [count, itemSize, layout, room],
+  )
 }
 
 Carousel.Item = CarouselItem

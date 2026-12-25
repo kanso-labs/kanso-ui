@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { arrange, GAP, placements } from './arrangement'
+import { arrange, GAP, placements, rests } from './arrangement'
 
 // A content box 480 wide, which is a 512 carousel less its 16dp padding on
 // each side, and a preferred large width of 240.
@@ -189,6 +189,22 @@ describe('carousel arrangement', () => {
   })
 
   // A lone item is drawn large where it is, and there is nowhere to move.
+  it('lists where every item is drawn at each rest, the first to the last', () => {
+    const arrangement = arrange('multi-browse', ROOM, 240, 6)
+
+    expect(rests(arrangement, ROOM, PADDING, 6)).toEqual(
+      Array.from({ length: arrangement.steps + 1 }, (_, step) =>
+        placements('multi-browse', arrangement, ROOM, PADDING, 6, step),
+      ),
+    )
+  })
+
+  it('lists no rests for uncontained', () => {
+    const arrangement = arrange('uncontained', ROOM, 240, 6)
+
+    expect(rests(arrangement, ROOM, PADDING, 6)).toEqual([])
+  })
+
   it('has no rest to move to with one item or none', () => {
     expect(arrange('multi-browse', ROOM, 240, 1).steps).toBe(0)
     expect(arrange('hero', ROOM, 240, 1).steps).toBe(0)

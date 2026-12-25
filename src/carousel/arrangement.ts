@@ -192,6 +192,25 @@ function rest(
   })
 }
 
+/**
+ * Where every item is drawn at each rest, the first to the last: what
+ * `placements` interpolates between, and so the keyframes of an item moving
+ * through them. Empty for uncontained, whose items never rest.
+ */
+function rests(
+  arrangement: Arrangement,
+  room: number,
+  padding: number,
+  count: number,
+): Placement[][] {
+  if (arrangement.largeCount === 0) {
+    return []
+  }
+  return Array.from({ length: arrangement.steps + 1 }, (_, step) =>
+    rest(arrangement, room, padding, count, step),
+  )
+}
+
 // The widths that follow the large ones at rest: medium then small, or the
 // small alone for a hero.
 function trailingOf({ medium, small }: Omit<Arrangement, 'steps'>) {
@@ -211,4 +230,4 @@ function withSteps(
 
 export type { Arrangement, CarouselLayout, Placement }
 
-export { arrange, GAP, placements }
+export { arrange, GAP, placements, rests }
