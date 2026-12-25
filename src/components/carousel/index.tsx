@@ -86,10 +86,12 @@ import IconButton from '../icon-button'
 // been, with gaps between them many times the 8dp: in Chromium with an
 // animation for each, and in Firefox even with both in one. Variables, both
 // run on the main thread, and there the two stay together, in WebKit as
-// well. They are registered from here, as lengths so that they interpolate
+// well. They are registered from here, as numbers so that they interpolate
 // and as not inherited, so a frame of a scroll restyles the items and
 // nothing they hold. StyleX registers a typed variable of its own as
-// inherited.
+// inherited. They are pixels, and numbers rather than lengths because
+// Firefox applies a CSS `zoom` to a registered length more than once, which
+// drew the items over each other.
 //
 // **It is the ARIA carousel pattern**, since React Aria has no carousel: a
 // region named by `label` and described as a carousel, each item a group
@@ -126,10 +128,13 @@ const DEFAULT_ITEM_SIZE = 240
  */
 const END_SLACK = GAP / 2
 
-/** How much of an item is masked off each side. */
+/** How much of an item is masked off each side, in pixels without a unit. */
 const INSET = '--carousel-item-inset'
 
-/** How far along the text an item is moved from where its track lays it. */
+/**
+ * How far along the text an item is moved from where its track lays it, in
+ * pixels without a unit.
+ */
 const SHIFT = '--carousel-item-shift'
 
 type CarouselItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
@@ -227,9 +232,9 @@ const styles = stylex.create({
   // at every step of a scroll, and rather than `transform`, which is left to
   // the call site.
   itemMasked: {
-    clipPath: `inset(0 var(--carousel-item-inset) round ${radii.xl})`,
+    clipPath: `inset(0 calc(var(--carousel-item-inset) * 1px) round ${radii.xl})`,
     translate:
-      'calc(var(--carousel-item-shift) * var(--carousel-item-direction))',
+      'calc(var(--carousel-item-shift) * var(--carousel-item-direction) * 1px)',
   },
   // An uncontained item, which scrolls in the track and rests at its start.
   itemUncontained: {
@@ -433,6 +438,8 @@ function Carousel({
   // below hands focus on from it.
   const droppedRef = useRef<Element | null>(null)
   const controlsRef = useRef<HTMLDivElement>(null)
+  // Calls off the scroll `reveal` has asked for in the next frame.
+  const cancelAgainRef = useRef<(() => void) | null>(null)
   // The scroller's width and how far it has scrolled along the text:
   // everything drawn is drawn from these two.
   const [width, setWidth] = useState(0)
@@ -497,12 +504,10 @@ function Carousel({
     }
     const noteDropped = (event: globalThis.FocusEvent) => {
       const { relatedTarget, target } = event
-      droppedRef.current =
-        relatedTarget === null &&
-        target instanceof Element &&
-        target.hasAttribute('disabled')
-          ? target
-          : null
+      const dropped = [previousRef.current, nextRef.current].find(
+        (button) => button === target && button?.hasAttribute('disabled'),
+      )
+      droppedRef.current = relatedTarget === null ? (dropped ?? null) : null
     }
     controls.addEventListener('focusout', noteDropped)
     return () => {
@@ -526,14 +531,22 @@ function Carousel({
     }
   }, [atEnd, atStart])
 
+  const cancelAgain = useCallback(() => {
+    cancelAgainRef.current?.()
+    cancelAgainRef.current = null
+  }, [])
+  useEffect(() => cancelAgain, [cancelAgain])
+
   const previous = useCallback(() => {
+    cancelAgain()
     const geometry = { end, lastLarge, masked, scrolled, step }
     scrollAlong(scrollerRef.current, along(-1, geometry))
-  }, [end, lastLarge, masked, scrolled, step])
+  }, [cancelAgain, end, lastLarge, masked, scrolled, step])
   const next = useCallback(() => {
+    cancelAgain()
     const geometry = { end, lastLarge, masked, scrolled, step }
     scrollAlong(scrollerRef.current, along(1, geometry))
-  }, [end, lastLarge, masked, scrolled, step])
+  }, [cancelAgain, end, lastLarge, masked, scrolled, step])
 
   // Focus arriving in an item a masking layout is not drawing large.
   // Uncontained items are where they are drawn, so the browser's own
@@ -544,11 +557,13 @@ function Carousel({
   // from where the item was drawn before the carousel moved, which stopped
   // the carousel's scroll or took it to another rest. Asking again in the
   // next frame wins over that scroll, whether it has run by then or not, and
-  // changes nothing where the carousel is there or on its way.
+  // changes nothing where the carousel is there or on its way. A press of
+  // previous or next before that frame calls it off, since the press is the
+  // later of the two.
   const reveal = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
       const { target } = event
-      if (!masked || step <= 0 || !(target instanceof Node)) {
+      if (!masked || step <= 0) {
         return
       }
       const index = Array.from(event.currentTarget.children).findIndex(
@@ -561,11 +576,18 @@ function Carousel({
       const offset = Math.min(restRevealing(index, geometry) * step, end)
       const scroller = scrollerRef.current
       scrollAlong(scroller, offset)
-      scroller?.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      cancelAgain()
+      const view = scroller?.ownerDocument.defaultView
+      const frame = view?.requestAnimationFrame(() => {
         scrollAlong(scroller, offset)
       })
+      if (view && frame !== undefined) {
+        cancelAgainRef.current = () => {
+          view.cancelAnimationFrame(frame)
+        }
+      }
     },
-    [end, lastLarge, masked, scrolled, step],
+    [cancelAgain, end, lastLarge, masked, scrolled, step],
   )
 
   const slots = items.map((_, index): Slot => ({
@@ -744,8 +766,8 @@ function CarouselItem({
 function drawnAt({ left, width }: Placement, index: number, large: number) {
   const inset = (large - width) / 2
   return {
-    inset: `${inset}px`,
-    shift: `${left - inset - index * (large + GAP)}px`,
+    inset: `${inset}`,
+    shift: `${left - inset - index * (large + GAP)}`,
   }
 }
 
@@ -760,7 +782,7 @@ function handFocus(to: HTMLAnchorElement | HTMLButtonElement | null) {
 // Whether a button had focus as it disabled: it lost it in the blur the
 // controls noted, or it holds it still.
 function holds(button: Element, dropped: Element | null) {
-  return dropped === button || document.activeElement === button
+  return dropped === button || button.ownerDocument.activeElement === button
 }
 
 // An item's place at one rest, as a keyframe of its animation.
@@ -781,11 +803,11 @@ const registered = new WeakSet<Document>()
 
 // Registers the two variables in the document an item is in, which is not
 // the script's own where the carousel is rendered into an iframe or another
-// window: unregistered there, a length does not interpolate, and the items
+// window: unregistered there, a number does not interpolate, and the items
 // jumped from rest to rest. A second registration throws, as one by another
 // copy of the library does, and that one says the same. Without
 // `registerProperty` there is no `ScrollTimeline` either, and React's
-// lengths are read unregistered. A document with no window draws nothing.
+// numbers are read unregistered. A document with no window draws nothing.
 function registerPlacement(document: Document) {
   const view = document.defaultView
   if (view === null || registered.has(document)) {
@@ -796,9 +818,9 @@ function registerPlacement(document: Document) {
     try {
       view.CSS.registerProperty({
         inherits: false,
-        initialValue: '0px',
+        initialValue: '0',
         name,
-        syntax: '<length>',
+        syntax: '<number>',
       })
     } catch {
       // Registered already.
