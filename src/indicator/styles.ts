@@ -109,23 +109,6 @@ export const indicatorStyles = stylex.create({
     inlineSize: `calc((100% - ${GAP + THICKNESS}px) * ${percentage / 100})`,
     marginInlineEnd: `min(${GAP}px, (100% - ${GAP + THICKNESS}px) * ${percentage / 100}, (100% - ${GAP + THICKNESS}px) * ${(100 - percentage) / 100})`,
   }),
-  // Drawn on something that already carries a colour. The active indicator
-  // takes the colour it inherits, and the track a quarter of it. The fill
-  // repeats the forced-colours branch every tone carries, since a fill
-  // written without it would replace `active`'s whole.
-  inheritActive: {
-    backgroundColor: { default: 'currentColor', [FORCED_COLORS]: 'Highlight' },
-    stroke: { default: 'currentColor', [FORCED_COLORS]: 'Highlight' },
-  },
-  // The ring's track under forced colours is `CanvasText`, as its own
-  // track's is — see `arcTrack` in the progress indicator.
-  inheritTrack: {
-    backgroundColor: 'color-mix(in srgb, currentColor 25%, transparent)',
-    stroke: {
-      default: 'color-mix(in srgb, currentColor 25%, transparent)',
-      [FORCED_COLORS]: 'CanvasText',
-    },
-  },
   // Kanso's `t-label` in `ink-muted`: the label's own look, and the value's
   // until `value` sets it in the mono face.
   label: {

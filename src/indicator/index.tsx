@@ -7,6 +7,7 @@ import type { IndicatorTone } from './styles'
 
 import { hasContent } from '../render/content'
 import { indicatorStyles } from './styles'
+import { toneStyles } from './tone'
 
 // The head row Meter and ProgressIndicator share, and the line
 // ProgressIndicator draws its expressive forms on. The styles they use are in
@@ -16,7 +17,7 @@ import { indicatorStyles } from './styles'
 // `accent` is the style they already carry, so it adds nothing.
 const ACTIVE_TONES = {
   accent: null,
-  inherit: indicatorStyles.inheritActive,
+  inherit: toneStyles.inheritActive,
 } as const
 
 /**
@@ -94,7 +95,7 @@ export function IndicatorLine({
         {...stylex.props(
           indicatorStyles.track,
           solid && indicatorStyles.trackSolid,
-          solid && tone === 'inherit' && indicatorStyles.inheritTrack,
+          solid && tone === 'inherit' && toneStyles.inheritTrack,
         )}
       >
         {children}
