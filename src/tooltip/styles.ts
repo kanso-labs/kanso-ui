@@ -57,11 +57,13 @@ const tooltipStyles = stylex.create({
   },
   // Where the reason's tooltip starts, before `placeTooltip` moves it, over
   // everything else: React Aria's own layer for a tooltip, which it sets
-  // inline — see src/styles/layers.stylex.ts.
+  // inline — see src/styles/layers.stylex.ts. As wide as what it says, up to
+  // the cap above, however narrow the element it is positioned against.
   placed: {
     left: 0,
     position: 'absolute',
     top: 0,
+    width: 'max-content',
     zIndex: 100000,
   },
 })

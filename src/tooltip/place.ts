@@ -14,31 +14,44 @@ const WINDOW_PADDING = 12
  *
  * The tooltip is measured from its place at the container's corner and moved
  * by the difference, so it does not matter what it is positioned against: a
- * body with a margin, a `ThemeScope`'s container, a page scrolled down.
+ * body with a margin, a page scrolled down, a `ThemeScope` in a positioned or
+ * transformed element. In the last it keeps to the window's edges, where React
+ * Aria keeps to the container's.
  */
 function placeTooltip(tooltip: HTMLElement, button: Element) {
+  // What a pinched-in reader sees of the page, where the browser says. From
+  // the page's corner rather than the window's, which WebKit misreports.
+  const seen = window.visualViewport
+  const page = document.documentElement
+  const windowTop = Math.max(0, (seen?.pageTop ?? 0) - page.scrollTop)
+  const windowLeft = Math.max(0, (seen?.pageLeft ?? 0) - page.scrollLeft)
+  const windowHeight = seen?.height ?? page.clientHeight
+  const windowRight = windowLeft + (seen?.width ?? page.clientWidth)
+  const windowBottom = windowTop + windowHeight
+
   tooltip.style.left = '0px'
+  tooltip.style.maxHeight = `${windowHeight}px`
   tooltip.style.top = '0px'
   const from = tooltip.getBoundingClientRect()
   const anchor = button.getBoundingClientRect()
   const { offsetHeight: height, offsetWidth: width } = tooltip
 
-  // What a pinched-in reader sees of the page, where the browser says.
-  const seen = window.visualViewport
-  const page = document.documentElement
-  const windowTop = seen?.offsetTop ?? 0
-  const windowLeft = seen?.offsetLeft ?? 0
-  const windowBottom = windowTop + (seen?.height ?? page.clientHeight)
-  const windowRight = windowLeft + (seen?.width ?? page.clientWidth)
-
   const margin = WINDOW_PADDING + TOOLTIP_OFFSET
   const below = Math.max(0, windowBottom - anchor.bottom - margin)
   const above = Math.max(0, anchor.top - windowTop - margin)
-  // On whole pixels, away from the button either way, as React Aria rounds.
-  const top =
-    height > below && above > below
-      ? Math.ceil(anchor.top - TOOLTIP_OFFSET) - height
-      : Math.floor(anchor.bottom + TOOLTIP_OFFSET)
+  const isAbove = height > below && above > below
+  // The edge beside the button, on a whole pixel of the container's, away from
+  // the button either way, as React Aria rounds.
+  const edge = isAbove
+    ? Math.ceil(anchor.top - TOOLTIP_OFFSET - from.top)
+    : Math.floor(anchor.bottom + TOOLTIP_OFFSET - from.top)
+  // Its box ends at the window's edge where neither side holds all of it.
+  const room = Math.max(
+    0,
+    isAbove
+      ? edge + from.top - windowTop - WINDOW_PADDING
+      : windowBottom - WINDOW_PADDING - edge - from.top,
+  )
 
   // The start of the tooltip wins where it is wider than the window.
   const left = Math.max(
@@ -50,7 +63,8 @@ function placeTooltip(tooltip: HTMLElement, button: Element) {
   )
 
   tooltip.style.left = `${left - from.left}px`
-  tooltip.style.top = `${top - from.top}px`
+  tooltip.style.maxHeight = `${room}px`
+  tooltip.style.top = `${isAbove ? edge - Math.min(height, room) : edge}px`
 }
 
 export { placeTooltip }

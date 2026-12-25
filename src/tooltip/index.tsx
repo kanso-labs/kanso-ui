@@ -10,6 +10,11 @@ import {
 } from 'react-aria-components'
 import { useUNSAFE_PortalContext as usePortalContext } from 'react-aria/PortalProvider'
 import { FocusableContext } from 'react-aria/private/interactions/useFocusable'
+import {
+  getPropagationTargets,
+  nodeContains,
+} from 'react-aria/private/utils/shadowdom/DOMFunctions'
+import { useEffectEvent as useStableCallback } from 'react-aria/private/utils/useEffectEvent'
 import { useTooltip } from 'react-aria/useTooltipTrigger'
 import { createPortal } from 'react-dom'
 
@@ -34,6 +39,11 @@ import { TOOLTIP_DELAY, tooltipStyles } from './styles'
 // unavailable. The commonest reason is a lost connection, and a chunk first
 // asked for then is one that cannot arrive: the button would be drawn as
 // unavailable and never show a sighted reader why.
+
+// How long after the visible part of the window changes size a scroll is taken
+// for part of that change, as an on-screen keyboard pushes the page up, rather
+// than for the reader leaving. React Aria's figure.
+const RESIZE_SETTLES_AFTER = 500
 
 type TriggerState = NonNullable<ContextType<typeof TooltipTriggerStateContext>>
 
@@ -82,44 +92,74 @@ function ReasonSurface({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const { tooltipProps } = useTooltip({}, state)
+  const close = useStableCallback(() => {
+    state.close(true)
+  })
 
   // Before the first paint, and again whenever either box or the window
-  // changes size: a reason that changes, a font that arrives.
+  // changes size: a reason that changes, a font that arrives. A pinch leaves
+  // it where it is, so it grows with the page under the reader's fingers.
   useLayoutEffect(() => {
     const tooltip = ref.current
     const button = buttonRef.current
     if (tooltip === null || button === null) {
       return undefined
     }
+    const seen = window.visualViewport
+    const scale = seen?.scale
+    let settling: ReturnType<typeof setTimeout> | undefined
+
     const place = () => {
-      placeTooltip(tooltip, button)
+      if (seen?.scale === scale) {
+        placeTooltip(tooltip, button)
+      }
     }
+    const onSeenResize = () => {
+      clearTimeout(settling)
+      settling = setTimeout(() => {
+        settling = undefined
+      }, RESIZE_SETTLES_AFTER)
+      place()
+    }
+    const onSeenScroll = () => {
+      if (settling !== undefined) {
+        onSeenResize()
+      }
+    }
+    const onScroll = ({ target }: Event) => {
+      if (settling !== undefined) {
+        onSeenResize()
+        // Something else on the page scrolling leaves the button where it is.
+      } else if (!(target instanceof Node) || nodeContains(target, button)) {
+        close()
+      }
+    }
+
     place()
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     observer?.observe(tooltip)
     observer?.observe(button)
     window.addEventListener('resize', place)
-    window.visualViewport?.addEventListener('resize', place)
+    seen?.addEventListener('resize', onSeenResize)
+    seen?.addEventListener('scroll', onSeenScroll)
+    // The window, and each shadow root the button is in, whose own scrolls
+    // stop at it.
+    const scrolled = getPropagationTargets(button)
+    for (const target of scrolled) {
+      target.addEventListener('scroll', onScroll, true)
+    }
     return () => {
+      clearTimeout(settling)
       observer?.disconnect()
       window.removeEventListener('resize', place)
-      window.visualViewport?.removeEventListener('resize', place)
-    }
-  }, [buttonRef])
-
-  useEffect(() => {
-    const onScroll = ({ target }: Event) => {
-      // Something else on the page scrolling leaves the button where it is.
-      if (!(target instanceof Node) || target.contains(buttonRef.current)) {
-        state.close(true)
+      seen?.removeEventListener('resize', onSeenResize)
+      seen?.removeEventListener('scroll', onSeenScroll)
+      for (const target of scrolled) {
+        target.removeEventListener('scroll', onScroll, true)
       }
     }
-    window.addEventListener('scroll', onScroll, true)
-    return () => {
-      window.removeEventListener('scroll', onScroll, true)
-    }
-  }, [buttonRef, state])
+  }, [buttonRef, close])
 
   return (
     <div
