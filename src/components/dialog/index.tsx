@@ -138,7 +138,8 @@ const FULL_SCREEN = '(width < 600px)'
 // is a custom property the keyframes read, so one animation serves both,
 // since StyleX cannot key the animation itself on the breakpoint and the
 // preference at once — see `popup` in src/styles/overlay.ts. There is no exit
-// animation, for the reason that module gives.
+// animation: the exit that module draws is the anchored surfaces', and a
+// modal leaves at once.
 //
 // React Aria's overlay is three nested elements — the scrim, the container,
 // and the dialog inside it — so the styles split the same way, and the scrim

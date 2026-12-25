@@ -29,7 +29,6 @@ import {
   MenuLoadMoreItem as RACMenuLoadMoreItem,
   MenuSection as RACMenuSection,
   MenuTrigger as RACMenuTrigger,
-  Popover as RACPopover,
   SubmenuTrigger as RACSubmenuTrigger,
   Text,
 } from 'react-aria-components'
@@ -46,6 +45,7 @@ import { CheckGlyph, ChevronEndGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { KeycapToneContext } from '../../keycap/context'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { mergeRefs } from '../../render/ref'
 import { RowContent } from '../../row'
 import { rowStyles, supportingTone } from '../../row/styles'
@@ -647,7 +647,7 @@ function MenuContent<T extends object = object>({
 }: MenuContentProps<T> & RefAttributes<HTMLElement>) {
   return (
     <OverlayScope>
-      <RACPopover
+      <Popup
         crossOffset={alignOffset}
         offset={sideOffset}
         placement={
@@ -670,7 +670,7 @@ function MenuContent<T extends object = object>({
             {...stylex.props(styles.menu)}
           />
         </CollectionStatus>
-      </RACPopover>
+      </Popup>
     </OverlayScope>
   )
 }
