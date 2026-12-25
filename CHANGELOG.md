@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.70.1](https://github.com/kanso-labs/kanso-ui/compare/v0.70.0...v0.70.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **carousel:** disable Next at every last rest, and reach the item focus moves to in WebKit ([#2675](https://github.com/kanso-labs/kanso-ui/issues/2675)) ([bc0419a](https://github.com/kanso-labs/kanso-ui/commit/bc0419a7a608443ee71f7a93bdfab4b4a6d69489))
+* **carousel:** draw the items from the scroll itself ([#2668](https://github.com/kanso-labs/kanso-ui/issues/2668)) ([7cc2b5c](https://github.com/kanso-labs/kanso-ui/commit/7cc2b5c680839d44d7000cf36ed47ffbafaebff1))
+* **overlay:** give every popup a shorter exit that takes no press, grown from 0.8 ([#2664](https://github.com/kanso-labs/kanso-ui/issues/2664)) ([b3b331d](https://github.com/kanso-labs/kanso-ui/commit/b3b331da77b2aaf1445848f6afce44fea4901932))
+
+
+### Performance Improvements
+
+* **button:** keep the full tooltip and progress indicator out of the button bundle ([#2670](https://github.com/kanso-labs/kanso-ui/issues/2670)) ([963837a](https://github.com/kanso-labs/kanso-ui/commit/963837ab429c44ad6d72bf7dae291e6b99c81d12))
+
 ## [0.70.0](https://github.com/kanso-labs/kanso-ui/compare/v0.69.4...v0.70.0) (2026-12-25)
 
 
