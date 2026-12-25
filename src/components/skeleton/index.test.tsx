@@ -1,6 +1,11 @@
+import type { ReactElement } from 'react'
+
 import * as stylex from '@stylexjs/stylex'
-import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Skeleton from '.'
 import { I18nProvider } from '../../i18n/provider'
@@ -36,6 +41,13 @@ function surfaceContainerHighest() {
 // react-perf's no-jsx-as-prop is after.
 const CIRCLE = <Skeleton.Circle data-testid="circle" />
 const FIGURE = <Skeleton.Bar data-testid="figure" size="md" width={48} />
+
+/** Moves the fake clock on, with React flushing what its timers set. */
+function advance(milliseconds: number) {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds)
+  })
+}
 
 /** The element everything inside fades on. */
 function fadingIn(skeleton: HTMLElement) {
@@ -98,6 +110,241 @@ describe('skeleton', () => {
       expect(
         view.getByRole('progressbar', { name: 'Label' }),
       ).toBeInTheDocument()
+    })
+  })
+
+  describe('the delay', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('renders nothing before it has passed', () => {
+      const view = render(
+        <Skeleton delay={1000}>
+          <Skeleton.Bar width="50%" />
+        </Skeleton>,
+      )
+
+      expect(view.container).toBeEmptyDOMElement()
+      advance(999)
+      expect(view.container).toBeEmptyDOMElement()
+    })
+
+    it('draws one busy progress bar named "Loading" once it has', () => {
+      const view = render(<Skeleton delay={1000} />)
+      advance(1000)
+
+      const skeleton = view.getByRole('progressbar', { name: 'Loading' })
+      expect(view.getAllByRole('progressbar')).toHaveLength(1)
+      expect(skeleton).toHaveAttribute('aria-busy', 'true')
+      expect(fadingIn(skeleton)).toHaveAttribute('aria-hidden', 'true')
+    })
+
+    it('draws exactly what it draws with none', () => {
+      const without = render(<Skeleton aria-label="Label" className="own" />)
+      const view = render(
+        <Skeleton aria-label="Label" className="own" delay={1000} />,
+      )
+      advance(1000)
+
+      expect(view.container.innerHTML).toBe(without.container.innerHTML)
+    })
+
+    it('hands its ref the element once it draws', () => {
+      const ref = vi.fn<(element: HTMLDivElement | null) => void>()
+      const view = render(<Skeleton delay={1000} ref={ref} />)
+
+      expect(ref).not.toHaveBeenCalled()
+      advance(1000)
+      expect(ref).toHaveBeenCalledExactlyOnceWith(view.getByRole('progressbar'))
+    })
+
+    it('leaves no timer behind when it unmounts before it', () => {
+      const before = vi.getTimerCount()
+      const view = render(<Skeleton delay={1000} />)
+
+      expect(vi.getTimerCount()).toBe(before + 1)
+      view.unmount()
+      expect(vi.getTimerCount()).toBe(before)
+    })
+
+    it('waits again when it mounts again', () => {
+      const view = render(<Skeleton delay={1000} key="first" />)
+      advance(1000)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+
+      view.rerender(<Skeleton delay={1000} key="second" />)
+      expect(view.queryByRole('progressbar')).toBeNull()
+      advance(1000)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+
+    it('waits once under StrictMode', () => {
+      const view = render(
+        <StrictMode>
+          <Skeleton delay={1000} />
+        </StrictMode>,
+      )
+
+      advance(999)
+      expect(view.queryByRole('progressbar')).toBeNull()
+      advance(1)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+
+    it.each([undefined, 0, -1, Number.NaN])(
+      'draws in the first render, with no timer, for %s',
+      (delay) => {
+        const before = vi.getTimerCount()
+        // Read from the server's markup, which holds the first render alone.
+        expect(renderToString(<Skeleton delay={delay} />)).toContain(
+          'role="progressbar"',
+        )
+        const view = render(<Skeleton delay={delay} />)
+
+        expect(view.queryByRole('progressbar')).not.toBeNull()
+        expect(vi.getTimerCount()).toBe(before)
+      },
+    )
+
+    it.each([
+      ['longer', 500, 1000],
+      ['shorter', 1000, 500],
+    ])(
+      'counts a %s one, given while it waits, from the mount',
+      (_, first, second) => {
+        const view = render(<Skeleton delay={first} />)
+
+        advance(300)
+        view.rerender(<Skeleton delay={second} />)
+        advance(second - 300 - 1)
+        expect(view.queryByRole('progressbar')).toBeNull()
+        advance(1)
+        expect(view.queryByRole('progressbar')).not.toBeNull()
+      },
+    )
+
+    it('draws at the next tick for a shorter one that has already passed', () => {
+      const view = render(<Skeleton delay={1000} />)
+
+      advance(600)
+      view.rerender(<Skeleton delay={500} />)
+      advance(0)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+
+    it('draws in the render that changes it to 0, and stays drawn', () => {
+      const view = render(<Skeleton delay={1000} />)
+
+      advance(300)
+      view.rerender(<Skeleton delay={0} />)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+      // Back to a wait before any timer has had its tick.
+      view.rerender(<Skeleton delay={1000} />)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+
+    it('stays drawn when it grows after the skeleton has drawn', () => {
+      const view = render(<Skeleton delay={500} />)
+
+      advance(500)
+      view.rerender(<Skeleton delay={5000} />)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+      advance(5000)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+
+    // Longer than the 32-bit count a timer keeps, which would fire at once.
+    it.each([Infinity, 2 ** 32])('is still waiting a day into %d', (delay) => {
+      const view = render(<Skeleton delay={delay} />)
+
+      advance(24 * 60 * 60 * 1000)
+      expect(view.queryByRole('progressbar')).toBeNull()
+    })
+
+    it('counts on a clock a change of the date does not move', () => {
+      const view = render(<Skeleton delay={1000} />)
+
+      advance(300)
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000)
+      view.rerender(<Skeleton delay={500} />)
+      advance(0)
+      expect(view.queryByRole('progressbar')).toBeNull()
+      advance(200)
+      expect(view.queryByRole('progressbar')).not.toBeNull()
+    })
+  })
+
+  describe('from a server', () => {
+    /** Hydrates the server's markup, and what React reported as it did. */
+    function hydrate(element: ReactElement) {
+      const host = document.createElement('div')
+      host.innerHTML = renderToString(element)
+      document.body.append(host)
+      const served = host.innerHTML
+      const servedElement = host.firstElementChild
+      const problems: unknown[] = []
+      const error = vi
+        .spyOn(console, 'error')
+        .mockImplementation((...args: unknown[]) => {
+          problems.push(args)
+        })
+      let root: ReturnType<typeof hydrateRoot> | undefined
+      act(() => {
+        root = hydrateRoot(host, element, {
+          onRecoverableError: (problem) => {
+            problems.push(problem)
+          },
+        })
+      })
+      hydrated.push(() => {
+        act(() => {
+          root?.unmount()
+        })
+        error.mockRestore()
+        host.remove()
+      })
+      return { host, problems, served, servedElement }
+    }
+
+    const hydrated: (() => void)[] = []
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      for (const undo of hydrated.splice(0)) {
+        undo()
+      }
+      vi.useRealTimers()
+    })
+
+    it('is nothing with a delay, hydrates as nothing, then draws', () => {
+      const { host, problems, served } = hydrate(<Skeleton delay={1000} />)
+
+      expect(served).toBe('')
+      expect(host).toBeEmptyDOMElement()
+      // The wait counts from the hydration, which is when it mounts.
+      advance(999)
+      expect(host).toBeEmptyDOMElement()
+      advance(1)
+      expect(within(host).getAllByRole('progressbar')).toHaveLength(1)
+      expect(problems).toEqual([])
+    })
+
+    it('is drawn with none, and hydrates in place', () => {
+      const { host, problems, served, servedElement } = hydrate(<Skeleton />)
+
+      expect(served).toContain('role="progressbar"')
+      expect(host.innerHTML).toBe(served)
+      // The server's own element, not one drawn again after a mismatch.
+      expect(within(host).getByRole('progressbar')).toBe(servedElement)
+      expect(problems).toEqual([])
     })
   })
 

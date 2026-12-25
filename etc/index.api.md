@@ -2404,7 +2404,7 @@ export function SheetTitle(props: RefAttributes<HTMLHeadingElement> & SheetTitle
 export type SheetTitleProps = HeadingProps;
 
 // @public
-export function Skeleton(input: SkeletonProps): ReactElement<unknown, string | JSXElementConstructor<any>>;
+export function Skeleton(input: SkeletonProps): JSX | null;
 
 // @public (undocumented)
 export namespace Skeleton {
@@ -2435,6 +2435,7 @@ export type SkeletonCircleProps = Omit<RenderComponentProps<'div'>, 'children' |
 export type SkeletonProps = RenderComponentProps<'div'> & {
     'aria-label'?: string;
     children?: ReactNode;
+    delay?: number;
 };
 
 // @public
