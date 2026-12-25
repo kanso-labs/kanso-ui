@@ -9,6 +9,7 @@ import type {
 
 import * as stylex from '@stylexjs/stylex'
 import {
+  ProgressBar,
   Button as RACButton,
   Link as RACLink,
   ToggleButton as RACToggleButton,
@@ -16,7 +17,6 @@ import {
 
 import type { ElementProps } from '../render/aria'
 
-import ProgressIndicator from '../components/progress-indicator'
 import { useToggleGroupDisabled } from '../hooks/useToggleGroupDisabled'
 import { useMessages } from '../i18n'
 import {
@@ -24,6 +24,8 @@ import {
   linkRenderer,
   toggleButtonRenderer,
 } from '../render/aria'
+import { IndeterminateRing } from '../ring'
+import { ringStyles } from '../ring/styles'
 import { kansoDisabled } from '../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../styles/merge'
 import { useRadioItem } from '../toggle-group'
@@ -368,6 +370,8 @@ function ButtonBase({
 // accent, which on an accent button is the fill itself and so invisible. The
 // label stays in the flow so the button keeps its width, which is what stops
 // a form jumping the moment it is submitted.
+// It is the ring from `src/ring` inside React Aria's `ProgressBar`, which is
+// what ProgressIndicator renders for it, without the rest of that component.
 // React Aria wants the progress bar in the accessibility tree as soon as the
 // button goes pending, so it is rendered from the render state rather than
 // after a delay.
@@ -398,13 +402,13 @@ function buttonContent(
             state.isDisabled && kansoDisabled.opacityContent,
           )}
         >
-          <ProgressIndicator
+          <ProgressBar
             aria-label={pendingLabel}
-            diameter="24px"
             isIndeterminate
-            tone="inherit"
-            variant="circular"
-          />
+            {...stylex.props(ringStyles.root)}
+          >
+            <IndeterminateRing diameter="24px" inherit />
+          </ProgressBar>
         </span>
       ) : null}
       {surface}

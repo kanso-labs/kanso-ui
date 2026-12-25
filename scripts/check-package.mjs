@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the eleven things about the built package that publint and attw
+// Checks the twelve things about the built package that publint and attw
 // cannot see.
 //
 // publint reads package.json and the packed file list, so it catches an
@@ -81,6 +81,13 @@
 // only a consumer's bundle shows that a locale stayed out of the page and how
 // much the words it does carry weigh. Each has a budget, and a change that
 // grows one past it raises the budget in the same pull request, on purpose.
+//
+// The twelfth is what one component costs a page that uses nothing else. A
+// static import inside a component reaches every app that renders it, whether
+// or not the app uses what it is for, and tree-shaking cannot take it out:
+// IconButton came to weigh a fifth more for a tooltip few of them open, and
+// nothing said so until an app measured its pages. So three components every
+// app ends up with have a ceiling each.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -187,7 +194,14 @@ const CONSUMER = '\0consumer'
  */
 async function bundleConsumer(name) {
   const result = await build({
-    build: { rolldownOptions: { input: 'consumer' }, write: false },
+    build: {
+      // React is the app's own, there whatever it takes from this package.
+      rolldownOptions: {
+        external: /^react(?:-dom)?(?:\/|$)/u,
+        input: 'consumer',
+      },
+      write: false,
+    },
     configFile: false,
     logLevel: 'silent',
     plugins: [
@@ -314,6 +328,27 @@ const OTHER_LOCALES =
 const WORDS_MODULE = /\/dist\/i18n\/(?!locales\/)[^/]+\.js$/u
 const LOCALE_MODULE = /\/dist\/i18n\/locales\/([A-Za-z-]+)\.js$/u
 
+/**
+ * What a page loads before it renders: the entry chunk, and whatever it
+ * imports statically. A chunk only an `import()` reaches is fetched on demand.
+ * @param {{ chunks: Chunk[] }} bundle
+ */
+function pageChunks(bundle) {
+  const byFile = new Map(bundle.chunks.map((chunk) => [chunk.fileName, chunk]))
+  /** @type {Set<string>} */
+  const files = new Set()
+  const queue = bundle.chunks
+    .filter((chunk) => chunk.isEntry)
+    .map((chunk) => chunk.fileName)
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (!files.has(file)) {
+      files.add(file)
+      queue.push(...(byFile.get(file)?.imports ?? []))
+    }
+  }
+  return bundle.chunks.filter((chunk) => files.has(chunk.fileName))
+}
+
 /** @param {string} code */
 function gzipped(code) {
   return gzipSync(code, { level: 9 }).length
@@ -324,25 +359,8 @@ check("a page carries English's words alone, and each locale's apart", () => {
     throw consumerBundle
   }
 
-  // The entry chunk, and whatever it imports statically, is what a page loads
-  // before it renders; a chunk only an `import()` reaches is fetched on demand.
-  const byFile = new Map(
-    consumerBundle.chunks.map((chunk) => [chunk.fileName, chunk]),
-  )
-  /** @type {Set<string>} */
-  const pageFiles = new Set()
-  const queue = consumerBundle.chunks
-    .filter((chunk) => chunk.isEntry)
-    .map((chunk) => chunk.fileName)
-  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    if (!pageFiles.has(file)) {
-      pageFiles.add(file)
-      queue.push(...(byFile.get(file)?.imports ?? []))
-    }
-  }
-  const page = consumerBundle.chunks.filter((chunk) =>
-    pageFiles.has(chunk.fileName),
-  )
+  const page = pageChunks(consumerBundle)
+  const pageFiles = new Set(page.map((chunk) => chunk.fileName))
   const pageIds = page.flatMap((chunk) => Object.keys(chunk.modules))
   const words = pageIds.filter(
     (id) => WORDS_MODULE.test(id) || LOCALE_MODULE.test(id),
@@ -406,10 +424,79 @@ check("a page carries English's words alone, and each locale's apart", () => {
   )
 })
 
-const [fieldBundle, selectBundle] = await Promise.all([
+const [iconButtonBundle, fieldBundle, selectBundle] = await Promise.all([
+  bundleOf('IconButton'),
   bundleOf('TextField'),
   bundleOf('Select'),
 ])
+
+// The most a page weighs that renders one of these and nothing else, minified
+// and gzipped, with React left out: each measured, then rounded up to the next
+// 500 bytes. A change that takes one past its ceiling either imports something
+// the component does not need on every page, which goes, or is worth its
+// weight, and raises the ceiling here in the same pull request.
+const CEILINGS = {
+  Button: 0,
+  IconButton: 0,
+  TextField: 0,
+}
+
+// What a component must not bring along however little it weighs, by the module
+// that shows it is there. React Aria's overlay positioning is what a popover
+// needs and a button does not, and the ring a pending button draws comes from
+// src/ring rather than the whole progress indicator.
+const STRAYS = {
+  Button: /\/dist\/components\/progress-indicator\//u,
+  IconButton:
+    /\/overlays\/(?:calculatePosition|useOverlayPosition)\.m?js$|\/dist\/components\/(?:progress-indicator|tooltip)\//u,
+  TextField:
+    /\/overlays\/(?:calculatePosition|useOverlayPosition)\.m?js$|\/dist\/components\/(?:progress-indicator|tooltip)\//u,
+}
+
+for (const [name, bundle] of /** @type {const} */ ([
+  ['Button', consumerBundle],
+  ['IconButton', iconButtonBundle],
+  ['TextField', fieldBundle],
+])) {
+  check(`a page with only ${name} stays under its ceiling`, () => {
+    if (bundle instanceof Error) {
+      throw bundle
+    }
+
+    const page = pageChunks(bundle)
+    const modules = page.flatMap((chunk) => Object.entries(chunk.modules))
+    const stray = modules
+      .map(([id]) => id)
+      .filter((id) => STRAYS[name].test(id))
+    if (stray.length > 0) {
+      throw new Error(
+        `${name} brings ${stray.map(nameOf).join(', ')} to every page that renders one`,
+      )
+    }
+
+    const size = page.reduce((sum, chunk) => sum + gzipped(chunk.code), 0)
+    if (size > CEILINGS[name]) {
+      const heaviest = modules
+        .toSorted(([, a], [, b]) => b.length - a.length)
+        .slice(0, 8)
+        .map(([id, code]) => `${nameOf(id)} (${code.length})`)
+      throw new Error(
+        `${name} on its own weighs ${size} bytes gzipped, ${size - CEILINGS[name]} over its ceiling of ${CEILINGS[name]}. Look for a new static import before raising CEILINGS in scripts/check-package.mjs. Its heaviest modules, in bytes before gzip: ${heaviest.join(', ')}`,
+      )
+    }
+
+    console.log(`        ${name}: ${size} bytes of ${CEILINGS[name]}`)
+  })
+}
+
+/**
+ * A module's id from its package or from dist on, which is what tells two
+ * apart in a message.
+ * @param {string} id
+ */
+function nameOf(id) {
+  return id.replace(/^.*\/(?=node_modules\/|dist\/)/u, '')
+}
 
 check("a field's bundle leaves out React Aria's Select", () => {
   if (fieldBundle instanceof Error) {

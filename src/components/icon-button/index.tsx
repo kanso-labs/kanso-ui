@@ -42,7 +42,7 @@ import {
   shadows,
   sizing,
 } from '../../tokens/design.tokens.stylex'
-import Tooltip from '../tooltip'
+import { ReasonTooltip } from '../../tooltip'
 
 // Kanso's icon button, from its IconButton page and the `k-iconbtn`
 // classes: a circle holding an icon, under the variant names this library
@@ -158,11 +158,12 @@ import Tooltip from '../tooltip'
 // tooltip of the button's own, after its name and the locale's mark —
 // "Search · Needs a connection" — while a pointer rests on it or it holds
 // focus. The button is described by the reason whether or not the tooltip
-// is open, through a hidden copy inside it, since React Aria renders a
-// tooltip only while it is open. Its own tooltip is the one that shows, so
-// a `Tooltip` around an unavailable icon button is not needed. In a
-// selecting ButtonGroup, whose buttons are React Aria's toggles, a button
-// with a reason is disabled instead.
+// is open, through a hidden copy inside it, since a tooltip is rendered only
+// while it is open. That tooltip is `src/tooltip`'s rather than Tooltip, which
+// would bring React Aria's overlay positioning to every icon button. Its own
+// is the one that shows, so a `Tooltip` around an unavailable icon button is
+// not needed. In a selecting ButtonGroup, whose buttons are React Aria's
+// toggles, a button with a reason is disabled instead.
 //
 // The circle is half the button's edge as a length, not the pill token's
 // 999px, so the corner eases into its tight shape rather than holding round
@@ -578,7 +579,9 @@ function groupStyles(
  * Given `unavailableReason` it is unavailable rather than disabled: it stays
  * reachable and is read with the reason as its description, takes no press,
  * and shows its name and the reason in a tooltip of its own, so it needs no
- * `Tooltip` around it.
+ * `Tooltip` around it. Write the prop whether or not there is a reason,
+ * `unavailableReason={isOffline ? reason : undefined}`, and the button stays
+ * the same element, with its focus, as the reason comes and goes.
  *
  * ```tsx
  * <IconButton aria-label="Search" unavailableReason="Needs a connection">
@@ -596,10 +599,10 @@ function IconButton({
   rel,
   size: ownSize,
   target,
-  unavailableReason,
   variant = 'standard',
-  ...props
+  ...input
 }: IconButtonProps & RefAttributes<HTMLAnchorElement | HTMLButtonElement>) {
+  const { unavailableReason, ...props } = input
   const messages = useMessages()
   const reasonId = useId()
   const isUnavailable = unavailableReason !== undefined
@@ -704,25 +707,30 @@ function IconButton({
     </ButtonBase>
   )
 
-  if (!isUnavailable) {
+  // Whether the prop is written rather than whether it holds a reason. A call
+  // site passes one only while it holds, `offline ? reason : undefined`, and
+  // the tooltip around the button from the start is what keeps it the same
+  // element, with its focus, as the reason comes and goes. A button that is
+  // never unavailable carries none of it.
+  if (!('unavailableReason' in input)) {
     return button
   }
   // The tooltip shows the reason after the name, as Button draws it after
   // its label. It is a hint rather than the name: the button keeps its
   // `aria-label`, and its own description, the hidden copy, holds whether or
   // not the tooltip is open.
-  const ariaLabel = props['aria-label']
   return (
-    <Tooltip
+    <ReasonTooltip
       label={
-        ariaLabel === undefined
-          ? unavailableReason
-          : `${ariaLabel}${messages.reasonSeparator}${unavailableReason}`
+        isUnavailable
+          ? [props['aria-label'], unavailableReason]
+              .filter((part) => part !== undefined)
+              .join(messages.reasonSeparator)
+          : undefined
       }
-      purpose="hint"
     >
       {button}
-    </Tooltip>
+    </ReasonTooltip>
   )
 }
 

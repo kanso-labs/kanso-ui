@@ -1,0 +1,181 @@
+import type { ContextType, ReactNode, RefObject } from 'react'
+
+import * as stylex from '@stylexjs/stylex'
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  TooltipContext,
+  TooltipTrigger,
+  TooltipTriggerStateContext,
+  useSlottedContext,
+} from 'react-aria-components'
+import { useUNSAFE_PortalContext as usePortalContext } from 'react-aria/PortalProvider'
+import { FocusableContext } from 'react-aria/private/interactions/useFocusable'
+import { useTooltip } from 'react-aria/useTooltipTrigger'
+import { createPortal } from 'react-dom'
+
+import { overlay } from '../styles/overlay'
+import { placeTooltip } from './place'
+import { TOOLTIP_DELAY, tooltipStyles } from './styles'
+
+// The tooltip an unavailable IconButton shows its reason in. It is Tooltip
+// with its one arrangement fixed — below the button, or above it for want of
+// room — and drawn from the same styles, so the two look and move alike.
+//
+// **It is here for its weight.** Every IconButton can be unavailable, so every
+// page with one carries what this imports, and TextField and Snackbar bring an
+// IconButton along. React Aria's trigger is light: when a tooltip opens and
+// closes, how long a pointer rests, one open at a time across the page. Its
+// surface is not, since it can sit on any side of anything, and brings the
+// positioning a popover needs. So the trigger is React Aria's, and shares its
+// timing with every other tooltip on the page, and the surface is this one,
+// placed by ./place.ts.
+//
+// **It is not loaded on demand**, though it is needed only while a button is
+// unavailable. The commonest reason is a lost connection, and a chunk first
+// asked for then is one that cannot arrive: the button would be drawn as
+// unavailable and never show a sighted reader why.
+
+type TriggerState = NonNullable<ContextType<typeof TooltipTriggerStateContext>>
+
+/** The reason, portalled where every overlay goes, while its tooltip is open. */
+function Reason({ label }: { label: string | undefined }) {
+  const state = useContext(TooltipTriggerStateContext)
+  const buttonRef = useSlottedContext(TooltipContext)?.triggerRef
+  const { getContainer } = usePortalContext()
+
+  // A button that becomes available with its tooltip open is left by a
+  // trigger that no longer hears it, so the tooltip is closed here rather than
+  // found open the next time there is a reason.
+  const isStale = label === undefined && state?.isOpen === true
+  useEffect(() => {
+    if (isStale) {
+      state.close(true)
+    }
+  }, [isStale, state])
+
+  if (
+    label === undefined ||
+    buttonRef === undefined ||
+    state?.isOpen !== true
+  ) {
+    return null
+  }
+  return createPortal(
+    <ReasonSurface buttonRef={buttonRef} label={label} state={state} />,
+    getContainer?.() ?? document.body,
+  )
+}
+
+/**
+ * The tooltip's surface, mounted while it is open. It goes as the page scrolls
+ * the button from under it, as React Aria's does, and stays while a pointer
+ * rests on it.
+ */
+function ReasonSurface({
+  buttonRef,
+  label,
+  state,
+}: {
+  buttonRef: RefObject<Element | null>
+  label: string
+  state: TriggerState
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { tooltipProps } = useTooltip({}, state)
+
+  // Before the first paint, and again whenever either box or the window
+  // changes size: a reason that changes, a font that arrives.
+  useLayoutEffect(() => {
+    const tooltip = ref.current
+    const button = buttonRef.current
+    if (tooltip === null || button === null) {
+      return undefined
+    }
+    const place = () => {
+      placeTooltip(tooltip, button)
+    }
+    place()
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    observer?.observe(tooltip)
+    observer?.observe(button)
+    window.addEventListener('resize', place)
+    window.visualViewport?.addEventListener('resize', place)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', place)
+      window.visualViewport?.removeEventListener('resize', place)
+    }
+  }, [buttonRef])
+
+  useEffect(() => {
+    const onScroll = ({ target }: Event) => {
+      // Something else on the page scrolling leaves the button where it is.
+      if (!(target instanceof Node) || target.contains(buttonRef.current)) {
+        state.close(true)
+      }
+    }
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [buttonRef, state])
+
+  return (
+    <div
+      {...tooltipProps}
+      ref={ref}
+      {...stylex.props(
+        overlay.popup,
+        tooltipStyles.container,
+        tooltipStyles.placed,
+      )}
+    >
+      {label}
+    </div>
+  )
+}
+
+/**
+ * Opens a tooltip for the button inside it while there is a reason, and
+ * otherwise leaves the button to a Tooltip around it. Either way the button
+ * sits at the same place in the tree, so it stays the same element.
+ */
+function ReasonTooltip({
+  children,
+  label,
+}: {
+  children: ReactNode
+  /** What the tooltip says, or undefined while the button is available. */
+  label: string | undefined
+}) {
+  // What a Tooltip around the button hands it, read before React Aria's
+  // trigger below puts its own in the way.
+  const around = useContext(FocusableContext)
+  return (
+    <TooltipTrigger delay={TOOLTIP_DELAY}>
+      <TriggerScope around={around} isOwn={label !== undefined}>
+        {children}
+      </TriggerScope>
+      <Reason label={label} />
+    </TooltipTrigger>
+  )
+}
+
+/** Hands the button its own tooltip's trigger, or the one around it. */
+function TriggerScope({
+  around,
+  children,
+  isOwn,
+}: {
+  around: ContextType<typeof FocusableContext>
+  children: ReactNode
+  isOwn: boolean
+}) {
+  const own = useContext(FocusableContext)
+  return (
+    <FocusableContext value={isOwn ? own : around}>{children}</FocusableContext>
+  )
+}
+
+export { ReasonTooltip }
