@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactElement } from 'react'
+import type { MockInstance } from 'vitest'
 
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
@@ -141,6 +142,12 @@ async function leavingFrom(view: ReturnType<typeof render>) {
   return result
 }
 
+/** Where the middle of an element is, across the window. */
+function middleOf(element: Element) {
+  const { left, width } = element.getBoundingClientRect()
+  return left + width / 2
+}
+
 /** Two frames on, when scrolls and resizes have been told of. */
 async function painted() {
   await act(async () => {
@@ -181,6 +188,14 @@ function pinched(to: Partial<Record<keyof VisualViewport, number>>) {
   }
 }
 
+/** Rests the pointer clear of a button drawn at the page's corner. */
+async function pointerAway() {
+  await userEvent.hover(document.documentElement, {
+    force: true,
+    position: { x: 300, y: 300 },
+  })
+}
+
 function reasonButton(reason: string) {
   return (
     <IconButton aria-label="Search" unavailableReason={reason}>
@@ -215,6 +230,13 @@ function stylesOf(style: CSSStyleDeclaration) {
     [...style]
       .filter((property) => !PLACE.test(property))
       .map((property) => [property, style.getPropertyValue(property)]),
+  )
+}
+
+/** The scroll and resize listeners a spy on the window was called with. */
+function watching(spy: MockInstance<typeof window.addEventListener>) {
+  return spy.mock.calls.filter(
+    ([type]) => type === 'scroll' || type === 'resize',
   )
 }
 
@@ -484,6 +506,36 @@ describe("a reason's tooltip", () => {
       }
     })
 
+    it('goes at once as the pointer moves on to the next', async () => {
+      await pointerAway()
+      vi.useFakeTimers()
+      try {
+        const view = render(
+          <>
+            {buttonOf(REASON)}
+            {buttonOf(LONG_REASON)}
+          </>,
+        )
+        const [first, second] = view.getAllByRole('button')
+        const shown = () =>
+          view.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent)
+        fireEvent.pointerMove(document.body, { pointerType: 'mouse' })
+        fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+        act(() => {
+          vi.advanceTimersByTime(600)
+        })
+        expect(shown()).toEqual([`Search · ${REASON}`])
+
+        fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+        fireEvent.pointerEnter(second, { pointerType: 'mouse' })
+
+        expect(shown()).toEqual([`Search · ${LONG_REASON}`])
+        view.unmount()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('goes on Escape, and leaves the dialog around it', async () => {
       const view = render(
         <Dialog.Content defaultOpen>
@@ -610,6 +662,51 @@ describe("a reason's tooltip", () => {
     })
   })
 
+  it('stays centred on its button as either changes size', async () => {
+    const frame = framed(at({ left: '40%', top: '40%' }))
+    const view = render(frame(reasonButton(REASON)))
+    await userEvent.tab()
+    const button = view.getByRole('button')
+    const tooltip = view.getByRole('tooltip')
+    const { width } = tooltip.getBoundingClientRect()
+
+    view.rerender(frame(reasonButton(LONG_REASON)))
+    await painted()
+    expect(tooltip.getBoundingClientRect().width).toBeGreaterThan(width)
+    expect(middleOf(tooltip)).toBeCloseTo(middleOf(button), 0)
+
+    const before = middleOf(button)
+    // Its own easing between widths aside.
+    button.style.transition = 'none'
+    button.style.width = '80px'
+    await painted()
+    expect(middleOf(button)).toBeGreaterThan(before + 10)
+    expect(middleOf(tooltip)).toBeCloseTo(middleOf(button), 0)
+  })
+
+  it('leaves nothing listening to the window once it has gone', async () => {
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    try {
+      const view = render(inStrictMode(REASON))
+      await userEvent.tab()
+      expect(view.queryByRole('tooltip')).not.toBeNull()
+      const listening = watching(added)
+      expect(listening.map(([type]) => type)).toContain('scroll')
+      expect(listening.map(([type]) => type)).toContain('resize')
+
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(view.queryByRole('tooltip')).toBeNull()
+      })
+
+      expect(watching(removed)).toEqual(expect.arrayContaining(listening))
+    } finally {
+      added.mockRestore()
+      removed.mockRestore()
+    }
+  })
+
   it('stays inside a ThemeScope around its button', async () => {
     const view = render(
       <ThemeScope data-testid="scope">
@@ -658,12 +755,7 @@ describe("a reason's tooltip", () => {
     describe('with a Tooltip around the button', () => {
       // A pointer resting where the button is drawn would open its own
       // tooltip too, and hide what focus alone opens.
-      beforeEach(async () => {
-        await userEvent.hover(document.documentElement, {
-          force: true,
-          position: { x: 300, y: 300 },
-        })
-      })
+      beforeEach(pointerAway)
 
       it('shows the reason alone, from focus', async () => {
         const view = render(inTooltip(REASON))
