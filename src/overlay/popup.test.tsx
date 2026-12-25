@@ -1,11 +1,14 @@
+import type { RenderResult } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import Button from '../components/button'
 import ColorPicker from '../components/color-picker'
+import ComboBox from '../components/combo-box'
 import DatePicker from '../components/date-picker'
 import DateRangePicker from '../components/date-range-picker'
 import FabMenu from '../components/fab-menu'
@@ -28,9 +31,28 @@ const OPTIONS = (
 )
 
 interface Case {
+  /**
+   * The role of the field focus stays in while the surface is open, for a
+   * surface that takes none itself; the trigger otherwise.
+   */
+  field?: 'combobox'
+  /**
+   * What hides to cancel the exit: the host, or, for a surface whose trigger
+   * is inside the host, the surface itself.
+   */
+  hides?: 'surface'
   /** Renders the trigger, portalling the surface into `container`. */
   make: (container: Element) => ReactNode
   name: string
+  /**
+   * The keys that open the surface from a focused trigger, for one a press
+   * does not move focus into.
+   */
+  opensWith?: string
+  /** Brings the trigger out, for one inside another surface. */
+  prepare?: (view: RenderResult) => Promise<void>
+  /** The trigger's role, a button unless given. */
+  role?: 'menuitem'
   /** The trigger's accessible name. */
   trigger: RegExp | string
 }
@@ -80,6 +102,45 @@ const CASES: readonly Case[] = [
     ),
     name: 'Menu',
     trigger: 'Open',
+  },
+  {
+    hides: 'surface',
+    make: (container) => (
+      <Menu>
+        <Button>Open</Button>
+        <Menu.Content container={container}>
+          <Menu.Submenu>
+            <Menu.Item id="parent">Parent</Menu.Item>
+            {/* Portalled inside the menu, as React Aria moves focus into a
+                submenu only there. */}
+            <Menu.Content>
+              <Menu.Item id="child">Child</Menu.Item>
+            </Menu.Content>
+          </Menu.Submenu>
+        </Menu.Content>
+      </Menu>
+    ),
+    name: 'submenu',
+    opensWith: '{ArrowRight}',
+    prepare: async (view) => {
+      act(() => {
+        view.getByRole('button', { name: 'Open' }).focus()
+      })
+      await act(async () => userEvent.keyboard('{Enter}'))
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe('Parent')
+      })
+    },
+    role: 'menuitem',
+    trigger: 'Parent',
+  },
+  {
+    field: 'combobox',
+    make: (container) => (
+      <ComboBox container={container} label="Label" options={OPTIONS} />
+    ),
+    name: 'ComboBox',
+    trigger: /Label/,
   },
   {
     make: (container) => (
@@ -132,6 +193,42 @@ afterEach(() => {
   host = null
 })
 
+/** A Popover a field in it closes from its own keydown, on Enter. */
+function Closing() {
+  const [isOpen, setOpen] = useState(false)
+  return (
+    <Popover isOpen={isOpen} onOpenChange={setOpen}>
+      <Button>Open</Button>
+      <Popover.Content>
+        <Popover.Title>Headline</Popover.Title>
+        <input
+          aria-label="Field"
+          // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- the call site's own handler is what is under test
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              setOpen(false)
+            }
+          }}
+        />
+      </Popover.Content>
+    </Popover>
+  )
+}
+
+/** Lets two frames go by, past the one focus comes back in. */
+async function frames() {
+  await act(
+    async () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+}
+
 /** Starts the surface closing and returns it while its exit runs. */
 async function leaving() {
   const open = surface()
@@ -145,20 +242,37 @@ async function leaving() {
   return open
 }
 
-/** Renders the case with its surface portalled into a host of its own. */
-async function opened({ make, trigger }: Case) {
+/**
+ * Renders the case with its surface portalled into a host of its own, and
+ * opens it. `home` is where focus rests while it is open, if not inside it,
+ * and where it goes back to.
+ */
+async function opened(item: Case) {
   host = document.createElement('div')
   document.body.append(host)
-  const view = render(make(host))
-  const button = view.getByRole('button', { name: trigger })
-  await act(async () => userEvent.click(button))
+  const view = render(item.make(host))
+  await item.prepare?.(view)
+  const button = view.getByRole(item.role ?? 'button', { name: item.trigger })
+  const home = item.field === undefined ? button : view.getByRole(item.field)
+  // The menu a submenu opens from, which stays.
+  const under = surface()
+  await press(item, button)
   await waitFor(() => {
-    const open = surface()
-    expect(open).not.toBeNull()
-    expect(open?.hasAttribute('data-entering')).toBe(false)
-    expect(open?.contains(document.activeElement)).toBe(true)
+    expect(showing(item, home)).toBe(true)
   })
-  return { button, view }
+  return { button, home, under, view }
+}
+
+/** Opens the surface from its trigger, by a press or by its keys. */
+async function press({ opensWith }: Case, button: HTMLElement) {
+  if (opensWith === undefined) {
+    await act(async () => userEvent.click(button))
+    return
+  }
+  act(() => {
+    button.focus()
+  })
+  await act(async () => userEvent.keyboard(opensWith))
 }
 
 function pressEscape() {
@@ -177,34 +291,57 @@ async function running(closing: HTMLElement) {
   })
 }
 
-/** The surface React Aria places, the element its exit runs on. */
+/** Whether a surface has entered, open, with focus where it belongs. */
+function showing({ field }: Case, home: HTMLElement) {
+  const open = surface()
+  return (
+    open !== null &&
+    !open.hasAttribute('data-entering') &&
+    !open.hasAttribute('data-exiting') &&
+    (field === undefined
+      ? open.contains(document.activeElement)
+      : document.activeElement === home)
+  )
+}
+
+/**
+ * The surface React Aria places in the case's host, the element its exit
+ * runs on: the innermost, for a submenu inside its menu.
+ */
 function surface() {
-  return document.querySelector<HTMLElement>('[data-placement]')
+  return surfaces().at(-1) ?? null
+}
+
+function surfaces() {
+  return [
+    ...(host ?? document).querySelectorAll<HTMLElement>('[data-placement]'),
+  ]
 }
 
 describe('a surface reopened during its exit', () => {
   it.each(CASES)(
     '$name takes focus again, and Escape closes it',
     async (item) => {
-      const { button } = await opened(item)
+      const { button, home, under } = await opened(item)
       const closing = await leaving()
 
-      act(() => {
-        button.click()
-      })
+      if (item.opensWith === undefined) {
+        act(() => {
+          button.click()
+        })
+      } else {
+        await press(item, button)
+      }
       await waitFor(() => {
-        const open = surface()
-        expect(open).not.toBeNull()
-        expect(open?.hasAttribute('data-exiting')).toBe(false)
-        expect(open?.contains(document.activeElement)).toBe(true)
+        expect(showing(item, home)).toBe(true)
       })
       // A new surface, which is what moved focus in.
       expect(closing.isConnected).toBe(false)
 
       pressEscape()
       await waitFor(() => {
-        expect(surface()).toBeNull()
-        expect(document.activeElement).toBe(button)
+        expect(surface()).toBe(under)
+        expect(document.activeElement).toBe(home)
       })
     },
   )
@@ -214,22 +351,23 @@ describe('a surface whose exit is cancelled', () => {
   it.each(CASES)(
     '$name still goes, and hands focus back to the trigger',
     async (item) => {
-      const { button } = await opened(item)
+      const { home, under } = await opened(item)
       const closing = await leaving()
       await running(closing)
 
       // What a tab or a pane hiding its content partway does to the exit.
-      if (host !== null) {
-        host.style.display = 'none'
+      const hidden = item.hides === 'surface' ? closing : host
+      if (hidden !== null) {
+        hidden.style.display = 'none'
       }
       await waitFor(() => {
         expect(closing.isConnected).toBe(false)
-        expect(document.activeElement).toBe(button)
+        expect(document.activeElement).toBe(home)
       })
-      if (host !== null) {
-        host.style.display = ''
+      if (hidden !== null) {
+        hidden.style.display = ''
       }
-      expect(surface()).toBeNull()
+      expect(surface()).toBe(under)
     },
   )
 
@@ -289,11 +427,127 @@ describe('a surface during its exit', () => {
     expect(getComputedStyle(box).outlineStyle).toBe('solid')
 
     await leaving()
-    expect(getComputedStyle(box).outlineStyle).toBe('solid')
+    // Read on every frame, the one focus rests on the body in included,
+    // until the list has gone and focus is back on the field.
+    const rings: string[] = []
+    await act(
+      async () =>
+        new Promise<void>((resolve) => {
+          const read = () => {
+            rings.push(getComputedStyle(box).outlineStyle)
+            if (surface() === null && document.activeElement === button) {
+              resolve()
+            } else {
+              requestAnimationFrame(read)
+            }
+          }
+          read()
+        }),
+    )
+    expect(rings.length).toBeGreaterThan(2)
+    expect(rings.filter((ring) => ring !== 'solid')).toEqual([])
+  })
+})
+
+describe('focus handed back from a leaving surface', () => {
+  // Run several times, since whether focus was rescued once it had landed
+  // on an inert item was a race that went either way.
+  it.each([1, 2, 3, 4])(
+    "goes to the menu's trigger when an item in a submenu is chosen, run %i",
+    async () => {
+      const view = render(
+        <Menu>
+          <Button>Open</Button>
+          <Menu.Content>
+            <Menu.Submenu>
+              <Menu.Item id="parent">Parent</Menu.Item>
+              <Menu.Content>
+                <Menu.Item id="child">Child</Menu.Item>
+              </Menu.Content>
+            </Menu.Submenu>
+          </Menu.Content>
+        </Menu>,
+      )
+      const button = view.getByRole('button', { name: 'Open' })
+      act(() => {
+        button.focus()
+      })
+      await act(async () => userEvent.keyboard('{Enter}'))
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe('Parent')
+      })
+      await act(async () => userEvent.keyboard('{ArrowRight}'))
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe('Child')
+      })
+
+      await act(async () => userEvent.keyboard('{Enter}'))
+      // Back on the trigger while both surfaces are still leaving, rather
+      // than whenever React Aria next restores focus.
+      await waitFor(() => {
+        expect(document.activeElement).toBe(button)
+        expect(
+          document.querySelector('[data-placement][data-exiting]'),
+        ).not.toBeNull()
+      })
+      await waitFor(() => {
+        expect(document.querySelector('[data-placement]')).toBeNull()
+      })
+      expect(document.activeElement).toBe(button)
+    },
+  )
+
+  it('does not open a hover Popover again as Escape closes it', async () => {
+    const view = render(
+      <>
+        <button type="button">Before</button>
+        <Popover closeDelay={0} delay={0} trigger="hover">
+          <Button>Open</Button>
+          <Popover.Content>
+            <Popover.Title>Headline</Popover.Title>
+            <Button>Inside</Button>
+          </Popover.Content>
+        </Popover>
+      </>,
+    )
+    act(() => {
+      view.getByRole('button', { name: 'Before' }).focus()
+    })
+    // Focus reaching the trigger opens it, as a pointer resting there does.
+    await act(async () => userEvent.keyboard('{Tab}'))
+    const inside = await view.findByRole('button', { name: 'Inside' })
+    act(() => {
+      inside.focus()
+    })
+
+    await act(async () => userEvent.keyboard('{Escape}'))
     await waitFor(() => {
-      expect(surface()).toBeNull()
+      expect(document.querySelector('[data-placement]')).toBeNull()
+    })
+    await frames()
+    expect(document.querySelector('[data-placement]')).toBeNull()
+    expect(document.activeElement).toBe(
+      view.getByRole('button', { name: 'Open' }),
+    )
+  })
+
+  it("does not open a Popover again from the Enter that closed it in a field's keydown", async () => {
+    const view = render(<Closing />)
+    const button = view.getByRole('button', { name: 'Open' })
+    await act(async () => userEvent.click(button))
+    const field = await view.findByRole('textbox', { name: 'Field' })
+    act(() => {
+      field.focus()
+    })
+
+    // The browser's own click for Enter comes after the keydown, and lands
+    // wherever focus is by then.
+    await act(async () => userEvent.keyboard('{Enter}'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-placement]')).toBeNull()
       expect(document.activeElement).toBe(button)
     })
-    expect(getComputedStyle(box).outlineStyle).toBe('solid')
+    await frames()
+    expect(document.querySelector('[data-placement]')).toBeNull()
   })
 })

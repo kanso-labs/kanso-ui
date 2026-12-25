@@ -16,9 +16,19 @@ import { useState } from 'react'
 // it leaves, a key press would still reach the button or option focused in
 // it, and a screen reader would still read it. `inert` comes on with
 // `data-exiting`, which takes the surface out of the accessibility tree, and
-// focus goes back at once to what held it as the surface mounted — the
-// trigger, where React Aria would have returned it when the surface went.
-// `pointer-events: none`, in the exit's own style, is the pointer's half.
+// focus leaves it at once. It goes back a frame later to what held it as the
+// surface mounted — the trigger, where React Aria would have returned it
+// when the surface went — the way React Aria itself restores it: only if it
+// is still on the body by then, and through the cancelable
+// `react-aria-focus-scope-restore` event, which a trigger that opens on
+// focus listens for so that focus coming back does not open it again. The
+// frame is what lets the key press that closed the surface finish first, so
+// the click Enter fires when no handler prevented it lands on the body
+// rather than on the trigger, opening the popup again. A target inside
+// another surface that is itself leaving — a submenu's parent item, inside
+// the menu closing with it — is inert, so focus follows that surface's own
+// target instead. `pointer-events: none`, in the exit's own style, is the
+// pointer's half.
 //
 // **Reopening during the exit opens a new surface.** React Aria interrupts
 // the exit and keeps the same surface, so whatever it does on mount — focus
@@ -40,6 +50,13 @@ import { useState } from 'react'
 // it replaces while leaving a new one running. Disclosure's panel settles a
 // cancelled transition the same way — see src/hooks/settleDisclosurePanel.ts.
 
+// What each surface hands focus back to, for one nested in another that
+// leaves with it.
+const restoreTargets = new WeakMap<Element, HTMLElement | null>()
+
+// React Aria's own event, sent before it restores focus to an element.
+const RESTORE_FOCUS_EVENT = 'react-aria-focus-scope-restore'
+
 type SettledExitOptions = {
   /** Make the surface inert while it leaves. */
   inertWhileLeaving: boolean
@@ -52,6 +69,52 @@ type SettledExitOptions = {
    * one autofocusing a field does.
    */
   trigger?: RefObject<Element | null> | undefined
+}
+
+/** Hands focus back from a leaving surface, a frame on, as React Aria does. */
+function handBack(surface: HTMLElement) {
+  const owner = surface.ownerDocument
+  requestAnimationFrame(() => {
+    if (
+      owner.activeElement !== owner.body ||
+      !surface.hasAttribute('data-exiting')
+    ) {
+      return
+    }
+    const target = restoreTarget(surface)
+    if (
+      target?.isConnected === true &&
+      target.dispatchEvent(
+        new CustomEvent(RESTORE_FOCUS_EVENT, {
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    ) {
+      target.focus({ preventScroll: true })
+    }
+  })
+}
+
+/**
+ * Where focus goes back to from a leaving surface: its own target, or, while
+ * that sits in another leaving surface, the target that one goes back to.
+ */
+function restoreTarget(surface: Element): HTMLElement | null {
+  const visited = new Set<Element>([surface])
+  let target = restoreTargets.get(surface) ?? null
+  let held = target?.closest('[inert]')
+  while (
+    held !== null &&
+    held !== undefined &&
+    restoreTargets.has(held) &&
+    !visited.has(held)
+  ) {
+    visited.add(held)
+    target = restoreTargets.get(held) ?? null
+    held = target?.closest('[inert]')
+  }
+  return target
 }
 
 /**
@@ -96,26 +159,24 @@ function useSettledExit(
         : handed instanceof HTMLElement
           ? handed
           : null
+    restoreTargets.set(surface, restoreTo)
     const sync = () => {
       const isLeaving = surface.hasAttribute('data-exiting')
       if (inertWhileLeaving) {
         surface.inert = isLeaving
         // The browser moves focus off an inert element only at its next
         // rendering step, and a key pressed before then would still reach
-        // it, so focus leaves at once, for where React Aria would have
-        // returned it at the end of the exit. React Aria stops containing
-        // focus in a surface once it is exiting, so nothing pulls it back.
+        // it, so focus leaves at once and comes back a frame on. React Aria
+        // stops containing focus in a surface once it is exiting, so nothing
+        // pulls it back in.
         const focused = surface.ownerDocument.activeElement
         if (
           isLeaving &&
           focused instanceof HTMLElement &&
           surface.contains(focused)
         ) {
-          if (restoreTo?.isConnected) {
-            restoreTo.focus({ preventScroll: true })
-          } else {
-            focused.blur()
-          }
+          focused.blur()
+          handBack(surface)
         }
       }
       onLeavingChange?.(isLeaving)

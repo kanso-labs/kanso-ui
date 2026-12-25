@@ -349,9 +349,10 @@ function selectContent(
         // Opening the list moves focus into it, out of the box, so the box
         // is told it is focused while the list is open — otherwise its ring
         // went out as the list it opened arrived. And while the list plays
-        // its exit, since focus rests on the body until the list has gone
-        // and React Aria hands it back to the box, and the ring otherwise
-        // went out for that long and came back.
+        // its exit, since focus leaves the closing list at once and comes
+        // back to the box a frame later, as React Aria restores it — see
+        // src/hooks/useSettledExit.ts — and the ring otherwise went out for
+        // that frame and came back.
         isFocused={state.isOpen || isListLeaving}
         isInvalid={state.isInvalid}
         isRequired={state.isRequired}
