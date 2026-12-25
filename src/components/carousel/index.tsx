@@ -117,6 +117,15 @@ const PADDING = 16
 
 const DEFAULT_ITEM_SIZE = 240
 
+/**
+ * How far short of its end a scroll still counts as there. A rest is a
+ * fraction of a pixel wherever the items' widths are, and a browser stops at
+ * a pixel of its own near it: up to 1px short unzoomed, and more under a CSS
+ * `zoom` below 1, whose pixels are larger. Half the gap between two items
+ * covers that, and is far less than the way from one rest to the next.
+ */
+const END_SLACK = GAP / 2
+
 /** How much of an item is masked off each side. */
 const INSET = '--carousel-item-inset'
 
@@ -383,7 +392,9 @@ function along(
 /**
  * A row of items that scrolls on and off the screen, in the carousel page's
  * multi-browse, hero or uncontained layout. Name it with `label`, and give it
- * a `Carousel.Item` for each item.
+ * a `Carousel.Item` for each item. For text that runs right to left, set the
+ * `dir` attribute on the carousel or on anything round it: `direction` in CSS
+ * alone places the items wrongly.
  *
  * ```tsx
  * <Carousel label="Label">
@@ -441,7 +452,7 @@ function Carousel({
     : Math.max(count * step - GAP + 2 * PADDING - width, 0)
   const lastLarge = arrangement.largeCount - 1
   const atStart = scrolled <= 0.5
-  const atEnd = scrolled >= end - 0.5
+  const atEnd = scrolled >= end - END_SLACK
   const position = masked && step > 0 ? scrolled / step : 0
   const drawn = masked
     ? placements(layout, arrangement, room, PADDING, count, position)
@@ -527,6 +538,13 @@ function Carousel({
   // Focus arriving in an item a masking layout is not drawing large.
   // Uncontained items are where they are drawn, so the browser's own
   // scrolling of focus into view is already right for them.
+  //
+  // The scroll is asked for twice. The browser scrolls focus into view too:
+  // Chromium and Firefox before this event, but WebKit in a task after it,
+  // from where the item was drawn before the carousel moved, which stopped
+  // the carousel's scroll or took it to another rest. Asking again in the
+  // next frame wins over that scroll, whether it has run by then or not, and
+  // changes nothing where the carousel is there or on its way.
   const reveal = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
       const { target } = event
@@ -541,7 +559,11 @@ function Carousel({
       }
       const geometry = { end, lastLarge, masked, scrolled, step }
       const offset = Math.min(restRevealing(index, geometry) * step, end)
-      scrollAlong(scrollerRef.current, offset)
+      const scroller = scrollerRef.current
+      scrollAlong(scroller, offset)
+      scroller?.ownerDocument.defaultView?.requestAnimationFrame(() => {
+        scrollAlong(scroller, offset)
+      })
     },
     [end, lastLarge, masked, scrolled, step],
   )
@@ -673,7 +695,7 @@ function CarouselItem({
     ) {
       return undefined
     }
-    registerPlacement()
+    registerPlacement(item.ownerDocument)
     const keyframes = resting.flatMap((places) =>
       places
         .slice(index, index + 1)
@@ -754,14 +776,25 @@ function keyframeOf(
   }
 }
 
-// Registers the two variables, for the document and once in it: a second
-// registration throws, as one by another copy of the library does, and that
-// one says the same. Without `registerProperty` there is no `ScrollTimeline`
-// either, and React's lengths are read unregistered.
-function registerPlacement() {
+// The documents the two variables are registered in.
+const registered = new WeakSet<Document>()
+
+// Registers the two variables in the document an item is in, which is not
+// the script's own where the carousel is rendered into an iframe or another
+// window: unregistered there, a length does not interpolate, and the items
+// jumped from rest to rest. A second registration throws, as one by another
+// copy of the library does, and that one says the same. Without
+// `registerProperty` there is no `ScrollTimeline` either, and React's
+// lengths are read unregistered. A document with no window draws nothing.
+function registerPlacement(document: Document) {
+  const view = document.defaultView
+  if (view === null || registered.has(document)) {
+    return
+  }
+  registered.add(document)
   for (const name of [INSET, SHIFT]) {
     try {
-      CSS.registerProperty({
+      view.CSS.registerProperty({
         inherits: false,
         initialValue: '0px',
         name,

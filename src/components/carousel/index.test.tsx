@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity, createRef, Suspense, use } from 'react'
+import { createPortal } from 'react-dom'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -361,6 +362,46 @@ describe('carousel', () => {
       expect(previous.hasAttribute('disabled')).toBe(false)
     })
 
+    // The last rest is a fraction of a pixel at these widths, and Chromium
+    // stops more than half a pixel short of it.
+    it.each([
+      { dir: 'rtl', inlineSize: 608, zoom: 1 },
+      { dir: 'ltr', inlineSize: 633, zoom: 0.9 },
+      { dir: 'rtl', inlineSize: 633, zoom: 0.33 },
+    ] as const)(
+      'disables next where the scroll ends short of the last rest, $dir at $zoom',
+      async ({ dir, inlineSize, zoom }) => {
+        const { container, getByRole } = render(
+          <div
+            dir={dir}
+            {...stylex.props(probeStyles.sized(`${inlineSize}px`))}
+          >
+            <Carousel label="Label">
+              {LABELS.map((label) => (
+                <Carousel.Item key={label}>{label}</Carousel.Item>
+              ))}
+            </Carousel>
+          </div>,
+        )
+        container.style.zoom = `${zoom}`
+        await frames()
+        const scroller = getByRole('region').firstElementChild
+        const next = getByRole('button', { name: 'Next slide' })
+        expect(next.hasAttribute('disabled')).toBe(false)
+
+        act(() => {
+          scroller?.scrollTo({
+            behavior: 'instant',
+            left: dir === 'rtl' ? -9999 : 9999,
+          })
+        })
+
+        await waitFor(() => {
+          expect(next.hasAttribute('disabled')).toBe(true)
+        })
+      },
+    )
+
     // A disabled button cannot hold focus, so the browser drops it on the
     // body as next disables at the end, and the reader's next Tab starts
     // from the top of the page. The other button is where focus goes.
@@ -468,6 +509,21 @@ describe('carousel', () => {
       await scrollCarousel(scroller, 3 * STEP)
 
       await focusInto(getByRole('button', { name: 'Second item' }))
+
+      expect(scroller.scrollLeft).toBe(STEP)
+    })
+
+    // WebKit scrolls focus into view after the focus event rather than
+    // before it, which here is a scroll the test makes.
+    it('scrolls to the rest though the browser scrolls after the focus', async () => {
+      const { getByRole, scroller } = setup()
+      await scrollCarousel(scroller, 3 * STEP)
+
+      act(() => {
+        getByRole('button', { name: 'Second item' }).focus()
+        scroller.scrollTo({ left: 0 })
+      })
+      await frames()
 
       expect(scroller.scrollLeft).toBe(STEP)
     })
@@ -765,6 +821,52 @@ describe('carousel', () => {
       const { getByRole } = setup()
       expect(insetOn(getByRole('group', { name: '2 of 6' }))).toBe('36px')
       expect(insetOn(getByRole('button', { name: 'Second item' }))).toBe('0px')
+    })
+
+    // A length interpolates only where it is registered, and a document
+    // registers its own: a quarter of the way, the second item's 36px is 27.
+    it('moves the items between rests in another document', async () => {
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const other = frame.contentDocument
+      if (other === null) {
+        throw new TypeError('expected the frame to hold a document')
+      }
+      for (const sheet of document.styleSheets) {
+        const style = other.createElement('style')
+        style.textContent = Array.from(
+          sheet.cssRules,
+          (rule) => rule.cssText,
+        ).join('\n')
+        other.head.append(style)
+      }
+      const view = render(
+        createPortal(
+          <div {...stylex.props(probeStyles.frame)}>
+            <Carousel label="Label">
+              {LABELS.map((label) => (
+                <Carousel.Item key={label}>{label}</Carousel.Item>
+              ))}
+            </Carousel>
+          </div>,
+          other.body,
+        ),
+      )
+      const scroller = other.querySelector<HTMLElement>('section > div')
+      const [, second] = other.querySelectorAll('[role="group"]')
+      if (scroller === null) {
+        throw new TypeError('expected the carousel in the frame')
+      }
+      scroller.style.scrollSnapType = 'none'
+
+      act(() => {
+        scroller.scrollTo({ behavior: 'instant', left: STEP / 4 })
+      })
+      await frames()
+
+      expect(insetOn(second)).toBe('27px')
+      view.unmount()
+      frame.remove()
     })
 
     // The track lays the items out, so its direction places them.
