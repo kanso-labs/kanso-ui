@@ -5,6 +5,7 @@ import type {
   HTMLAttributes,
   ReactNode,
   RefAttributes,
+  RefObject,
 } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
@@ -16,15 +17,17 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 
 import type { CarouselLayout, Placement } from '../../carousel/arrangement'
 
-import { arrange, GAP, placements } from '../../carousel/arrangement'
+import { arrange, GAP, placements, rests } from '../../carousel/arrangement'
 import { ChevronEndGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
+import { mergeRefs } from '../../render/ref'
 import { focus } from '../../styles/focus'
 import { mergeStyles } from '../../styles/merge'
 import { radii, spacing } from '../../tokens/design.tokens.stylex'
@@ -62,9 +65,22 @@ import IconButton from '../icon-button'
 // which stays put while it scrolls, and a run of empty markers one item
 // apart after it, which is what gives the scroller its length and its rests:
 // each marker's end is a scroll-snap point, and a mark at the scroller's
-// start is the first. The position the scroller reports is what the items
-// are drawn from. Uncontained has no rests and no masks, so its items scroll
-// in the track themselves, snapping to their own starts.
+// start is the first. Uncontained has no rests and no masks, so its items
+// scroll in the track themselves, snapping to their own starts.
+//
+// **Two things draw an item from that position, one over the other.** React
+// writes its place and its mask from each scroll event, a frame or more
+// after the browser has scrolled. Where the browser has `ScrollTimeline`,
+// two animations of the same two properties run over what React wrote, with
+// a keyframe at each rest and the scroller's own progress as their clock, so
+// the items move with the scroll and go on moving while the main thread is
+// busy. They are made through the Web Animations API rather than as CSS
+// `animation-timeline`: the keyframes are numbers worked out from the
+// carousel's width and how many items it has, which no stylesheet can hold.
+// They are two rather than one because a browser runs an animation off the
+// main thread only when it can run every property in it there, and Chromium
+// draws a scroll-driven `clip-path` on the main thread. Where there is no
+// `ScrollTimeline`, and on a server, what React wrote is what shows.
 //
 // **It is the ARIA carousel pattern**, since React Aria has no carousel: a
 // region named by `label` and described as a carousel, each item a group
@@ -181,6 +197,12 @@ const styles = stylex.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  // Which way along the text is, for a transform, which knows nothing of the
+  // text's direction. Declared rather than read by a script, so the item's
+  // animation turns over with `dir` as the rest of the carousel does.
+  itemMasked: {
+    '--carousel-item-direction': { ':dir(rtl)': '-1', default: '1' },
+  },
   // An uncontained item, which scrolls in the track and rests at its start.
   itemUncontained: {
     scrollSnapAlign: 'start',
@@ -258,10 +280,13 @@ const styles = stylex.create({
 const placed = stylex.create({
   // Where a masking layout draws an item: moved along from where the track
   // lays it out, and cut to its width at both sides with the page's corner.
-  item: (inlineSize: string, shift: string, clip: string) => ({
-    clipPath: clip,
+  // By `translate` rather than an inset, which would lay the track out again
+  // at every step of a scroll, and rather than `transform`, which is left to
+  // the call site.
+  item: (inlineSize: string, translate: string, clipPath: string) => ({
+    clipPath,
     inlineSize,
-    insetInlineStart: shift,
+    translate,
   }),
   marker: (inlineSize: string) => ({
     inlineSize,
@@ -279,6 +304,10 @@ type Slot = {
   layout: CarouselLayout
   /** Where it is drawn, for a layout that masks. */
   placement: Placement | undefined
+  /** Where every item is drawn at each rest, for a layout that masks. */
+  resting: Placement[][]
+  /** What scrolls, whose progress the items are animated by. */
+  scrollerRef: RefObject<HTMLDivElement | null>
 }
 
 const SlotContext = createContext<null | Slot>(null)
@@ -368,6 +397,7 @@ function Carousel({
   const drawn = masked
     ? placements(layout, arrangement, room, PADDING, count, position)
     : []
+  const resting = useRests(layout, room, itemSize, count)
 
   // Measured before the first paint, again on every scroll, and whenever
   // the scroller's width changes. A right-to-left scroller counts its offset
@@ -473,6 +503,8 @@ function Carousel({
     large: arrangement.large,
     layout,
     placement: drawn[index],
+    resting,
+    scrollerRef,
   }))
 
   return (
@@ -560,14 +592,51 @@ function CarouselItem({
   const index = slot?.index ?? 0
   const large = slot?.large ?? 0
   const placement = slot?.placement
+  const resting = slot?.resting
+  const scrollerRef = slot?.scrollerRef
   const visibleWidth = placement === undefined ? large : placement.width
-  const inset = (large - visibleWidth) / 2
+  const at =
+    placement === undefined ? undefined : drawnAt(placement, index, large)
+  const itemRef = useRef<HTMLDivElement>(null)
+  const mergedRef = useMemo(() => mergeRefs(itemRef, ref ?? undefined), [ref])
+
+  // The animations that place and mask the item as the scroller moves; see
+  // the header. The scroller's progress runs from its first rest to its last
+  // and the rests are evenly apart, as keyframes without offsets are.
+  useLayoutEffect(() => {
+    const item = itemRef.current
+    const source = scrollerRef?.current ?? null
+    if (
+      item === null ||
+      source === null ||
+      resting === undefined ||
+      resting.length < 2 ||
+      typeof ScrollTimeline === 'undefined'
+    ) {
+      return undefined
+    }
+    const keyframes = resting.flatMap((places) =>
+      places
+        .slice(index, index + 1)
+        .map((place) => drawnAt(place, index, large)),
+    )
+    const timeline = new ScrollTimeline({ axis: 'inline', source })
+    const animations = [
+      keyframes.map(({ translate }) => ({ translate })),
+      keyframes.map(({ clipPath }) => ({ clipPath })),
+    ].map((frames) => item.animate(frames, { fill: 'both', timeline }))
+    return () => {
+      for (const animation of animations) {
+        animation.cancel()
+      }
+    }
+  }, [index, large, resting, scrollerRef])
 
   return (
     <div
       aria-label={messages.slideLabel(index + 1, count)}
       aria-roledescription={messages.slide}
-      ref={ref}
+      ref={mergedRef}
       // The pattern's own role for a slide. Its suggested `fieldset` is a
       // form's grouping, with a legend and a border of its own.
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
@@ -578,12 +647,9 @@ function CarouselItem({
           styles.item,
           slot?.layout === 'uncontained' && styles.itemUncontained,
           slot?.layout === 'uncontained' && placed.uncontained(`${large}px`),
-          placement !== undefined &&
-            placed.item(
-              `${large}px`,
-              `${placement.left - inset - index * (large + GAP)}px`,
-              `inset(0 ${inset}px round ${radii.xl})`,
-            ),
+          at !== undefined && styles.itemMasked,
+          at !== undefined &&
+            placed.item(`${large}px`, at.translate, at.clipPath),
         ),
         props,
       )}
@@ -593,6 +659,18 @@ function CarouselItem({
         : children}
     </div>
   )
+}
+
+// The two properties that draw an item where a masking layout places it:
+// moved along from where the track lays it out, at the large width, and cut
+// to its own width at both sides.
+function drawnAt({ left, width }: Placement, index: number, large: number) {
+  const inset = (large - width) / 2
+  const shift = left - inset - index * (large + GAP)
+  return {
+    clipPath: `inset(0 ${inset}px round ${radii.xl})`,
+    translate: `calc(${shift}px * var(--carousel-item-direction))`,
+  }
 }
 
 // Focus to the button other than the one that has just disabled, unless
@@ -635,6 +713,22 @@ function scrollAlong(scroller: HTMLElement | null, offset: number) {
   }
   const sign = getComputedStyle(scroller).direction === 'rtl' ? -1 : 1
   scroller.scrollTo({ left: sign * offset })
+}
+
+// Where every item is drawn at each rest, as one array for as long as the
+// geometry holds: a new one makes every item's animations again. A hook of
+// its own, since the carousel's render reads the scroll too, and memoized
+// there the array was a new one at every scroll event.
+function useRests(
+  layout: CarouselLayout,
+  room: number,
+  itemSize: number,
+  count: number,
+): Placement[][] {
+  return useMemo(
+    () => rests(arrange(layout, room, itemSize, count), room, PADDING, count),
+    [count, itemSize, layout, room],
+  )
 }
 
 Carousel.Item = CarouselItem

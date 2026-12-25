@@ -1,6 +1,8 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { createRef } from 'react'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { CarouselProps } from '.'
 
@@ -57,6 +59,26 @@ async function frames() {
         requestAnimationFrame(resolve)
       })
     })
+  })
+}
+
+// Keeps an event from everything else that listens for it.
+function mute(event: Event) {
+  event.stopImmediatePropagation()
+}
+
+// Where each item is drawn along the text from the scroller's start edge, in
+// tenths of a pixel, whichever way the text runs.
+function places(scroller: HTMLElement) {
+  const bounds = scroller.getBoundingClientRect()
+  const isRtl = getComputedStyle(scroller).direction === 'rtl'
+  const items = scroller.querySelectorAll('[role="group"]')
+  return Array.from(items, (item) => {
+    const { left, right } = drawn(item)
+    return {
+      start: (isRtl ? bounds.right - right : left - bounds.left).toFixed(1),
+      width: (right - left).toFixed(1),
+    }
   })
 }
 
@@ -547,6 +569,156 @@ describe('carousel', () => {
         .querySelector('svg')
       expect(flipped && getComputedStyle(flipped).transform).toBe('none')
       expect(forward && getComputedStyle(forward).transform).not.toBe('none')
+    })
+  })
+
+  // Where the browser has scroll timelines the items are drawn by the
+  // scroll itself, and where it has none by what React writes from each
+  // scroll event. The two have to agree, at a rest and between two.
+  describe('drawing from the scroll', () => {
+    const OFFSETS = [0, STEP / 2, STEP, 3.25 * STEP, 5 * STEP]
+
+    async function placesAlong(dir: 'ltr' | 'rtl') {
+      const view = setup({}, dir)
+      view.scroller.style.scrollSnapType = 'none'
+      const along = []
+      for (const offset of OFFSETS) {
+        // One scroll at a time: each read is of where the last one landed.
+        // oxlint-disable-next-line no-await-in-loop -- see above
+        await scrollCarousel(view.scroller, dir === 'rtl' ? -offset : offset)
+        along.push(places(view.scroller))
+      }
+      const [item] = view.getAllByRole('group')
+      const animations = item.getAnimations()
+      view.unmount()
+      return { along, animations }
+    }
+
+    it.each(['ltr', 'rtl'] as const)(
+      'draws the items in the same places with and without scroll timelines, %s',
+      async (dir) => {
+        const driven = await placesAlong(dir)
+        vi.stubGlobal('ScrollTimeline', undefined)
+        try {
+          const written = await placesAlong(dir)
+
+          expect(driven.animations).toHaveLength(2)
+          expect(written.animations).toHaveLength(0)
+          expect(driven.along).toEqual(written.along)
+        } finally {
+          vi.unstubAllGlobals()
+        }
+      },
+    )
+
+    // React hears of a scroll late, and later still while the main thread is
+    // busy. Kept from hearing of it at all, it leaves the drawing to the
+    // scroll.
+    it('moves the items without waiting for React to hear of the scroll', async () => {
+      const { scroller } = setup()
+      // The resize observer reports once by itself, and reads the scroll
+      // with the width.
+      await frames()
+      window.addEventListener('scroll', mute, { capture: true })
+      try {
+        await scrollCarousel(scroller, 5 * STEP)
+
+        expect(shown(scroller)).toEqual([56, 168, 240])
+      } finally {
+        window.removeEventListener('scroll', mute, { capture: true })
+      }
+    })
+
+    // Chromium keeps an animation off the main thread only if it can run
+    // every property in it there, which it cannot `clip-path`.
+    it('animates the place apart from the mask, by the scroller', () => {
+      const { getAllByRole, scroller } = setup()
+      const animations = getAllByRole('group')[1].getAnimations()
+
+      expect(
+        animations.map(({ effect, timeline }) => {
+          const [first = {}] =
+            effect instanceof KeyframeEffect ? effect.getKeyframes() : []
+          return {
+            properties: ['clipPath', 'translate'].filter(
+              (name) => name in first,
+            ),
+            source:
+              timeline instanceof ScrollTimeline ? timeline.source : undefined,
+          }
+        }),
+      ).toEqual([
+        { properties: ['translate'], source: scroller },
+        { properties: ['clipPath'], source: scroller },
+      ])
+    })
+
+    it('keeps its animations through a scroll, and drops them with the item', async () => {
+      const { getAllByRole, scroller, unmount } = setup()
+      const [item] = getAllByRole('group')
+      const before = item.getAnimations()
+
+      await scrollCarousel(scroller, 2 * STEP)
+
+      expect(before).toHaveLength(2)
+      // By identity: two animations compare equal whatever they animate.
+      expect(item.getAnimations().map((now, at) => now === before[at])).toEqual(
+        [true, true],
+      )
+
+      unmount()
+
+      expect(before.map(({ playState }) => playState)).toEqual(['idle', 'idle'])
+    })
+
+    // A server has neither a scroller nor a timeline, so its markup is what
+    // React writes, and the animations are made once the browser has it.
+    it('takes over markup a server rendered without a mismatch', async () => {
+      const tree = (
+        <div {...stylex.props(probeStyles.frame)}>
+          <Carousel label="Label">
+            {LABELS.map((label) => (
+              <Carousel.Item key={label}>{label}</Carousel.Item>
+            ))}
+          </Carousel>
+        </div>
+      )
+      const container = document.createElement('div')
+      container.innerHTML = renderToString(tree)
+      document.body.append(container)
+      const onRecoverableError = vi.fn<() => void>()
+
+      const view = render(tree, {
+        container,
+        hydrate: true,
+        onRecoverableError,
+      })
+      await frames()
+
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(view.getAllByRole('group')[0].getAnimations()).toHaveLength(2)
+      view.unmount()
+      container.remove()
+    })
+
+    it('leaves uncontained items to their track', () => {
+      const { getAllByRole } = setup({ layout: 'uncontained' })
+
+      for (const item of getAllByRole('group')) {
+        expect(item.getAnimations()).toHaveLength(0)
+        expect(getComputedStyle(item).translate).toBe('none')
+      }
+    })
+
+    it('hands the call site’s ref the item it animates', () => {
+      const ref = createRef<HTMLDivElement>()
+      const { getByRole } = render(
+        <Carousel label="Label">
+          <Carousel.Item ref={ref}>First item</Carousel.Item>
+        </Carousel>,
+      )
+
+      expect(ref.current).toBe(getByRole('group'))
     })
   })
 
