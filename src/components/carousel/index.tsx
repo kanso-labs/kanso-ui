@@ -5,7 +5,6 @@ import type {
   HTMLAttributes,
   ReactNode,
   RefAttributes,
-  RefObject,
 } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
@@ -25,7 +24,6 @@ import {
 import type { CarouselLayout, Placement } from '../../carousel/arrangement'
 
 import { arrange, GAP, placements, rests } from '../../carousel/arrangement'
-import { placementVars } from '../../carousel/placement.stylex'
 import { ChevronEndGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
 import { mergeRefs } from '../../render/ref'
@@ -86,8 +84,11 @@ import IconButton from '../icon-button'
 // on the main thread. Animated by name, the place ran ahead of the mask on a
 // busy page, and the items slid past masks still drawn for where they had
 // been, with gaps between them many times the 8dp: in Chromium with an
-// animation for each, and in Firefox even with both in one. A variable is
-// animated on the main thread everywhere, so the two are never apart.
+// animation for each, and in Firefox even with both in one. Variables, both
+// run on the main thread, and there the two stay together in both.
+// They are registered from here, as lengths so that they interpolate and as
+// not inherited, so a frame of a scroll restyles the items and nothing they
+// hold. StyleX registers a typed variable of its own as inherited.
 //
 // **It is the ARIA carousel pattern**, since React Aria has no carousel: a
 // region named by `label` and described as a carousel, each item a group
@@ -114,6 +115,12 @@ import IconButton from '../icon-button'
 const PADDING = 16
 
 const DEFAULT_ITEM_SIZE = 240
+
+/** How much of an item is masked off each side. */
+const INSET = '--carousel-item-inset'
+
+/** How far along the text an item is moved from where its track lays it. */
+const SHIFT = '--carousel-item-shift'
 
 type CarouselItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   /**
@@ -208,12 +215,11 @@ const styles = stylex.create({
   // lays it out, and cut to its width at both sides with the page's corner.
   // By `translate` rather than an inset, which would lay the track out again
   // at every step of a scroll, and rather than `transform`, which is left to
-  // the call site. A translation knows nothing of the text's direction, so
-  // the variable says which way along the text is.
+  // the call site.
   itemMasked: {
-    '--carousel-item-direction': { ':dir(rtl)': '-1', default: '1' },
-    clipPath: `inset(0 ${placementVars.inset} round ${radii.xl})`,
-    translate: `calc(${placementVars.shift} * var(--carousel-item-direction))`,
+    clipPath: `inset(0 var(--carousel-item-inset) round ${radii.xl})`,
+    translate:
+      'calc(var(--carousel-item-shift) * var(--carousel-item-direction))',
   },
   // An uncontained item, which scrolls in the track and rests at its start.
   itemUncontained: {
@@ -281,7 +287,15 @@ const styles = stylex.create({
   // its start while it scrolls, so the items are drawn against what shows.
   // It clips, which is what keeps the items it places past either edge from
   // lengthening the scroller.
+  //
+  // A translation knows nothing of the text's direction, so the track says
+  // which way along the text is, for its items: the track rather than each
+  // item, since it is the track's direction that lays them out, whatever an
+  // item's own `dir`. The direction is the one `dir` gives, on the carousel
+  // or anything round it. `:dir()` reads no other, so a `direction` set in
+  // CSS alone places the items the wrong way.
   trackMasked: {
+    '--carousel-item-direction': { ':dir(rtl)': '-1', default: '1' },
     inlineSize: '100%',
     insetInlineStart: 0,
     overflow: 'clip',
@@ -292,8 +306,8 @@ const styles = stylex.create({
 const placed = stylex.create({
   item: (inlineSize: string, inset: string, shift: string) => ({
     inlineSize,
-    [placementVars.inset]: inset,
-    [placementVars.shift]: shift,
+    [INSET]: inset,
+    [SHIFT]: shift,
   }),
   marker: (inlineSize: string) => ({
     inlineSize,
@@ -314,7 +328,7 @@ type Slot = {
   /** Where every item is drawn at each rest, for a layout that masks. */
   resting: Placement[][]
   /** What scrolls, whose progress the items are animated by. */
-  scrollerRef: RefObject<HTMLDivElement | null>
+  scroller: HTMLDivElement | null
 }
 
 const SlotContext = createContext<null | Slot>(null)
@@ -374,6 +388,15 @@ function Carousel({
 }: CarouselProps & RefAttributes<HTMLElement>) {
   const messages = useMessages()
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // The scroller as state too, for the items' animations. An item's effect
+  // runs before React attaches the ref of the scroller round it, on the
+  // first mount and again whenever a Suspense boundary or an Activity shows
+  // the carousel after hiding it, so an item that read the ref found none.
+  const [source, setSource] = useState<HTMLDivElement | null>(null)
+  const attachScroller = useMemo(
+    () => mergeRefs<HTMLDivElement>(scrollerRef, setSource),
+    [],
+  )
   const previousRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
   const nextRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
   // The button that has just lost focus by disabling, until the effect
@@ -511,7 +534,7 @@ function Carousel({
     layout,
     placement: drawn[index],
     resting,
-    scrollerRef,
+    scroller: source,
   }))
 
   return (
@@ -524,7 +547,7 @@ function Carousel({
     >
       <div
         onScroll={measure}
-        ref={scrollerRef}
+        ref={attachScroller}
         // A tab stop while there is anywhere to scroll, so the arrow keys
         // move it from rest to rest whatever its items hold. A scroll
         // container with nothing focusable inside is otherwise out of a
@@ -586,7 +609,9 @@ function Carousel({
  * One item. It is named by which of how many it is — "2 of 6" — unless it is
  * given an `aria-label` of its own.
  *
- * The call site's `className` and `style` land on the item.
+ * The call site's `className` and `style` land on the item. In a layout that
+ * masks, the carousel places the item by its `translate` and masks it by its
+ * `clip-path`, so set neither; `transform` is free.
  */
 function CarouselItem({
   children,
@@ -600,7 +625,7 @@ function CarouselItem({
   const large = slot?.large ?? 0
   const placement = slot?.placement
   const resting = slot?.resting
-  const scrollerRef = slot?.scrollerRef
+  const source = slot?.scroller ?? null
   const visibleWidth = placement === undefined ? large : placement.width
   const at =
     placement === undefined ? undefined : drawnAt(placement, index, large)
@@ -612,7 +637,6 @@ function CarouselItem({
   // and the rests are evenly apart, as keyframes without offsets are.
   useLayoutEffect(() => {
     const item = itemRef.current
-    const source = scrollerRef?.current ?? null
     if (
       item === null ||
       source === null ||
@@ -622,6 +646,7 @@ function CarouselItem({
     ) {
       return undefined
     }
+    registerPlacement()
     const keyframes = resting.flatMap((places) =>
       places
         .slice(index, index + 1)
@@ -634,7 +659,7 @@ function CarouselItem({
     return () => {
       animation.cancel()
     }
-  }, [index, large, resting, scrollerRef])
+  }, [index, large, resting, source])
 
   return (
     <div
@@ -697,15 +722,28 @@ function keyframeOf(
 ): Keyframe {
   const { inset, shift } = drawnAt(placement, index, large)
   return {
-    [nameOf(placementVars.inset)]: inset,
-    [nameOf(placementVars.shift)]: shift,
+    [INSET]: inset,
+    [SHIFT]: shift,
   }
 }
 
-// The custom property a StyleX variable is, which a keyframe names, out of
-// the `var()` that a style reads it by.
-function nameOf(variable: string) {
-  return variable.slice('var('.length, -')'.length)
+// Registers the two variables, for the document and once in it: a second
+// registration throws, as one by another copy of the library does, and that
+// one says the same. Without `registerProperty` there is no `ScrollTimeline`
+// either, and React's lengths are read unregistered.
+function registerPlacement() {
+  for (const name of [INSET, SHIFT]) {
+    try {
+      CSS.registerProperty({
+        inherits: false,
+        initialValue: '0px',
+        name,
+        syntax: '<length>',
+      })
+    } catch {
+      // Registered already.
+    }
+  }
 }
 
 // The nearest rest that draws the item at `index` large, from the rest

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { createRef } from 'react'
+import { Activity, createRef, Suspense, use } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -19,7 +19,25 @@ import {
 // one of 56, one rest every 248.
 const probeStyles = stylex.create({
   frame: { inlineSize: '512px' },
+  sized: (inlineSize: string) => ({ inlineSize }),
 })
+
+type Geometry = {
+  count: number
+  inlineSize: number
+  itemSize: number
+  layout: CarouselProps['layout']
+}
+
+const FIRST: Geometry = {
+  count: 6,
+  inlineSize: 512,
+  itemSize: 240,
+  layout: 'multi-browse',
+}
+
+// What a boundary waits on until it is handed nothing to wait for.
+const PENDING = new Promise<undefined>(() => undefined)
 
 const LABELS = [
   'First item',
@@ -60,6 +78,11 @@ async function frames() {
       })
     })
   })
+}
+
+// How much an element is told is masked off each side of it.
+function insetOn(element: Element) {
+  return getComputedStyle(element).getPropertyValue('--carousel-item-inset')
 }
 
 // Keeps an event from everything else that listens for it.
@@ -117,6 +140,19 @@ function reporting(props: Partial<CarouselProps> = {}) {
   return { reported, scroller }
 }
 
+// A carousel whose geometry a test changes while it is mounted.
+function Resizable({ count, inlineSize, itemSize, layout }: Geometry) {
+  return (
+    <div {...stylex.props(probeStyles.sized(`${inlineSize}px`))}>
+      <Carousel itemSize={itemSize} label="Label" layout={layout}>
+        {Array.from({ length: count }, (_, index) => (
+          <Carousel.Item key={index}>{index + 1}</Carousel.Item>
+        ))}
+      </Carousel>
+    </div>
+  )
+}
+
 // A scroll lands at once, but what the carousel draws from it waits for the
 // scroll event the browser sends on the next frame.
 async function scrollCarousel(scroller: HTMLElement, left: number) {
@@ -161,6 +197,14 @@ function shown(scroller: HTMLElement) {
       ? [Math.round(right - left)]
       : []
   })
+}
+
+// Suspends its boundary for as long as what it is handed is pending.
+function Waiting({ on }: { on: null | Promise<undefined> }) {
+  if (on !== null) {
+    use(on)
+  }
+  return null
 }
 
 describe('carousel', () => {
@@ -610,6 +654,107 @@ describe('carousel', () => {
         }
       },
     )
+
+    // Each step changes what the rests are worked out from, with the carousel
+    // scrolled, so an item still following the last ones is drawn elsewhere.
+    async function placesThrough(steps: Geometry[]) {
+      const view = render(<Resizable {...FIRST} />)
+      const scroller = view.getByRole('region').firstElementChild
+      if (!(scroller instanceof HTMLElement)) {
+        throw new TypeError('expected the carousel to open with its scroller')
+      }
+      scroller.style.scrollBehavior = 'auto'
+      scroller.style.scrollSnapType = 'none'
+      await scrollCarousel(scroller, 2.25 * STEP)
+      const through = []
+      for (const step of steps) {
+        view.rerender(<Resizable {...step} />)
+        // oxlint-disable-next-line no-await-in-loop -- each step in turn
+        await frames()
+        through.push(places(scroller))
+      }
+      view.unmount()
+      return through
+    }
+
+    it('follows the rests as the width, the items and the layout change', async () => {
+      const steps: Geometry[] = [
+        FIRST,
+        { ...FIRST, inlineSize: 700 },
+        { ...FIRST, inlineSize: 400 },
+        { ...FIRST, count: 9 },
+        { ...FIRST, count: 4 },
+        { ...FIRST, layout: 'hero' },
+        { ...FIRST, itemSize: 160 },
+      ]
+      const driven = await placesThrough(steps)
+      vi.stubGlobal('ScrollTimeline', undefined)
+      try {
+        expect(driven).toEqual(await placesThrough(steps))
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    // React puts an item's effects back before the ref of the scroller round
+    // it, and nothing about the carousel has changed to run them again.
+    it.each(['Suspense', 'Activity'] as const)(
+      'has its animation again once %s has hidden and shown it',
+      async (by) => {
+        const at = (isHidden: boolean) =>
+          by === 'Activity' ? (
+            <Activity mode={isHidden ? 'hidden' : 'visible'}>
+              <Resizable {...FIRST} />
+            </Activity>
+          ) : (
+            <Suspense fallback="Label">
+              <Waiting on={isHidden ? PENDING : null} />
+              <Resizable {...FIRST} />
+            </Suspense>
+          )
+        const view = render(at(false))
+        const animations = () =>
+          view
+            .getAllByRole('group', { hidden: true })
+            .map((item) => item.getAnimations().length)
+
+        expect(animations()).toEqual([1, 1, 1, 1, 1, 1])
+
+        await act(async () => {
+          view.rerender(at(true))
+          await Promise.resolve()
+        })
+
+        expect(animations()).toEqual([0, 0, 0, 0, 0, 0])
+
+        await act(async () => {
+          view.rerender(at(false))
+          await Promise.resolve()
+        })
+        await frames()
+
+        expect(animations()).toEqual([1, 1, 1, 1, 1, 1])
+      },
+    )
+
+    // An inherited variable restyles all an item holds at every frame.
+    it('keeps the lengths it animates to the item', () => {
+      const { getByRole } = setup()
+      expect(insetOn(getByRole('group', { name: '2 of 6' }))).toBe('36px')
+      expect(insetOn(getByRole('button', { name: 'Second item' }))).toBe('0px')
+    })
+
+    // The track lays the items out, so its direction places them.
+    it('places an item with a direction of its own where the track does', () => {
+      const { getAllByRole, scroller } = setup()
+      const before = places(scroller)
+
+      for (const item of getAllByRole('group')) {
+        item.dir = 'rtl'
+      }
+
+      expect(places(scroller)).toEqual(before)
+    })
 
     // React hears of a scroll late, and later still while the main thread is
     // busy. Kept from hearing of it at all, it leaves the drawing to the
