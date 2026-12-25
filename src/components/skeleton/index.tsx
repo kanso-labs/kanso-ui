@@ -56,9 +56,17 @@ import {
 // passed draws it at once. Once drawn it stays drawn whatever `delay` turns
 // into. Waiting is not motion, so reduced motion leaves the wait alone.
 //
+// While it waits it holds no space, its call site's `className` and `style`
+// included, so what follows it moves down when it draws unless its container
+// is sized for it.
+//
 // A server renders nothing for a skeleton with a `delay`, and so does the
-// render that hydrates it, so the two agree; the wait counts from there, since
-// that is when the skeleton mounts.
+// render that hydrates it, so the two agree. The wait starts once the skeleton
+// mounts in the browser, which on a server-rendered page is when it hydrates.
+// A Suspense fallback a server streams never mounts: React leaves it as the
+// server's markup until the content replaces it, so a skeleton with a `delay`
+// there would stay blank for the whole read. `delay` is left off there, and
+// the server's own skeleton shows at once.
 //
 // Under forced colours a fill is painted over in the page's own colour, which
 // would leave every shape invisible, so the shapes are drawn in `GrayText`,
@@ -73,8 +81,9 @@ const fade = stylex.keyframes({
   to: { opacity: 0.6 },
 })
 
-// The longest wait a timer holds, about 24.8 days: a longer one, `Infinity`
-// among them, overflows the 32-bit count `setTimeout` keeps and fires at once.
+// The longest wait a timer holds, about 24.8 days: a longer one overflows the
+// 32-bit count `setTimeout` keeps and fires at once. A longer `delay`,
+// `Infinity` among them, waits this long and then draws.
 const LONGEST_WAIT_MS = 2 ** 31 - 1
 
 const styles = stylex.create({
@@ -173,9 +182,16 @@ type SkeletonProps = RenderComponentProps<'div'> & {
   /** The shapes: `Skeleton.Row`s, or bars and circles of the call site's. */
   children?: ReactNode
   /**
-   * How long to wait after it mounts before drawing, in milliseconds. Until
-   * then it renders nothing, so a screen reader finds nothing either. `0` or
+   * How long to wait after it mounts before drawing, in milliseconds. `0` or
    * less draws at once.
+   *
+   * Until then it renders nothing, so a screen reader finds nothing either. It
+   * also holds no space, whatever its `className` and `style` say: size its
+   * container if what follows must not move when it draws.
+   *
+   * The wait starts once it mounts in the browser, after hydration on a
+   * server-rendered page. A Suspense fallback streamed by a server never
+   * mounts, so a skeleton with a `delay` never draws there: leave it off.
    * @default 0
    */
   delay?: number
@@ -235,7 +251,9 @@ function DrawnSkeleton({
  * Draw it where the content will be, in its place rather than over it, and
  * swap it for the content once that is read. What the page already knows, such
  * as its title, goes outside it as real text. It draws at once unless `delay`
- * has it wait, which keeps a read that ends sooner from flashing one. It says
+ * has it wait, which keeps a read that ends sooner from flashing one; leave
+ * `delay` off in a Suspense fallback a server streams, where it would never
+ * draw. It says
  * "Loading" where a reader reaches it and announces nothing as it comes and
  * goes; mark the container it is swapped in `aria-busy` while it loads, or
  * announce the change through a live region, where that matters. The call
