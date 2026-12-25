@@ -602,7 +602,7 @@ describe('carousel', () => {
         try {
           const written = await placesAlong(dir)
 
-          expect(driven.animations).toHaveLength(2)
+          expect(driven.animations).toHaveLength(1)
           expect(written.animations).toHaveLength(0)
           expect(driven.along).toEqual(written.along)
         } finally {
@@ -629,50 +629,46 @@ describe('carousel', () => {
       }
     })
 
-    // Chromium keeps an animation off the main thread only if it can run
-    // every property in it there, which it cannot `clip-path`.
-    it('animates the place apart from the mask, by the scroller', () => {
+    // Named outright, `translate` runs on the compositor and `clip-path` on
+    // the main thread, and a busy page leaves gaps between the items.
+    it('animates variables, so the place and the mask cannot come apart', () => {
       const { getAllByRole, scroller } = setup()
-      const animations = getAllByRole('group')[1].getAnimations()
+      const [animation, ...others] = getAllByRole('group')[1].getAnimations()
+      const { effect, timeline } = animation
+      const [first = {}] =
+        effect instanceof KeyframeEffect ? effect.getKeyframes() : []
 
+      expect(others).toHaveLength(0)
       expect(
-        animations.map(({ effect, timeline }) => {
-          const [first = {}] =
-            effect instanceof KeyframeEffect ? effect.getKeyframes() : []
-          return {
-            properties: ['clipPath', 'translate'].filter(
-              (name) => name in first,
-            ),
-            source:
-              timeline instanceof ScrollTimeline ? timeline.source : undefined,
-          }
-        }),
-      ).toEqual([
-        { properties: ['translate'], source: scroller },
-        { properties: ['clipPath'], source: scroller },
-      ])
+        timeline instanceof ScrollTimeline ? timeline.source : undefined,
+      ).toBe(scroller)
+      expect(
+        Object.keys(first).filter((name) => name.startsWith('--')),
+      ).toHaveLength(2)
+      expect(Object.keys(first)).not.toContain('translate')
+      expect(Object.keys(first)).not.toContain('clipPath')
     })
 
-    it('keeps its animations through a scroll, and drops them with the item', async () => {
+    it('keeps its animation through a scroll, and drops it with the item', async () => {
       const { getAllByRole, scroller, unmount } = setup()
       const [item] = getAllByRole('group')
       const before = item.getAnimations()
 
       await scrollCarousel(scroller, 2 * STEP)
 
-      expect(before).toHaveLength(2)
+      expect(before).toHaveLength(1)
       // By identity: two animations compare equal whatever they animate.
       expect(item.getAnimations().map((now, at) => now === before[at])).toEqual(
-        [true, true],
+        [true],
       )
 
       unmount()
 
-      expect(before.map(({ playState }) => playState)).toEqual(['idle', 'idle'])
+      expect(before.map(({ playState }) => playState)).toEqual(['idle'])
     })
 
     // A server has neither a scroller nor a timeline, so its markup is what
-    // React writes, and the animations are made once the browser has it.
+    // React writes, and the animation is made once the browser has it.
     it('takes over markup a server rendered without a mismatch', async () => {
       const tree = (
         <div {...stylex.props(probeStyles.frame)}>
@@ -696,7 +692,7 @@ describe('carousel', () => {
       await frames()
 
       expect(onRecoverableError).not.toHaveBeenCalled()
-      expect(view.getAllByRole('group')[0].getAnimations()).toHaveLength(2)
+      expect(view.getAllByRole('group')[0].getAnimations()).toHaveLength(1)
       view.unmount()
       container.remove()
     })
