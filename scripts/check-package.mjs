@@ -490,12 +490,12 @@ for (const [name, bundle] of /** @type {const} */ ([
 }
 
 /**
- * A module's id from its package or from dist on, which is what tells two
- * apart in a message.
+ * A module's id from its package's name on, or from dist on where it is one of
+ * ours, which is what tells two apart in a message.
  * @param {string} id
  */
 function nameOf(id) {
-  return id.replace(/^.*\/(?=node_modules\/|dist\/)/u, '')
+  return id.replace(/^.*\/node_modules\/|^.*\/(?=dist\/)/u, '')
 }
 
 check("a field's bundle leaves out React Aria's Select", () => {

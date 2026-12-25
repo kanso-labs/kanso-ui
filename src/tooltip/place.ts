@@ -13,10 +13,12 @@ const WINDOW_PADDING = 12
  * together.
  *
  * The tooltip is measured from its place at the container's corner and moved
- * by the difference, so it does not matter what it is positioned against: a
- * body with a margin, a page scrolled down, a `ThemeScope` in a positioned or
- * transformed element. In the last it keeps to the window's edges, where React
- * Aria keeps to the container's.
+ * by the difference, so it does not matter where what it is positioned against
+ * has been moved to: a body with a margin, a page scrolled down, a `ThemeScope`
+ * in a positioned or translated element. In the last it keeps to the window's
+ * edges, where React Aria keeps to the container's. The difference is in the
+ * window's pixels, so inside a scaled or zoomed element it lands off by the
+ * scale, as Tooltip does.
  */
 function placeTooltip(tooltip: HTMLElement, button: Element) {
   // What a pinched-in reader sees of the page, where the browser says. From

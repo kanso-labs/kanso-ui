@@ -90,11 +90,12 @@ import { colors, motion, radii } from '../../tokens/design.tokens.stylex'
 // theirs is, from halves that turn: a window in each half turns over a
 // circle held still inside it, and the halves mirror each other about the
 // top — see `src/ring`, which a pending button draws its ring from too, and
-// which this hands the wave to draw in place of the circle. The three effects it composes are theirs too:
-// the arc grows and shrinks over the arc's duration, the layer holding it
-// steps it round the circle over four of those, and the whole thing turns
-// over the rotation's. What is Kanso's is the round end the page draws,
-// which a window's straight edge cannot, so a dot rides each end.
+// which this hands the wave to draw in place of the circle. The three effects
+// it composes are theirs too: the arc grows and shrinks over the arc's
+// duration, the layer holding it steps it round the circle over four of
+// those, and the whole thing turns over the rotation's. What is Kanso's is
+// the round end the page draws, which a window's straight edge cannot, so a
+// dot rides each end.
 //
 // Under `prefers-reduced-motion` the indicators do what Kanso's page says.
 // A bar whose length is unknown stands still as the whole track, the wavy
