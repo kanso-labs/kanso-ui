@@ -593,6 +593,29 @@ describe('carousel', () => {
       })
     })
 
+    // A sticky box is held inside its containing block, and WebKit ends a
+    // right-to-left scroller's own at the scroller's width, so the track
+    // needs one of its own as long as the scroll to stay on screen.
+    it.each(['ltr', 'rtl'] as const)(
+      'holds the track in a box as long as the scroll, %s',
+      async (dir) => {
+        const { getAllByRole, scroller } = setup({}, dir)
+        const track = getAllByRole('group')[0].parentElement
+        const runway = track?.parentElement
+
+        expect(runway).not.toBe(scroller)
+        expect(runway?.getBoundingClientRect().width).toBe(scroller.scrollWidth)
+        expect(scroller.scrollWidth - scroller.clientWidth).toBe(5 * STEP)
+
+        await scrollCarousel(scroller, (dir === 'rtl' ? -5 : 5) * STEP)
+
+        expect(track?.getBoundingClientRect().left).toBe(
+          scroller.getBoundingClientRect().left,
+        )
+        expect(track?.getBoundingClientRect().width).toBe(scroller.clientWidth)
+      },
+    )
+
     it('points previous at the start and next at the end, either way', () => {
       const ltr = setup()
       const glyphOf = (name: string) =>

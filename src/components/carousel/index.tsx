@@ -85,10 +85,11 @@ import IconButton from '../icon-button'
 // busy page, and the items slid past masks still drawn for where they had
 // been, with gaps between them many times the 8dp: in Chromium with an
 // animation for each, and in Firefox even with both in one. Variables, both
-// run on the main thread, and there the two stay together in both.
-// They are registered from here, as lengths so that they interpolate and as
-// not inherited, so a frame of a scroll restyles the items and nothing they
-// hold. StyleX registers a typed variable of its own as inherited.
+// run on the main thread, and there the two stay together, in WebKit as
+// well. They are registered from here, as lengths so that they interpolate
+// and as not inherited, so a frame of a scroll restyles the items and
+// nothing they hold. StyleX registers a typed variable of its own as
+// inherited.
 //
 // **It is the ARIA carousel pattern**, since React Aria has no carousel: a
 // region named by `label` and described as a carousel, each item a group
@@ -250,6 +251,12 @@ const styles = stylex.create({
     gap: spacing.sm,
     minInlineSize: 0,
   },
+  // What the scroller scrolls: the track and the markers after it.
+  runway: {
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexShrink: 0,
+  },
   // No scrollbar, as a carousel draws none: what is cut off at the edge is
   // what says there is more.
   scroller: {
@@ -294,9 +301,14 @@ const styles = stylex.create({
   // item's own `dir`. The direction is the one `dir` gives, on the carousel
   // or anything round it. `:dir()` reads no other, so a `direction` set in
   // CSS alone places the items the wrong way.
+  //
+  // The runway round it is as long as the scroll, and the track gives that
+  // length back to be as wide as the scroller. A sticky box is held inside
+  // its containing block, and WebKit takes a scroller's own to end at its
+  // width where the text runs right to left, so a track directly in the
+  // scroller went with the scroll and left nothing on screen.
   trackMasked: {
     '--carousel-item-direction': { ':dir(rtl)': '-1', default: '1' },
-    inlineSize: '100%',
     insetInlineStart: 0,
     overflow: 'clip',
     position: 'sticky',
@@ -311,6 +323,13 @@ const placed = stylex.create({
   }),
   marker: (inlineSize: string) => ({
     inlineSize,
+  }),
+  // As wide as the scroller and as far again as it scrolls.
+  runway: (scroll: string) => ({
+    inlineSize: `calc(100% + ${scroll})`,
+  }),
+  track: (scroll: string) => ({
+    inlineSize: `calc(100% - ${scroll})`,
   }),
   uncontained: (inlineSize: string) => ({
     inlineSize,
@@ -564,24 +583,32 @@ function Carousel({
           <div aria-hidden="true" {...stylex.props(styles.origin)} />
         ) : null}
         <div
-          onFocus={reveal}
-          {...stylex.props(styles.track, masked && styles.trackMasked)}
+          {...stylex.props(styles.runway, masked && placed.runway(`${end}px`))}
         >
-          {items.map((item, index) => (
-            <SlotContext key={item.key ?? index} value={slots[index] ?? null}>
-              {item}
-            </SlotContext>
-          ))}
+          <div
+            onFocus={reveal}
+            {...stylex.props(
+              styles.track,
+              masked && styles.trackMasked,
+              masked && placed.track(`${end}px`),
+            )}
+          >
+            {items.map((item, index) => (
+              <SlotContext key={item.key ?? index} value={slots[index] ?? null}>
+                {item}
+              </SlotContext>
+            ))}
+          </div>
+          {masked
+            ? Array.from({ length: arrangement.steps }, (_, rest) => (
+                <div
+                  aria-hidden="true"
+                  key={rest}
+                  {...stylex.props(styles.marker, placed.marker(`${step}px`))}
+                />
+              ))
+            : null}
         </div>
-        {masked
-          ? Array.from({ length: arrangement.steps }, (_, rest) => (
-              <div
-                aria-hidden="true"
-                key={rest}
-                {...stylex.props(styles.marker, placed.marker(`${step}px`))}
-              />
-            ))
-          : null}
       </div>
       <div ref={controlsRef} {...stylex.props(styles.controls)}>
         <IconButton
