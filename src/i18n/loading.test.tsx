@@ -19,6 +19,7 @@ import {
 import { messagesFor } from '.'
 import CopyField from '../components/copy-field'
 import ReorderableList from '../components/reorderable-list'
+import Skeleton from '../components/skeleton'
 import {
   forgetMessages,
   loadedMessages,
@@ -220,6 +221,32 @@ describe('loading the words of a locale', () => {
 
     const again = render(<Page locale="ja-JP" />)
     expect(buttonNames(again.container)).toEqual([COPY['ja-JP']])
+  })
+})
+
+describe('a skeleton with a delay', () => {
+  it('waits for its words as it mounts, not over the page once it draws', async () => {
+    const view = render(
+      <Waiting>
+        <I18nProvider locale="de-DE">
+          <h2>Headline</h2>
+          <Skeleton delay={50} />
+        </I18nProvider>
+      </Waiting>,
+    )
+    expect(view.queryByText('Waiting')).not.toBeNull()
+
+    // Nothing the page has drawn gives way to the fallback again.
+    await view.findByRole('heading')
+    let covered = false
+    const observer = new MutationObserver(() => {
+      covered ||= view.queryByText('Waiting') !== null
+    })
+    observer.observe(view.container, { childList: true, subtree: true })
+    await view.findByRole('progressbar', { name: 'Wird geladen' })
+    observer.disconnect()
+
+    expect(covered).toBe(false)
   })
 })
 

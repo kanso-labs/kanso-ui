@@ -3,6 +3,7 @@
 import type { ReactNode, RefAttributes } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
+import { useEffect, useRef, useState } from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
@@ -43,6 +44,22 @@ import {
 // loading in the `I18nProvider`'s locale, as a pending Button is. What it
 // holds is hidden from screen readers, so nothing inside is read past it.
 //
+// **It can wait before it draws.** A read that ends within a second needs no
+// placeholder: the reader's train of thought holds for that long, and a
+// skeleton flashed and swapped out at once reads as a flicker. With `delay`
+// the skeleton renders nothing for that many milliseconds after it mounts, so
+// a screen reader finds nothing either, and then draws, fades and is heard as
+// it is with none. The milliseconds count from the mount, on the monotonic
+// clock `performance.now()` reads, so a change to the device's clock moves no
+// wait, and a skeleton mounted again waits again. A `delay` changed while it
+// waits is counted from that same mount, so a shorter one that has already
+// passed draws it at once. Once drawn it stays drawn whatever `delay` turns
+// into. Waiting is not motion, so reduced motion leaves the wait alone.
+//
+// A server renders nothing for a skeleton with a `delay`, and so does the
+// render that hydrates it, so the two agree; the wait counts from there, since
+// that is when the skeleton mounts.
+//
 // Under forced colours a fill is painted over in the page's own colour, which
 // would leave every shape invisible, so the shapes are drawn in `GrayText`,
 // the mode's colour for what cannot be used yet, and held at full opacity,
@@ -55,6 +72,10 @@ const fade = stylex.keyframes({
   from: { opacity: 1 },
   to: { opacity: 0.6 },
 })
+
+// The longest wait a timer holds, about 24.8 days: a longer one, `Infinity`
+// among them, overflows the 32-bit count `setTimeout` keeps and fires at once.
+const LONGEST_WAIT_MS = 2 ** 31 - 1
 
 const styles = stylex.create({
   bar: {
@@ -151,6 +172,13 @@ type SkeletonProps = RenderComponentProps<'div'> & {
   'aria-label'?: string
   /** The shapes: `Skeleton.Row`s, or bars and circles of the call site's. */
   children?: ReactNode
+  /**
+   * How long to wait after it mounts before drawing, in milliseconds. Until
+   * then it renders nothing, so a screen reader finds nothing either. `0` or
+   * less draws at once.
+   * @default 0
+   */
+  delay?: number
 }
 
 type SkeletonRowProps = Omit<RenderComponentProps<'div'>, 'render'> & {
@@ -168,43 +196,16 @@ type SkeletonRowProps = Omit<RenderComponentProps<'div'>, 'render'> & {
   trailing?: ReactNode
 }
 
-/**
- * The shape of what is being read, drawn at once in its place: rows of bars
- * and circles, fading gently, that a screen reader hears as one "Loading".
- *
- * ```tsx
- * <Skeleton>
- *   <Skeleton.Row leading={<Skeleton.Circle />} lines={2}>
- *     <Skeleton.Bar size="md" width="60%" />
- *     <Skeleton.Bar width="40%" />
- *   </Skeleton.Row>
- * </Skeleton>
- * ```
- *
- * Draw it where the content will be, in its place rather than over it, and
- * swap it for the content once that is read. It says "Loading" where a
- * reader reaches it and announces nothing as it comes and goes; mark the
- * container it is swapped in `aria-busy` while it loads, or announce the
- * change through a live region, where that matters. The call site's `className` and
- * `style` land on its own element.
- */
-function Skeleton({
-  'aria-label': ariaLabel,
+/** The skeleton once its delay has passed: its own element and the fade. */
+function DrawnSkeleton({
   children,
   render,
   ...props
-}: SkeletonProps) {
-  const messages = useMessages()
-
+}: Omit<SkeletonProps, 'delay'>) {
   return useRender({
     defaultTagName: 'div',
     props: {
       'aria-busy': true,
-      // An empty name is no name, so it falls back as a missing one does.
-      'aria-label':
-        ariaLabel === undefined || ariaLabel === ''
-          ? messages.loading
-          : ariaLabel,
       role: 'progressbar',
       ...props,
       ...mergeStyles(stylex.props(styles.root), props),
@@ -216,6 +217,88 @@ function Skeleton({
     },
     render,
   })
+}
+
+/**
+ * The shape of what is being read, drawn in its place: rows of bars and
+ * circles, fading gently, that a screen reader hears as one "Loading".
+ *
+ * ```tsx
+ * <Skeleton delay={1000}>
+ *   <Skeleton.Row leading={<Skeleton.Circle />} lines={2}>
+ *     <Skeleton.Bar size="md" width="60%" />
+ *     <Skeleton.Bar width="40%" />
+ *   </Skeleton.Row>
+ * </Skeleton>
+ * ```
+ *
+ * Draw it where the content will be, in its place rather than over it, and
+ * swap it for the content once that is read. What the page already knows, such
+ * as its title, goes outside it as real text. It draws at once unless `delay`
+ * has it wait, which keeps a read that ends sooner from flashing one. It says
+ * "Loading" where a reader reaches it and announces nothing as it comes and
+ * goes; mark the container it is swapped in `aria-busy` while it loads, or
+ * announce the change through a live region, where that matters. The call
+ * site's `className` and `style` land on its own element.
+ */
+function Skeleton({
+  'aria-label': ariaLabel,
+  delay = 0,
+  ...props
+}: SkeletonProps) {
+  // Read here rather than in DrawnSkeleton, so a locale whose words are still
+  // on their way suspends as the skeleton mounts. Suspending once the delay
+  // had passed would put the page's fallback over what is already drawn.
+  const messages = useMessages()
+  const waits = delay > 0
+  const [drawn, setDrawn] = useState(!waits)
+  // When the skeleton mounted, which every `delay` it is given counts from.
+  const mountedAt = useRef<number | undefined>(undefined)
+
+  // A `delay` of 0 or less draws in the render that gives it, rather than a
+  // timer's tick later, and is recorded at once, so a longer `delay` given
+  // before that tick leaves it drawn.
+  if (!drawn && !waits) {
+    setDrawn(true)
+  }
+
+  useEffect(() => {
+    mountedAt.current = performance.now()
+  }, [])
+
+  useEffect(() => {
+    if (drawn) {
+      return undefined
+    }
+    const now = performance.now()
+    const left = delay - (now - (mountedAt.current ?? now))
+    const timer = setTimeout(
+      () => {
+        setDrawn(true)
+      },
+      Math.min(Math.max(left, 0), LONGEST_WAIT_MS),
+    )
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [delay, drawn])
+
+  if (!drawn && waits) {
+    return null
+  }
+
+  return (
+    <DrawnSkeleton
+      // An empty name is no name, so it falls back as a missing one does.
+      aria-label={
+        ariaLabel === undefined || ariaLabel === ''
+          ? messages.loading
+          : ariaLabel
+      }
+      {...props}
+    />
+  )
 }
 
 /** A bar standing in for a line of text, at the width the call site gives. */
