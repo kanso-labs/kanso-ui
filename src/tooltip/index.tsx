@@ -1,7 +1,7 @@
-import type { ContextType, ReactNode, RefObject } from 'react'
+import type { ContextType, ReactNode, RefCallback, RefObject } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   TooltipContext,
   TooltipTrigger,
@@ -10,6 +10,7 @@ import {
 } from 'react-aria-components'
 import { useUNSAFE_PortalContext as usePortalContext } from 'react-aria/PortalProvider'
 import { FocusableContext } from 'react-aria/private/interactions/useFocusable'
+import { useExitAnimation } from 'react-aria/private/utils/animation'
 import {
   getPropagationTargets,
   nodeContains,
@@ -18,6 +19,8 @@ import { useEffectEvent as useStableCallback } from 'react-aria/private/utils/us
 import { useTooltip } from 'react-aria/useTooltipTrigger'
 import { createPortal } from 'react-dom'
 
+import { useSettledExit } from '../hooks/useSettledExit'
+import { mergeRefs } from '../render/ref'
 import { overlay } from '../styles/overlay'
 import { placeTooltip } from './place'
 import { TOOLTIP_DELAY, tooltipStyles } from './styles'
@@ -47,11 +50,17 @@ const RESIZE_SETTLES_AFTER = 500
 
 type TriggerState = NonNullable<ContextType<typeof TooltipTriggerStateContext>>
 
-/** The reason, portalled where every overlay goes, while its tooltip is open. */
+/** The reason, portalled where every overlay goes, while there is one. */
 function Reason({ label }: { label: string | undefined }) {
   const state = useContext(TooltipTriggerStateContext)
   const buttonRef = useSlottedContext(TooltipContext)?.triggerRef
   const { getContainer } = usePortalContext()
+  // An exit cancelled partway would otherwise leave the tooltip on the page at
+  // opacity 0, as Tooltip's would — see src/hooks/useSettledExit.ts.
+  const settled = useSettledExit(state?.isOpen ?? false, {
+    inertWhileLeaving: false,
+    remountOnOpen: false,
+  })
 
   // A button that becomes available with its tooltip open is left by a
   // trigger that no longer hears it, so the tooltip is closed here rather than
@@ -63,35 +72,49 @@ function Reason({ label }: { label: string | undefined }) {
     }
   }, [isStale, state])
 
-  if (
-    label === undefined ||
-    buttonRef === undefined ||
-    state?.isOpen !== true
-  ) {
+  if (label === undefined || buttonRef === undefined || !state) {
     return null
   }
-  return createPortal(
-    <ReasonSurface buttonRef={buttonRef} label={label} state={state} />,
-    getContainer?.() ?? document.body,
+  return (
+    <ReasonSurface
+      buttonRef={buttonRef}
+      getContainer={getContainer}
+      key={settled.key}
+      label={label}
+      settledRef={settled.ref}
+      state={state}
+    />
   )
 }
 
 /**
- * The tooltip's surface, mounted while it is open. It goes as the page scrolls
- * the button from under it, as React Aria's does, and stays while a pointer
- * rests on it.
+ * The tooltip's surface, on the page while it is open and while it fades out.
+ * It goes as the page scrolls the button from under it, as React Aria's does,
+ * and stays while a pointer rests on it.
  */
 function ReasonSurface({
   buttonRef,
+  getContainer,
   label,
+  settledRef,
   state,
 }: {
   buttonRef: RefObject<Element | null>
+  getContainer: (() => HTMLElement | null) | null | undefined
   label: string
+  settledRef: RefCallback<HTMLElement>
   state: TriggerState
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const merged = useMemo(
+    () => mergeRefs<HTMLDivElement>(settledRef, ref),
+    [settledRef],
+  )
+  const { isOpen } = state
   const { tooltipProps } = useTooltip({}, state)
+  // One tooltip giving way to the next goes at once, as React Aria has it.
+  const isLeaving = useExitAnimation(ref, isOpen)
+  const isExiting = isLeaving && !state.shouldSkipAnimation
   const close = useStableCallback(() => {
     state.close(true)
   })
@@ -102,7 +125,7 @@ function ReasonSurface({
   useLayoutEffect(() => {
     const tooltip = ref.current
     const button = buttonRef.current
-    if (tooltip === null || button === null) {
+    if (!isOpen || tooltip === null || button === null) {
       return undefined
     }
     const seen = window.visualViewport
@@ -159,20 +182,26 @@ function ReasonSurface({
         target.removeEventListener('scroll', onScroll, true)
       }
     }
-  }, [buttonRef, close])
+  }, [buttonRef, close, isOpen])
 
-  return (
+  if (!isOpen && !isExiting) {
+    return null
+  }
+  return createPortal(
     <div
       {...tooltipProps}
-      ref={ref}
+      data-exiting={isExiting || undefined}
+      ref={merged}
       {...stylex.props(
         overlay.popup,
         tooltipStyles.container,
         tooltipStyles.placed,
+        isExiting && tooltipStyles.exiting,
       )}
     >
       {label}
-    </div>
+    </div>,
+    getContainer?.() ?? document.body,
   )
 }
 

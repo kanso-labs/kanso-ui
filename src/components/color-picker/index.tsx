@@ -13,11 +13,11 @@ import {
   ColorPicker as RACColorPicker,
   Dialog as RACDialog,
   DialogTrigger as RACDialogTrigger,
-  Popover as RACPopover,
   useLocale,
 } from 'react-aria-components'
 
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay } from '../../styles/overlay'
@@ -290,7 +290,7 @@ function ColorPicker({
           )}
         </RACButton>
         <OverlayScope>
-          <RACPopover
+          <Popup
             className={popoverClassName}
             // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
             UNSTABLE_portalContainer={container}
@@ -337,7 +337,7 @@ function ColorPicker({
                 </div>
               )}
             </RACDialog>
-          </RACPopover>
+          </Popup>
         </OverlayScope>
       </RACDialogTrigger>
     </RACColorPicker>

@@ -65,11 +65,7 @@ function drawn(tooltip: HTMLElement) {
   const { height, left, top, width } = tooltip.getBoundingClientRect()
   return {
     box: { height, left, top, width },
-    style: Object.fromEntries(
-      [...style]
-        .filter((property) => !PLACE.test(property))
-        .map((property) => [property, style.getPropertyValue(property)]),
-    ),
+    style: stylesOf(style),
     text: tooltip.textContent,
   }
 }
@@ -114,6 +110,26 @@ function inTooltip(reason: string | undefined) {
       </IconButton>
     </Tooltip>
   )
+}
+
+/** What a button's tooltip draws as it starts to leave, held there. */
+async function leavingFrom(view: ReturnType<typeof render>) {
+  await userEvent.tab()
+  const tooltip = settled(await view.findByRole('tooltip'))
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  for (const animation of tooltip.getAnimations()) {
+    animation.pause()
+    animation.currentTime = 0
+  }
+  const { height, left, top, width } = tooltip.getBoundingClientRect()
+  const computed = getComputedStyle(tooltip)
+  const result = {
+    box: { height, left, top, width },
+    isLeaving: tooltip.hasAttribute('data-exiting'),
+    style: stylesOf(computed),
+  }
+  view.unmount()
+  return result
 }
 
 /** Two frames on, when scrolls and resizes have been told of. */
@@ -182,6 +198,15 @@ function settled(tooltip: HTMLElement) {
     animation.finish()
   }
   return tooltip
+}
+
+/** Every computed style but the ones that place it. */
+function stylesOf(style: CSSStyleDeclaration) {
+  return Object.fromEntries(
+    [...style]
+      .filter((property) => !PLACE.test(property))
+      .map((property) => [property, style.getPropertyValue(property)]),
+  )
 }
 
 describe("a reason's tooltip", () => {
@@ -369,6 +394,16 @@ describe("a reason's tooltip", () => {
     expect(right).toBeLessThanOrEqual(document.documentElement.clientWidth - 12)
   })
 
+  it('leaves as Tooltip does', async () => {
+    const frame = framed(at({ left: '40%', top: '40%' }))
+    const expected = await leavingFrom(render(frame(referenceButton(REASON))))
+    const actual = await leavingFrom(render(frame(reasonButton(REASON))))
+
+    expect(expected.style['animation-duration']).toBe('0.1s')
+    expect(expected.style['pointer-events']).toBe('none')
+    expect(actual).toEqual(expected)
+  })
+
   // Each asked of Tooltip as well, so a difference shows as one failing.
   describe.each(BOTH)('%s', (_name, buttonOf) => {
     it('stays as the pointer moves onto it, and goes as it leaves', async () => {
@@ -446,6 +481,20 @@ describe("a reason's tooltip", () => {
       })
     })
 
+    it('goes even where its exit is cancelled', async () => {
+      const view = render(buttonOf(REASON))
+      await userEvent.tab()
+      const tooltip = settled(await view.findByRole('tooltip'))
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      expect(tooltip.isConnected).toBe(true)
+      tooltip.style.display = 'none'
+
+      await waitFor(() => {
+        expect(tooltip.isConnected).toBe(false)
+      })
+    })
+
     it('goes on a scroll, unless a resize brought it', async () => {
       const view = render(buttonOf(REASON))
       await userEvent.tab()
@@ -493,7 +542,9 @@ describe("a reason's tooltip", () => {
 
     await userEvent.keyboard('{Escape}')
 
-    expect(view.queryByRole('tooltip')).toBeNull()
+    await waitFor(() => {
+      expect(view.queryByRole('tooltip')).toBeNull()
+    })
   })
 
   it('goes as its button scrolls, and not as something else does', async () => {
@@ -517,7 +568,9 @@ describe("a reason's tooltip", () => {
     act(() => {
       view.getByTestId('around').dispatchEvent(new Event('scroll'))
     })
-    expect(view.queryByRole('tooltip')).toBeNull()
+    await waitFor(() => {
+      expect(view.queryByRole('tooltip')).toBeNull()
+    })
   })
 
   it('stays inside a ThemeScope around its button', async () => {

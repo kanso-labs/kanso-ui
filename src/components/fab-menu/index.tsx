@@ -5,6 +5,7 @@ import type {
   ClassNameOrFunction,
   Key,
   MenuItemRenderProps,
+  PopoverRenderProps,
   MenuItemProps as RACMenuItemProps,
   StyleOrFunction,
 } from 'react-aria-components'
@@ -15,7 +16,6 @@ import {
   Menu as RACMenu,
   MenuItem as RACMenuItem,
   MenuTrigger as RACMenuTrigger,
-  Popover as RACPopover,
   Text,
 } from 'react-aria-components'
 
@@ -31,6 +31,7 @@ import { fabStyles, fabTones } from '../../fab/styles'
 import { CloseGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -98,6 +99,12 @@ const riseIn = stylex.keyframes({
   to: { opacity: 1, transform: 'translateY(0)' },
 })
 
+// And sink back the same way as they leave.
+const sinkOut = stylex.keyframes({
+  from: { opacity: 1, transform: 'translateY(0)' },
+  to: { opacity: 0, transform: 'translateY(8px)' },
+})
+
 const styles = stylex.create({
   // The close button the FAB becomes while the menu is open: the page's
   // 56dp circle. Its corner is half its edge rather than the pill, so it
@@ -109,6 +116,20 @@ const styles = stylex.create({
   },
   closeIcon: {
     fontSize: sizing.kansoIconMd,
+  },
+  // A closing menu sinks back over `duration-short2` on the accelerating
+  // curve, quicker than it rose, as every anchored surface here leaves — see
+  // the note on exits in src/styles/overlay.ts — and takes no press while it
+  // goes.
+  exiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    animationFillMode: 'forwards',
+    animationName: sinkOut,
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
   glyph: {
     blockSize: '1em',
@@ -371,17 +392,17 @@ function FabMenu({
           </span>
         </ButtonBase>
         <OverlayScope>
-          <RACPopover
+          <Popup
+            className={popoverClassName}
             offset={8}
             placement="top end"
             // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
             UNSTABLE_portalContainer={container}
-            {...stylex.props(styles.popover)}
           >
             <RACMenu onAction={onAction} {...stylex.props(styles.menu)}>
               {children}
             </RACMenu>
-          </RACPopover>
+          </Popup>
         </OverlayScope>
       </RACMenuTrigger>
     </ToneContext>
@@ -471,6 +492,15 @@ function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
       state.isPressed && !ripples && stateLayers.pressed,
       state.isDisabled && styles.itemDisabled,
     )
+}
+
+// The surface's classes, from React Aria's render state: the rise in, and the
+// way back while it closes.
+function popoverClassName(state: PopoverRenderProps) {
+  return (
+    stylex.props(styles.popover, state.isExiting && styles.exiting).className ??
+    ''
+  )
 }
 
 // An action's style with its theme declared under the call site's own, as

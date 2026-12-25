@@ -8,9 +8,8 @@ import type {
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext, useRef } from 'react'
+import { useContext, useRef, useState } from 'react'
 import {
-  Popover as RACPopover,
   Select as RACSelect,
   SelectValue as RACSelectValue,
   SelectStateContext,
@@ -28,6 +27,7 @@ import {
 } from '../../field/root'
 import { ChevronEndGlyph } from '../../glyphs'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { RowOnValueLineContext } from '../../row/context'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, popupOrigin } from '../../styles/overlay'
@@ -91,11 +91,15 @@ function chevronFor(isOpen: boolean) {
 
 // The list's classes, from React Aria's render state: it grows from the
 // edge it is anchored by, as every anchored overlay does, so a list that
-// opens above the field grows upward.
+// opens above the field grows upward, and shrinks back into it as it closes.
 function listClassName(state: PopoverRenderProps) {
   return (
-    stylex.props(overlay.popup, styles.list, popupOrigin(state.placement))
-      .className ?? ''
+    stylex.props(
+      overlay.popup,
+      styles.list,
+      popupOrigin(state.placement),
+      state.isExiting && overlay.popupExiting,
+    ).className ?? ''
   )
 }
 
@@ -264,6 +268,9 @@ function Select<T extends object = object>({
   // What the list is anchored to and takes its width from — see the note at
   // the top of the file.
   const boxRef = useRef<HTMLDivElement>(null)
+  // Whether the list is playing its exit, which keeps the box's ring on
+  // until focus is back on it — see `isFocused` below.
+  const [isListLeaving, setListLeaving] = useState(false)
 
   return (
     <RACSelect<T>
@@ -281,6 +288,8 @@ function Select<T extends object = object>({
         options,
         container,
         boxRef,
+        isListLeaving,
+        setListLeaving,
       )}
     </RACSelect>
   )
@@ -327,6 +336,8 @@ function selectContent(
   options: ReactNode,
   container: Element | undefined,
   boxRef: RefObject<HTMLDivElement | null>,
+  isListLeaving: boolean,
+  onListLeavingChange: (isLeaving: boolean) => void,
 ) {
   return (state: SelectRenderProps) => (
     <>
@@ -337,8 +348,12 @@ function selectContent(
         isDisabled={state.isDisabled}
         // Opening the list moves focus into it, out of the box, so the box
         // is told it is focused while the list is open — otherwise its ring
-        // went out as the list it opened arrived.
-        isFocused={state.isOpen}
+        // went out as the list it opened arrived. And while the list plays
+        // its exit, since focus leaves the closing list at once and comes
+        // back to the box a frame later, as React Aria restores it — see
+        // src/hooks/useSettledExit.ts — and the ring otherwise went out for
+        // that frame and came back.
+        isFocused={state.isOpen || isListLeaving}
         isInvalid={state.isInvalid}
         isRequired={state.isRequired}
         label={label}
@@ -353,8 +368,9 @@ function selectContent(
         isDisabled={state.isDisabled}
       />
       <OverlayScope>
-        <RACPopover
+        <Popup
           className={listClassName}
+          onLeavingChange={onListLeavingChange}
           triggerRef={boxRef}
           // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
           UNSTABLE_portalContainer={container}
@@ -362,7 +378,7 @@ function selectContent(
           <OptionRowContext value="menu">
             <ListBox>{options}</ListBox>
           </OptionRowContext>
-        </RACPopover>
+        </Popup>
       </OverlayScope>
     </>
   )
