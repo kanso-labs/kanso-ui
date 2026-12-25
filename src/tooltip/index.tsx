@@ -50,6 +50,23 @@ const RESIZE_SETTLES_AFTER = 500
 
 type TriggerState = NonNullable<ContextType<typeof TooltipTriggerStateContext>>
 
+/**
+ * What closes the tooltip around the button and nothing that opens it, so one
+ * already open as the button becomes unavailable still goes with the focus or
+ * the pointer.
+ */
+function closersOf(around: ContextType<typeof FocusableContext>) {
+  return around === null
+    ? null
+    : {
+        onBlur: around.onBlur,
+        onKeyDown: around.onKeyDown,
+        onPointerDown: around.onPointerDown,
+        onPointerLeave: around.onPointerLeave,
+        ref: around.ref,
+      }
+}
+
 /** The reason, portalled where every overlay goes, while there is one. */
 function Reason({ label }: { label: string | undefined }) {
   const state = useContext(TooltipTriggerStateContext)
@@ -221,13 +238,18 @@ function ReasonTooltip({
   // What a Tooltip around the button hands it, read before React Aria's
   // trigger below puts its own in the way.
   const around = useContext(FocusableContext)
+  const isOwn = label !== undefined
+  // React Aria's trigger takes up whatever trigger is around it, so without
+  // this a focused button would open both, and the outer one would win.
   return (
-    <TooltipTrigger delay={TOOLTIP_DELAY}>
-      <TriggerScope around={around} isOwn={label !== undefined}>
-        {children}
-      </TriggerScope>
-      <Reason label={label} />
-    </TooltipTrigger>
+    <FocusableContext value={isOwn ? closersOf(around) : null}>
+      <TooltipTrigger delay={TOOLTIP_DELAY}>
+        <TriggerScope around={around} isOwn={isOwn}>
+          {children}
+        </TriggerScope>
+        <Reason label={label} />
+      </TooltipTrigger>
+    </FocusableContext>
   )
 }
 

@@ -4,7 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
 import Button from '../components/button'
@@ -83,6 +83,10 @@ async function drawnIn(
   // Out of the way of the scroll a frame may have asked for, which would
   // close a tooltip opened before its event arrives.
   await painted()
+  // A dialog still rising would move the button from under what is measured.
+  for (const animation of document.getAnimations()) {
+    animation.finish()
+  }
   await userEvent.tab()
   const tooltip = await view.findByRole('tooltip', { hidden: true })
   settled(tooltip)
@@ -651,15 +655,54 @@ describe("a reason's tooltip", () => {
       expect(view.queryByRole('tooltip')).toBeNull()
     })
 
-    it('gives way to a Tooltip around the button', async () => {
-      const available = render(inTooltip(undefined))
-      await userEvent.tab()
-      expect(available.getByRole('tooltip').textContent).toBe('Around')
-      available.unmount()
+    describe('with a Tooltip around the button', () => {
+      // A pointer resting where the button is drawn would open its own
+      // tooltip too, and hide what focus alone opens.
+      beforeEach(async () => {
+        await userEvent.hover(document.documentElement, {
+          force: true,
+          position: { x: 300, y: 300 },
+        })
+      })
 
-      const unavailable = render(inTooltip(REASON))
-      await userEvent.tab()
-      expect(unavailable.getByRole('tooltip').textContent).toContain(REASON)
+      it('shows the reason alone, from focus', async () => {
+        const view = render(inTooltip(REASON))
+        await userEvent.tab()
+
+        const tooltips = view.getAllByRole('tooltip')
+        expect(tooltips.map((tooltip) => tooltip.textContent)).toEqual([
+          `Search · ${REASON}`,
+        ])
+      })
+
+      it('leaves that Tooltip to work, and in its place, without one', async () => {
+        const expected = await drawnIn(
+          render(
+            <Tooltip label="Around">
+              <IconButton aria-label="Search">{ICON}</IconButton>
+            </Tooltip>,
+          ),
+        )
+        const actual = await drawnIn(render(inTooltip(undefined)))
+
+        expect(expected.text).toBe('Around')
+        expect(actual).toEqual(expected)
+      })
+
+      it('lets that Tooltip close, opened before there was a reason', async () => {
+        const view = render(inTooltip(undefined))
+        await userEvent.tab()
+        expect(view.getByRole('tooltip').textContent).toBe('Around')
+
+        view.rerender(inTooltip(REASON))
+        act(() => {
+          view.getByRole('button').blur()
+        })
+
+        await waitFor(() => {
+          expect(view.queryByRole('tooltip')).toBeNull()
+        })
+      })
     })
   })
 
