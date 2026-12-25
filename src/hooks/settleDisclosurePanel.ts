@@ -20,11 +20,28 @@
 // `hidden="until-found"` is there to keep it searchable. Focus already inside
 // the panel leaves it as the close starts, as it did when the panel was
 // hidden at once.
+//
+// **It removes only the `inert` it set.** A call site can make the panel
+// inert itself, so the panels the helper made inert are remembered, and
+// only those are released.
+const madeInert = new WeakSet<HTMLElement>()
+
+function release(panel: HTMLElement) {
+  if (madeInert.delete(panel)) {
+    panel.inert = false
+  }
+}
+
 function settle(panel: HTMLElement) {
   const isClosing =
     panel.getAttribute('aria-hidden') === 'true' &&
     !panel.hasAttribute('hidden')
-  panel.inert = isClosing
+  if (!isClosing) {
+    release(panel)
+  } else if (!panel.inert) {
+    panel.inert = true
+    madeInert.add(panel)
+  }
 }
 
 function settleDisclosurePanel(panel: HTMLElement | null) {
@@ -56,7 +73,7 @@ function settleDisclosurePanel(panel: HTMLElement | null) {
   return () => {
     panel.removeEventListener('transitioncancel', onCancel)
     observer.disconnect()
-    panel.inert = false
+    release(panel)
   }
 }
 

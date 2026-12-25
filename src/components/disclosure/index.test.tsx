@@ -99,6 +99,24 @@ function hit(element: HTMLElement) {
   )
 }
 
+// Frames until the panel has left its open height, a dozen at most.
+async function partway(panel: HTMLElement, open: number) {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      let frames = 0
+      const check = () => {
+        frames += 1
+        if (panel.getBoundingClientRect().height < open - 2 || frames > 12) {
+          resolve()
+        } else {
+          requestAnimationFrame(check)
+        }
+      }
+      requestAnimationFrame(check)
+    })
+  })
+}
+
 // Two frames, which is when a cancelled transition reports its cancel.
 async function settled() {
   await act(async () => {
@@ -479,6 +497,26 @@ describe('disclosure', () => {
       expect(panel.inert).toBe(false)
     })
 
+    // A reversal cancels the transition it replaces too, with the new one
+    // already running; that one is left to animate rather than settled.
+    it('keeps animating when reopened partway through closing', async () => {
+      const view = setup({ defaultExpanded: true })
+      const panel = view.panel()!
+      const open = panel.getBoundingClientRect().height
+
+      fireEvent.click(view.trigger)
+      await partway(panel, open)
+      expect(panel.getBoundingClientRect().height).toBeLessThan(open)
+      fireEvent.click(view.trigger)
+      await settled()
+
+      expect(panel.getAnimations().length).toBeGreaterThan(0)
+      expect(panel.style.getPropertyValue('--disclosure-panel-height')).toMatch(
+        /px$/u,
+      )
+      expect(panel.getBoundingClientRect().height).toBeLessThan(open)
+    })
+
     it('still lets the panel follow its content when it was opening', async () => {
       const view = setup()
       const panel = view.panel()!
@@ -499,6 +537,29 @@ describe('disclosure', () => {
   // press nor focus meanwhile, and stops being inert once the panel is
   // hidden, since an inert subtree is not searchable.
   describe('while closing', () => {
+    // The panels it made inert are the only ones it releases.
+    it('keeps an inert the call site set', async () => {
+      const view = render(
+        <Disclosure defaultExpanded>
+          <Disclosure.Header>Headline</Disclosure.Header>
+          <Disclosure.Panel inert>Panel body</Disclosure.Panel>
+        </Disclosure>,
+      )
+      const trigger = view.getByRole('button')
+      const panel = view.container.querySelector<HTMLElement>('[role="group"]')!
+      expect(panel.inert).toBe(true)
+
+      fireEvent.click(trigger)
+      await finished(panel)
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(panel.inert).toBe(true)
+
+      fireEvent.click(trigger)
+      await finished(panel)
+      expect(panel.hasAttribute('hidden')).toBe(false)
+      expect(panel.inert).toBe(true)
+    })
+
     it('takes no press on its content', () => {
       const { action, panel, trigger } = withAction()
       expect(hit(action)).toBe(action)

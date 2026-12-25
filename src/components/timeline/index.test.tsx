@@ -162,7 +162,6 @@ function day(props: Props = {}) {
   )
 }
 
-/** The panel the disclosure's trigger opens. */
 // Two frames, which is when a cancelled transition reports its cancel.
 async function frames() {
   await act(async () => {
@@ -237,6 +236,7 @@ function nowParts() {
   return { dot, line, pill }
 }
 
+/** The panel the disclosure's trigger opens. */
 function panelOf(trigger: HTMLElement) {
   const panel = document.getElementById(
     trigger.getAttribute('aria-controls') ?? '',
