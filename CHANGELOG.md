@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.70.0](https://github.com/kanso-labs/kanso-ui/compare/v0.69.4...v0.70.0) (2026-12-25)
+
+
+### Features
+
+* **skeleton:** wait before showing with delay ([#2665](https://github.com/kanso-labs/kanso-ui/issues/2665)) ([cc56fb2](https://github.com/kanso-labs/kanso-ui/commit/cc56fb283d9f01c705998c67e1386bcefcef9156))
+
+
+### Bug Fixes
+
+* **disclosure:** animate the collapse before hiding the panel ([#2663](https://github.com/kanso-labs/kanso-ui/issues/2663)) ([d82eba5](https://github.com/kanso-labs/kanso-ui/commit/d82eba5d9d1334c6a5fd89523e3dabb186ecd43d))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.8 ([#2660](https://github.com/kanso-labs/kanso-ui/issues/2660)) ([c5cf115](https://github.com/kanso-labs/kanso-ui/commit/c5cf115dda8bf5c76098bcf8738bfadab0434e38))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.106 ([#2661](https://github.com/kanso-labs/kanso-ui/issues/2661)) ([99c626d](https://github.com/kanso-labs/kanso-ui/commit/99c626d9db14bf2b51e0640eaa0a99ed14344896))
+
 ## [0.69.4](https://github.com/kanso-labs/kanso-ui/compare/v0.69.3...v0.69.4) (2026-12-24)
 
 
