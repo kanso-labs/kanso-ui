@@ -28,7 +28,7 @@ const styles = stylex.create({
 const BODY = (
   <Text tone="muted" variant="bodyMedium">
     Supporting line. The panel opens to whatever height its content turns out to
-    have, without one being measured or written down.
+    have, and closes again.
   </Text>
 )
 
