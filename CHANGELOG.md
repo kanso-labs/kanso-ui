@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.69.4](https://github.com/kanso-labs/kanso-ui/compare/v0.69.3...v0.69.4) (2026-12-24)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.105 ([#2655](https://github.com/kanso-labs/kanso-ui/issues/2655)) ([984d3a5](https://github.com/kanso-labs/kanso-ui/commit/984d3a54beb22373ed9b4453b83c840e4a64d76b))
+* update dependency tsdown to v0.23.12 ([#2656](https://github.com/kanso-labs/kanso-ui/issues/2656)) ([d856f6f](https://github.com/kanso-labs/kanso-ui/commit/d856f6fc782aad9937692e2b04641cfbb380ef01))
+* update dependency vite to v8.4.6 ([#2659](https://github.com/kanso-labs/kanso-ui/issues/2659)) ([c0202c9](https://github.com/kanso-labs/kanso-ui/commit/c0202c92559cf108bf84f806368a412da278dbe6))
+
+## [0.69.3](https://github.com/kanso-labs/kanso-ui/compare/v0.69.2...v0.69.3) (2026-12-23)
+
+
+### Dependencies
+
+* update dependency @chromatic-com/storybook to v5.6.2 ([#2651](https://github.com/kanso-labs/kanso-ui/issues/2651)) ([8ed5879](https://github.com/kanso-labs/kanso-ui/commit/8ed5879c12ee6256cadadf628905cda74a690083))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.104 ([#2652](https://github.com/kanso-labs/kanso-ui/issues/2652)) ([9f7989c](https://github.com/kanso-labs/kanso-ui/commit/9f7989ccdefd7ad579ea965dc5245639989891d9))
+
+## [0.69.2](https://github.com/kanso-labs/kanso-ui/compare/v0.69.1...v0.69.2) (2026-12-22)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.103 ([#2646](https://github.com/kanso-labs/kanso-ui/issues/2646)) ([a8d6ae3](https://github.com/kanso-labs/kanso-ui/commit/a8d6ae3d4fa623b995f1de67095542469356571f))
+* update dependency @vitejs/plugin-react to v6.4.0 ([#2649](https://github.com/kanso-labs/kanso-ui/issues/2649)) ([9c0d8e6](https://github.com/kanso-labs/kanso-ui/commit/9c0d8e64e92b4ede21f832008877138a608541bf))
+* update storybook to v11.1.0 ([#2650](https://github.com/kanso-labs/kanso-ui/issues/2650)) ([77c7558](https://github.com/kanso-labs/kanso-ui/commit/77c75589f9e05c8f9cb44f9d9fa2acb2ca2897e2))
+
+## [0.69.1](https://github.com/kanso-labs/kanso-ui/compare/v0.69.0...v0.69.1) (2026-12-21)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.102 ([#2641](https://github.com/kanso-labs/kanso-ui/issues/2641)) ([b3030a1](https://github.com/kanso-labs/kanso-ui/commit/b3030a1d507d4665e8bb7111b528fd00dd503ebd))
+* update dependency vite to v8.4.5 ([#2645](https://github.com/kanso-labs/kanso-ui/issues/2645)) ([f78aaf0](https://github.com/kanso-labs/kanso-ui/commit/f78aaf0d574a6c9b86ab93d2b44757c345887013))
+
 ## [0.69.0](https://github.com/kanso-labs/kanso-ui/compare/v0.68.10...v0.69.0) (2026-12-20)
 
 
