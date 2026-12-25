@@ -295,8 +295,9 @@ describe('a dialog hosting other overlays', () => {
   // dialog now places focus inside itself as it opens, so nothing is
   // deferred. A transition is held running here and ended in exactly that
   // frame, which is the timing a corner morph or a sheet's slide could give
-  // it. The select's list has no exit fade, so React removes it within the
-  // key's handler, which is what puts the frame within reach.
+  // it. The select's list shrinks away over its exit before React Aria
+  // removes it, so the transition is ended in the task that removes the list,
+  // which is the frame with focus on the body.
   it('keeps focus where a select returned it after a virtual click', async () => {
     const busy = document.createElement('div')
     document.body.append(busy)
@@ -318,16 +319,28 @@ describe('a dialog hosting other overlays', () => {
       await pressAt(selectTrigger)
       await view.findByRole('listbox')
       settle()
-      // Escape, and the check, in one task: React removes the list within the
-      // key's handler, and FocusScope hands focus back in the next frame, so
-      // an await between the two could let that frame pass.
+      // The list leaves over its exit, and FocusScope hands focus back a
+      // frame after React Aria has removed it. The transition ends in the
+      // task that removes the list — a mutation observer's callback runs
+      // before that task ends — so it lands in the frame with focus on the
+      // body.
+      const list = view.getByRole('listbox')
+      const removed = new Promise<Element | null>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!list.isConnected) {
+            observer.disconnect()
+            const focused = document.activeElement
+            transition('transitionend')
+            resolve(focused)
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      })
       act(() => {
         pressEscape()
       })
-      expect(view.queryByRole('listbox')).toBeNull()
-      expect(document.activeElement).toBe(document.body)
+      expect(await removed).toBe(document.body)
 
-      transition('transitionend')
       await waitFor(() => {
         expect(document.activeElement).toBe(selectTrigger)
       })
