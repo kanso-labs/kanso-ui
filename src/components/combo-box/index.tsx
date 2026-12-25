@@ -19,7 +19,6 @@ import {
   Button as RACButton,
   ComboBox as RACComboBox,
   ComboBoxValue as RACComboBoxValue,
-  Popover as RACPopover,
 } from 'react-aria-components'
 
 import type { FieldVariant } from '../../field'
@@ -34,6 +33,7 @@ import {
 } from '../../field/root'
 import { ChevronEndGlyph } from '../../glyphs'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { focus } from '../../styles/focus'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, popupOrigin } from '../../styles/overlay'
@@ -393,7 +393,7 @@ function ComboBox<
         isDisabled={isDisabled}
       />
       <OverlayScope>
-        <RACPopover
+        <Popup
           className={listClassName}
           triggerRef={boxRef}
           // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
@@ -402,7 +402,7 @@ function ComboBox<
           <OptionRowContext value="menu">
             <ListBox<T>>{options}</ListBox>
           </OptionRowContext>
-        </RACPopover>
+        </Popup>
       </OverlayScope>
     </RACComboBox>
   )

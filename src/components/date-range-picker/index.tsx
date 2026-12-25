@@ -15,7 +15,6 @@ import {
   DateRangePicker as RACDateRangePicker,
   Dialog as RACDialog,
   Group as RACGroup,
-  Popover as RACPopover,
 } from 'react-aria-components'
 
 import type { FieldVariant } from '../../field'
@@ -30,6 +29,7 @@ import {
 import { CalendarGlyph } from '../../glyphs'
 import { useDockedMonths } from '../../hooks/useDockedMonths'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { focus } from '../../styles/focus'
@@ -333,7 +333,7 @@ function DateRangePicker<T extends DateValue>({
         isDisabled={isDisabled}
       />
       <OverlayScope>
-        <RACPopover
+        <Popup
           className={datePopoverClassName}
           // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
           UNSTABLE_portalContainer={container}
@@ -345,7 +345,7 @@ function DateRangePicker<T extends DateValue>({
               visibleDuration={months}
             />
           </RACDialog>
-        </RACPopover>
+        </Popup>
       </OverlayScope>
     </RACDateRangePicker>
   )

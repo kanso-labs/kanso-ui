@@ -16,7 +16,6 @@ import {
   Menu as RACMenu,
   MenuItem as RACMenuItem,
   MenuTrigger as RACMenuTrigger,
-  Popover as RACPopover,
   Text,
 } from 'react-aria-components'
 
@@ -32,6 +31,7 @@ import { fabStyles, fabTones } from '../../fab/styles'
 import { CloseGlyph } from '../../glyphs'
 import { useRipple } from '../../hooks/useRipple'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { mergeStatefulStyles } from '../../styles/merge'
@@ -392,7 +392,7 @@ function FabMenu({
           </span>
         </ButtonBase>
         <OverlayScope>
-          <RACPopover
+          <Popup
             className={popoverClassName}
             offset={8}
             placement="top end"
@@ -402,7 +402,7 @@ function FabMenu({
             <RACMenu onAction={onAction} {...stylex.props(styles.menu)}>
               {children}
             </RACMenu>
-          </RACPopover>
+          </Popup>
         </OverlayScope>
       </RACMenuTrigger>
     </ToneContext>
@@ -474,6 +474,12 @@ function FabMenuItem({
   )
 }
 
+// An action's classes, from React Aria's render state: the tone's action
+// pair, and the layers over it, the flat pressed one only where the ripple
+// does not draw the press. The hover and focus layers give way to a press:
+// an action is focused whenever a pointer is over it, so either would lie
+// under the ripple otherwise. Built by a call rather than written inline at
+// the prop, which is what react-perf's no-new-function-as-prop is after.
 function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
   return (state: MenuItemRenderProps) =>
     stylex.props(
@@ -488,12 +494,6 @@ function itemClasses(tone: FabTone, isScoped: boolean, ripples: boolean) {
     )
 }
 
-// An action's classes, from React Aria's render state: the tone's action
-// pair, and the layers over it, the flat pressed one only where the ripple
-// does not draw the press. The hover and focus layers give way to a press:
-// an action is focused whenever a pointer is over it, so either would lie
-// under the ripple otherwise. Built by a call rather than written inline at
-// the prop, which is what react-perf's no-new-function-as-prop is after.
 // The surface's classes, from React Aria's render state: the rise in, and the
 // way back while it closes.
 function popoverClassName(state: PopoverRenderProps) {

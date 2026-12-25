@@ -289,15 +289,15 @@ describe('a dialog hosting other overlays', () => {
   // After a screen reader's click React Aria defers the dialog's own focus
   // until every transition on the page has ended, then takes focus if it is
   // where it was or has fallen to the body. A select's list opened from the
-  // dialog and closed by Escape leaves focus on the body for a frame before
-  // React Aria returns it to the select's trigger, and a transition ending in
-  // that frame used to hand focus to the dialog instead, where it stayed. The
-  // dialog now places focus inside itself as it opens, so nothing is
-  // deferred. A transition is held running here and ended in exactly that
-  // frame, which is the timing a corner morph or a sheet's slide could give
-  // it. The select's list shrinks away over its exit before React Aria
-  // removes it, so the transition is ended in the task that removes the list,
-  // which is the frame with focus on the body.
+  // dialog and closed by Escape used to leave focus on the body for a frame
+  // before React Aria returned it to the select's trigger, and a transition
+  // ending in that frame handed focus to the dialog instead, where it stayed.
+  // The dialog now places focus inside itself as it opens, so nothing is
+  // deferred, and a closing list hands focus to the trigger as its exit
+  // starts — see src/hooks/useSettledExit.ts — so the body never holds it. A
+  // transition is held running here and ended in the task that removes the
+  // list, which is the timing a corner morph or a sheet's slide could give
+  // it, and must leave focus on the trigger.
   it('keeps focus where a select returned it after a virtual click', async () => {
     const busy = document.createElement('div')
     document.body.append(busy)
@@ -319,11 +319,9 @@ describe('a dialog hosting other overlays', () => {
       await pressAt(selectTrigger)
       await view.findByRole('listbox')
       settle()
-      // The list leaves over its exit, and FocusScope hands focus back a
-      // frame after React Aria has removed it. The transition ends in the
-      // task that removes the list — a mutation observer's callback runs
-      // before that task ends — so it lands in the frame with focus on the
-      // body.
+      // The list leaves over its exit, with focus already back on the
+      // trigger. The transition ends in the task that removes the list — a
+      // mutation observer's callback runs before that task ends.
       const list = view.getByRole('listbox')
       const removed = new Promise<Element | null>((resolve) => {
         const observer = new MutationObserver(() => {
@@ -339,7 +337,7 @@ describe('a dialog hosting other overlays', () => {
       act(() => {
         pressEscape()
       })
-      expect(await removed).toBe(document.body)
+      expect(await removed).toBe(selectTrigger)
 
       await waitFor(() => {
         expect(document.activeElement).toBe(selectTrigger)
@@ -354,13 +352,12 @@ describe('a dialog hosting other overlays', () => {
     }
   })
 
-  // The menu fades over Kanso's 300ms before React Aria removes it, so the
-  // frame with focus on the body comes at the fade's end rather than in
-  // Escape's handler. This pins that nothing in that frame moves focus off
-  // the body — that the fade's own end hands focus to nothing — so that
-  // FocusScope's hand-back a frame later takes it to the trigger. It is not
-  // the race above: with the dialog's placement switched off it passes too.
-  it('moves no focus off the body as a fading menu is removed', async () => {
+  // The menu fades over Kanso's 300ms before React Aria removes it, and hands
+  // focus to its trigger as the fade starts. This pins that nothing at the
+  // fade's end moves focus off the trigger — that the fade's own end hands
+  // focus to nothing. It is not the race above: with the dialog's placement
+  // switched off it passes too.
+  it('moves no focus off the trigger as a fading menu is removed', async () => {
     const busy = document.createElement('div')
     document.body.append(busy)
     const transition = (type: string) => {
@@ -382,14 +379,12 @@ describe('a dialog hosting other overlays', () => {
       await view.findByRole('menu')
       settle()
       // The menu fades out over Kanso's 300ms before React Aria removes it,
-      // and FocusScope hands focus back a frame after it has. The transition
+      // with focus back on the trigger from the fade's start. The transition
       // ends in the task that removes the menu — a mutation observer's
-      // callback runs before that task ends — so it lands in the frame with
-      // focus on the body, which is the frame the race needs.
+      // callback runs before that task ends.
       //
       // Focus is read again in that same frame, after the transition's end:
-      // whatever its end runs must leave focus where it is, for FocusScope's
-      // hand-back a frame later to take it to the trigger.
+      // whatever its end runs must leave focus where it is.
       const menu = view.getByRole('menu')
       const ended = new Promise<{
         after: Element | null
@@ -409,8 +404,8 @@ describe('a dialog hosting other overlays', () => {
         pressEscape()
       })
       const { after, before } = await ended
-      expect(before).toBe(document.body)
-      expect(after).toBe(document.body)
+      expect(before).toBe(menuTrigger)
+      expect(after).toBe(menuTrigger)
 
       await waitFor(() => {
         expect(document.activeElement).toBe(menuTrigger)

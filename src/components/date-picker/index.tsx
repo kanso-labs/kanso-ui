@@ -19,7 +19,6 @@ import {
   DatePicker as RACDatePicker,
   Dialog as RACDialog,
   Group as RACGroup,
-  Popover as RACPopover,
   useSlottedContext,
 } from 'react-aria-components'
 
@@ -36,6 +35,7 @@ import { CalendarGlyph } from '../../glyphs'
 import { useDockedMonths } from '../../hooks/useDockedMonths'
 import { useMessages } from '../../i18n'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { renderSegment } from '../../segments'
 import { segmentStyles } from '../../segments/styles'
 import { focus } from '../../styles/focus'
@@ -334,7 +334,7 @@ function DatePicker<T extends DateValue>({
         isDisabled={isDisabled}
       />
       <OverlayScope>
-        <RACPopover
+        <Popup
           className={datePopoverClassName}
           // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
           UNSTABLE_portalContainer={container}
@@ -347,7 +347,7 @@ function DatePicker<T extends DateValue>({
             showMonthYearMenus={showMonthYearMenus}
             visibleDuration={months}
           />
-        </RACPopover>
+        </Popup>
       </OverlayScope>
     </RACDatePicker>
   )

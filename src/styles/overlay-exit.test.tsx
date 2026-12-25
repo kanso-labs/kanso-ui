@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 
 import Button from '../components/button'
 import ColorPicker from '../components/color-picker'
@@ -21,6 +22,12 @@ import { reducedMotionOf } from './stylesheet.testing'
 
 const ACCELERATE = 'cubic-bezier(0.3, 0, 0.8, 0.15)'
 
+// The runner's own viewport, restored after any test that changes it.
+const DEFAULT_VIEWPORT = {
+  height: window.innerHeight,
+  width: window.innerWidth,
+}
+
 const OPTIONS = (
   <>
     <ListBox.Item id="first">First item</ListBox.Item>
@@ -31,6 +38,8 @@ const OPTIONS = (
 interface Case {
   /** Starts the surface closing. */
   close: (view: ReturnType<typeof render>) => void
+  /** The exit's duration, the token it reads as the page computes it. */
+  exit: string
   name: string
   /** Renders the surface open and returns the element that moves. */
   open: () => Promise<{ surface: HTMLElement; view: ReturnType<typeof render> }>
@@ -102,6 +111,7 @@ function pressEscape() {
 const CASES: readonly Case[] = [
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'Popover',
     open: async () => {
       const view = render(
@@ -124,6 +134,7 @@ const CASES: readonly Case[] = [
     close: (view) => {
       view.rerender(<Select isOpen={false} label="Label" options={OPTIONS} />)
     },
+    exit: '0.15s',
     name: 'Select',
     open: async () => {
       const view = render(<Select isOpen label="Label" options={OPTIONS} />)
@@ -136,6 +147,7 @@ const CASES: readonly Case[] = [
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'ComboBox',
     open: async () => {
       const view = render(<ComboBox label="Label" options={OPTIONS} />)
@@ -149,6 +161,7 @@ const CASES: readonly Case[] = [
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'SearchView',
     open: async () => {
       const view = render(
@@ -166,10 +179,12 @@ const CASES: readonly Case[] = [
         view,
       }
     },
-    scales: true,
+    // Its scale depends on the width; it has tests of its own below.
+    scales: false,
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'DatePicker',
     open: async () => {
       const view = render(<DatePicker defaultOpen label="Label" />)
@@ -182,6 +197,7 @@ const CASES: readonly Case[] = [
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'DateRangePicker',
     open: async () => {
       const view = render(<DateRangePicker defaultOpen label="Label" />)
@@ -194,6 +210,7 @@ const CASES: readonly Case[] = [
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'ColorPicker',
     open: async () => {
       const view = render(
@@ -208,6 +225,7 @@ const CASES: readonly Case[] = [
   },
   {
     close: pressEscape,
+    exit: '0.15s',
     name: 'FabMenu',
     open: async () => {
       const view = render(
@@ -232,6 +250,7 @@ const CASES: readonly Case[] = [
         </Tooltip>,
       )
     },
+    exit: '0.1s',
     name: 'Tooltip',
     open: async () => {
       const view = render(
@@ -282,7 +301,16 @@ describe('an anchored surface as it closes', () => {
     expect(seconds(style.animationDuration)).toBeLessThan(
       seconds(entry.duration),
     )
+    expect(style.animationDuration).toBe(item.exit)
     expect(style.animationTimingFunction).toBe(ACCELERATE)
+  })
+
+  // Held at the end of its path for the frame between the animation ending
+  // and React Aria unmounting it, so it does not flash back to full size.
+  it.each(CASES)('$name holds its last frame', async (item) => {
+    const { surface } = await closing(item)
+
+    expect(getComputedStyle(surface).animationFillMode).toBe('forwards')
   })
 
   it.each(CASES)(
@@ -315,8 +343,16 @@ describe('an anchored surface as it closes', () => {
   )
 })
 
-// The figure react-native-kanso-ui's panels share: Material Design's 0.8,
-// since Kanso's motion tokens hold no scale.
+// Material Design's 0.8, since Kanso's motion tokens hold no scale. The
+// keyframes read it from `--popup-scale-from`, which only a surface filling
+// the window sets.
+const SCALE_FROM = /^scale\(var\(--popup-scale-from, (0?\.\d+)\)\)$/
+
+/** The scale a keyframe's transform falls back to with nothing set. */
+function fallbackScale(transform: string | undefined) {
+  return Number(SCALE_FROM.exec(transform ?? '')?.[1])
+}
+
 describe("the shared overlay's scale", () => {
   it.each(CASES.filter(({ scales }) => scales))(
     '$name grows from 80% and shrinks back to it',
@@ -325,8 +361,11 @@ describe("the shared overlay's scale", () => {
       const { surface } = await open()
       const entry = keyframesNamed(getComputedStyle(surface).animationName)
 
-      expect(entry.findRule('from')?.style.transform).toBe('scale(0.8)')
+      expect(fallbackScale(entry.findRule('from')?.style.transform)).toBe(0.8)
       expect(entry.findRule('to')?.style.transform).toBe('scale(1)')
+      expect(
+        getComputedStyle(surface).getPropertyValue('--popup-scale-from'),
+      ).toBe('')
     },
   )
 
@@ -339,6 +378,46 @@ describe("the shared overlay's scale", () => {
     const exit = keyframesNamed(getComputedStyle(surface).animationName)
 
     expect(exit.findRule('from')?.style.transform).toBe('scale(1)')
-    expect(exit.findRule('to')?.style.transform).toBe('scale(0.8)')
+    expect(fallbackScale(exit.findRule('to')?.style.transform)).toBe(0.8)
+  })
+})
+
+// Docked, the view comes out of what opened it like any anchored surface;
+// full screen it is anchored to nothing, so it grows from its own centre and
+// from 95% — see `viewStyles` in src/components/search-view.
+describe("SearchView's growth", () => {
+  const searchView = CASES.find(({ name }) => name === 'SearchView')
+  const openSearchView = async () => {
+    if (searchView === undefined) {
+      throw new Error('expected a search view case')
+    }
+    return searchView.open()
+  }
+
+  afterEach(async () => {
+    await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height)
+  })
+
+  it('grows from the edge it is docked by, from 80%', async () => {
+    await page.viewport(1024, 768)
+    const { surface } = await openSearchView()
+    const style = getComputedStyle(surface)
+
+    expect(surface.dataset.placement).toBe('bottom')
+    expect(style.transformOrigin.endsWith(' 0px')).toBe(true)
+    expect(style.getPropertyValue('--popup-scale-from')).toBe('')
+  })
+
+  it('grows from its own centre full screen, from 95%', async () => {
+    await page.viewport(400, 700)
+    const { surface } = await openSearchView()
+    const style = getComputedStyle(surface)
+    // The layout box, since the entry's scale shrinks the drawn one.
+    const { offsetHeight, offsetWidth } = surface
+
+    expect(style.transformOrigin).toBe(
+      `${offsetWidth / 2}px ${offsetHeight / 2}px`,
+    )
+    expect(Number(style.getPropertyValue('--popup-scale-from'))).toBe(0.95)
   })
 })

@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogTrigger,
   Label,
-  Popover as RACPopover,
   SearchField as RACSearchField,
   VisuallyHidden,
 } from 'react-aria-components'
@@ -25,8 +24,9 @@ import { FieldInput } from '../../field'
 import { ArrowBackGlyph, CloseGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { mergeStatefulStyles } from '../../styles/merge'
-import { overlay } from '../../styles/overlay'
+import { dockedOrigin, overlay } from '../../styles/overlay'
 import {
   colors,
   media,
@@ -85,10 +85,17 @@ const SIDE_OFFSET = 8
 // and the shared exit while it closes. Built by a call rather than written
 // inline at the prop, which is what react-perf's no-new-function-as-prop is
 // after.
+//
+// Docked, the view grows from the edge it is anchored by, as every anchored
+// surface does, from the shared 0.8. Full screen it is anchored to nothing
+// and fills the window, so it grows from its own centre and from 0.95: 0.8
+// is the figure for a surface coming out of its trigger, and a whole window
+// at 80% of itself reads as zooming rather than as a surface arriving.
 function viewStyles(state: PopoverRenderProps) {
   return stylex.props(
     overlay.popup,
     styles.view,
+    dockedOrigin(state.placement),
     state.isExiting && overlay.popupExiting,
   )
 }
@@ -206,6 +213,9 @@ const styles = stylex.create({
     '--badge-count-color': 'initial',
     '--badge-mark-color': 'initial',
     '--kui-color-ring': colors.surfaceContainerHigh,
+    // Full screen, the view grows from and shrinks back to 95% of the
+    // window — see `viewStyles`.
+    '--popup-scale-from': { default: null, [media.belowMedium]: '0.95' },
     backgroundColor: colors.surfaceContainerHigh,
     blockSize: { default: null, [media.belowMedium]: '100dvh' },
     borderRadius: { default: radii.xl, [media.belowMedium]: 0 },
@@ -346,7 +356,7 @@ function SearchViewContent<T extends object = object>({
 
   return (
     <OverlayScope>
-      <RACPopover
+      <Popup
         offset={SIDE_OFFSET}
         placement="bottom start"
         ref={ref}
@@ -372,7 +382,7 @@ function SearchViewContent<T extends object = object>({
             <div {...stylex.props(styles.results)}>{children}</div>
           </Autocomplete>
         </Dialog>
-      </RACPopover>
+      </Popup>
     </OverlayScope>
   )
 }

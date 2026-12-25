@@ -12,7 +12,7 @@ import {
 } from '../tokens/design.tokens.stylex'
 import { focus } from './focus'
 import { iconButton } from './icon-button'
-import { overlay } from './overlay'
+import { dockedOrigin, overlay } from './overlay'
 
 // What a date picker and a date range picker draw in common: the line the
 // segments and the trigger share, the trigger itself, and the surface the
@@ -156,32 +156,6 @@ const picker = stylex.create({
   },
 })
 
-// The origin the surface grows from, for the placement React Aria reports.
-// Docked, it is the edge the surface is anchored by, as `popupOrigin` in
-// overlay.ts gives every anchored overlay, and the two maps agree side for
-// side. Below the breakpoint it is the surface's own centre, since there it
-// sits in the middle of the window anchored to nothing. A map of its own
-// rather than `popupOrigin` with a reset after it: StyleX resolves a property
-// whole, so a later `transformOrigin` keyed on the breakpoint alone would
-// drop the docked origin rather than add to it.
-const origins = stylex.create({
-  bottom: {
-    transformOrigin: { default: 'top center', [media.belowMedium]: 'center' },
-  },
-  left: {
-    transformOrigin: { default: 'right center', [media.belowMedium]: 'center' },
-  },
-  right: {
-    transformOrigin: { default: 'left center', [media.belowMedium]: 'center' },
-  },
-  top: {
-    transformOrigin: {
-      default: 'bottom center',
-      [media.belowMedium]: 'center',
-    },
-  },
-})
-
 // The date pickers' surface, the same with the calendar's fill and corner.
 function datePopoverClassName(state: PopoverRenderProps) {
   return (
@@ -189,16 +163,10 @@ function datePopoverClassName(state: PopoverRenderProps) {
       overlay.popup,
       picker.popover,
       picker.datePopover,
-      originOf(state.placement),
+      dockedOrigin(state.placement),
       state.isExiting && overlay.popupExiting,
     ).className ?? ''
   )
-}
-
-function originOf(placement: PopoverRenderProps['placement']) {
-  return placement === null || placement === 'center'
-    ? origins.bottom
-    : origins[placement]
 }
 
 // The colour picker's surface, from React Aria's render state.
@@ -207,7 +175,7 @@ function popoverClassName(state: PopoverRenderProps) {
     stylex.props(
       overlay.popup,
       picker.popover,
-      originOf(state.placement),
+      dockedOrigin(state.placement),
       state.isExiting && overlay.popupExiting,
     ).className ?? ''
   )
