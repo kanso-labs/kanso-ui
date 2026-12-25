@@ -37,7 +37,8 @@ import { useState } from 'react'
 // which, closed, renders nothing; React Aria then returns focus as it would
 // at the end of the exit. The check is on the element React Aria waits on,
 // and on nothing running there, since a reversal also cancels the animation
-// it replaces while leaving a new one running.
+// it replaces while leaving a new one running. Disclosure's panel settles a
+// cancelled transition the same way — see src/hooks/settleDisclosurePanel.ts.
 
 type SettledExitOptions = {
   /** Make the surface inert while it leaves. */
