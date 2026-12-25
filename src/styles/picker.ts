@@ -12,7 +12,7 @@ import {
 } from '../tokens/design.tokens.stylex'
 import { focus } from './focus'
 import { iconButton } from './icon-button'
-import { overlay } from './overlay'
+import { dockedOrigin, overlay } from './overlay'
 
 // What a date picker and a date range picker draw in common: the line the
 // segments and the trigger share, the trigger itself, and the surface the
@@ -98,10 +98,9 @@ const picker = stylex.create({
   // where even a negative `z-index` paints over the surface's fill, and the
   // entry animation's scale would place it against the surface while it ran.
   // A spread shadow is drawn outside the surface's own edge and no further
-  // in, so it dims the page and leaves the surface whole. It fades in with
-  // the surface and goes when the surface does, since no overlay here
-  // animates out, and it takes no press, which is right: the underlay
-  // beneath it already does.
+  // in, so it dims the page and leaves the surface whole. It fades in and
+  // out with the surface, and it takes no press, which is right: the
+  // underlay beneath it already does.
   //
   // `100vmax` is the window's longer side, which is as far as any edge of the
   // window can be from any edge of the surface. Forced colours drops it, as
@@ -157,32 +156,6 @@ const picker = stylex.create({
   },
 })
 
-// The origin the surface grows from, for the placement React Aria reports.
-// Docked, it is the edge the surface is anchored by, as `popupOrigin` in
-// overlay.ts gives every anchored overlay, and the two maps agree side for
-// side. Below the breakpoint it is the surface's own centre, since there it
-// sits in the middle of the window anchored to nothing. A map of its own
-// rather than `popupOrigin` with a reset after it: StyleX resolves a property
-// whole, so a later `transformOrigin` keyed on the breakpoint alone would
-// drop the docked origin rather than add to it.
-const origins = stylex.create({
-  bottom: {
-    transformOrigin: { default: 'top center', [media.belowMedium]: 'center' },
-  },
-  left: {
-    transformOrigin: { default: 'right center', [media.belowMedium]: 'center' },
-  },
-  right: {
-    transformOrigin: { default: 'left center', [media.belowMedium]: 'center' },
-  },
-  top: {
-    transformOrigin: {
-      default: 'bottom center',
-      [media.belowMedium]: 'center',
-    },
-  },
-})
-
 // The date pickers' surface, the same with the calendar's fill and corner.
 function datePopoverClassName(state: PopoverRenderProps) {
   return (
@@ -190,22 +163,21 @@ function datePopoverClassName(state: PopoverRenderProps) {
       overlay.popup,
       picker.popover,
       picker.datePopover,
-      originOf(state.placement),
+      dockedOrigin(state.placement),
+      state.isExiting && overlay.popupExiting,
     ).className ?? ''
   )
-}
-
-function originOf(placement: PopoverRenderProps['placement']) {
-  return placement === null || placement === 'center'
-    ? origins.bottom
-    : origins[placement]
 }
 
 // The colour picker's surface, from React Aria's render state.
 function popoverClassName(state: PopoverRenderProps) {
   return (
-    stylex.props(overlay.popup, picker.popover, originOf(state.placement))
-      .className ?? ''
+    stylex.props(
+      overlay.popup,
+      picker.popover,
+      dockedOrigin(state.placement),
+      state.isExiting && overlay.popupExiting,
+    ).className ?? ''
   )
 }
 

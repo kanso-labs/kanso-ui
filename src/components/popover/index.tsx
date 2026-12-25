@@ -35,7 +35,6 @@ import {
   OverlayArrow,
   OverlayTriggerStateContext,
   PreviewTrigger,
-  Popover as RACPopover,
   PopoverContext as RACPopoverContext,
   Text,
   TextContext,
@@ -45,6 +44,7 @@ import {
 import type { OverlayAlign, OverlaySide } from '../../styles/overlay'
 
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles, mergeStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
@@ -708,7 +708,7 @@ function PopoverContent({
 
   return (
     <OverlayScope>
-      <RACPopover
+      <Popup
         arrowBoundaryOffset={arrow ? ARROW_INSET : undefined}
         crossOffset={alignOffset}
         isNonModal={!modal}
@@ -732,6 +732,7 @@ function PopoverContent({
               arrow && styles.arrowed,
               styles[size],
               popupOrigin(render.placement),
+              render.isExiting && overlay.popupExiting,
             ),
           { className, style },
         )}
@@ -763,7 +764,7 @@ function PopoverContent({
           </PanelDialog>
         )}
         {arrow && <PanelArrow />}
-      </RACPopover>
+      </Popup>
     </OverlayScope>
   )
 }

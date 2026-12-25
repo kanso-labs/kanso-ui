@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogTrigger,
   Label,
-  Popover as RACPopover,
   SearchField as RACSearchField,
   VisuallyHidden,
 } from 'react-aria-components'
@@ -25,8 +24,9 @@ import { FieldInput } from '../../field'
 import { ArrowBackGlyph, CloseGlyph } from '../../glyphs'
 import { useMessages } from '../../i18n'
 import { OverlayScope } from '../../overlay'
+import { Popup } from '../../overlay/popup'
 import { mergeStatefulStyles } from '../../styles/merge'
-import { overlay } from '../../styles/overlay'
+import { dockedOrigin, overlay } from '../../styles/overlay'
 import {
   colors,
   media,
@@ -80,6 +80,25 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 
 // The gap between what opened the view and the docked view, Popover's.
 const SIDE_OFFSET = 8
+
+// The view's classes, from React Aria's render state: the shared surface,
+// and the shared exit while it closes. Built by a call rather than written
+// inline at the prop, which is what react-perf's no-new-function-as-prop is
+// after.
+//
+// Docked, the view grows from the edge it is anchored by, as every anchored
+// surface does, from the shared 0.8. Full screen it is anchored to nothing
+// and fills the window, so it grows from its own centre and from 0.95: 0.8
+// is the figure for a surface coming out of its trigger, and a whole window
+// at 80% of itself reads as zooming rather than as a surface arriving.
+function viewStyles(state: PopoverRenderProps) {
+  return stylex.props(
+    overlay.popup,
+    styles.view,
+    dockedOrigin(state.placement),
+    state.isExiting && overlay.popupExiting,
+  )
+}
 
 const styles = stylex.create({
   // The back button, 4dp in from the header's padding so its icon sits 28dp
@@ -194,6 +213,9 @@ const styles = stylex.create({
     '--badge-count-color': 'initial',
     '--badge-mark-color': 'initial',
     '--kui-color-ring': colors.surfaceContainerHigh,
+    // Full screen, the view grows from and shrinks back to 95% of the
+    // window — see `viewStyles`.
+    '--popup-scale-from': { default: null, [media.belowMedium]: '0.95' },
     backgroundColor: colors.surfaceContainerHigh,
     blockSize: { default: null, [media.belowMedium]: '100dvh' },
     borderRadius: { default: radii.xl, [media.belowMedium]: 0 },
@@ -334,16 +356,13 @@ function SearchViewContent<T extends object = object>({
 
   return (
     <OverlayScope>
-      <RACPopover
+      <Popup
         offset={SIDE_OFFSET}
         placement="bottom start"
         ref={ref}
         // oxlint-disable-next-line typescript/no-deprecated -- its replacement, UNSAFE_PortalProvider, is not exported by react-aria-components
         UNSTABLE_portalContainer={container}
-        {...mergeStatefulStyles(stylex.props(overlay.popup, styles.view), {
-          className,
-          style,
-        })}
+        {...mergeStatefulStyles(viewStyles, { className, style })}
       >
         <Dialog aria-label={label} {...stylex.props(styles.dialog)}>
           <Autocomplete<T> {...props}>
@@ -363,7 +382,7 @@ function SearchViewContent<T extends object = object>({
             <div {...stylex.props(styles.results)}>{children}</div>
           </Autocomplete>
         </Dialog>
-      </RACPopover>
+      </Popup>
     </OverlayScope>
   )
 }

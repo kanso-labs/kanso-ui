@@ -3,19 +3,26 @@
 import type { ReactNode, RefAttributes } from 'react'
 import type {
   ClassNameOrFunction,
+  TooltipProps as RACTooltipProps,
   StyleOrFunction,
   TooltipRenderProps,
   TooltipTriggerComponentProps,
 } from 'react-aria-components'
 
 import * as stylex from '@stylexjs/stylex'
-import { useContext } from 'react'
-import { Tooltip as RACTooltip, TooltipTrigger } from 'react-aria-components'
+import { useContext, useMemo } from 'react'
+import {
+  Tooltip as RACTooltip,
+  TooltipTrigger,
+  TooltipTriggerStateContext,
+} from 'react-aria-components'
 import { FocusableContext } from 'react-aria/private/interactions/useFocusable'
 
 import type { OverlayAlign, OverlaySide } from '../../styles/overlay'
 
+import { useSettledExit } from '../../hooks/useSettledExit'
 import { OverlayScope } from '../../overlay'
+import { mergeRefs } from '../../render/ref'
 import { mergeStatefulStyles } from '../../styles/merge'
 import { overlay, placementOf, popupOrigin } from '../../styles/overlay'
 import {
@@ -64,6 +71,11 @@ const fadeIn = stylex.keyframes({
   to: { opacity: 1 },
 })
 
+const fadeOut = stylex.keyframes({
+  from: { opacity: 1 },
+  to: { opacity: 0 },
+})
+
 const styles = stylex.create({
   container: {
     animationDuration: {
@@ -88,6 +100,20 @@ const styles = stylex.create({
     overflowY: 'visible',
     paddingBlock: '6px',
     paddingInline: '10px',
+  },
+  // A closing tooltip fades out over `duration-short1` on the accelerating
+  // curve, quicker than the `duration-short2` it fades in by, as every
+  // anchored surface here leaves — see the note on exits in
+  // src/styles/overlay.ts — and takes no press while it goes.
+  exiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort1,
+    },
+    animationFillMode: 'forwards',
+    animationName: fadeOut,
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
   },
 })
 
@@ -167,6 +193,8 @@ type TooltipPurpose = 'hint' | 'name'
 
 type TooltipSide = OverlaySide
 
+type TooltipSurfaceProps = RACTooltipProps & RefAttributes<HTMLDivElement>
+
 /**
  * The trigger's props without the description React Aria adds while the
  * tooltip is open — see the header.
@@ -228,7 +256,7 @@ function Tooltip({
       {/* A surface of its own, as every overlay is: what a Toolbar sets
           around its trigger stops here. */}
       <OverlayScope>
-        <RACTooltip
+        <TooltipSurface
           crossOffset={alignOffset}
           offset={sideOffset}
           placement={placementOf(side, align)}
@@ -243,15 +271,34 @@ function Tooltip({
                 overlay.popup,
                 styles.container,
                 popupOrigin(state.placement),
+                state.isExiting && styles.exiting,
               ),
             { className, style },
           )}
         >
           {label}
-        </RACTooltip>
+        </TooltipSurface>
       </OverlayScope>
     </TooltipTrigger>
   )
+}
+
+// The surface, rendered inside the trigger so it can read the trigger's
+// state. A tooltip holds no focus, so only the cancelled exit needs settling:
+// one cancelled partway would otherwise leave the tooltip on the page at
+// opacity 0 — see src/hooks/useSettledExit.ts.
+function TooltipSurface({ ref, ...props }: TooltipSurfaceProps) {
+  const isOpen = useContext(TooltipTriggerStateContext)?.isOpen ?? false
+  const settled = useSettledExit(isOpen, {
+    inertWhileLeaving: false,
+    remountOnOpen: false,
+  })
+  const merged = useMemo(
+    () => mergeRefs<HTMLDivElement>(settled.ref, ref ?? undefined),
+    [settled.ref, ref],
+  )
+
+  return <RACTooltip key={settled.key} ref={merged} {...props} />
 }
 
 function undescribed(

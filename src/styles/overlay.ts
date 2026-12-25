@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 
 import {
   colors,
+  media,
   motion,
   radii,
   shadows,
@@ -36,14 +37,21 @@ const FORCED_COLORS = '@media (forced-colors: active)'
 // from src/styles/layers.stylex.ts, which sets the order every overlay
 // stacks in over the page.
 //
-// Entry only, and no exit animation, for the same reason in every overlay:
-// React Aria keeps a closing surface mounted only while an animation is
-// running on it, and a popover in particular is dismissed far more often than
-// it is closed deliberately — usually by pressing something else, where a
-// lingering surface is in the way of whatever the press was for. A sheet is
-// the one that leaves with movement, and none of it is a CSS animation: its
-// panel is moved by scrolling, since a scroll is what a swipe makes, so it
-// scrolls out as it scrolled in — see src/components/sheet/index.tsx.
+// An anchored surface leaves as it arrived, the other way round and quicker:
+// back down to the scale it grew from as it fades, over `duration-short2`
+// on the accelerating curve, against an entry of `duration-short3` on the
+// decelerating one. That is how Material Design has a surface leave — the
+// person has already moved on, so it gets out of the way faster than it
+// came. React Aria keeps a closing surface mounted only while an animation
+// is running on it, so for those 150ms it is still on the page: it takes
+// `pointer-events: none` from the moment it starts to leave, so a press
+// meanwhile reaches what lies beneath rather than a surface that is going
+// away, and `Popup` in src/overlay/popup.tsx, which every such surface
+// renders through, makes it inert and settles an exit that is interrupted
+// or cancelled. A sheet leaves with movement of another kind, and none of
+// it is a CSS animation: its panel is moved by scrolling, since a scroll is
+// what a swipe makes, so it scrolls out as it scrolled in — see
+// src/components/sheet/index.tsx.
 
 // The scrim settles before the panel it sits behind arrives: shorter than
 // any panel's entry, so the two do not finish together.
@@ -56,9 +64,24 @@ const fadeIn = stylex.keyframes({
 // its own centre, which is what makes it read as coming out of the trigger.
 // The origin is a separate style, chosen from the placement React Aria
 // reports, so the same keyframes serve all four sides.
+//
+// It grows from 80% of its size. Kanso's motion tokens hold durations and
+// curves but no scale, so the figure is Material Design's: its menu grows
+// from and shrinks back to 0.8 (`ClosedScaleTarget` in Compose Material 3's
+// `Menu.kt`, and `scale(0.8)` on MDC Web's menu surface). The figure is for
+// a surface coming out of its trigger; one that fills the window instead
+// sets `--popup-scale-from` to a scale of its own, which the keyframes read,
+// as SearchView does at full screen.
 const scaleIn = stylex.keyframes({
-  from: { opacity: 0, transform: 'scale(0.95)' },
+  from: { opacity: 0, transform: 'scale(var(--popup-scale-from, 0.8))' },
   to: { opacity: 1, transform: 'scale(1)' },
+})
+
+// The same path back, for a surface React Aria is holding on the page while
+// it closes.
+const scaleOut = stylex.keyframes({
+  from: { opacity: 1, transform: 'scale(1)' },
+  to: { opacity: 0, transform: 'scale(var(--popup-scale-from, 0.8))' },
 })
 
 const overlay = stylex.create({
@@ -185,6 +208,27 @@ const overlay = stylex.create({
     flexDirection: 'column',
     gap: spacing.sm,
   },
+  // A closing surface, laid over `popup` by every consumer from the
+  // `isExiting` React Aria reports — see the note on exits at the top of
+  // this module. The fill mode holds it at the end of the path for the frame
+  // between the animation ending and React Aria unmounting it, so it does
+  // not flash back to full size. Reduced motion zeroes it, as it zeroes the
+  // entry, so the surface goes at once. Keyframes start from their own first
+  // frame rather than from where the surface is, so an interruption jumps: a
+  // surface closed partway through its entrance starts its exit from full
+  // size, and one reopened partway through its exit starts its entrance from
+  // nothing, as Menu's surface does.
+  popupExiting: {
+    animationDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    animationFillMode: 'forwards',
+    animationName: scaleOut,
+    // Accelerating, so the surface gathers speed as it goes.
+    animationTimingFunction: motion.easingEmphasizedAccelerate,
+    pointerEvents: 'none',
+  },
   // The scrim is the scrim role as it is: the token carries its own alpha, 0.4
   // in light and 0.6 in dark, so it is not mixed down again here.
   //
@@ -213,6 +257,33 @@ const overlay = stylex.create({
   },
 })
 
+// The origin for a surface docked to its anchor above the breakpoint and
+// centred in the window below it, as the date and colour pickers and
+// SearchView are. Docked, it is the edge the surface is anchored by, as
+// `popupOrigin` gives every anchored overlay, and the two maps agree side for
+// side. Below the breakpoint it is the surface's own centre, since there it
+// sits in the middle of the window anchored to nothing. A map of its own
+// rather than `popupOrigin` with a reset after it: StyleX resolves a property
+// whole, so a later `transformOrigin` keyed on the breakpoint alone would
+// drop the docked origin rather than add to it.
+const dockedOrigins = stylex.create({
+  bottom: {
+    transformOrigin: { default: 'top center', [media.belowMedium]: 'center' },
+  },
+  left: {
+    transformOrigin: { default: 'right center', [media.belowMedium]: 'center' },
+  },
+  right: {
+    transformOrigin: { default: 'left center', [media.belowMedium]: 'center' },
+  },
+  top: {
+    transformOrigin: {
+      default: 'bottom center',
+      [media.belowMedium]: 'center',
+    },
+  },
+})
+
 // Which side the surface opened on, and the origin its entry grows from.
 // Keyed on the placement React Aria reports rather than the one asked for,
 // since the surface flips to the opposite side when there is no room on its
@@ -235,6 +306,17 @@ type OverlayAlign = 'center' | 'end' | 'start'
  * right-to-left layout; `left` and `right` stay where they are in either.
  */
 type OverlaySide = 'bottom' | 'end' | 'left' | 'right' | 'start' | 'top'
+
+/**
+ * The origin a surface docked above the breakpoint and centred below it
+ * grows from, for the placement React Aria reports. `null` and `center`
+ * grow from the top as `bottom` does.
+ */
+function dockedOrigin(placement: PopoverRenderProps['placement']) {
+  return placement === null || placement === 'center'
+    ? dockedOrigins.bottom
+    : dockedOrigins[placement]
+}
 
 /**
  * React Aria's placement, from the side and the alignment a call site names.
@@ -270,4 +352,4 @@ function popupOrigin(placement: PopoverRenderProps['placement']) {
 
 export type { OverlayAlign, OverlaySide }
 
-export { overlay, placementOf, popupOrigin }
+export { dockedOrigin, overlay, placementOf, popupOrigin }
