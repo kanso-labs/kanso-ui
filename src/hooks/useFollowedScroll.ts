@@ -1,14 +1,14 @@
 import type { RefObject } from 'react'
 
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 import { motionDurationMs, motionEasing } from '../tokens/values'
 
 // What a pinned page head needs from script to follow the scroll. The
 // movement itself needs none: the bar is `position: sticky` with a negative
 // inset, so the page carries it away until its top row is what is left, and
-// the row is sticky inside it. The fades run on the scroller's own timeline.
-// Three things CSS cannot say are here:
+// what the row holds is sticky inside it. The fades run on the scroller's own
+// timeline. Four things CSS cannot say are here:
 //
 // - The inset is the row's height less the bar's, and no CSS length reads an
 //   element's own height, so it is measured whenever one of the two resizes.
@@ -17,6 +17,8 @@ import { motionDurationMs, motionEasing } from '../tokens/values'
 // - A browser without scroll timelines gets the fades from a passive scroll
 //   listener, which reads the scroll offset and nothing else.
 // - A touch that lets go part-way settles to the nearer end.
+// - The keyboard's focus in the page head holds it open, until the reader
+//   scrolls on.
 
 /** How far through the headline's first line the two titles change over. */
 const HANDOVER = { end: 0.65, start: 0.25 } as const
@@ -32,14 +34,21 @@ const STILL = 120
 // The other ways a page is scrolled, each of which takes over from a settle.
 const TAKEOVERS = ['keydown', 'pointerdown', 'wheel'] as const
 
+// Keys that move focus or only hold another down, and so scroll nothing the
+// reader asked for: Tab brings what it reaches into view by itself.
+const STILL_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift', 'Tab'])
+
 type FollowedScroll = {
+  /** The headline's copy in the row, which is as tall as the row. */
+  copyRef: RefObject<HTMLElement | null>
   /** Whether the bar follows its scroller at all. */
   follows: boolean
   /** The block under the row, holding the kicker, headline and subtitle. */
   headRef: RefObject<HTMLElement | null>
-  /** The row the slots sit in. */
-  stripRef: RefObject<HTMLElement | null>
 }
+
+/** The bar's own elements, which every measure reads. */
+type Parts = { bar: HTMLElement; copy: HTMLElement; head: HTMLElement }
 
 /** Two offsets of the scroller, in pixels, that a fade runs between. */
 type Span = { from: number; to: number }
@@ -48,25 +57,50 @@ type Span = { from: number; to: number }
 type Track = {
   /** Each fade, by the name its custom properties take. */
   fades: Record<'handover' | 'kicker' | 'rule', Span>
+  /** The furthest the page scrolls. */
+  limit: number
   /** How far the page scrolls from `start` until the row is what is left. */
   range: number
   /** The offset at which the bar begins to leave. */
   start: number
 }
 
-function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
+/**
+ * The span a page that scrolls no further than `limit` changes titles over.
+ * One that ends inside it would rest with both titles part drawn, so there
+ * they change by its end, or not at all where it ends nearer the start.
+ */
+function endingBy(limit: number, { from, to }: Span): Span {
+  if (limit <= from || limit >= to) {
+    return { from, to }
+  }
+  const length = to - from
+  return limit < from + length / 2
+    ? { from: limit, to: limit + length }
+    : { from: limit - length, to: limit }
+}
+
+function follow(parts: Parts, onHold: (holds: boolean) => void) {
+  const { bar, copy, head } = parts
   const timelines = CSS.supports('animation-timeline: scroll()')
   const reportsEnd = 'onscrollend' in window
   let scroller = scrollerOf(bar)
-  let track = measure(bar, strip, head, scroller)
+  let track = measure(parts, scroller)
   let settling: Animation | undefined
   let still: ReturnType<typeof setTimeout> | undefined
   let touches = 0
-  // Whether the scroll under way began with a finger. Only that settles: an
+  // Where the page stood at its last scroll.
+  let seen = scroller.scrollTop
+  // Whether focus holds the page head open, and whether the reader has since
+  // done anything that scrolls.
+  let holds = false
+  let asked = false
+  // Whether a finger is dragging, or has let go of a drag. Only that settles: an
   // arrow key moves about 40px, less than half of a tall page head, so
   // settling after one would take the reader back to the top at every press,
-  // and an anchor or a restored offset is where the page was asked to be.
-  let touched = false
+  // and an anchor or a restored offset is where the page was asked to be,
+  // also right after a tap.
+  let dragged = false
   // Whether that finger has moved the page, or stopped a settle: a tap on a
   // page resting part-way moves nothing.
   let moved = false
@@ -83,6 +117,13 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     }
   }
 
+  const hold = (next: boolean) => {
+    if (holds !== next) {
+      holds = next
+      onHold(next)
+    }
+  }
+
   const stop = () => {
     settling?.cancel()
     settling = undefined
@@ -94,7 +135,7 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
       return
     }
     const answers = moved
-    touched = false
+    dragged = false
     moved = false
     if (!answers) {
       return
@@ -103,18 +144,21 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
       return
     }
     // Read again, since something above the bar may have changed height.
-    track = measure(bar, strip, head, scroller)
-    const { range, start } = track
+    track = measure(parts, scroller)
+    const { fades, limit, range, start } = track
+    // A page that cannot scroll the bar away whole rests where it is left,
+    // unless both titles are part drawn there. Its one end is the top, which
+    // would keep its last lines out of reach.
+    const ends =
+      limit < start + range
+        ? fades.handover
+        : { from: start, to: start + range }
     const from = scroller.scrollTop
-    const gone = from - start
-    // A page that cannot scroll the bar away whole rests where it is left:
-    // the one end it has is the top, which would keep its last lines out of
-    // reach.
-    const reach = scroller.scrollHeight - scroller.clientHeight - start
-    if (gone < 1 || range - gone < 1 || reach < range) {
+    if (from - ends.from < 1 || ends.to - from < 1) {
       return
     }
-    const distance = (gone < range / 2 ? 0 : range) - gone
+    const nearer = from < (ends.from + ends.to) / 2 ? ends.from : ends.to
+    const distance = nearer - from
     // An animation of nothing, for the token's curve: the browser reports
     // the eased progress, and the page is scrolled by it.
     const animation = bar.animate(null, {
@@ -151,11 +195,19 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
   }
 
   const onScroll = () => {
+    seen = scroller.scrollTop
+    // The page has grown or shrunk, which says how far the bar can leave.
+    if (scroller.scrollHeight - scroller.clientHeight !== track.limit) {
+      track = measure(parts, scroller)
+    }
     draw()
+    if (asked) {
+      hold(false)
+    }
     if (settling !== undefined) {
       return
     }
-    moved ||= touched
+    moved ||= dragged
     // A fling is still going, so the wait a lifted finger began is over.
     clearTimeout(still)
     if (!reportsEnd) {
@@ -167,7 +219,10 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     if (event.type === 'touchstart') {
       moved ||= settling !== undefined
       stop()
-      touched = true
+      dragged = false
+    } else if (event.type === 'touchmove') {
+      dragged = true
+      asked = true
     } else if (touches === 0) {
       // A finger that only stopped a settle, or held the page still before
       // it left, scrolls nothing more, so no event follows it.
@@ -180,8 +235,41 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
       return
     }
     stop()
-    touched = false
+    dragged = false
     moved = false
+    if (!(event instanceof KeyboardEvent && STILL_KEYS.has(event.key))) {
+      asked = true
+    }
+  }
+
+  // A link in the page head that the row covers, or that has left the page,
+  // would hold a focus nobody sees, so the bar stands open for it. The
+  // headline does not, nor anything else only script focuses: an app does so
+  // on arriving, and the focus stays while the page is read.
+  const onFocus = ({ target }: FocusEvent) => {
+    if (!(target instanceof Element)) {
+      return
+    }
+    hold(
+      target.matches(
+        ':focus-visible:not(h1, h2, h3, h4, h5, h6, [tabindex="-1"])',
+      ),
+    )
+    if (!holds) {
+      return
+    }
+    asked = false
+    // The browser scrolls to where the link is in the page, though the bar
+    // now shows it where the page stands. Put back before it is painted.
+    const top = seen
+    requestAnimationFrame(() => {
+      if (holds && !asked) {
+        scroller.scrollTo({ behavior: 'instant', top })
+      }
+    })
+  }
+  const onBlur = () => {
+    hold(false)
   }
 
   let bound = new AbortController()
@@ -196,10 +284,49 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     target.addEventListener('scroll', onScroll, options)
     target.addEventListener('scrollend', settle, options)
     target.addEventListener('touchstart', onTouch, options)
+    target.addEventListener('touchmove', onTouch, options)
     target.addEventListener('touchend', onTouch, options)
     target.addEventListener('touchcancel', onTouch, options)
     for (const type of TAKEOVERS) {
       target.addEventListener(type, onTakeover, options)
+    }
+  }
+
+  const sizes = new ResizeObserver(() => {
+    remeasure()
+  })
+  const changes = new MutationObserver(() => {
+    // Nothing is told of a focused element that is taken out of the page.
+    if (!head.contains(document.activeElement)) {
+      hold(false)
+    }
+    watch()
+    remeasure()
+  })
+  // What moves the bar in its page is what stands before it, which resizes
+  // neither the bar nor a scroller of its own height.
+  const watch = () => {
+    sizes.disconnect()
+    changes.disconnect()
+    changes.observe(head, { childList: true, subtree: true })
+    for (const element of [bar, copy, head]) {
+      // The border box, since the bar's own padding is part of what is measured.
+      sizes.observe(element, { box: 'border-box' })
+    }
+    // To the page's own root, past the scroller, which may come to be another.
+    for (
+      let node: Element = bar, parent = node.parentElement;
+      parent !== null;
+      node = parent, parent = node.parentElement
+    ) {
+      changes.observe(parent, { childList: true })
+      for (
+        let before = node.previousElementSibling;
+        before !== null;
+        before = before.previousElementSibling
+      ) {
+        sizes.observe(before, { box: 'border-box' })
+      }
     }
   }
 
@@ -210,27 +337,28 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     if (next !== scroller) {
       stop()
       scroller = next
+      seen = next.scrollTop
       bind()
     }
-    track = measure(bar, strip, head, scroller)
+    track = measure(parts, scroller)
     draw()
   }
 
   bind()
   draw()
-  const sizes = new ResizeObserver(remeasure)
-  for (const element of [bar, strip, head, bar.parentElement]) {
-    if (element !== null) {
-      // The border box, since the bar's own padding is part of what is measured.
-      sizes.observe(element, { box: 'border-box' })
-    }
-  }
+  watch()
+  head.addEventListener('focusin', onFocus)
+  head.addEventListener('focusout', onBlur)
   window.addEventListener('resize', remeasure, { passive: true })
 
   return () => {
     stop()
+    hold(false)
     bound.abort()
     sizes.disconnect()
+    changes.disconnect()
+    head.removeEventListener('focusin', onFocus)
+    head.removeEventListener('focusout', onBlur)
     window.removeEventListener('resize', remeasure)
     for (const name of Array.from(bar.style)) {
       if (name.startsWith('--app-bar-')) {
@@ -240,36 +368,45 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
   }
 }
 
+/** A length in an element's own pixels, whatever draws it larger. */
+function lengthOf(element: Element, property: string) {
+  return (
+    Number.parseFloat(getComputedStyle(element).getPropertyValue(property)) || 0
+  )
+}
+
 /**
  * Reads where the bar, its row and its headline stand, and hands the bar the
  * insets it sticks at. The room a page leaves above the row inside the bar,
  * as for a notch, is its padding, and stays with the row.
+ *
+ * Three scales meet here, and `zoom` or a transform sets them apart: what
+ * `getBoundingClientRect` reads is as drawn, a scroll offset is in the
+ * scroller's own pixels and what the bar is handed is in the bar's.
  */
-function measure(
-  bar: HTMLElement,
-  strip: HTMLElement,
-  head: HTMLElement,
-  scroller: Element,
-): Track {
-  const style = getComputedStyle(bar)
-  const above =
-    Number.parseFloat(style.paddingBlockStart) +
-    Number.parseFloat(style.borderBlockStartWidth)
+function measure({ bar, copy, head }: Parts, scroller: Element): Track {
+  const above = lengthOf(bar, 'padding-top') + lengthOf(bar, 'border-top-width')
   const below =
-    Number.parseFloat(style.paddingBlockEnd) +
-    Number.parseFloat(style.borderBlockEndWidth)
-  const row = strip.getBoundingClientRect().height
-  const range = Math.max(
-    0,
-    bar.getBoundingClientRect().height - above - below - row,
+    lengthOf(bar, 'padding-bottom') + lengthOf(bar, 'border-bottom-width')
+  // The row's least height covers its two lines of text. A slot taller than
+  // them is what CSS cannot carry over to the rest of the row.
+  const row = head.parentElement ?? bar
+  bar.style.removeProperty('--app-bar-slots')
+  const strip = Math.max(
+    ...Array.from(row.children, (child) =>
+      child === head ? 0 : lengthOf(child, 'height'),
+    ),
   )
-  // A sticky element keeps clear of its scroller's padding.
-  const padding = Number.parseFloat(
-    getComputedStyle(scroller).paddingBlockStart,
-  )
+  if (strip > lengthOf(copy, 'height')) {
+    bar.style.setProperty('--app-bar-slots', `${strip}px`)
+  }
+  const range = Math.max(0, lengthOf(bar, 'height') - above - below - strip)
   bar.style.setProperty('--app-bar-top', `${-range}px`)
   bar.style.setProperty('--app-bar-inset', `${above}px`)
 
+  const isRoot = scroller === document.scrollingElement
+  const drawn = scaleOf(bar)
+  const scrolled = scaleOf(scroller)
   // Where the bar would stand if it were not stuck.
   const { insetBlockStart, position } = bar.style
   bar.style.position = 'relative'
@@ -277,35 +414,54 @@ function measure(
   const top = bar.getBoundingClientRect().top
   bar.style.position = position
   bar.style.insetBlockStart = insetBlockStart
-  const port =
-    scroller === document.scrollingElement
-      ? 0
-      : scroller.getBoundingClientRect().top + scroller.clientTop
+  // A sticky element keeps clear of its scroller's padding, except the
+  // page's own.
+  const port = isRoot
+    ? 0
+    : scroller.getBoundingClientRect().top +
+      (scroller.clientTop + lengthOf(scroller, 'padding-top')) * scrolled
+  const start = scroller.scrollTop + (top - port) / scrolled
 
-  const start = top - port - padding + scroller.scrollTop
   // The offset at which something in the page head meets the row: what is
-  // `y` below the head's top once the page has scrolled `y` past the start.
-  const origin = head.getBoundingClientRect().top - start
+  // `y` below the row once the page has scrolled `y` past the start.
+  const foot = row.getBoundingClientRect().top + strip * drawn
+  const meets = (edge: number) => start + (edge - foot) / scrolled
   const kicker = head.querySelector(':scope > div')?.getBoundingClientRect()
   const headline = head.querySelector(':scope > :not(div)') ?? head
-  const line = Number.parseFloat(getComputedStyle(headline).lineHeight) || 0
-  const first = headline.getBoundingClientRect().top - origin
+  const first = meets(headline.getBoundingClientRect().top)
+  const line = (lengthOf(headline, 'line-height') * drawn) / scrolled
+  const end = start + (range * drawn) / scrolled
+  const limit = scroller.scrollHeight - scroller.clientHeight
   const fades = {
-    handover: {
+    handover: endingBy(limit, {
       from: first + line * HANDOVER.start,
       to: first + line * HANDOVER.end,
-    },
+    }),
     kicker: {
-      from: (kicker?.top ?? origin) - origin,
-      to: (kicker?.bottom ?? origin) - origin,
+      from: meets(kicker?.top ?? foot),
+      to: meets(kicker?.bottom ?? foot),
     },
-    rule: { from: start + range - RULE_FADE, to: start + range },
+    rule: { from: end - RULE_FADE, to: end },
   }
   for (const [name, { from, to }] of Object.entries(fades)) {
-    bar.style.setProperty(`--app-bar-${name}-from`, `${from}px`)
-    bar.style.setProperty(`--app-bar-${name}-to`, `${to}px`)
+    const inBar = scrolled / drawn
+    bar.style.setProperty(`--app-bar-${name}-from`, `${from * inBar}px`)
+    bar.style.setProperty(`--app-bar-${name}-to`, `${to * inBar}px`)
   }
-  return { fades, range, start }
+  return { fades, limit, range: end - start, start }
+}
+
+/** How much larger than its own pixels an element is drawn. */
+function scaleOf(element: Element) {
+  const outside =
+    getComputedStyle(element).boxSizing === 'border-box'
+      ? 0
+      : lengthOf(element, 'padding-top') +
+        lengthOf(element, 'padding-bottom') +
+        lengthOf(element, 'border-top-width') +
+        lengthOf(element, 'border-bottom-width')
+  const height = lengthOf(element, 'height') + outside
+  return height === 0 ? 1 : element.getBoundingClientRect().height / height || 1
 }
 
 /** The element whose scroll carries `bar`, the page's own by default. */
@@ -313,10 +469,15 @@ function scrollerOf(bar: HTMLElement): Element {
   const root = document.scrollingElement ?? document.documentElement
   for (
     let parent = bar.parentElement;
-    parent !== null && parent !== document.body && parent !== root;
+    parent !== null && parent !== root;
     parent = parent.parentElement
   ) {
+    // The body's overflow is the page's, unless the page has one of its own.
+    const isPage =
+      parent === document.body &&
+      getComputedStyle(document.documentElement).overflowY === 'visible'
     if (
+      !isPage &&
       /auto|hidden|overlay|scroll/u.test(getComputedStyle(parent).overflowY)
     ) {
       return parent
@@ -330,17 +491,22 @@ function shareOf(offset: number, { from, to }: Span) {
   return Math.min(1, Math.max(0, (offset - from) / Math.max(1, to - from)))
 }
 
-/** Has the bar around `stripRef` follow what scrolls it — see the header. */
-function useFollowedScroll({ follows, headRef, stripRef }: FollowedScroll) {
+/**
+ * Has the bar around `headRef` follow what scrolls it — see the header — and
+ * returns whether focus is holding its page head open.
+ */
+function useFollowedScroll({ copyRef, follows, headRef }: FollowedScroll) {
+  const [held, setHeld] = useState(false)
   useLayoutEffect(() => {
-    const strip = stripRef.current
+    const copy = copyRef.current
     const head = headRef.current
-    const bar = strip?.parentElement
-    if (!follows || strip === null || head === null || bar == null) {
+    const bar = head?.parentElement?.parentElement
+    if (!follows || copy === null || head === null || bar == null) {
       return undefined
     }
-    return follow(bar, strip, head)
-  }, [follows, headRef, stripRef])
+    return follow({ bar, copy, head }, setHeld)
+  }, [copyRef, follows, headRef])
+  return held
 }
 
 export { HANDOVER, RULE_FADE, useFollowedScroll }

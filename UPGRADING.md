@@ -1364,16 +1364,20 @@ or `false` is unchanged.
 
 - **Take the wiring out** of a pinned bar inside its scroller: `collapsed`,
   `scrolled`, the scroll handler, and the scroller's `overflow-anchor: none`.
-  Add `scroll-padding-block-start: 56px` to the scroller.
+  Add `scroll-padding-block-start: 56px` to the scroller. That is the top bar's
+  height, so add any padding of the bar's own, and raise it with the text.
 - **CSS of your own on the bar** must not set `inset-block-start` or `position`,
   and a wrapper only as tall as the bar holds it open.
-- **`useAppBarScroll`** leaves `collapsed` `undefined` until its scroller first
-  scrolls, and for good where the bar is `pinned` inside it, so the bar follows
-  there too and `collapseAfter` has no effect. A call site that passes the value
-  on as a `boolean` reads it as `collapsed ?? false`.
-- **The headline is in the document twice**, the second time in the top bar,
-  `inert` and hidden from a screen reader. A test that finds it by its text
-  finds both, so find it by its `heading` role.
+- **`useAppBarScroll`** needs no change. A bar `pinned` inside its scroller,
+  given the hook's `ref`, follows the scroll as well: there `collapsed` stays
+  `false` and `collapseAfter` has no effect. A bar beside its scroller collapses
+  as it did.
+- **Something sticky under the bar** sticks at the top bar's height, 56px, not
+  at the bar's full height, which would leave a gap.
+- **The headline and the subtitle are in the document twice**, the second time
+  in the top bar, `inert` and hidden from a screen reader. A test that finds one
+  by its text finds both, so find the headline by its `heading` role. An element
+  passed as either is mounted twice, so keep state, a `ref` and an `id` off it.
 - **A headline hyphenates only words longer than a phone's line**, at every
   size, and none where the browser does not support `hyphenate-limit-chars`. A
   word too wide for its line there breaks without a hyphen.

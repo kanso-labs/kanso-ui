@@ -2,7 +2,7 @@
 
 import type { RefObject, UIEvent } from 'react'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 /**
  * The small bar's height in pixels, which is what a flexible bar collapses
@@ -17,12 +17,17 @@ const COLLAPSED_BLOCK_SIZE = 56
  */
 const FOLLOWS_SCROLL = 'data-follows-scroll'
 
+// The refs this hook has handed out. `collapsed` is false from a hook that has
+// seen no scroll and from an app that wants its bar held open, and only the
+// second keeps a pinned bar from following: the ref is what tells them apart.
+const HOOK_REFS = new WeakSet()
+
 type AppBarScroll = {
   /**
-   * For the bar's `collapsed`. `undefined` while the bar is `pinned` inside
-   * the element that scrolls, which leaves it to follow the scroll itself.
+   * For the bar's `collapsed`. It stays `false` for a bar `pinned` inside the
+   * element that scrolls, which follows the scroll itself.
    */
-  collapsed: boolean | undefined
+  collapsed: boolean
   /** For the `onScroll` of the element that scrolls. */
   onScroll: (event: UIEvent<HTMLElement>) => void
   /**
@@ -45,6 +50,17 @@ type AppBarScrollOptions = {
   collapseAfter?: number
 }
 
+function createHookRef(): RefObject<HTMLElement | null> {
+  const ref = { current: null }
+  HOOK_REFS.add(ref)
+  return ref
+}
+
+/** Whether `ref` is the one a `useAppBarScroll` handed out. */
+function isHookRef(ref: unknown) {
+  return typeof ref === 'object' && ref !== null && HOOK_REFS.has(ref)
+}
+
 /**
  * Derives an `AppBar`'s `scrolled` and `collapsed` from the element its page
  * scrolls in, for a bar beside that element rather than inside it. Pass `ref`
@@ -58,8 +74,8 @@ type AppBarScrollOptions = {
  * ```
  *
  * A bar inside the element that scrolls needs none of it: `pinned` alone has
- * it follow the scroll. Given to such a bar anyway, the hook leaves
- * `collapsed` undefined, so the bar still follows.
+ * it follow the scroll. Given to such a bar anyway, with its `ref`, the hook
+ * leaves `collapsed` at `false` and the bar still follows.
  *
  * It collapses the bar only on a page long enough to stay collapsed.
  * Collapsing gives the scroller the height the bar loses, and a page that
@@ -72,8 +88,8 @@ type AppBarScrollOptions = {
 function useAppBarScroll({
   collapseAfter = 0,
 }: AppBarScrollOptions = {}): AppBarScroll {
-  const ref = useRef<HTMLElement>(null)
-  const [collapsed, setCollapsed] = useState<boolean>()
+  const [ref] = useState(createHookRef)
+  const [collapsed, setCollapsed] = useState(false)
   const [scrolled, setScrolled] = useState(false)
 
   const onScroll = (event: UIEvent<HTMLElement>) => {
@@ -102,4 +118,4 @@ function useAppBarScroll({
 }
 
 export type { AppBarScroll, AppBarScrollOptions }
-export { COLLAPSED_BLOCK_SIZE, FOLLOWS_SCROLL, useAppBarScroll }
+export { COLLAPSED_BLOCK_SIZE, FOLLOWS_SCROLL, isHookRef, useAppBarScroll }

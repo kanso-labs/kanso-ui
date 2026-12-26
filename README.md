@@ -301,9 +301,10 @@ the window or an element of your own:
 
 `scroll-padding-block-start` is the height of the bar once it has collapsed. It
 covers that much of what scrolls, so without the padding an anchor lands under
-it, and so does focus moving back up the page. The bar has to be free to leave
-its parent as the page scrolls, so a wrapper only as tall as the bar holds it
-open.
+it, and so does focus moving back up the page. The bar's row grows with its
+text, so a page read at a larger size needs more. The bar has to be free to
+leave its parent as the page scrolls, so a wrapper only as tall as the bar holds
+it open.
 
 `collapsed` holds the bar in one state instead, for a bar beside the element
 that scrolls rather than inside it. `useAppBarScroll` derives it from that

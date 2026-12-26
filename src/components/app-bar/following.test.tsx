@@ -13,6 +13,7 @@ import {
   useAppBarScroll,
 } from '../../hooks/useAppBarScroll'
 import { HANDOVER, RULE_FADE } from '../../hooks/useFollowedScroll'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { motionDurationMs } from '../../tokens/values'
 import Link from '../link'
 
@@ -41,9 +42,12 @@ const NOTCHED = { paddingBlockStart: '30px' } satisfies CSSProperties
 const PADDED = { ...PHONE, paddingBlock: '16px' } satisfies CSSProperties
 const LONG = { blockSize: '2000px' } satisfies CSSProperties
 const BANNER = { blockSize: '50px' } satisfies CSSProperties
+// So that a banner coming or going leaves the offset a test put it at.
+const STILL = { ...PHONE, overflowAnchor: 'none' } satisfies CSSProperties
 
 const LEADING = <button type="button">Back</button>
 const TRAILING = <button type="button">More</button>
+const TALL = <div style={{ blockSize: '80px' }} />
 const PARENT = <Link href="#parent">Parent</Link>
 // One word wider than a phone, whatever the size of the bar.
 const LONG_WORD = 'Unterstützungszeilenüberschrift'
@@ -51,6 +55,8 @@ const LONG_WORD = 'Unterstützungszeilenüberschrift'
 const LONG_HEADLINE = 'A headline long enough to need three lines of a phone'
 
 type PageProps = AppBarProps & {
+  /** The box the scroller is in. */
+  around?: CSSProperties
   /** Drawn over the bar, inside the scroller. */
   banner?: boolean
   /** The content's height. */
@@ -58,14 +64,31 @@ type PageProps = AppBarProps & {
   /** Where the page is scrolled as it opens. */
   opensAt?: number
   page?: CSSProperties
+  /** A box between the scroller and the bar. */
+  within?: CSSProperties
 }
 
 /** A finger that takes the page to `offset` and lets go there. */
 async function dragTo(scroller: HTMLElement, offset: number) {
   touch(scroller, 'touchstart', 1)
+  touch(scroller, 'touchmove', 1)
   scroller.scrollTop = offset
   await frames()
   touch(scroller, 'touchend')
+}
+
+/** Each fade a page draws on its way down, in one order. */
+async function fadesOf() {
+  const page = open({ kicker: 'Kicker' })
+  const kicker = page.view.getByText('Kicker')
+  const fades: number[][] = []
+  for (let offset = 0; offset <= 120; offset += 6) {
+    // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+    const { copy, headline, rule } = await page.at(offset)
+    fades.push([copy, headline, opacityOf(kicker), rule])
+  }
+  page.view.unmount()
+  return fades
 }
 
 /** Two frames: one to report a scroll, one to draw what answers it. */
@@ -80,19 +103,27 @@ async function frames() {
   })
 }
 
-function Hooked() {
+/** A bar wired to the hook, in the element that scrolls or beside it. */
+function Hooked({ beside = false }: { beside?: boolean }) {
   const { collapsed, onScroll, ref, scrolled } = useAppBarScroll()
+  const bar = (
+    <AppBar
+      collapsed={collapsed}
+      headline="Headline"
+      pinned
+      ref={ref}
+      scrolled={scrolled}
+      size="lg"
+      trailing={TRAILING}
+    />
+  )
   return (
-    <div data-testid="scroller" onScroll={onScroll} style={PHONE}>
-      <AppBar
-        collapsed={collapsed}
-        headline="Headline"
-        pinned
-        ref={ref}
-        scrolled={scrolled}
-        size="md"
-      />
-      <div style={LONG} />
+    <div>
+      {beside ? bar : null}
+      <div data-testid="scroller" onScroll={onScroll} style={PHONE}>
+        {beside ? null : bar}
+        <div style={LONG} />
+      </div>
     </div>
   )
 }
@@ -102,6 +133,11 @@ function hyphenLimitOf(element: Element) {
   const style = getComputedStyle(element)
   expect(style.hyphens).toBe('auto')
   return Number.parseInt(style.getPropertyValue('hyphenate-limit-chars'), 10)
+}
+
+/** The names of what the hook has measured and handed the bar. */
+function measures(bar: HTMLElement) {
+  return Array.from(bar.style).filter((name) => name.startsWith('--app-bar-'))
 }
 
 function opacityOf(element: Element, pseudo?: string) {
@@ -143,19 +179,25 @@ function open(props: PageProps = {}) {
 }
 
 function Page({
+  around,
   banner = false,
   body = LONG,
   opensAt = 0,
   page = PHONE,
+  within,
   ...props
 }: PageProps) {
   const scroller = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, opensAt)
   }, [opensAt])
-  return (
-    <div data-testid="scroller" ref={scroller} style={page}>
-      {banner ? <div style={BANNER}>Banner</div> : null}
+  const contents = (
+    <>
+      {banner ? (
+        <div data-testid="banner" style={BANNER}>
+          Banner
+        </div>
+      ) : null}
       <AppBar
         headline="Headline"
         leading={LEADING}
@@ -167,8 +209,52 @@ function Page({
       <div data-testid="content" style={body}>
         <a href="#first">First item</a>
       </div>
+    </>
+  )
+  return (
+    <div style={around}>
+      <div data-testid="scroller" ref={scroller} style={page}>
+        {within === undefined ? (
+          contents
+        ) : (
+          <div data-testid="within" style={within}>
+            {contents}
+          </div>
+        )}
+      </div>
     </div>
   )
+}
+
+/** What the page's print styles set on the element, or its pseudo-element. */
+function printed(element: Element, property: string, pseudoElement?: string) {
+  return declarationsHeld(element, 'print', pseudoElement).get(property)
+}
+
+/** A page at 500 whose kicker's link the keyboard has just reached. */
+async function reached() {
+  const page = open({ kicker: PARENT })
+  await page.at(500)
+  act(() => {
+    page.view
+      .getByRole('button', { name: 'Back' })
+      .focus({ preventScroll: true })
+  })
+  await act(async () => {
+    await userEvent.keyboard('{Tab}')
+  })
+  await frames()
+  return { link: page.view.getByRole('link', { name: 'Parent' }), page }
+}
+
+/** Adds styles to the page for as long as the test runs. */
+function styled(css: string) {
+  const sheet = document.createElement('style')
+  sheet.textContent = css
+  document.head.append(sheet)
+  restore.push(() => {
+    sheet.remove()
+  })
 }
 
 function touch(target: Element, type: string, fingers = 0) {
@@ -194,9 +280,43 @@ async function wait(ms: number) {
 // Longer than the wait for a fling and the settle after it, together.
 const SETTLED = 150 + motionDurationMs.medium1 + 200
 
+// What a test changed outside its own page, put back after it.
+const restore: (() => void)[] = []
+
 afterEach(() => {
   vi.restoreAllMocks()
+  for (const undo of restore.splice(0)) {
+    undo()
+  }
+  window.scrollTo(0, 0)
 })
+
+function swallow(event: Event) {
+  event.stopImmediatePropagation()
+}
+
+/** Leaves the page without `scrollend`, as an older Safari is. */
+function withoutScrollEnd() {
+  const own = Object.getOwnPropertyDescriptor(window, 'onscrollend')
+  if (own === undefined) {
+    throw new Error('expected the browser to report the end of a scroll')
+  }
+  Reflect.deleteProperty(window, 'onscrollend')
+  window.addEventListener('scrollend', swallow, { capture: true })
+  restore.push(() => {
+    Object.defineProperty(window, 'onscrollend', own)
+    window.removeEventListener('scrollend', swallow, { capture: true })
+  })
+}
+
+/**
+ * Leaves the page without scroll timelines, as an older browser is: the
+ * script is told there are none, and no fade runs on one.
+ */
+function withoutTimelines() {
+  vi.spyOn(CSS, 'supports').mockReturnValue(false)
+  styled('*, *::before, *::after { animation: none !important; }')
+}
 
 describe('following the scroll', () => {
   it('leaves with the page pixel for pixel, the content right under it', async () => {
@@ -271,23 +391,53 @@ describe('following the scroll', () => {
     expect(getComputedStyle(page.bar).backgroundImage).toBe('none')
   })
 
-  // What a browser without scroll timelines draws from: the custom properties,
-  // which have to come to what the timelines do at every offset.
-  it('writes the same fades where there are no scroll timelines', async () => {
-    vi.spyOn(CSS, 'supports').mockReturnValue(false)
-    const page = open({ kicker: 'Kicker' })
-    const kicker = page.view.getByText('Kicker')
-    const share = (name: string) =>
-      Number(page.bar.style.getPropertyValue(`--app-bar-${name}`))
+  // The script and the styles each have a half of it, so what is read is what
+  // is drawn: the same at every offset as the timelines draw.
+  it('draws the same fades where there are no scroll timelines', async () => {
+    const timed = await fadesOf()
+    withoutTimelines()
+    const written = await fadesOf()
 
-    for (let offset = 0; offset <= 120; offset += 6) {
-      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-      const now = await page.at(offset)
-      expect(share('handover')).toBeCloseTo(now.copy, 1)
-      expect(share('rule')).toBeCloseTo(now.rule, 1)
-      expect(share('kicker')).toBeCloseTo(1 - opacityOf(kicker), 1)
+    expect(new Set(written.map(([copy]) => copy)).size).toBeGreaterThan(2)
+    for (const [index, fades] of written.entries()) {
+      for (const [fade, opacity] of fades.entries()) {
+        expect(opacity).toBeCloseTo(timed[index][fade], 1)
+      }
     }
   })
+
+  // What a server-rendered page draws until it is hydrated, from the styles
+  // alone. These are the hook's own figures written a second time.
+  it.each(['md', 'lg'] as const)(
+    'follows the same way before the %s bar is measured',
+    async (size) => {
+      const page = open({ kicker: 'Kicker', size })
+      const offsets = [0, 12, 20, 32, 40, 48, 60, 86, 90, 98, 102, 300]
+      const reads = async () => {
+        const found = []
+        for (const offset of offsets) {
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          const { bar, copy, headline, rule } = await page.at(offset)
+          found.push({ bar, copy, headline, rule })
+        }
+        return found
+      }
+      const measured = await reads()
+      for (const name of measures(page.bar)) {
+        page.bar.style.removeProperty(name)
+      }
+      const unmeasured = await reads()
+
+      expect(measures(page.bar)).toEqual([])
+      for (const [index, now] of unmeasured.entries()) {
+        const was = measured[index]
+        expect(now.bar).toBeCloseTo(was.bar, 0)
+        expect(now.copy).toBeCloseTo(was.copy, 1)
+        expect(now.headline).toBeCloseTo(was.headline, 1)
+        expect(now.rule).toBeCloseTo(was.rule, 1)
+      }
+    },
+  )
 
   it('opens collapsed on a page that opens scrolled', async () => {
     const page = open({ opensAt: 500 })
@@ -310,6 +460,109 @@ describe('following the scroll', () => {
     expect((await page.at(start + RANGE)).rule).toBeCloseTo(1, 1)
     // A sticky box keeps clear of its scroller's padding.
     expect((await page.at(600)).bar).toBeCloseTo(16 + STRIP, 0)
+  })
+
+  // Neither the bar nor a scroller of its own height resizes for it.
+  it('follows a banner that comes, goes or grows above it', async () => {
+    const page = open({ banner: true, page: STILL })
+    await page.at(60)
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
+
+    page.view.rerender(<Page page={STILL} />)
+    await frames()
+    expect(page.scroller.scrollTop).toBe(60)
+    expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+
+    page.view.rerender(<Page banner page={STILL} />)
+    await frames()
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
+
+    page.view.getByTestId('banner').style.blockSize = '10px'
+    await frames()
+    expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+  })
+
+  // The bar's own box can stay as it is while what is in it moves.
+  it('follows its row and its headline where the bar does not resize', async () => {
+    const page = open({ style: { minBlockSize: '300px' } })
+    // Past the first report every observer makes, of what it began with.
+    await frames()
+    styled(':root { --kui-typography-t-section-line-height: 90px; }')
+    await frames()
+    expect((await page.at(900)).bar).toBeCloseTo(90, 0)
+
+    // Its foot stays, so a taller line starts nearer the row.
+    const before = Number.parseFloat(
+      page.bar.style.getPropertyValue('--app-bar-handover-from'),
+    )
+    styled(':root { --kui-typography-t-headline-line-height: 100px; }')
+    await frames()
+    expect(
+      Number.parseFloat(
+        page.bar.style.getPropertyValue('--app-bar-handover-from'),
+      ),
+    ).toBeCloseTo(before - 60 + 60 * HANDOVER.start, 0)
+  })
+
+  it('grows its top bar for a slot taller than its text', async () => {
+    const page = open({ trailing: TALL })
+    const strip = async (offset: number) => {
+      page.scroller.scrollTop = offset
+      await frames()
+      return (
+        page.bar.getBoundingClientRect().bottom -
+        page.scroller.getBoundingClientRect().top
+      )
+    }
+
+    expect(await strip(0)).toBeCloseTo(80 + RANGE, 0)
+    expect(await strip(900)).toBeCloseTo(80, 0)
+  })
+
+  it.each<[string, number, PageProps]>([
+    ['its scroller zoomed', 2, { around: { zoom: 2 } }],
+    ['its scroller zoomed by a part', 1.25, { around: { zoom: 1.25 } }],
+    ['its scroller scaled', 1.5, { around: { transform: 'scale(1.5)' } }],
+  ])('follows the scroll with %s', async (_, factor, props) => {
+    const page = open(props)
+    const middle = HEAD_START + LINE.md * 0.45
+
+    expect((await page.at(middle)).copy).toBeCloseTo(0.5, 1)
+    expect((await page.at(40)).bar / factor).toBeCloseTo(STRIP + RANGE - 40, 0)
+    const past = await page.at(900)
+    expect(past.bar / factor).toBeCloseTo(STRIP, 0)
+    expect(past.slots[0]).toBeGreaterThanOrEqual(0)
+  })
+
+  it('fades and settles zoomed without scroll timelines', async () => {
+    withoutTimelines()
+    const page = open({ around: { zoom: 2 }, banner: true })
+
+    const middle = await page.at(50 + HEAD_START + LINE.md * 0.45)
+    expect(middle.copy).toBeCloseTo(0.5, 1)
+    await dragTo(page.scroller, 50 + 45)
+    await wait(SETTLED)
+    expect(page.scroller.scrollTop).toBeCloseTo(50 + RANGE, 0)
+  })
+
+  it('follows the scroll zoomed inside its scroller', async () => {
+    const page = open({ within: { zoom: 2 } })
+
+    expect((await page.at(2 * (HEAD_START + LINE.md * 0.45))).copy).toBeCloseTo(
+      0.5,
+      1,
+    )
+    expect((await page.at(900)).bar).toBeCloseTo(2 * STRIP, 0)
+  })
+
+  it('follows a window whose page is zoomed', async () => {
+    styled('html { zoom: 2; }')
+    const page = open({ page: {} })
+    window.scrollTo(0, 900)
+    await frames()
+
+    expect(page.bar.getBoundingClientRect().bottom / 2).toBeCloseTo(STRIP, 0)
+    expect(opacityOf(page.copy)).toBe(1)
   })
 
   it('keeps the room it was given above its row, as for a notch', async () => {
@@ -390,21 +643,112 @@ describe('following the scroll', () => {
     }
   })
 
-  it('follows the window where nothing nearer scrolls', async () => {
+  // At rest a page shows one title. The end of a page that stops part-way
+  // through the change is a place to rest.
+  it.each([
+    [20, 'headline'],
+    [26, 'copy'],
+    [32, 'copy'],
+  ] as const)('ends a page of %ipx with the %s alone', async (room, title) => {
+    const page = open({
+      body: { blockSize: `${400 - STRIP - RANGE + room}px` },
+    })
+    const end = await page.at(room)
+
+    expect(page.scroller.scrollTop).toBe(room)
+    expect(end.copy).toBeCloseTo(title === 'copy' ? 1 : 0, 2)
+    expect(end.headline).toBeCloseTo(title === 'copy' ? 0 : 1, 2)
+  })
+
+  it('answers a page that grows once it is scrolled', async () => {
+    const page = open({
+      body: { blockSize: `${400 - STRIP - RANGE + 26}px` },
+    })
+    page.view.getByTestId('content').style.blockSize = '2000px'
+
+    expect((await page.at(26)).copy).toBeCloseTo(0.5, 1)
+  })
+
+  it.each([
+    ['as it is', ''],
+    ['with padding on the page itself', 'html { padding-top: 40px; }'],
+  ])('follows the window, %s', async (_, css) => {
+    styled(css)
+    const page = open({ page: {} })
+    const top = page.bar.getBoundingClientRect().top + window.scrollY
+
+    window.scrollTo(0, top)
+    await frames()
+    expect(opacityOf(page.copy)).toBe(0)
+    window.scrollTo(0, top + HEAD_START + LINE.md * 0.45)
+    await frames()
+    expect(opacityOf(page.copy)).toBeCloseTo(0.5, 1)
+    window.scrollTo(0, 900)
+    await frames()
+    expect(page.bar.getBoundingClientRect().bottom).toBeCloseTo(STRIP, 0)
+    expect(opacityOf(page.copy)).toBe(1)
+  })
+
+  // The window reports its scroll on the document, not on what scrolls.
+  it('fades and settles in the window without scroll timelines', async () => {
+    withoutTimelines()
+    const page = open({ page: {} })
+    const top = page.bar.getBoundingClientRect().top + window.scrollY
+    const root = document.documentElement
+
+    await dragTo(root, top + 45)
+    expect(opacityOf(page.copy)).toBe(1)
+    await wait(SETTLED)
+    expect(window.scrollY).toBeCloseTo(top + RANGE, 0)
+  })
+
+  it('follows a body that scrolls inside its page', async () => {
+    withoutTimelines()
+    styled(
+      'html { overflow: hidden; } body { block-size: 400px; margin: 0; overflow: auto; }',
+    )
     const page = open({ page: {} })
     try {
-      window.scrollTo(0, 40)
-      await frames()
-      expect(page.bar.getBoundingClientRect().bottom).toBeLessThan(
-        STRIP + RANGE,
-      )
-      window.scrollTo(0, 900)
-      await frames()
-      expect(page.bar.getBoundingClientRect().bottom).toBeCloseTo(STRIP, 0)
+      await dragTo(document.body, 45)
       expect(opacityOf(page.copy)).toBe(1)
+      await wait(SETTLED)
+      expect(document.body.scrollTop).toBeCloseTo(RANGE, 0)
     } finally {
-      window.scrollTo(0, 0)
+      document.body.scrollTop = 0
     }
+  })
+
+  // As a layout of two panes does past its breakpoint.
+  it('follows another scroller once that is what scrolls it', async () => {
+    withoutTimelines()
+    const page = open({ page: PHONE, within: { blockSize: '300px' } })
+    const pane = page.view.getByTestId('within')
+    pane.style.overflowY = 'auto'
+    pane.style.inlineSize = '300px'
+    await frames()
+
+    await dragTo(pane, 45)
+    expect(opacityOf(page.copy)).toBe(1)
+    await wait(SETTLED)
+    expect(pane.scrollTop).toBeCloseTo(RANGE, 0)
+  })
+
+  it('prints whole, in its place at the top', () => {
+    const page = open({ kicker: 'Kicker', subtitle: 'Supporting line' })
+
+    expect(printed(page.bar, 'position')).toBe('static')
+    expect(printed(page.bar, 'display', 'after')).toBe('none')
+    expect(printed(page.copy, 'display')).toBe('none')
+    for (const line of [
+      page.heading!,
+      page.view.getByText('Kicker'),
+      page.bar.querySelector('p')!,
+    ]) {
+      expect(printed(line, 'animation-name')).toBe('none')
+      expect(printed(line, 'opacity')).toBe('1')
+    }
+    const slot = page.view.getByRole('button', { name: 'More' }).parentElement!
+    expect(printed(slot, 'position')).toBe('static')
   })
 
   it('keeps one heading, the same one, through the change', async () => {
@@ -416,6 +760,12 @@ describe('following the scroll', () => {
     }
     expect(page.copy.getAttribute('aria-hidden')).toBe('true')
     expect(page.copy.querySelector('h1, h2')).toBeNull()
+  })
+
+  it('finds the heading by an id in the headline, not its copy', () => {
+    const page = open({ headline: <span id="title">Headline</span> })
+
+    expect(page.heading!.contains(document.getElementById('title'))).toBe(true)
   })
 })
 
@@ -443,10 +793,36 @@ describe('holding a pinned bar', () => {
     scroller.scrollTop = 30
     await frames()
 
-    expect(bar.getBoundingClientRect().height).toBe(STRIP + RANGE)
+    const rest = HEAD_START + LINE.lg + HEAD_END
+    expect(bar.getBoundingClientRect().height).toBe(STRIP + rest)
     expect(
       bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top,
-    ).toBeCloseTo(STRIP + RANGE - 30, 0)
+    ).toBeCloseTo(STRIP + rest - 30, 0)
+  })
+
+  // The bar cannot tell where the hook's scroller is until it scrolls, and
+  // what it draws until then must not be another bar.
+  it('collapses beside its scroller without remounting what it holds', async () => {
+    const view = render(<Hooked beside />)
+    const bar = view.getByRole('banner')
+    const more = view.getByRole('button', { name: 'More' })
+    const heading = view.getByRole('heading')
+    more.focus()
+    const { height } = bar.getBoundingClientRect()
+
+    view.getByTestId('scroller').scrollTop = 300
+    await vi.waitFor(() => {
+      expect(bar.getAnimations()).toHaveLength(1)
+    })
+    const [animation] = bar.getAnimations()
+    animation.pause()
+    animation.currentTime = 0
+    expect(bar.getBoundingClientRect().height).toBe(height)
+    animation.finish()
+    expect(bar.getBoundingClientRect().height).toBe(STRIP)
+    expect(document.activeElement).toBe(more)
+    expect(view.getByRole('button', { name: 'More' })).toBe(more)
+    expect(view.getByRole('heading')).toBe(heading)
   })
 })
 
@@ -462,9 +838,74 @@ describe('settling', () => {
     expect(page.scroller.scrollTop).toBeCloseTo(to, 0)
   })
 
+  it('settles in the time of the token, not at once', async () => {
+    const page = open()
+    await dragTo(page.scroller, 45)
+    const settling = await vi.waitFor(() => {
+      const [animation] = page.bar.getAnimations()
+      expect(animation).toBeDefined()
+      return animation
+    })
+
+    expect(settling.effect!.getTiming().duration).toBe(motionDurationMs.medium1)
+  })
+
+  it.each([
+    ['a wheel', () => new WheelEvent('wheel', { bubbles: true })],
+    [
+      'a key',
+      () => new KeyboardEvent('keydown', { bubbles: true, key: 'End' }),
+    ],
+    ['a pointer', () => new PointerEvent('pointerdown', { bubbles: true })],
+  ])('stops for %s', async (_, event) => {
+    const page = open()
+    await dragTo(page.scroller, 20)
+    await vi.waitFor(() => {
+      expect(page.scroller.scrollTop).toBeLessThan(20)
+    })
+    page.scroller.dispatchEvent(event())
+    const caught = page.scroller.scrollTop
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBe(caught)
+  })
+
+  it('gives way to a scroll from elsewhere', async () => {
+    const page = open()
+    await dragTo(page.scroller, 20)
+    await vi.waitFor(() => {
+      expect(page.scroller.scrollTop).toBeLessThan(20)
+    })
+    page.scroller.scrollTop = 500
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBe(500)
+  })
+
+  // A fling goes on after the finger has left, and nothing says it is over.
+  it('waits for a fling to stop where nothing reports it', async () => {
+    withoutScrollEnd()
+    const page = open()
+    touch(page.scroller, 'touchstart', 1)
+    touch(page.scroller, 'touchmove', 1)
+    page.scroller.scrollTop = 5
+    await frames()
+    touch(page.scroller, 'touchend')
+    for (let offset = 10; offset <= 45; offset += 5) {
+      page.scroller.scrollTop = offset
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await wait(50)
+      expect(page.scroller.scrollTop).toBe(offset)
+    }
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBeCloseTo(RANGE, 0)
+  })
+
   it('leaves the page to a finger that is still down', async () => {
     const page = open()
     touch(page.scroller, 'touchstart', 1)
+    touch(page.scroller, 'touchmove', 1)
     await page.at(45)
     await wait(SETTLED)
 
@@ -505,6 +946,31 @@ describe('settling', () => {
     expect(page.scroller.scrollTop).toBe(30)
   })
 
+  // As an anchor or a restored offset does, in answer to the tap.
+  it('leaves the page where the app takes it right after a tap', async () => {
+    const page = open()
+    touch(page.scroller, 'touchstart', 1)
+    touch(page.scroller, 'touchend')
+    await page.at(30)
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBe(30)
+  })
+
+  it('shows one title where a page too short to collapse on is let go', async () => {
+    const page = open({
+      body: { blockSize: `${400 - STRIP - RANGE + 40}px` },
+    })
+    await dragTo(page.scroller, 28)
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBeCloseTo(
+      HEAD_START + LINE.md * HANDOVER.end,
+      0,
+    )
+    expect(page.read().copy).toBeCloseTo(1, 1)
+  })
+
   it('leaves a page too short to collapse on at its end', async () => {
     const page = open({
       body: { blockSize: `${400 - STRIP - RANGE + 30}px` },
@@ -531,20 +997,9 @@ describe('settling', () => {
 
 describe('focus', () => {
   // A link in the page head has left the page once the bar is collapsed, so
-  // the bar stands open over the content for as long as the link has focus.
+  // the bar stands open over the content, and the reader keeps their place.
   it('opens the bar for the keyboard in the page head', async () => {
-    const page = open({ kicker: PARENT })
-    await page.at(500)
-    const more = page.view.getByRole('button', { name: 'More' })
-    act(() => {
-      more.focus({ preventScroll: true })
-    })
-    await act(async () => {
-      await userEvent.keyboard('{Tab}')
-    })
-    await frames()
-
-    const link = page.view.getByRole('link', { name: 'Parent' })
+    const { link, page } = await reached()
     expect(document.activeElement).toBe(link)
     const box = link.getBoundingClientRect()
     expect(
@@ -554,15 +1009,59 @@ describe('focus', () => {
     ).toBe(true)
     expect(opacityOf(link.parentElement!)).toBe(1)
     expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
-    // The browser brings the link to the middle, not the page to its top.
-    expect(page.scroller.scrollTop).toBeGreaterThan(200)
+    expect(page.scroller.scrollTop).toBe(500)
 
     await act(async () => {
-      await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+      await userEvent.keyboard('{Tab}')
     })
     await frames()
-    expect(document.activeElement).toBe(more)
+    expect(document.activeElement).toBe(
+      page.view.getByRole('button', { name: 'More' }),
+    )
     expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+    expect(page.scroller.scrollTop).toBe(500)
+  })
+
+  it('lets go once the reader scrolls', async () => {
+    const { link, page } = await reached()
+    await act(async () => {
+      page.scroller.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+      page.scroller.scrollTop = 600
+      await frames()
+    })
+
+    expect(document.activeElement).toBe(link)
+    expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+    expect(page.read().bar).toBeCloseTo(STRIP, 0)
+  })
+
+  // Chromium says the focus has left, and other browsers do not.
+  it('lets go of a link that is taken out of the page', async () => {
+    const { page } = await reached()
+    window.addEventListener('focusout', swallow, { capture: true })
+    restore.push(() => {
+      window.removeEventListener('focusout', swallow, { capture: true })
+    })
+    page.view.rerender(<Page kicker="Kicker" />)
+    await frames()
+
+    expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+    expect(page.read().bar).toBeCloseTo(STRIP, 0)
+  })
+
+  // An app focuses the page's title on arriving, and a skip link does.
+  it('stays collapsed for a headline that has the focus', async () => {
+    const page = open()
+    page.heading!.tabIndex = -1
+    act(() => {
+      page.heading!.focus()
+    })
+    expect(page.heading!.matches(':focus-visible')).toBe(true)
+
+    const now = await page.at(900)
+    expect(document.activeElement).toBe(page.heading)
+    expect(now).toMatchObject({ copy: 1, headline: 0 })
+    expect(now.bar).toBeCloseTo(STRIP, 0)
   })
 
   // Focus Not Obscured: with the padding the bar's documentation asks for,

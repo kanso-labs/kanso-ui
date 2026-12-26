@@ -185,7 +185,7 @@ export type AppBarProps = {
 
 // @public (undocumented)
 export type AppBarScroll = {
-    collapsed: boolean | undefined;
+    collapsed: boolean;
     onScroll: (event: UIEvent_2<HTMLElement>) => void;
     ref: RefObject<HTMLElement | null>;
     scrolled: boolean;
