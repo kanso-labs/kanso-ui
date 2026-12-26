@@ -1354,3 +1354,38 @@ draws the ring in the old `paper`, a halo on the new one. Set `--kui-color-ring`
 beside `--kui-color-paper`, to the same value. A product theme from
 `defineProductTheme` needs nothing: `paper` is not one of its roles, and a
 product that sets `ring` sets it on purpose.
+
+### A pinned page head follows the scroll (after 0.70.2)
+
+A `pinned` `AppBar` at `md` or `lg` with no `collapsed` moves with the page it
+sits in until its 56px top bar is what is left. It stayed at its full height
+before. Pass `collapsed={false}` to keep that. A bar given `collapsed` as `true`
+or `false` is unchanged.
+
+- **Take the wiring out** of a pinned bar inside its scroller: `collapsed`,
+  `scrolled`, the scroll handler, and the scroller's `overflow-anchor: none`.
+  Add `scroll-padding-block-start: 56px` to the scroller. That is the top bar's
+  height, so add any padding of the bar's own, and raise it with the text.
+- **CSS of your own on the bar** must not set `inset-block-start` or `position`,
+  and a wrapper only as tall as the bar holds it open.
+- **`useAppBarScroll`** needs no change. A bar `pinned` inside its scroller,
+  given the hook's `ref`, follows the scroll as well: there `collapsed` stays
+  `false` and `collapseAfter` has no effect. A bar beside its scroller collapses
+  as it did. With the hook's `ref`, `collapsed={false}` does not hold the bar
+  open either, so an app that wants that gives the bar a `ref` of its own.
+- **At larger text sizes the bar is taller at rest.** Its top bar keeps room for
+  the headline and the subtitle it shows once collapsed: at 200% an `md` bar
+  with a subtitle is 252px, where it was 210px.
+- **A half-transparent colour of your own on the bar** looks denser, and
+  unevenly so, even before the page scrolls: the bar is painted in it more than
+  once, to cover the headline leaving under its top 56px. Give the bar an opaque
+  colour.
+- **Something sticky under the bar** sticks at the top bar's height, 56px, not
+  at the bar's full height, which would leave a gap.
+- **The headline and the subtitle are in the document twice**, the second time
+  in the top bar, `inert` and hidden from a screen reader. A test that finds one
+  by its text finds both, so find the headline by its `heading` role. An element
+  passed as either is mounted twice, so keep state, a `ref` and an `id` off it.
+- **A headline hyphenates only words longer than a phone's line**, at every
+  size, and none where the browser does not support `hyphenate-limit-chars`. A
+  word too wide for its line there breaks without a hyphen.

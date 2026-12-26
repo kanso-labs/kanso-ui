@@ -287,30 +287,29 @@ page beneath it. Give it the page's measure and the page's gutter:
 <Container maxInlineSize="960px">{page}</Container>
 ```
 
-`AppBar` takes `scrolled` and `collapsed`, and both are controlled — only the
-app knows which element scrolls. A pinned flexible bar gives its height back as
-the page scrolls, becoming the small bar:
+A `pinned` `md` or `lg` `AppBar` follows the page it sits in, with nothing to
+wire: the page carries the headline away, the small bar takes it over, and it
+comes back as the page returns to its top. The bar goes inside whatever scrolls,
+the window or an element of your own:
 
 ```tsx
-<div style={{ overflowAnchor: 'none', overflowY: 'auto' }} onScroll={onScroll}>
-  <AppBar
-    collapsed={scrollTop > 24}
-    contentMaxInlineSize="960px"
-    headline="Headline"
-    scrolled={scrollTop > 0}
-    size="lg"
-  />
+<div style={{ overflowY: 'auto', scrollPaddingBlockStart: '56px' }}>
+  <AppBar contentMaxInlineSize="960px" headline="Headline" pinned size="lg" />
   {page}
 </div>
 ```
 
-The scroll container needs `overflow-anchor: none`. Collapsing hands the page
-back the height the bar gives up, and a browser answers that by moving the
-scroll offset the same distance so the content underneath stays put — which is
-the offset `collapsed` was derived from, so the bar expands again and the two
-take turns. Turning anchoring off is also the movement you want, since the
-content then follows the bar's bottom edge up instead of standing still behind
-it.
+`scroll-padding-block-start` is the height of the bar once it has collapsed. It
+covers that much of what scrolls, so without the padding an anchor lands under
+it, and so does focus moving back up the page. The bar's row grows with its
+text, so a page read at a larger size needs more. The bar has to be free to
+leave its parent as the page scrolls, so a wrapper only as tall as the bar holds
+it open.
+
+`collapsed` holds the bar in one state instead, for a bar beside the element
+that scrolls rather than inside it. `useAppBarScroll` derives it from that
+element's scroll. Leave it out of a pinned bar inside its scroller, whose page
+would change length with every collapse.
 
 A `Timeline` takes its width from its container, and where its width comes from
 its content — a flex row, a centred column, an inline-block — it is five time

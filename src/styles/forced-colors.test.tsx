@@ -1640,6 +1640,14 @@ describe('a shape drawn by its fill alone', () => {
     expect(rules.get('border-bottom-color')).toBe('canvastext')
   })
 
+  it('draws an app bar following the scroll the same edge', () => {
+    const view = render(<AppBar headline="Headline" pinned size="md" />)
+    const rules = forcedColorRules(view.container.firstElementChild!, 'after')
+
+    expect(rules.get('border-bottom-style')).toBe('solid')
+    expect(rules.get('border-bottom-color')).toBe('canvastext')
+  })
+
   it("keeps a sheet's drag handle in CanvasText", () => {
     const view = render(<Sheet.Handle />)
     const bar = view.container.firstElementChild!.firstElementChild!

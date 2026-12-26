@@ -8,7 +8,12 @@ import { createElement, useEffect, useLayoutEffect, useRef } from 'react'
 import type { RenderComponentProps } from '../../render/useRender'
 
 import { warnDeprecated } from '../../deprecation'
-import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
+import {
+  COLLAPSED_BLOCK_SIZE,
+  FOLLOWS_SCROLL,
+  useIsHookRef,
+} from '../../hooks/useAppBarScroll'
+import { useFollowedScroll } from '../../hooks/useFollowedScroll'
 import { hasContent } from '../../render/content'
 import { useRender } from '../../render/useRender'
 import { layers } from '../../styles/layers.stylex'
@@ -41,10 +46,28 @@ import { motionDurationMs, motionEasing } from '../../tokens/values'
 // apart. The heights are minimums rather than fixed, so a headline long
 // enough to wrap makes its bar taller.
 //
-// `collapsed` is Material Design's flexible bars' and the library keeps it:
-// the page head's text moves up into the top bar, set in `t-section`, and
-// the bar shrinks to 56px with the expressive motion below, which reduced
-// motion turns off. The slots never move.
+// A `pinned` page head follows the scroll, as Material Design's flexible
+// bars do until they are collapsed: the page carries it away pixel for pixel,
+// with the content right under it, until its top bar is what is left, and it
+// opens again only as the page comes back to its top. The bar keeps its full
+// height in the page throughout — it is sticky, at an inset as negative as
+// the page head is tall, and what its top bar holds is sticky inside it — so
+// nothing under it moves for it and the page never changes length. The
+// headline fades out as its first line passes under the top bar, and a copy
+// of it in `t-section` fades in there, over one range, so their opacities always add
+// up to one. That is where this leaves Material Design's own fades, which
+// span the whole collapse and draw both titles faint past its middle. The
+// divider comes in as the collapse ends. Reduced motion keeps all of it,
+// since the reader moves the page, and drops only the settle a lifted finger
+// starts — see src/hooks/useFollowedScroll.ts.
+//
+// `collapsed` holds the bar in one state instead: collapsed, the page head's
+// text moves up into the top bar, set in `t-section`, and the bar shrinks to
+// 56px with the expressive motion below, which reduced motion turns off. The
+// slots never move. A bar in either state and one that follows are the same
+// elements, so a slot keeps its focus and its open menu from one to another.
+//
+// On paper a following bar is drawn whole, in its place at the page's top.
 //
 // Kanso's bars have no fill change on scroll; `scrolled` draws the web bar's
 // `divider` under a phone bar instead, and both draw a `CanvasText` edge
@@ -107,6 +130,35 @@ const HAIRLINE = `linear-gradient(${colors.divider}, ${colors.divider})`
 // StyleX compiler resolves a constant across files only out of a `.stylex.ts`
 // module, and the generated one holds design tokens rather than queries.
 const FORCED_COLORS = '@media (forced-colors: active)'
+
+// The collapsed height, the handover and the divider's fade again, for the
+// same reason: COLLAPSED_BLOCK_SIZE, HANDOVER and RULE_FADE in the hooks. A
+// test compares what the bar draws from these with what it draws measured.
+const COLLAPSED_IN_CSS = '56px'
+const HANDOVER_START = 0.25
+const HANDOVER_END = 0.65
+const RULE_FADE = 8
+
+// A following bar is printed as it stands at the top of its page.
+const PRINT = '@media print'
+
+// Whether the browser runs an animation on how far its scroller has scrolled.
+// Without it the same fades read the shares of them `useFollowedScroll`
+// writes on each scroll.
+const TIMELINES = '@supports (animation-timeline: scroll())'
+
+// Whether the browser can keep hyphenation to long words — see `text`.
+const LIMITS_HYPHENS = '@supports (hyphenate-limit-chars: 16)'
+
+const fadeIn = stylex.keyframes({
+  from: { opacity: 0 },
+  to: { opacity: 1 },
+})
+
+const fadeOut = stylex.keyframes({
+  from: { opacity: 1 },
+  to: { opacity: 0 },
+})
 
 const styles = stylex.create({
   // The slot that comes before the text, with the space between the two on
@@ -209,9 +261,16 @@ const styles = stylex.create({
   // The text block takes the space the slots leave, and wraps inside it —
   // inside a word too, where a word is wider than the room. A line breaks
   // only between words otherwise, so one long compound held its line at its
-  // own width, ran under the trailing slot and widened the page. Hyphenated
-  // in the page's language where it has one, and broken anywhere where it
-  // does not.
+  // own width, ran under the trailing slot and widened the page.
+  //
+  // Only a word too long to fit a line of its own is hyphenated, which CSS
+  // has no way to ask for, so `hyphenate-limit-chars` stands in for it: each
+  // line's role sets the length a word has to reach, longer than what fits a
+  // phone's width in that role — see `type`. `hyphens: auto` alone breaks any
+  // word at a line's end, and a page that balances its headings had "Good
+  // after-noon" where the word fits either line. A long word under that
+  // length, in a window narrower still, breaks without a hyphen, and so does
+  // every long word where the property is not supported.
   text: {
     alignSelf: 'center',
     boxSizing: 'border-box',
@@ -219,7 +278,7 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacing.kanso2xs,
     gridArea: 'text',
-    hyphens: 'auto',
+    hyphens: { default: 'manual', [LIMITS_HYPHENS]: 'auto' },
     minInlineSize: 0,
     overflowWrap: 'anywhere',
     // None in a one-row bar, where a headline in `t-section` and a subtitle
@@ -308,6 +367,7 @@ const type = stylex.create({
     fontFamily: typography.tDisplayFont,
     fontSize: typography.tDisplaySize,
     fontWeight: typography.tDisplayWeight,
+    hyphenateLimitChars: 18,
     letterSpacing: typography.tDisplayTracking,
     lineHeight: typography.tDisplayLineHeight,
   },
@@ -315,6 +375,7 @@ const type = stylex.create({
     fontFamily: typography.tHeadlineFont,
     fontSize: typography.tHeadlineSize,
     fontWeight: typography.tHeadlineWeight,
+    hyphenateLimitChars: 22,
     letterSpacing: typography.tHeadlineTracking,
     lineHeight: typography.tHeadlineLineHeight,
   },
@@ -326,6 +387,7 @@ const type = stylex.create({
     fontFamily: typography.tLabelFont,
     fontSize: typography.tLabelSize,
     fontWeight: typography.weightMedium,
+    hyphenateLimitChars: 30,
     letterSpacing: '0.2px',
     lineHeight: typography.tLabelLineHeight,
   },
@@ -339,6 +401,7 @@ const type = stylex.create({
     fontFamily: typography.tSectionFont,
     fontSize: typography.tSectionSize,
     fontWeight: typography.tSectionWeight,
+    hyphenateLimitChars: 24,
     letterSpacing: typography.tSectionTracking,
     lineHeight: typography.tSectionLineHeight,
   },
@@ -346,10 +409,177 @@ const type = stylex.create({
     color: colors.inkMuted,
     fontFamily: typography.tBodySmallFont,
     fontSize: typography.tBodySmallSize,
+    hyphenateLimitChars: 30,
     letterSpacing: typography.tBodySmallTracking,
     lineHeight: typography.tBodySmallLineHeight,
   },
 })
+
+// A pinned page head following the scroll — see the header. Each fade runs on
+// the scroller's own scroll, between two offsets of it.
+//
+// `useFollowedScroll` measures the offsets and the insets. Before it has, the
+// bar's minimum height gives the inset and the first line's place the fades,
+// so a server-rendered page scrolled before hydration already follows.
+//
+// The offsets are measured rather than taken from a view timeline of the
+// headline itself, which would need no measure: Chromium places an element
+// inside a sticky one as though `view-timeline-inset` were not there, so a
+// page head no taller than the room above its headline never faded.
+const followed = stylex.create({
+  // The headline's copy in the top bar, transparent until the headline goes.
+  // In the text's column between the slots.
+  copy: {
+    animationName: { default: null, [TIMELINES]: fadeIn },
+    display: { default: 'flex', [PRINT]: 'none' },
+    gridArea: '1 / 2 / -1 / 3',
+    justifyContent: 'center',
+    opacity: 'var(--app-bar-handover, 0)',
+  },
+  // What every fade shares.
+  fade: {
+    animationDuration: { default: null, [TIMELINES]: 'auto' },
+    animationFillMode: { default: null, [TIMELINES]: 'both' },
+    animationTimeline: { default: null, [TIMELINES]: 'scroll()' },
+    animationTimingFunction: { default: null, [TIMELINES]: 'linear' },
+  },
+  // While the keyboard's focus is in the page head it stands open, over the
+  // content, wherever the page is scrolled: focus on a link the top bar
+  // covers, or that has left the page, would be out of sight. The fades are
+  // drawn over rather than taken off: WebKit gives one that comes back no
+  // progress until the page scrolls again, which left the bar without a title.
+  heldCopy: { opacity: '0 !important' },
+  heldLine: { opacity: '1 !important' },
+  heldRoot: { insetBlockStart: 0 },
+  // The kicker leaves over its own height.
+  kicker: {
+    animationName: {
+      default: null,
+      [PRINT]: 'none',
+      [TIMELINES]: fadeOut,
+    },
+    animationRange: {
+      default: null,
+      [TIMELINES]:
+        'var(--app-bar-kicker-from, 8px) var(--app-bar-kicker-to, 26px)',
+    },
+    opacity: { default: 'calc(1 - var(--app-bar-kicker, 0))', [PRINT]: 1 },
+  },
+  leading: { gridArea: '1 / leading / -1 / leading' },
+  // The headline and its subtitle, which leave together.
+  line: {
+    animationName: {
+      default: null,
+      [PRINT]: 'none',
+      [TIMELINES]: fadeOut,
+    },
+    opacity: { default: 'calc(1 - var(--app-bar-handover, 0))', [PRINT]: 1 },
+  },
+  // The divider, a box of its own rather than the background `ruled` draws,
+  // so it can fade. A border under forced colours, which drops the fill. At
+  // the layer of the top bar's paper, which it comes after and so is drawn on.
+  root: {
+    '::after': {
+      animationDuration: { default: null, [TIMELINES]: 'auto' },
+      animationFillMode: { default: null, [TIMELINES]: 'both' },
+      animationName: { default: null, [TIMELINES]: fadeIn },
+      animationRange: {
+        default: null,
+        [TIMELINES]: `var(--app-bar-rule-from, calc(var(--app-bar-leaves) - ${RULE_FADE}px)) var(--app-bar-rule-to, var(--app-bar-leaves))`,
+      },
+      animationTimeline: { default: null, [TIMELINES]: 'scroll()' },
+      animationTimingFunction: { default: null, [TIMELINES]: 'linear' },
+      backgroundColor: colors.divider,
+      blockSize: '1px',
+      borderBlockEndColor: { default: null, [FORCED_COLORS]: 'CanvasText' },
+      borderBlockEndStyle: { default: null, [FORCED_COLORS]: 'solid' },
+      borderBlockEndWidth: { default: null, [FORCED_COLORS]: '1px' },
+      boxSizing: 'border-box',
+      content: '""',
+      display: { default: 'block', [PRINT]: 'none' },
+      insetBlockEnd: 0,
+      insetInline: 0,
+      opacity: 'var(--app-bar-rule, 0)',
+      pointerEvents: 'none',
+      position: 'absolute',
+      zIndex: 1,
+    },
+    position: { default: 'sticky', [PRINT]: 'static' },
+  },
+  // The top bar's paper, which the page head leaves under. Drawn below what
+  // the top bar holds, and in the bar's own colour, which
+  // a call site may have set, so the row between the two takes it as well.
+  row: {
+    '::before': {
+      alignSelf: 'start',
+      backgroundColor: 'inherit',
+      boxSizing: 'border-box',
+      content: '""',
+      display: { default: 'block', [PRINT]: 'none' },
+      gridArea: '1 / 1 / -1 / -1',
+      insetBlockStart: 'var(--app-bar-inset, 0px)',
+      minBlockSize: 'var(--app-bar-row)',
+      position: 'sticky',
+      zIndex: 1,
+    },
+    backgroundColor: 'inherit',
+  },
+  // What the top bar holds, at the top of the bar while the page head leaves
+  // under it. A sticky element stays inside its own grid area, so each takes
+  // the bar's whole height for its area and is itself as tall as the top bar.
+  // The inset is the bar's own padding, as for a notch, which stays above.
+  // Over the divider, which a slot as tall as the bar reaches.
+  top: {
+    alignSelf: 'start',
+    insetBlockStart: 'var(--app-bar-inset, 0px)',
+    minBlockSize: 'var(--app-bar-row)',
+    position: { default: 'sticky', [PRINT]: 'static' },
+    zIndex: 2,
+  },
+  trailing: { gridArea: '1 / trailing / -1 / trailing' },
+})
+
+// Where the headline and its copy change over: the first line's height, from
+// a quarter of it covered to 65%, which is where the first line stops being
+// whole and where it stops being readable. Short, so a bar at rest almost
+// anywhere shows one title at full strength.
+const handover = stylex.create({
+  lg: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-handover-from, calc(var(--app-bar-headline) + ${typography.tDisplayLineHeight} * ${HANDOVER_START})) var(--app-bar-handover-to, calc(var(--app-bar-headline) + ${typography.tDisplayLineHeight} * ${HANDOVER_END}))`,
+    },
+  },
+  md: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-handover-from, calc(var(--app-bar-headline) + ${typography.tHeadlineLineHeight} * ${HANDOVER_START})) var(--app-bar-handover-to, calc(var(--app-bar-headline) + ${typography.tHeadlineLineHeight} * ${HANDOVER_END}))`,
+    },
+  },
+})
+
+const followStyles = stylex.create({
+  // What the fades and the inset run on before anything is measured: how far
+  // down the page head the headline starts, and how much of the bar leaves,
+  // from its least height.
+  root: (height: string, headline: string) => ({
+    '--app-bar-headline': headline,
+    '--app-bar-leaves': `calc(${height} - ${COLLAPSED_IN_CSS})`,
+    insetBlockStart: 'var(--app-bar-top, calc(-1 * var(--app-bar-leaves)))',
+  }),
+  // The top bar's height, which nothing in it can stretch, since none of it
+  // is laid out in the first row alone: its two lines, or the tallest slot
+  // where that is taller, once it is measured.
+  row: (lines: string) => ({
+    '--app-bar-row': `max(${COLLAPSED_IN_CSS}, ${lines}, var(--app-bar-slots, 0px))`,
+  }),
+})
+
+// The lines of the top bar's text.
+const ROW_LINES = {
+  headline: typography.tSectionLineHeight,
+  withSubtitle: `calc(${typography.tSectionLineHeight} + ${spacing.kanso2xs} + ${typography.tBodySmallLineHeight})`,
+} as const
 
 const HEADLINE_TYPE = {
   lg: type.display,
@@ -457,38 +687,26 @@ type AppBarProps = {
    */
   align?: 'center' | 'start'
   /**
-   * Collapses a phone bar's page head into its top bar, for a bar `pinned`
-   * over content that has been scrolled: the headline moves up beside the
-   * slots in `t-section` and the bar shrinks to 56px. Without it a pinned
-   * `lg` costs 162px of the viewport for as long as the page is open.
+   * Holds a phone bar's page head in one state. Left out, a `pinned` bar
+   * follows the scroll by itself, which is the way to use one: the page
+   * carries the page head away, the headline fades into the 56px top bar as
+   * it goes, and it comes back as the page returns to its top. Nothing has to
+   * be wired, whichever element scrolls.
    *
-   * Controlled, and for the same reason `scrolled` is: only the app knows
-   * which element scrolls, and how far into it the bar should have finished
-   * collapsing. `useAppBarScroll` derives both from that element's scroll,
-   * and is the way to set them unless the app needs a rule of its own.
+   * `true` holds the bar collapsed: the headline moves up beside the slots in
+   * `t-section` and the bar shrinks to 56px, with an animation of its own. A
+   * kicker goes, and fades back in on expanding. `false` holds it expanded,
+   * so a pinned `lg` costs 162px of the viewport for as long as the page is
+   * open.
    *
-   * Ignored on `sm` and on the web bar, which are already one row. The
-   * headline and the subtitle move up into the row the slots sit in, and the
-   * slots never leave that row: they stay where they are while the bar
-   * shrinks under them. A kicker goes, and fades back in on expanding.
+   * It is for a bar beside the element that scrolls rather than inside it,
+   * where `useAppBarScroll` gives the value, or for an app with a rule of its
+   * own. Changing it changes the bar's height and so the page's, so a bar
+   * inside its scroller should follow instead: a page that shortens as its
+   * bar collapses moves the content, and may no longer reach the offset that
+   * collapsed it.
    *
-   * Collapsing hands the page back the height the bar gives up, and a bar
-   * whose state is read off the scroll offset can then undo itself in two
-   * ways. Both move the offset back under the threshold, so the bar expands,
-   * the page regains its height, and the two take turns for as long as the
-   * reader stays there.
-   *
-   * - **Scroll anchoring.** Browsers answer a change in height above the
-   *   viewport by moving the offset by the same amount, to keep the content
-   *   in place. Give the scroll container `overflow-anchor: none`, which is
-   *   also the movement you want: the content follows the bar's bottom edge
-   *   up rather than standing still while the bar shrinks behind it.
-   * - **The shorter page.** A page that overflows by less than the threshold
-   *   plus the height the bar gives back cannot scroll that far once the bar
-   *   has collapsed, so the browser pulls the offset back inside it. No
-   *   threshold avoids this, since the band moves with it; what does is not
-   *   collapsing on such a page, which is the rule `useAppBarScroll` applies.
-   * @default false
+   * Ignored on `sm` and on the web bar, which are already one row.
    */
   collapsed?: boolean
   /**
@@ -530,6 +748,14 @@ type AppBarProps = {
    * The page's title. Wraps rather than truncating, and grows the bar with
    * it, except beside the slots of a centred bar, where it takes one line and
    * is cut short with an ellipsis — see `align`.
+   *
+   * A `pinned` bar that follows the scroll draws the headline and the
+   * subtitle twice: in the page head, as the heading, and after it as the one
+   * line the top bar shows, which is `inert` and hidden from a screen reader.
+   * An element given here is mounted in both, so it should hold no state of
+   * its own, and an `id` or a `ref` on it belongs on the bar or the page
+   * instead. A test should look for the heading by its role, since its text
+   * is found twice.
    */
   headline?: ReactNode
   /**
@@ -550,8 +776,24 @@ type AppBarProps = {
    * Holds the bar at the top of its scroll container while the content
    * scrolls beneath it, and keeps it painted over that content. The bar
    * still needs a scrolling ancestor to stick inside: the window, or an
-   * element with its own overflow. A pinned bar is the one `collapsed` and
-   * `scrolled` are for.
+   * element with its own overflow.
+   *
+   * A pinned `md` or `lg` follows that scroll until only its top bar is left
+   * — see `collapsed`. The slots stay on screen, the content stays right
+   * under the bar, and a finger that lets go part-way is settled to the
+   * nearer end. The top bar then covers the first 56px of what scrolls, so
+   * give the scroller `scroll-padding-block-start: 56px`: without it an
+   * anchor, or focus moving back up the page, lands under the bar. The value
+   * is the top bar's height, so add the bar's own padding where it has one,
+   * as for a notch, and raise it with the text: at twice the size a top bar
+   * with a subtitle is 98px tall.
+   *
+   * The keyboard's focus on a link in the page head opens the bar where the
+   * page stands, until the reader scrolls. Focus an app gives the headline
+   * does not.
+   *
+   * Nothing between the bar and its scroller may be only as tall as the bar,
+   * since a sticky element never leaves its parent.
    * @default false
    */
   pinned?: boolean
@@ -562,6 +804,9 @@ type AppBarProps = {
    * Controlled, with no listener of its own: only the app knows which element
    * scrolls, and a bar that watched the window would be wrong inside every
    * pane and dialog that scrolls independently.
+   *
+   * A bar following the scroll draws its divider itself as it finishes
+   * collapsing, and ignores this.
    * @default false
    */
   scrolled?: boolean
@@ -635,13 +880,17 @@ type Line = { size: number; x: number; y: number }
  * bar is one 64px row with a divider below it.
  *
  * It paints its own `paper`, unlike the layout components, because
- * separating itself from the content beneath is the job — which is also why
- * `scrolled` and `collapsed` exist. Neither watches the page: only the app
- * knows which element scrolls, so both are set from its own scroll handler.
+ * separating itself from the content beneath is the job.
+ *
+ * Give `md` or `lg` `pinned` inside whatever scrolls and it follows the page:
+ *
+ * ```tsx
+ * <AppBar headline="Headline" pinned size="md" trailing={actions} />
+ * ```
  */
 function AppBar({
   align = 'start',
-  collapsed = false,
+  collapsed,
   contentInset: insetProp,
   contentMaxInlineSize = 'none',
   headingLevel,
@@ -674,7 +923,15 @@ function AppBar({
   // `sm` is already what a page head collapses to, so collapsing it is a
   // no-op rather than an error. A bar whose size is chosen at the call site
   // from a breakpoint would otherwise have to guard the prop as well.
-  const collapse = collapsed && size !== 'sm'
+  const collapse = collapsed === true && size !== 'sm'
+  // A pinned page head whose state nothing holds follows its scroller.
+  // So does one whose `useAppBarScroll` has not collapsed it: from the hook,
+  // `false` may only say that nothing has scrolled yet.
+  const fromHook = useIsHookRef(props.ref)
+  const follows =
+    pinned &&
+    size !== 'sm' &&
+    (collapsed === undefined || (!collapsed && fromHook))
   // The flexible bars at their full height are the only state with a second
   // row. Collapsed, they are the small bar.
   const below = size !== 'sm' && !collapse
@@ -703,11 +960,25 @@ function AppBar({
   // header.
   const oneLine = (centred && !below) || web
   const textRef = useCollapseMotion(collapse, align)
+  const copyRef = useRef<HTMLDivElement>(null)
+  const held = useFollowedScroll({ copyRef, follows, headRef: textRef })
+  const hasHeadline = hasContent(headline)
+  const hasSubtitle = hasContent(subtitle)
+
+  // How a following bar's own lines fade as the top bar covers them.
+  const change = size === 'lg' ? handover.lg : handover.md
+  const leaving = follows && [
+    followed.fade,
+    followed.line,
+    change,
+    held && followed.heldLine,
+  ]
 
   return useRender({
     defaultTagName: 'header',
     props: {
       ...props,
+      ...(follows && { [FOLLOWS_SCROLL]: '' }),
       children: (
         <div
           {...stylex.props(
@@ -723,13 +994,20 @@ function AppBar({
                 : centred
                   ? centredColumns(contentInset, hasLeading, hasTrailing)
                   : START_COLUMNS,
-              below
-                ? `minmax(${COLLAPSED_HEIGHT}, auto) 1fr`
-                : `minmax(${strip}, auto)`,
+              follows
+                ? 'var(--app-bar-row) 1fr'
+                : below
+                  ? `minmax(${COLLAPSED_HEIGHT}, auto) 1fr`
+                  : `minmax(${strip}, auto)`,
             ),
             heightStyles.root(height),
             below && twoRows.areas,
             searches && webRow.areas,
+            follows && followed.row,
+            follows &&
+              followStyles.row(
+                hasSubtitle ? ROW_LINES.withSubtitle : ROW_LINES.headline,
+              ),
           )}
         >
           {withStart(
@@ -737,7 +1015,14 @@ function AppBar({
             glyphRoom(contentInset, hasSlot && !hasLeading),
             <>
               {!hasLeading ? null : (
-                <div {...stylex.props(styles.slot, styles.leading)}>
+                <div
+                  {...stylex.props(
+                    styles.slot,
+                    styles.leading,
+                    follows && followed.top,
+                    follows && followed.leading,
+                  )}
+                >
                   {leading}
                 </div>
               )}
@@ -755,9 +1040,19 @@ function AppBar({
                 ref={textRef}
               >
                 {!showsKicker ? null : (
-                  <div {...stylex.props(type.line, type.kicker)}>{kicker}</div>
+                  <div
+                    {...stylex.props(
+                      type.line,
+                      type.kicker,
+                      follows && followed.fade,
+                      follows && followed.kicker,
+                      follows && held && followed.heldLine,
+                    )}
+                  >
+                    {kicker}
+                  </div>
                 )}
-                {!hasContent(headline)
+                {!hasHeadline
                   ? null
                   : createElement(
                       headingLevel === undefined && web
@@ -767,21 +1062,66 @@ function AppBar({
                         type.line,
                         HEADLINE_TYPE[collapse ? 'sm' : size],
                         oneLine && styles.textOneLine,
+                        leaving,
                       ),
                       headline,
                     )}
-                {!hasContent(subtitle) ? null : (
+                {!hasSubtitle ? null : (
                   <p
                     {...stylex.props(
                       type.line,
                       type.subtitle,
                       oneLine && styles.textOneLine,
+                      leaving,
                     )}
                   >
                     {subtitle}
                   </p>
                 )}
               </div>
+              {/* The headline again, as the top bar shows it. The page head's
+                  own is the heading at every offset, so this one is out of a
+                  screen reader's way, and of find-in-page's. It comes second,
+                  so that an `id` in the headline finds the heading's. */}
+              {!follows ? null : (
+                <div
+                  {...stylex.props(
+                    styles.text,
+                    centred && styles.textCenter,
+                    followed.top,
+                    followed.fade,
+                    followed.copy,
+                    change,
+                    held && followed.heldCopy,
+                  )}
+                  aria-hidden="true"
+                  inert
+                  ref={copyRef}
+                >
+                  {!hasHeadline ? null : (
+                    <div
+                      {...stylex.props(
+                        type.line,
+                        type.section,
+                        styles.textOneLine,
+                      )}
+                    >
+                      {headline}
+                    </div>
+                  )}
+                  {!hasSubtitle ? null : (
+                    <div
+                      {...stylex.props(
+                        type.line,
+                        type.subtitle,
+                        styles.textOneLine,
+                      )}
+                    >
+                      {subtitle}
+                    </div>
+                  )}
+                </div>
+              )}
             </>,
           )}
           {!searches ? null : (
@@ -793,7 +1133,14 @@ function AppBar({
             </search>
           )}
           {!hasTrailing ? null : (
-            <div {...stylex.props(styles.slot, styles.trailing)}>
+            <div
+              {...stylex.props(
+                styles.slot,
+                styles.trailing,
+                follows && followed.top,
+                follows && followed.trailing,
+              )}
+            >
               {trailing}
             </div>
           )}
@@ -803,8 +1150,17 @@ function AppBar({
         stylex.props(
           styles.root,
           heightStyles.root(height),
-          (web || scrolled) && styles.ruled,
+          (web || (scrolled && !follows)) && styles.ruled,
           pinned && styles.pinned,
+          follows && followed.root,
+          follows &&
+            followStyles.root(
+              height,
+              showsKicker
+                ? `calc(${spacing.kansoSm} + ${typography.tLabelLineHeight} + ${spacing.kanso2xs})`
+                : spacing.kansoSm,
+            ),
+          follows && held && followed.heldRoot,
         ),
         props,
       ),
