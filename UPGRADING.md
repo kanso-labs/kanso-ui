@@ -1354,3 +1354,26 @@ draws the ring in the old `paper`, a halo on the new one. Set `--kui-color-ring`
 beside `--kui-color-paper`, to the same value. A product theme from
 `defineProductTheme` needs nothing: `paper` is not one of its roles, and a
 product that sets `ring` sets it on purpose.
+
+### A pinned page head follows the scroll (after 0.70.2)
+
+A `pinned` `AppBar` at `md` or `lg` with no `collapsed` moves with the page it
+sits in until its 56px top bar is what is left. It stayed at its full height
+before. Pass `collapsed={false}` to keep that. A bar given `collapsed` as `true`
+or `false` is unchanged.
+
+- **Take the wiring out** of a pinned bar inside its scroller: `collapsed`,
+  `scrolled`, the scroll handler, and the scroller's `overflow-anchor: none`.
+  Add `scroll-padding-block-start: 56px` to the scroller.
+- **CSS of your own on the bar** must not set `inset-block-start` or `position`,
+  and a wrapper only as tall as the bar holds it open.
+- **`useAppBarScroll`** leaves `collapsed` `undefined` until its scroller first
+  scrolls, and for good where the bar is `pinned` inside it, so the bar follows
+  there too and `collapseAfter` has no effect. A call site that passes the value
+  on as a `boolean` reads it as `collapsed ?? false`.
+- **The headline is in the document twice**, the second time in the top bar,
+  `inert` and hidden from a screen reader. A test that finds it by its text
+  finds both, so find it by its `heading` role.
+- **A headline hyphenates only words longer than a phone's line**, at every
+  size, and none where the browser does not support `hyphenate-limit-chars`. A
+  word too wide for its line there breaks without a hyphen.

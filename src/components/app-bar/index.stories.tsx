@@ -1,15 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
-import { expect, waitFor } from 'storybook/test'
+import { expect } from 'storybook/test'
 
 import type { AppBarProps } from '.'
 
 import AppBar from '.'
-import {
-  COLLAPSED_BLOCK_SIZE,
-  useAppBarScroll,
-} from '../../hooks/useAppBarScroll'
+import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Container from '../container'
 import IconButton from '../icon-button'
@@ -169,13 +166,10 @@ const styles = stylex.create({
   },
   scroller: {
     blockSize: '320px',
-    // What keeps the collapse from flickering, and the one thing a pinned
-    // page head asks of the container it scrolls in. Without it the
-    // browser answers the bar giving its height back by moving the scroll
-    // offset the same distance, which is the offset `collapsed` was derived
-    // from — so it lands back under the threshold and the two take turns.
-    overflowAnchor: 'none',
     overflowY: 'auto',
+    // The height of the bar once collapsed, which covers that much of what
+    // scrolls: an anchor, and focus moving back up the page, stop clear of it.
+    scrollPaddingBlockStart: '56px',
   },
   stack: {
     display: 'flex',
@@ -184,38 +178,41 @@ const styles = stylex.create({
   },
 })
 
-// How far the page scrolls before the bar collapses. The figure is the call
-// site's to choose, and no figure makes the bar stable on its own — see
-// `overflowAnchor` on the scroller above, and the short-page rule
-// `useAppBarScroll` applies.
-const COLLAPSE_AFTER = 24
-
 // How many paragraphs each scrolling page holds. The short one overflows its
-// 320px panel by less than COLLAPSE_AFTER plus the 106px a large bar with a
-// subtitle gives back, which is the page the bar used to flicker on.
+// 320px panel by less than the 106px of a large bar's page head with a
+// subtitle.
 const LONG_PAGE = 12
-const SHORT_PAGE = 6
-
-/**
- * The bar's height once the page is scrolled to `top`, its transition
- * finished, and every scroll that answers it reported.
- */
-async function heightAt(bar: HTMLElement, scroller: HTMLElement, top: number) {
-  scroller.scrollTop = top
-  await nextFrame()
-  for (const animation of bar.getAnimations()) {
-    animation.finish()
-  }
-  await nextFrame()
-  await nextFrame()
-  return bar.getBoundingClientRect().height
-}
+const SHORT_PAGE = 5
 
 /** The next frame, by which a scroll the story set has been reported. */
 async function nextFrame() {
   await new Promise((resolve) => {
     requestAnimationFrame(resolve)
   })
+}
+
+/** The bar and what scrolls it, for a play to drive. */
+function pageOf(bar: HTMLElement) {
+  const scroller = bar.parentElement
+  const content = bar.nextElementSibling
+  if (scroller === null || content === null) {
+    throw new Error('expected the bar to sit in its scroll container')
+  }
+  const topOf = (element: Element) =>
+    element.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+  return {
+    /** Scrolls to `offset`, and reads what the reader then sees. */
+    at: async (offset: number) => {
+      scroller.scrollTop = offset
+      await nextFrame()
+      await nextFrame()
+      return {
+        content: topOf(content),
+        end: topOf(bar) + bar.getBoundingClientRect().height,
+        offset: scroller.scrollTop,
+      }
+    },
+  }
 }
 
 function Sample({ label, ...props }: AppBarProps & { label: string }) {
@@ -231,22 +228,15 @@ function Sample({ label, ...props }: AppBarProps & { label: string }) {
   )
 }
 
+// The bar is `pinned` in the element that scrolls and nothing else is wired:
+// no scroll handler, and no state.
 function ScrollingPage({ paragraphs }: { paragraphs: number }) {
-  // Both props come off one hook, because both answer the same scroll.
-  const { collapsed, onScroll, ref, scrolled } = useAppBarScroll({
-    collapseAfter: COLLAPSE_AFTER,
-  })
-
   return (
-    <div {...stylex.props(styles.scroller)} onScroll={onScroll}>
-      {/* Pinned inside this panel, which is the scroll container it needs. */}
+    <div {...stylex.props(styles.scroller)}>
       <AppBar
-        collapsed={collapsed}
         headline="Headline"
         leading={LEADING}
         pinned
-        ref={ref}
-        scrolled={scrolled}
         size="lg"
         subtitle="Supporting line"
         trailing={TRAILING}
@@ -254,8 +244,8 @@ function ScrollingPage({ paragraphs }: { paragraphs: number }) {
       <div {...stylex.props(styles.scrollBody)}>
         {Array.from({ length: paragraphs }, (_, index) => (
           <Text key={index} render={PARAGRAPH} tone="muted">
-            Supporting line. Scroll this panel to watch the bar give its height
-            back to the page.
+            Supporting line. Scroll this panel to watch the page carry the
+            headline away and the top bar take it over.
           </Text>
         ))}
       </div>
@@ -404,7 +394,7 @@ const Kicker: Story = {
 
 // A phone bar once content has scrolled beneath it, held still: the web
 // bar's divider drawn under it, with no change of fill and no shadow.
-// Collapsing reaches it by scrolling.
+// A pinned page head draws it by itself, as Collapsing shows.
 const Scrolled: Story = {
   args: {
     scrolled: true,
@@ -488,62 +478,43 @@ const Collapsed: Story = {
   },
 }
 
-// The one story that has to be driven rather than described: both props are
-// controlled, so what a reader needs to see is the wiring, not the states.
-// The play scrolls the panel past the threshold and checks the bar has
-// collapsed to the top bar's height and drawn its divider, so the
-// story opens collapsed and its snapshot is of a scrolled page.
+// A page head following its page: it leaves with the content right under it,
+// the headline changes over to the top bar as it goes, and the divider comes
+// in last. The play scrolls part of the way, then past the end, so the story
+// opens collapsed and its snapshot is of a scrolled page.
 const Collapsing: Story = {
   play: async ({ canvas }) => {
     const bar = canvas.getByRole('banner')
-    const scroller = bar.parentElement
-    if (scroller === null) {
-      throw new Error('expected the bar to sit in its scroll container')
-    }
+    const page = pageOf(bar)
+    const rest = await page.at(0)
 
-    // The update a scroll causes can land frames after the scroll is
-    // reported — three frames on still read the expanded bar — so the bar is
-    // asked again until it has collapsed, with whatever it is animating run
-    // to its end each time.
-    const { backgroundImage } = getComputedStyle(bar)
-    scroller.scrollTop = 200
-    await waitFor(async () => {
-      for (const animation of bar.getAnimations()) {
-        animation.finish()
-      }
-      await expect(bar.getBoundingClientRect().height).toBe(
-        COLLAPSED_BLOCK_SIZE,
-      )
-      await expect(getComputedStyle(bar).backgroundImage).not.toBe(
-        backgroundImage,
-      )
-    })
+    const part = await page.at(50)
+    await expect(part.end).toBeCloseTo(rest.end - 50, 0)
+    await expect(part.content).toBeCloseTo(part.end, 0)
+
+    const past = await page.at(200)
+    await expect(past.end).toBeCloseTo(COLLAPSED_BLOCK_SIZE, 0)
+    await expect(getComputedStyle(bar, '::after').opacity).toBe('1')
   },
   render: () => <ScrollingPage paragraphs={LONG_PAGE} />,
 }
 
-// A page too short to stay scrolled past the threshold once the bar has
-// collapsed, so the bar stays expanded rather than collapsing and being
-// pulled back open on the next scroll. The play steps down the page and
-// checks the bar's height changes at most once.
+// A page that scrolls less than its page head is tall takes the bar with it
+// as far as it goes. The page keeps its length throughout, so nothing pulls
+// the bar back open.
 const ShortPage: Story = {
   play: async ({ canvas }) => {
-    const bar = canvas.getByRole('banner')
-    const scroller = bar.parentElement
-    if (scroller === null) {
-      throw new Error('expected the bar to sit in its scroll container')
-    }
+    const page = pageOf(canvas.getByRole('banner'))
+    const rest = await page.at(0)
 
-    const heights: number[] = []
     for (let step = 1; step <= 6; step += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-      heights.push(await heightAt(bar, scroller, step * 20))
+      const now = await page.at(step * 20)
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await expect(now.end).toBeCloseTo(rest.end - now.offset, 0)
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await expect(now.content).toBeCloseTo(now.end, 0)
     }
-
-    const changes = heights.filter(
-      (height, index) => index > 0 && height !== heights[index - 1],
-    )
-    await expect(changes.length).toBeLessThanOrEqual(1)
   },
   render: () => <ScrollingPage paragraphs={SHORT_PAGE} />,
 }
