@@ -15,6 +15,7 @@ import {
 import { HANDOVER, RULE_FADE } from '../../hooks/useFollowedScroll'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
 import { motionDurationMs } from '../../tokens/values'
+import IconButton from '../icon-button'
 import Link from '../link'
 
 // A pinned page head following the scroll of the page it sits in. Its own
@@ -862,6 +863,224 @@ describe('following the scroll', () => {
     const page = open({ headline: <span id="title">Headline</span> })
 
     expect(page.heading!.contains(document.getElementById('title'))).toBe(true)
+  })
+})
+
+// A figure at the end of a headline too long for one line of a phone.
+const FIGURE = '$1,245.32'
+const FIGURE_HEADLINE = `A headline that holds ${FIGURE} overall`
+
+// Back and two actions, as wide as the library draws them.
+const BUSY = {
+  leading: <IconButton aria-label="Back" />,
+  trailing: (
+    <>
+      <IconButton aria-label="Search" />
+      <IconButton aria-label="More" />
+    </>
+  ),
+} satisfies AppBarProps
+
+function sizeOf(element: Element) {
+  return Number.parseFloat(getComputedStyle(element).fontSize)
+}
+
+/** The headline's line in the top bar. */
+function titleOf(copy: Element) {
+  const title = copy.firstElementChild
+  if (title === null) {
+    throw new Error('expected the top bar to hold a title')
+  }
+  return title
+}
+
+/** The reader's text at twice its size. */
+function twiceTheText() {
+  styled(`:root {
+    --kui-typography-t-body-small-line-height: 40px;
+    --kui-typography-t-body-small-size: 28px;
+    --kui-typography-t-headline-line-height: 80px;
+    --kui-typography-t-headline-size: 68px;
+    --kui-typography-t-section-line-height: 56px;
+    --kui-typography-t-section-size: 44px;
+  }`)
+}
+
+describe('a shorter headline once collapsed', () => {
+  it('shows it in the top bar alone', async () => {
+    const page = open({ collapsedHeadline: FIGURE, headline: FIGURE_HEADLINE })
+    expect(page.copy.textContent).toBe(FIGURE)
+    expect(page.heading!.textContent).toBe(FIGURE_HEADLINE)
+
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
+    expect(await page.at(900)).toMatchObject({ copy: 1, headline: 0 })
+  })
+
+  it('keeps one heading, named by the whole headline', async () => {
+    const page = open({ collapsedHeadline: FIGURE, headline: FIGURE_HEADLINE })
+    for (const offset of [0, 26, 60, 900]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      expect(page.view.getAllByRole('heading')).toEqual([page.heading])
+      expect(page.heading).toHaveAccessibleName(FIGURE_HEADLINE)
+    }
+    expect(page.copy.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('keeps the heading and the top bar as it comes, changes and goes', async () => {
+    const page = open({ headline: FIGURE_HEADLINE })
+    const { bar } = await page.at(900)
+    for (const short of [FIGURE, <b key="short">$2</b>, undefined]) {
+      page.view.rerender(
+        <Page collapsedHeadline={short} headline={FIGURE_HEADLINE} />,
+      )
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      expect(page.view.getByRole('heading')).toBe(page.heading)
+      expect(page.bar.querySelector('[inert]')).toBe(page.copy)
+      expect(page.read()).toMatchObject({ bar, copy: 1, headline: 0 })
+    }
+    expect(page.copy.textContent).toBe(FIGURE_HEADLINE)
+  })
+
+  it.each(['', false, null, undefined])(
+    'shows the headline for %j',
+    (collapsedHeadline) => {
+      const page = open({ collapsedHeadline, headline: FIGURE_HEADLINE })
+      expect(page.copy.textContent).toBe(FIGURE_HEADLINE)
+      expect(page.copy.getAttribute('style')).toBeNull()
+    },
+  )
+
+  it.each<[string, AppBarProps]>([
+    ['an sm bar', { size: 'sm' }],
+    ['a web bar', { variant: 'web' }],
+    ['a bar held collapsed', { collapsed: true }],
+    ['a bar held open', { collapsed: false }],
+    ['a bar that is not pinned', { pinned: false }],
+    ['a bar without a headline', { headline: undefined }],
+  ])('is ignored by %s', (_, props) => {
+    const { container } = render(
+      <Page collapsedHeadline={FIGURE} headline="Headline" {...props} />,
+    )
+    expect(container.textContent).not.toContain(FIGURE)
+  })
+
+  // With Back and two actions a 320px window leaves the title 160px.
+  it.each([
+    ['320px', 1],
+    ['390px', 1],
+    ['320px', 2],
+    ['390px', 2],
+    // A 390px window zoomed to twice its size.
+    ['195px', 1],
+  ])('shows a figure whole in %s at %d times the text', (inlineSize, text) => {
+    if (text === 2) {
+      twiceTheText()
+    }
+    for (const figure of [FIGURE, 'R$ 1.245,32', 'US$ 1,245.32']) {
+      const page = open({
+        ...BUSY,
+        collapsedHeadline: figure,
+        headline: FIGURE_HEADLINE,
+        page: { ...PHONE, inlineSize },
+        subtitle: 'Supporting line',
+      })
+      const title = titleOf(page.copy)
+      const words = document.createRange()
+      words.selectNodeContents(title)
+
+      expect(words.getBoundingClientRect().width).toBeGreaterThan(0)
+      expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(
+        title.getBoundingClientRect().width,
+      )
+      expect(sizeOf(title)).toBeGreaterThan(sizeOf(page.copy.lastElementChild!))
+      page.view.unmount()
+    }
+  })
+
+  it('follows the room and the text as they change', async () => {
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+    })
+    const title = titleOf(page.copy)
+    expect(sizeOf(title)).toBe(22)
+
+    twiceTheText()
+    await frames()
+    const wide = sizeOf(title)
+    page.scroller.style.inlineSize = '320px'
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(wide)
+    page.scroller.style.inlineSize = '800px'
+    await frames()
+    expect(sizeOf(title)).toBe(44)
+  })
+
+  it('takes nothing from text at its own size down to 320px', () => {
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+      subtitle: 'Supporting line',
+    })
+    expect(sizeOf(titleOf(page.copy))).toBe(22)
+    expect(sizeOf(page.copy.lastElementChild!)).toBe(14)
+  })
+
+  it('grows with large text where there is room, and never the bar', async () => {
+    twiceTheText()
+    const props = {
+      ...BUSY,
+      headline: FIGURE_HEADLINE,
+      subtitle: 'Supporting line',
+    }
+    const plain = open(props)
+    const { bar } = await plain.at(900)
+    expect(sizeOf(titleOf(plain.copy))).toBe(44)
+    plain.view.unmount()
+
+    const page = open({ ...props, collapsedHeadline: FIGURE })
+    expect((await page.at(900)).bar).toBe(bar)
+    expect(sizeOf(titleOf(page.copy))).toBeGreaterThan(22 * 1.4)
+  })
+
+  // Its text is as wide as its words, which says nothing of the room there is.
+  it('keeps the size of a centred bar', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const page = open({
+      align: 'center',
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+    })
+    expect(page.copy.textContent).toBe(FIGURE)
+    expect(sizeOf(titleOf(page.copy))).toBe(22)
+  })
+
+  // The short title does not say what the link does, so the page head opens.
+  it('opens the bar for the keyboard on a link in the whole headline', async () => {
+    const page = open({
+      collapsedHeadline: FIGURE,
+      headline: <Link href="#whole">{FIGURE_HEADLINE}</Link>,
+      page: PADDED_SCROLL,
+    })
+    await page.at(500)
+    act(() => {
+      page.view
+        .getByRole('button', { name: 'Back' })
+        .focus({ preventScroll: true })
+    })
+    await act(async () => {
+      await userEvent.keyboard('{Tab}')
+    })
+    await frames()
+
+    const link = page.view.getByRole('link', { name: FIGURE_HEADLINE })
+    expect(document.activeElement).toBe(link)
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
   })
 })
 

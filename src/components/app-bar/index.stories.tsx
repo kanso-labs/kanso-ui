@@ -131,6 +131,18 @@ const ACTIONS = (
   </>
 )
 
+// Two actions, which with Back leave a phone's top bar room for a figure.
+const TWO_ACTIONS = (
+  <>
+    <IconButton aria-label="Search">
+      <SearchIcon />
+    </IconButton>
+    <IconButton aria-label="More">
+      <MoreIcon />
+    </IconButton>
+  </>
+)
+
 const styles = stylex.create({
   // A frame around each sample, so a bar's own surface is legible against the
   // page rather than blending into it.
@@ -177,6 +189,8 @@ const styles = stylex.create({
     gap: spacing.lg,
   },
 })
+
+const FIGURE_HEADLINE = 'A headline that holds $1,245.32 overall'
 
 // How many paragraphs each scrolling page holds. The short one overflows its
 // 320px panel by less than the 106px of a large bar's page head with a
@@ -230,7 +244,10 @@ function Sample({ label, ...props }: AppBarProps & { label: string }) {
 
 // The bar is `pinned` in the element that scrolls and nothing else is wired:
 // no scroll handler, and no state.
-function ScrollingPage({ paragraphs }: { paragraphs: number }) {
+function ScrollingPage({
+  paragraphs,
+  ...bar
+}: AppBarProps & { paragraphs: number }) {
   return (
     <div {...stylex.props(styles.scroller)}>
       <AppBar
@@ -240,6 +257,7 @@ function ScrollingPage({ paragraphs }: { paragraphs: number }) {
         size="lg"
         subtitle="Supporting line"
         trailing={TRAILING}
+        {...bar}
       />
       <div {...stylex.props(styles.scrollBody)}>
         {Array.from({ length: paragraphs }, (_, index) => (
@@ -266,6 +284,7 @@ const meta = {
   // Nodes, which Controls cannot write in general, but a kicker and a
   // subtitle are each a line of text.
   argTypes: {
+    collapsedHeadline: { control: 'text' },
     kicker: { control: 'text' },
     subtitle: { control: 'text' },
   },
@@ -499,6 +518,44 @@ const Collapsing: Story = {
   render: () => <ScrollingPage paragraphs={LONG_PAGE} />,
 }
 
+// A headline that holds a figure, on a page at its top and on one that is
+// scrolled. One line of the top bar has no room for the whole headline and
+// would cut the figure off, so `collapsedHeadline` gives it the figure alone.
+// Both headings are still named by the whole headline.
+const CollapsedHeadline: Story = {
+  play: async ({ canvas }) => {
+    const [, bar] = canvas.getAllByRole('heading').map((title) => {
+      const header = title.closest('header')
+      if (header === null) {
+        throw new Error('expected the heading to be in a bar')
+      }
+      return header
+    })
+    const past = await pageOf(bar).at(400)
+    await expect(past.end).toBeCloseTo(COLLAPSED_BLOCK_SIZE, 0)
+    await expect(
+      canvas.getAllByRole('heading', { name: FIGURE_HEADLINE }),
+    ).toHaveLength(2)
+  },
+  render: () => (
+    <div {...stylex.props(styles.narrow, styles.stack)}>
+      {/* Sections, so each bar heads its own content rather than adding a
+          banner landmark to the page. */}
+      {['At its top', 'Scrolled'].map((label) => (
+        <section aria-label={label} key={label}>
+          <ScrollingPage
+            collapsedHeadline="$1,245.32"
+            headline={FIGURE_HEADLINE}
+            paragraphs={LONG_PAGE}
+            subtitle={undefined}
+            trailing={TWO_ACTIONS}
+          />
+        </section>
+      ))}
+    </div>
+  ),
+}
+
 // A page that scrolls less than its page head is tall takes the bar with it
 // as far as it goes. The page keeps its length throughout, so nothing pulls
 // the bar back open.
@@ -620,6 +677,7 @@ const PageAlignment: Story = {
 export {
   CenterAligned,
   Collapsed,
+  CollapsedHeadline,
   Collapsing,
   Default,
   HeadingLevel,

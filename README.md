@@ -306,6 +306,20 @@ text, so a page read at a larger size needs more. The bar has to be free to
 leave its parent as the page scrolls, so a wrapper only as tall as the bar holds
 it open.
 
+The collapsed bar has one line for the headline and cuts a longer one at its
+end. Where the part worth keeping is there, such as a figure, give the bar a
+`collapsedHeadline` to show instead. A screen reader still finds one heading,
+with the whole headline as its name:
+
+```tsx
+<AppBar
+  collapsedHeadline="$1,245.32"
+  headline="A headline that holds $1,245.32 overall"
+  pinned
+  size="lg"
+/>
+```
+
 `collapsed` holds the bar in one state instead, for a bar beside the element
 that scrolls rather than inside it. `useAppBarScroll` derives it from that
 element's scroll. Leave it out of a pinned bar inside its scroller, whose page
