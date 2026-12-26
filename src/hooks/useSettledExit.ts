@@ -24,11 +24,13 @@ import { useState } from 'react'
 // focus listens for so that focus coming back does not open it again. The
 // frame is what lets the key press that closed the surface finish first, so
 // the click Enter fires when no handler prevented it lands on the body
-// rather than on the trigger, opening the popup again. A target inside
-// another surface that is itself leaving — a submenu's parent item, inside
-// the menu closing with it — is inert, so focus follows that surface's own
-// target instead. `pointer-events: none`, in the exit's own style, is the
-// pointer's half.
+// rather than on the trigger, opening the popup again. What held focus may be
+// past taking it by then: a submenu's parent item is inert inside the menu
+// closing with it, and an item a popover was opened from is gone with its
+// menu. Focus then goes to the `triggerRef` the surface was given, or on to
+// where the surface around that item hands its own, or to the surface's
+// trigger — see `homesOf`. `pointer-events: none`, in the exit's own style, is
+// the pointer's half.
 //
 // **Reopening during the exit opens a new surface.** React Aria interrupts
 // the exit and keeps the same surface, so whatever it does on mount — focus
@@ -50,9 +52,19 @@ import { useState } from 'react'
 // it replaces while leaving a new one running. Disclosure's panel settles a
 // cancelled transition the same way — see src/hooks/settleDisclosurePanel.ts.
 
-// What each surface hands focus back to, for one nested in another that
-// leaves with it.
-const restoreTargets = new WeakMap<Element, HTMLElement | null>()
+/** What a surface has to hand focus back to, in the order it tries them. */
+type Homes = {
+  /** What held focus as the surface mounted, if anything outside it did. */
+  before: HTMLElement | null
+  ownTrigger: SettledExitOptions['ownTrigger']
+  trigger: SettledExitOptions['trigger']
+  /** The surface `before` was in, which has homes of its own. */
+  within: Element | null
+}
+
+// Kept per surface, for one opened from another that leaves before it or
+// with it.
+const homes = new WeakMap<Element, Homes>()
 
 // React Aria's own event, sent before it restores focus to an element.
 const RESTORE_FOCUS_EVENT = 'react-aria-focus-scope-restore'
@@ -62,11 +74,17 @@ type SettledExitOptions = {
   inertWhileLeaving: boolean
   /** Told when the surface starts and stops leaving. */
   onLeavingChange?: ((isLeaving: boolean) => void) | undefined
+  /**
+   * The element the call site named as the trigger, for a surface whose own
+   * trigger is not what opened it. It may be a box the surface is placed by,
+   * which takes no focus and is passed over.
+   */
+  ownTrigger?: RefObject<Element | null> | undefined
   /** Mount a new surface on every opening. */
   remountOnOpen: boolean
   /**
-   * The trigger, for a surface that took focus before it was attached, as
-   * one autofocusing a field does.
+   * The trigger React Aria hands the surface, for one that took focus before
+   * it was attached, as one autofocusing a field does.
    */
   trigger?: RefObject<Element | null> | undefined
 }
@@ -81,40 +99,71 @@ function handBack(surface: HTMLElement) {
     ) {
       return
     }
-    const target = restoreTarget(surface)
-    if (
-      target?.isConnected === true &&
-      target.dispatchEvent(
-        new CustomEvent(RESTORE_FOCUS_EVENT, {
-          bubbles: true,
-          cancelable: true,
-        }),
-      )
-    ) {
-      target.focus({ preventScroll: true })
+    for (const home of homesOf(surface)) {
+      if (!takesFocus(home)) {
+        continue
+      }
+      if (
+        !home.dispatchEvent(
+          new CustomEvent(RESTORE_FOCUS_EVENT, {
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      ) {
+        return
+      }
+      home.focus({ preventScroll: true })
+      if (owner.activeElement === home) {
+        return
+      }
     }
   })
 }
 
 /**
- * Where focus goes back to from a leaving surface: its own target, or, while
- * that sits in another leaving surface, the target that one goes back to.
+ * Where focus may go back to from a leaving surface, first choice first: what
+ * held it, the trigger the call site named, the homes of the surface that held
+ * it, then the surface's own trigger. That one comes last since a surface
+ * opened from a menu's item was not opened by it, and React Aria returns focus
+ * to the menu's.
  */
-function restoreTarget(surface: Element): HTMLElement | null {
-  const visited = new Set<Element>([surface])
-  let target = restoreTargets.get(surface) ?? null
-  let held = target?.closest('[inert]')
-  while (
-    held !== null &&
-    held !== undefined &&
-    restoreTargets.has(held) &&
-    !visited.has(held)
-  ) {
-    visited.add(held)
-    target = restoreTargets.get(held) ?? null
-    held = target?.closest('[inert]')
+function* homesOf(
+  surface: Element,
+  visited = new Set<Element>(),
+): Generator<Element | null | undefined> {
+  const own = homes.get(surface)
+  if (own === undefined || visited.has(surface)) {
+    return
   }
-  return target
+  visited.add(surface)
+  yield own.before
+  yield own.ownTrigger?.current
+  if (own.within !== null) {
+    yield* homesOf(own.within, visited)
+  }
+  yield own.trigger?.current
+}
+
+/** The nearest surface with homes of its own around an element. */
+function surfaceAround(element: Element | null) {
+  let around = element
+  while (around !== null && !homes.has(around)) {
+    around = around.parentElement
+  }
+  return around
+}
+
+/** Whether an element is on the page, reachable, and one that takes focus. */
+function takesFocus(
+  element: Element | null | undefined,
+): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    element.closest('[inert]') === null &&
+    (element.tabIndex >= 0 || element.hasAttribute('tabindex'))
+  )
 }
 
 /**
@@ -126,6 +175,7 @@ function useSettledExit(
   {
     inertWhileLeaving,
     onLeavingChange,
+    ownTrigger,
     remountOnOpen,
     trigger,
   }: SettledExitOptions,
@@ -145,21 +195,23 @@ function useSettledExit(
     if (surface === null) {
       return undefined
     }
-    // What had focus as the surface mounted, before React Aria moved it
-    // in: the trigger, where focus goes back to once the surface leaves.
-    // The trigger React Aria was handed stands in when focus had already
-    // moved in, or had nowhere to come from.
-    const before = surface.ownerDocument.activeElement
-    const handed = trigger?.current
-    const restoreTo =
-      before instanceof HTMLElement &&
-      before !== surface.ownerDocument.body &&
-      !surface.contains(before)
-        ? before
-        : handed instanceof HTMLElement
-          ? handed
-          : null
-    restoreTargets.set(surface, restoreTo)
+    // What had focus as the surface mounted, before React Aria moved it in:
+    // the trigger, where focus goes back to once the surface leaves. The
+    // surface around it is read now, since the item a surface was opened from
+    // may be taken out of its menu before then.
+    const focused = surface.ownerDocument.activeElement
+    const before =
+      focused instanceof HTMLElement &&
+      focused !== surface.ownerDocument.body &&
+      !surface.contains(focused)
+        ? focused
+        : null
+    homes.set(surface, {
+      before,
+      ownTrigger,
+      trigger,
+      within: surfaceAround(before),
+    })
     const sync = () => {
       const isLeaving = surface.hasAttribute('data-exiting')
       if (inertWhileLeaving) {
@@ -169,13 +221,13 @@ function useSettledExit(
         // it, so focus leaves at once and comes back a frame on. React Aria
         // stops containing focus in a surface once it is exiting, so nothing
         // pulls it back in.
-        const focused = surface.ownerDocument.activeElement
+        const inside = surface.ownerDocument.activeElement
         if (
           isLeaving &&
-          focused instanceof HTMLElement &&
-          surface.contains(focused)
+          inside instanceof HTMLElement &&
+          surface.contains(inside)
         ) {
-          focused.blur()
+          inside.blur()
           handBack(surface)
         }
       }

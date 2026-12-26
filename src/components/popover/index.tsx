@@ -950,6 +950,8 @@ type PopoverContentProps = Omit<
   style?: StyleOrFunction<PopoverRenderProps>
   /**
    * An element to anchor the panel to other than the trigger that opened it.
+   * Focus goes back to it as the panel closes when what had focus as the panel
+   * opened, such as a menu's item, has gone from the page.
    */
   triggerRef?: RefObject<Element | null>
 }
