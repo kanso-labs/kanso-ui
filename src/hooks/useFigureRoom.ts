@@ -25,6 +25,9 @@ const FIGURE_ROOM = 7.1
 // never costs them their last character.
 const SPARE = 0.99
 
+// How often the words are measured again after giving up some of their size.
+const PASSES = 4
+
 /**
  * Sets `--app-bar-fit` on the block of `ref`, while `fits`: how much of its
  * first line's own type size leaves the line room, 1 at the most.
@@ -38,17 +41,22 @@ function useFigureRoom(ref: RefObject<HTMLElement | null>, fits: boolean) {
     }
     const measure = () => {
       block.style.removeProperty('--app-bar-fit')
+      const size = Number.parseFloat(getComputedStyle(line).fontSize)
+      const width = Number.parseFloat(getComputedStyle(block).width)
+      const least = Math.min(1, width / (FIGURE_ROOM * size))
       const words = document.createRange()
       words.selectNodeContents(line)
-      const taken = words.getBoundingClientRect().width
-      // Both as drawn, so a zoom or a transform makes no difference.
-      const ofWords = (block.getBoundingClientRect().width / taken) * SPARE
-      const { fontSize } = getComputedStyle(line)
-      const ofFigure =
-        Number.parseFloat(getComputedStyle(block).width) /
-        (FIGURE_ROOM * Number.parseFloat(fontSize))
-      const share = Math.max(ofWords, ofFigure)
-      if (taken > 0 && share < 1) {
+      // Both widths are read as drawn, so a zoom or a transform makes no
+      // difference. More than once, since a browser that rounds the width of
+      // each letter draws smaller type wider than its size says.
+      const room = block.getBoundingClientRect().width
+      let share = 1
+      for (let pass = 0; pass < PASSES && share > least; pass += 1) {
+        const taken = words.getBoundingClientRect().width
+        if (taken <= room) {
+          return
+        }
+        share = Math.max(least, ((share * room) / taken) * SPARE)
         block.style.setProperty('--app-bar-fit', String(share))
       }
     }

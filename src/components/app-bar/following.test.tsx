@@ -1019,6 +1019,22 @@ describe('a shorter headline once collapsed', () => {
     expect(sizeOf(title)).toBe(44)
   })
 
+  // Tracking in pixels stays as smaller type is set, as the widths a browser
+  // rounds do, so what the words give up at first is not enough.
+  it('shows a figure whole where its width does not shrink with its size', () => {
+    twiceTheText()
+    styled(':root { --kui-typography-t-section-tracking: 2px; }')
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    expect(sizeOf(title)).toBeLessThan(44)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
   it('is as large as its words leave room for', async () => {
     twiceTheText()
     const bar = (collapsedHeadline: ReactNode) => (
