@@ -567,12 +567,12 @@ const handover = stylex.create({
 
 // A `collapsedHeadline` is there to be read whole, and at large text a figure
 // is wider than the room between the slots, which do not shrink for it. So
-// its type stops growing where the room no longer holds a figure of twelve
-// characters, such as "US$ 1,245.32" — see src/hooks/useFigureRoom.ts. Text at
-// its own size loses nothing down to a 320px window, with Back and two
-// actions. Longer words are cut, as a headline is, rather than shrunk to fit.
-// The subtitle stops in the same proportion, so it never outgrows the
-// headline, and the page head has both in full.
+// its type stops growing where it fills that room, down to the size at which
+// a figure of twelve characters fits, such as "US$ 1,245.32"; longer words
+// are cut there, as a headline is — see src/hooks/useFigureRoom.ts. A figure
+// at its own size loses nothing down to a 320px window, with Back and two
+// actions. The subtitle stops in the same proportion, so it never outgrows
+// the headline, and the page head has both in full.
 //
 // The lines keep their roles' line heights, so the top bar is as tall with
 // this as without.
@@ -746,10 +746,9 @@ type AppBarProps = {
    * wherever the page is scrolled. This is hidden from it and takes neither
    * the pointer nor the keyboard, so give it words rather than a link.
    *
-   * It is held to a size at which a figure as long as "US$ 1,245.32" fits
-   * between the slots, so it grows less than the rest of the page where the
-   * reader's text is large and the window narrow. A centred bar has no such
-   * limit.
+   * It stops growing with the reader's text where it fills the room between
+   * the slots, so a figure as long as "US$ 1,245.32" is never cut in a narrow
+   * window. Longer words may be. A centred bar has no such limit.
    *
    * Only a bar that follows the scroll has it: `sm`, the web bar, a bar held
    * by `collapsed` and one without a `headline` ignore it.

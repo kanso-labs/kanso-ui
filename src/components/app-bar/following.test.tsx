@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import { act, render } from '@testing-library/react'
 import { useLayoutEffect, useRef } from 'react'
@@ -1017,6 +1017,34 @@ describe('a shorter headline once collapsed', () => {
     page.scroller.style.inlineSize = '800px'
     await frames()
     expect(sizeOf(title)).toBe(44)
+  })
+
+  it('is as large as its words leave room for', async () => {
+    twiceTheText()
+    const bar = (collapsedHeadline: ReactNode) => (
+      <Page
+        {...BUSY}
+        collapsedHeadline={collapsedHeadline}
+        headline={FIGURE_HEADLINE}
+        page={NARROW}
+      />
+    )
+    const { container, rerender } = render(bar('US$ 1,245.32'))
+    const title = titleOf(container.querySelector('[inert]')!)
+    const long = sizeOf(title)
+
+    rerender(bar(FIGURE))
+    await frames()
+    expect(sizeOf(title)).toBeGreaterThan(long * 1.2)
+    rerender(bar('$2'))
+    await frames()
+    expect(sizeOf(title)).toBe(44)
+
+    // Words no figure is as long as are cut, not shrunk without end.
+    rerender(bar(FIGURE_HEADLINE))
+    await frames()
+    expect(sizeOf(title)).toBeCloseTo(160 / 7.1, 0)
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth)
   })
 
   it('takes nothing from text at its own size down to 320px', () => {
