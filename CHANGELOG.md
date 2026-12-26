@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.70.2](https://github.com/kanso-labs/kanso-ui/compare/v0.70.1...v0.70.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **popover:** hand focus back to the given triggerRef when a popover opened from a menu closes ([#2682](https://github.com/kanso-labs/kanso-ui/issues/2682)) ([7d155ac](https://github.com/kanso-labs/kanso-ui/commit/7d155ac2e9261f26379359d02b73ac97c1702b67))
+
+
+### Performance Improvements
+
+* **collection:** draw the loading row with the light ring ([#2681](https://github.com/kanso-labs/kanso-ui/issues/2681)) ([0c97ec0](https://github.com/kanso-labs/kanso-ui/commit/0c97ec08e067400999bdb93d703e3eaf5c02e9b3))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.107 ([#2676](https://github.com/kanso-labs/kanso-ui/issues/2676)) ([afc46de](https://github.com/kanso-labs/kanso-ui/commit/afc46de585b6b68d3abfe5e74e41688934a5f337))
+
 ## [0.70.1](https://github.com/kanso-labs/kanso-ui/compare/v0.70.0...v0.70.1) (2026-12-25)
 
 
