@@ -1078,6 +1078,11 @@ describe('focus', () => {
     expect(opacityOf(link.parentElement!)).toBe(1)
     expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
     expect(page.scroller.scrollTop).toBe(500)
+    // Its fades still run under that. WebKit gives one that is taken off and
+    // put back no progress until the page scrolls again.
+    for (const element of [page.heading!, page.copy]) {
+      expect(getComputedStyle(element).animationName).not.toBe('none')
+    }
 
     await act(async () => {
       await userEvent.keyboard('{Tab}')

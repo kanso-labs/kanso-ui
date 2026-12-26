@@ -445,9 +445,11 @@ const followed = stylex.create({
   },
   // While the keyboard's focus is in the page head it stands open, over the
   // content, wherever the page is scrolled: focus on a link the top bar
-  // covers, or that has left the page, would be out of sight.
-  heldCopy: { animationName: 'none', opacity: 0 },
-  heldLine: { animationName: 'none', opacity: 1 },
+  // covers, or that has left the page, would be out of sight. The fades are
+  // drawn over rather than taken off: WebKit gives one that comes back no
+  // progress until the page scrolls again, which left the bar without a title.
+  heldCopy: { opacity: '0 !important' },
+  heldLine: { opacity: '1 !important' },
   heldRoot: { insetBlockStart: 0 },
   // The kicker leaves over its own height.
   kicker: {
