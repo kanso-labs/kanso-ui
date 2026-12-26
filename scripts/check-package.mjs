@@ -467,10 +467,11 @@ const INDICATOR_TOOLTIP_OR_POSITIONING =
 
 // The most a page weighs that renders one of these and nothing else, minified
 // and gzipped, with React left out: each measured, then rounded up to the next
-// 500 bytes, or to the one after where the next is within 100, which is as much
-// as the order of the modules moves the gzipped size by. A change that takes one past its ceiling either imports something
-// the component does not need on every page, which goes, or is worth its
-// weight, and raises the ceiling here in the same pull request.
+// 500 bytes, or to the one after where the next is within about 100, which is
+// as much as the order of its modules moves a page's gzipped size by. A change
+// that takes one past its ceiling either imports something the component does
+// not need on every page, which goes, or is worth its weight, and raises the
+// ceiling here in the same pull request.
 const CEILINGS = [
   {
     bundle: consumerBundle,
