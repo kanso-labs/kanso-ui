@@ -1371,7 +1371,11 @@ or `false` is unchanged.
 - **`useAppBarScroll`** needs no change. A bar `pinned` inside its scroller,
   given the hook's `ref`, follows the scroll as well: there `collapsed` stays
   `false` and `collapseAfter` has no effect. A bar beside its scroller collapses
-  as it did.
+  as it did. With the hook's `ref`, `collapsed={false}` does not hold the bar
+  open either, so an app that wants that gives the bar a `ref` of its own.
+- **At larger text sizes the bar is taller at rest.** Its top bar keeps room for
+  the headline and the subtitle it shows once collapsed: at 200% an `md` bar
+  with a subtitle is 252px, where it was 210px.
 - **Something sticky under the bar** sticks at the top bar's height, 56px, not
   at the bar's full height, which would leave a gap.
 - **The headline and the subtitle are in the document twice**, the second time

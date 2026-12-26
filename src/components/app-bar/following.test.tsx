@@ -45,6 +45,12 @@ const BANNER = { blockSize: '50px' } satisfies CSSProperties
 // So that a banner coming or going leaves the offset a test put it at.
 const STILL = { ...PHONE, overflowAnchor: 'none' } satisfies CSSProperties
 
+const TINTED = { backgroundColor: 'rgb(200, 0, 0)' } satisfies CSSProperties
+// The padding the bar's documentation asks its scroller for.
+const PADDED_SCROLL = {
+  ...PHONE,
+  scrollPaddingBlockStart: `${STRIP}px`,
+} satisfies CSSProperties
 const LEADING = <button type="button">Back</button>
 const TRAILING = <button type="button">More</button>
 const TALL = <div style={{ blockSize: '80px' }} />
@@ -233,13 +239,12 @@ function printed(element: Element, property: string, pseudoElement?: string) {
 
 /** A page at 500 whose kicker's link the keyboard has just reached. */
 async function reached() {
-  const page = open({ kicker: PARENT })
+  const page = open({ kicker: PARENT, page: PADDED_SCROLL })
   await page.at(500)
   act(() => {
-    page.view
-      .getByRole('button', { name: 'Back' })
-      .focus({ preventScroll: true })
+    page.view.getByRole('button', { name: 'Back' }).focus()
   })
+  await frames()
   await act(async () => {
     await userEvent.keyboard('{Tab}')
   })
@@ -504,6 +509,50 @@ describe('following the scroll', () => {
     ).toBeCloseTo(before - 60 + 60 * HANDOVER.start, 0)
   })
 
+  it('covers its page head in its own colour', () => {
+    const { bar } = open({ style: TINTED })
+    const row = bar.firstElementChild!
+
+    expect(getComputedStyle(row, '::before').backgroundColor).toBe(
+      TINTED.backgroundColor,
+    )
+  })
+
+  // Rows of a list drawn as they come into view are the bar's own siblings.
+  it('measures nothing for content that comes and goes after it', async () => {
+    const page = open()
+    await frames()
+    const reads = vi.spyOn(page.bar, 'getBoundingClientRect')
+    const content = page.view.getByTestId('content')
+    for (let row = 0; row < 5; row += 1) {
+      content.after(document.createElement('div'))
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      content.nextElementSibling!.remove()
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+    }
+    expect(reads).not.toHaveBeenCalled()
+
+    page.bar.before(document.createElement('div'))
+    await frames()
+    expect(reads).toHaveBeenCalled()
+    page.bar.previousElementSibling!.remove()
+  })
+
+  it('grows its top bar for a slot that grows after it opened', async () => {
+    const page = open()
+    await frames()
+    page.view.getByRole('button', { name: 'More' }).style.blockSize = '80px'
+    await frames()
+    await frames()
+
+    expect(page.read().bar).toBeCloseTo(80 + RANGE, 0)
+    page.scroller.scrollTop = 900
+    await frames()
+    expect(page.read().bar).toBeCloseTo(80, 0)
+  })
+
   it('grows its top bar for a slot taller than its text', async () => {
     const page = open({ trailing: TALL })
     const strip = async (offset: number) => {
@@ -558,9 +607,13 @@ describe('following the scroll', () => {
   it('follows a window whose page is zoomed', async () => {
     styled('html { zoom: 2; }')
     const page = open({ page: {} })
-    window.scrollTo(0, 900)
-    await frames()
+    // Long enough for a second measure, made where the page then is.
+    window.scrollTo(0, 2 * (HEAD_START + LINE.md * 0.45))
+    await wait(100)
+    expect(opacityOf(page.copy)).toBeCloseTo(0.5, 1)
 
+    window.scrollTo(0, 900)
+    await wait(100)
     expect(page.bar.getBoundingClientRect().bottom / 2).toBeCloseTo(STRIP, 0)
     expect(opacityOf(page.copy)).toBe(1)
   })
@@ -1022,6 +1075,71 @@ describe('focus', () => {
     expect(page.scroller.scrollTop).toBe(500)
   })
 
+  // The scroll padding covers the top bar, so the browser scrolls to a button
+  // there though it is in view.
+  it('leaves the page where it is for focus in the top bar', async () => {
+    const page = open({ page: PADDED_SCROLL })
+    // The second is near enough the top for the browser to reach it.
+    for (const offset of [1200, 120]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      page.view.getByRole('link', { name: 'First item' }).focus({
+        preventScroll: true,
+      })
+      for (const name of ['More', 'Back']) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await act(async () => {
+          await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+        })
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await frames()
+        expect(document.activeElement).toBe(
+          page.view.getByRole('button', { name }),
+        )
+        expect(page.scroller.scrollTop).toBe(offset)
+        expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+      }
+    }
+
+    await page.at(1200)
+    act(() => {
+      page.view.getByRole('button', { name: 'More' }).focus()
+    })
+    await frames()
+    expect(page.scroller.scrollTop).toBe(1200)
+  })
+
+  it('leaves the page at its top where a script takes both there', async () => {
+    const page = open({ page: PADDED_SCROLL })
+    await page.at(1200)
+    act(() => {
+      page.view.getByRole('button', { name: 'More' }).focus()
+      page.scroller.scrollTop = 0
+    })
+    await frames()
+
+    expect(page.scroller.scrollTop).toBe(0)
+  })
+
+  it('scrolls to a bar further down the page than the reader is', async () => {
+    const page = open({ page: STILL })
+    const above = document.createElement('button')
+    above.style.blockSize = '900px'
+    page.bar.before(above)
+    await page.at(0)
+    above.focus({ preventScroll: true })
+    await act(async () => {
+      await userEvent.keyboard('{Tab}')
+    })
+    await frames()
+
+    expect(document.activeElement).toBe(
+      page.view.getByRole('button', { name: 'Back' }),
+    )
+    expect(page.scroller.scrollTop).toBeGreaterThan(400)
+    above.remove()
+  })
+
   it('lets go once the reader scrolls', async () => {
     const { link, page } = await reached()
     await act(async () => {
@@ -1067,7 +1185,7 @@ describe('focus', () => {
   // Focus Not Obscured: with the padding the bar's documentation asks for,
   // focus going back up the page never stops under the bar.
   it('leaves focus under the bar clear of it, given scroll padding', async () => {
-    const page = open({ page: { ...PHONE, scrollPaddingBlockStart: '56px' } })
+    const page = open({ page: PADDED_SCROLL })
     await page.at(400)
     page.view.getByRole('link', { name: 'First item' }).focus()
     await frames()

@@ -503,11 +503,12 @@ const followed = stylex.create({
     position: { default: 'sticky', [PRINT]: 'static' },
   },
   // The top bar's paper, which the page head leaves under. Drawn before what
-  // the top bar holds, at the same layer.
+  // the top bar holds, at the same layer, and in the bar's own colour, which
+  // a call site may have set, so the row between the two takes it as well.
   row: {
     '::before': {
       alignSelf: 'start',
-      backgroundColor: colors.paper,
+      backgroundColor: 'inherit',
       boxSizing: 'border-box',
       content: '""',
       display: { default: 'block', [PRINT]: 'none' },
@@ -517,6 +518,7 @@ const followed = stylex.create({
       position: 'sticky',
       zIndex: 1,
     },
+    backgroundColor: 'inherit',
   },
   // What the top bar holds, at the top of the bar while the page head leaves
   // under it. A sticky element stays inside its own grid area, so each takes

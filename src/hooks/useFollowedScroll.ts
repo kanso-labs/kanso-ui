@@ -15,10 +15,11 @@ import { motionDurationMs, motionEasing } from '../tokens/values'
 //   Until then the bar uses its minimum height, which is exact for a headline
 //   of one line. The offsets the fades run between are measured with it.
 // - A browser without scroll timelines gets the fades from a passive scroll
-//   listener, which reads the scroll offset and nothing else.
+//   listener. In every browser that listener also checks the page's length,
+//   and measures again where it has changed.
 // - A touch that lets go part-way settles to the nearer end.
 // - The keyboard's focus in the page head holds it open, until the reader
-//   scrolls on.
+//   scrolls on, and focus anywhere in the bar leaves the page where it is.
 
 /** How far through the headline's first line the two titles change over. */
 const HANDOVER = { end: 0.65, start: 0.25 } as const
@@ -81,7 +82,8 @@ function endingBy(limit: number, { from, to }: Span): Span {
 }
 
 function follow(parts: Parts, onHold: (holds: boolean) => void) {
-  const { bar, copy, head } = parts
+  const { bar, head } = parts
+  const row = head.parentElement ?? bar
   const timelines = CSS.supports('animation-timeline: scroll()')
   const reportsEnd = 'onscrollend' in window
   let scroller = scrollerOf(bar)
@@ -95,6 +97,8 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
   // done anything that scrolls.
   let holds = false
   let asked = false
+  // Whether Tab is what is moving focus, rather than a script.
+  let tabbing = false
   // Whether a finger is dragging, or has let go of a drag. Only that settles: an
   // arrow key moves about 40px, less than half of a tall page head, so
   // settling after one would take the reader back to the top at every press,
@@ -250,26 +254,34 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     if (!(target instanceof Element)) {
       return
     }
-    hold(
-      target.matches(
-        ':focus-visible:not(h1, h2, h3, h4, h5, h6, [tabindex="-1"])',
-      ),
+    const shows = target.matches(
+      ':focus-visible:not(h1, h2, h3, h4, h5, h6, [tabindex="-1"])',
     )
-    if (!holds) {
+    hold(shows && head.contains(target))
+    asked = false
+    // A bar further down the page than the reader is has to be scrolled to.
+    const top = seen
+    if (!shows || top < track.start) {
       return
     }
-    asked = false
-    // The browser scrolls to where the link is in the page, though the bar
-    // now shows it where the page stands. Put back before it is painted.
-    const top = seen
+    // The browser scrolls to where a link in the page head is in the page,
+    // though the bar now shows it where the page stands. It scrolls for the
+    // top bar too, which is in view but under the scroller's scroll padding.
+    // Put back before it is painted. A script that focuses the bar may take
+    // the page to its top as well, which is then where it was asked to be.
+    const tabbed = tabbing
     requestAnimationFrame(() => {
-      if (holds && !asked) {
+      if (!asked && (tabbed || scroller.scrollTop > track.start)) {
         scroller.scrollTo({ behavior: 'instant', top })
       }
     })
   }
   const onBlur = () => {
     hold(false)
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    tabbing = event.type === 'keydown' && event.key === 'Tab'
   }
 
   let bound = new AbortController()
@@ -292,10 +304,27 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     }
   }
 
+  let frame = 0
+  // In the next frame, since a slot that has grown makes the whole row grow,
+  // which a browser reports as a loop when it happens in answer to a resize.
   const sizes = new ResizeObserver(() => {
-    remeasure()
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(remeasure)
   })
-  const changes = new MutationObserver(() => {
+  // Whether a node stands before the bar in the page. Resizing, coming or
+  // going there moves the bar, and resizes neither it nor a scroller of its
+  // own height. What comes after the bar, as the rows of a list, does not.
+  const isBefore = (node: Node) =>
+    (node.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  const changes = new MutationObserver((records) => {
+    // What has left the page is reported as resized to nothing.
+    const concerned = records.some(
+      ({ addedNodes, target }) =>
+        row.contains(target) || Array.from(addedNodes).some(isBefore),
+    )
+    if (!concerned) {
+      return
+    }
     // Nothing is told of a focused element that is taken out of the page.
     if (!head.contains(document.activeElement)) {
       hold(false)
@@ -303,13 +332,12 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     watch()
     remeasure()
   })
-  // What moves the bar in its page is what stands before it, which resizes
-  // neither the bar nor a scroller of its own height.
   const watch = () => {
     sizes.disconnect()
     changes.disconnect()
+    changes.observe(row, { childList: true })
     changes.observe(head, { childList: true, subtree: true })
-    for (const element of [bar, copy, head]) {
+    for (const element of [bar, ...row.children]) {
       // The border box, since the bar's own padding is part of what is measured.
       sizes.observe(element, { box: 'border-box' })
     }
@@ -347,8 +375,10 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
   bind()
   draw()
   watch()
-  head.addEventListener('focusin', onFocus)
-  head.addEventListener('focusout', onBlur)
+  bar.addEventListener('focusin', onFocus)
+  bar.addEventListener('focusout', onBlur)
+  window.addEventListener('keydown', onKey, { capture: true })
+  window.addEventListener('keyup', onKey, { capture: true })
   window.addEventListener('resize', remeasure, { passive: true })
 
   return () => {
@@ -357,8 +387,11 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     bound.abort()
     sizes.disconnect()
     changes.disconnect()
-    head.removeEventListener('focusin', onFocus)
-    head.removeEventListener('focusout', onBlur)
+    cancelAnimationFrame(frame)
+    bar.removeEventListener('focusin', onFocus)
+    bar.removeEventListener('focusout', onBlur)
+    window.removeEventListener('keydown', onKey, { capture: true })
+    window.removeEventListener('keyup', onKey, { capture: true })
     window.removeEventListener('resize', remeasure)
     for (const name of Array.from(bar.style)) {
       if (name.startsWith('--app-bar-')) {
@@ -406,7 +439,8 @@ function measure({ bar, copy, head }: Parts, scroller: Element): Track {
 
   const isRoot = scroller === document.scrollingElement
   const drawn = scaleOf(bar)
-  const scrolled = scaleOf(scroller)
+  // The page's own scroll is in the pixels it is drawn in, zoomed or not.
+  const scrolled = isRoot ? 1 : scaleOf(scroller)
   // Where the bar would stand if it were not stuck.
   const { insetBlockStart, position } = bar.style
   bar.style.position = 'relative'
