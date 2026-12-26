@@ -126,7 +126,9 @@ function handBack(surface: HTMLElement) {
  * held it, the trigger the call site named, the homes of the surface that held
  * it, then the surface's own trigger. That one comes last since a surface
  * opened from a menu's item was not opened by it, and React Aria returns focus
- * to the menu's.
+ * to the menu's. With nothing known to have held focus, it comes first: it is
+ * then the likeliest to have opened the surface, and the one the call site
+ * named may only be what the surface is placed by.
  */
 function* homesOf(
   surface: Element,
@@ -137,6 +139,9 @@ function* homesOf(
     return
   }
   visited.add(surface)
+  if (own.before === null) {
+    yield own.trigger?.current
+  }
   yield own.before
   yield own.ownTrigger?.current
   if (own.within !== null) {

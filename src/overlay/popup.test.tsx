@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react'
 
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { useRef, useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import Button from '../components/button'
@@ -358,6 +358,27 @@ afterEach(() => {
   host = null
 })
 
+/**
+ * A Popover placed by a button other than its trigger, whose field takes focus
+ * before the surface can read what had it.
+ */
+function Anchored() {
+  const anchor = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button ref={anchor}>Anchor</Button>
+      <Popover>
+        <Button>Open</Button>
+        <Popover.Content triggerRef={anchor}>
+          <Popover.Title>Headline</Popover.Title>
+          {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- what is under test */}
+          <input aria-label="Field" autoFocus />
+        </Popover.Content>
+      </Popover>
+    </>
+  )
+}
+
 /** A Popover a field in it closes from its own keydown, on Enter. */
 function Closing() {
   const [isOpen, setOpen] = useState(false)
@@ -392,6 +413,19 @@ async function frames() {
         })
       }),
   )
+}
+
+/**
+ * Holds every exit on the page until the returned call lets it end, so what a
+ * test reads during one does not race its 150ms.
+ */
+function holdExits() {
+  const hold = document.createElement('style')
+  hold.textContent = '[data-exiting] { animation-duration: 600s !important }'
+  document.head.append(hold)
+  return () => {
+    hold.remove()
+  }
 }
 
 /** Starts the surface closing and returns it while its exit runs. */
@@ -646,6 +680,8 @@ describe('focus handed back from a leaving surface', () => {
         expect(document.activeElement?.textContent).toBe('Child')
       })
 
+      const letGo = holdExits()
+      onTestFinished(letGo)
       await act(async () => userEvent.keyboard('{Enter}'))
       // Back on the trigger while both surfaces are still leaving, rather
       // than whenever React Aria next restores focus.
@@ -655,6 +691,7 @@ describe('focus handed back from a leaving surface', () => {
           document.querySelector('[data-placement][data-exiting]'),
         ).not.toBeNull()
       })
+      letGo()
       await waitFor(() => {
         expect(document.querySelector('[data-placement]')).toBeNull()
       })
@@ -708,6 +745,22 @@ describe('focus handed back from a leaving surface', () => {
       expect(document.activeElement).toBe(
         view.getByRole('button', { name: 'Stays' }),
       )
+    })
+  })
+
+  it('goes to the trigger, not the anchor, when a field took focus first', async () => {
+    const view = render(<Anchored />)
+    const button = view.getByRole('button', { name: 'Open' })
+    await act(async () => userEvent.click(button))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Field' }),
+      )
+    })
+
+    await act(async () => userEvent.keyboard('{Escape}'))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button)
     })
   })
 
