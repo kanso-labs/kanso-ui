@@ -533,6 +533,20 @@ describe('following the scroll', () => {
     ).toBeGreaterThanOrEqual(paper)
   })
 
+  // A slot as tall as the bar, or a button's focus ring, reaches its foot.
+  it('draws its slots over its divider', () => {
+    const { bar, view } = open()
+    const row = bar.firstElementChild!
+    const divider = Number(getComputedStyle(bar, '::after').zIndex)
+
+    for (const name of ['Back', 'More']) {
+      const slot = [...row.children].find((part) =>
+        part.contains(view.getByRole('button', { name })),
+      )!
+      expect(Number(getComputedStyle(slot).zIndex)).toBeGreaterThan(divider)
+    }
+  })
+
   // Rows of a list drawn as they come into view are the bar's own siblings.
   it('measures nothing for content that comes and goes after it', async () => {
     const page = open()

@@ -506,8 +506,8 @@ const followed = stylex.create({
     },
     position: { default: 'sticky', [PRINT]: 'static' },
   },
-  // The top bar's paper, which the page head leaves under. Drawn before what
-  // the top bar holds, at the same layer, and in the bar's own colour, which
+  // The top bar's paper, which the page head leaves under. Drawn below what
+  // the top bar holds, and in the bar's own colour, which
   // a call site may have set, so the row between the two takes it as well.
   row: {
     '::before': {
@@ -528,12 +528,13 @@ const followed = stylex.create({
   // under it. A sticky element stays inside its own grid area, so each takes
   // the bar's whole height for its area and is itself as tall as the top bar.
   // The inset is the bar's own padding, as for a notch, which stays above.
+  // Over the divider, which a slot as tall as the bar reaches.
   top: {
     alignSelf: 'start',
     insetBlockStart: 'var(--app-bar-inset, 0px)',
     minBlockSize: 'var(--app-bar-row)',
     position: { default: 'sticky', [PRINT]: 'static' },
-    zIndex: 1,
+    zIndex: 2,
   },
   trailing: { gridArea: '1 / trailing / -1 / trailing' },
 })
