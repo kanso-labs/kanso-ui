@@ -1376,6 +1376,9 @@ or `false` is unchanged.
 - **At larger text sizes the bar is taller at rest.** Its top bar keeps room for
   the headline and the subtitle it shows once collapsed: at 200% an `md` bar
   with a subtitle is 252px, where it was 210px.
+- **A half-transparent colour of your own on the bar** looks denser across its
+  top 56px, which is painted over the headline leaving under it. Give the bar an
+  opaque colour.
 - **Something sticky under the bar** sticks at the top bar's height, 56px, not
   at the bar's full height, which would leave a gap.
 - **The headline and the subtitle are in the document twice**, the second time
