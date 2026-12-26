@@ -242,9 +242,10 @@ async function reached() {
   const page = open({ kicker: PARENT, page: PADDED_SCROLL })
   await page.at(500)
   act(() => {
-    page.view.getByRole('button', { name: 'Back' }).focus()
+    page.view
+      .getByRole('button', { name: 'Back' })
+      .focus({ preventScroll: true })
   })
-  await frames()
   await act(async () => {
     await userEvent.keyboard('{Tab}')
   })
@@ -654,6 +655,20 @@ describe('following the scroll', () => {
     await frames()
 
     expect((await page.at(900)).bar).toBeCloseTo(STRIP, 0)
+  })
+
+  it('is painted at its top bar as the headline wraps', async () => {
+    const page = open({ headline: LONG_HEADLINE })
+    await page.at(900)
+    const { height } = page.bar.getBoundingClientRect()
+    page.scroller.style.inlineSize = '260px'
+    // The second begins before anything the first frame's resize put off, so
+    // it reads what the first painted.
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+
+    expect(page.bar.getBoundingClientRect().height).toBeGreaterThan(height)
+    expect(page.read().bar).toBeCloseTo(STRIP, 0)
   })
 
   it('collapses at twice the text size', async () => {
@@ -1100,25 +1115,74 @@ describe('focus', () => {
         expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
       }
     }
-
-    await page.at(1200)
-    act(() => {
-      page.view.getByRole('button', { name: 'More' }).focus()
-    })
-    await frames()
-    expect(page.scroller.scrollTop).toBe(1200)
   })
 
-  it('leaves the page at its top where a script takes both there', async () => {
+  // As a menu does whose item scrolls the page and whose closing gives the
+  // focus back to its button in the bar.
+  it.each<[string, number, (scroller: Element, more: HTMLElement) => void]>([
+    [
+      'after the focus',
+      700,
+      (scroller, more) => {
+        more.focus({ preventScroll: true })
+        scroller.scrollTop = 700
+      },
+    ],
+    [
+      'before the focus',
+      700,
+      (scroller, more) => {
+        scroller.scrollTop = 700
+        more.focus({ preventScroll: true })
+      },
+    ],
+    [
+      'smoothly after the focus',
+      0,
+      (scroller, more) => {
+        more.focus({ preventScroll: true })
+        scroller.scrollTo({ behavior: 'smooth', top: 0 })
+      },
+    ],
+    [
+      'smoothly before the focus',
+      0,
+      (scroller, more) => {
+        scroller.scrollTo({ behavior: 'smooth', top: 0 })
+        more.focus({ preventScroll: true })
+      },
+    ],
+  ])('leaves the page where a script scrolls it %s', async (_, to, script) => {
+    const page = open({ page: PADDED_SCROLL })
+    await page.at(1200)
+    const more = page.view.getByRole('button', { name: 'More' })
+    act(() => {
+      script(page.scroller, more)
+    })
+    expect(more.matches(':focus-visible')).toBe(true)
+
+    await vi.waitFor(
+      () => {
+        expect(page.scroller.scrollTop).toBe(to)
+      },
+      { timeout: 3000 },
+    )
+    await frames()
+    expect(page.scroller.scrollTop).toBe(to)
+  })
+
+  // The browser reveals the button from under the padding, and no more: the
+  // page is not taken back to where it was before the app scrolled it.
+  it('leaves the page where a plain focus from a script takes it', async () => {
     const page = open({ page: PADDED_SCROLL })
     await page.at(1200)
     act(() => {
+      page.scroller.scrollTop = 1700
       page.view.getByRole('button', { name: 'More' }).focus()
-      page.scroller.scrollTop = 0
     })
     await frames()
 
-    expect(page.scroller.scrollTop).toBe(0)
+    expect(page.scroller.scrollTop).toBeGreaterThan(1300)
   })
 
   it('scrolls to a bar further down the page than the reader is', async () => {

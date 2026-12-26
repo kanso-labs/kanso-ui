@@ -82,7 +82,7 @@ function endingBy(limit: number, { from, to }: Span): Span {
 }
 
 function follow(parts: Parts, onHold: (holds: boolean) => void) {
-  const { bar, head } = parts
+  const { bar, copy, head } = parts
   const row = head.parentElement ?? bar
   const timelines = CSS.supports('animation-timeline: scroll()')
   const reportsEnd = 'onscrollend' in window
@@ -259,19 +259,18 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     )
     hold(shows && head.contains(target))
     asked = false
-    // A bar further down the page than the reader is has to be scrolled to.
-    const top = seen
-    if (!shows || top < track.start) {
-      return
-    }
     // The browser scrolls to where a link in the page head is in the page,
     // though the bar now shows it where the page stands. It scrolls for the
     // top bar too, which is in view but under the scroller's scroll padding.
-    // Put back before it is painted. A script that focuses the bar may take
-    // the page to its top as well, which is then where it was asked to be.
-    const tabbed = tabbing
+    // Put back before it is painted, for Tab alone: an app that focuses the
+    // bar from script may scroll the page as well, and has `preventScroll`.
+    // A bar further down the page than the reader is has to be scrolled to.
+    const top = seen
+    if (!shows || !tabbing || top < track.start) {
+      return
+    }
     requestAnimationFrame(() => {
-      if (!asked && (tabbed || scroller.scrollTop > track.start)) {
+      if (!asked) {
         scroller.scrollTo({ behavior: 'instant', top })
       }
     })
@@ -305,11 +304,18 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
   }
 
   let frame = 0
-  // In the next frame, since a slot that has grown makes the whole row grow,
-  // which a browser reports as a loop when it happens in answer to a resize.
-  const sizes = new ResizeObserver(() => {
+  const isSlot = ({ target }: ResizeObserverEntry) =>
+    target.parentElement === row && target !== copy && target !== head
+  const sizes = new ResizeObserver((entries) => {
     cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(remeasure)
+    // A slot that has grown makes the whole row grow, which a browser reports
+    // as a loop when it happens in answer to a resize, so that waits a frame.
+    // Nothing else does, or the bar would be painted once where it was.
+    if (entries.some(isSlot)) {
+      frame = requestAnimationFrame(remeasure)
+    } else {
+      remeasure()
+    }
   })
   // Whether a node stands before the bar in the page. Resizing, coming or
   // going there moves the bar, and resizes neither it nor a scroller of its
