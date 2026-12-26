@@ -6,10 +6,11 @@ import { toneStyles } from '../indicator/tone'
 import { CIRCULAR_SIZE, RADIUS, ringStyles, THICKNESS } from './styles'
 
 // The ring drawn while the length of the work is unknown. ProgressIndicator
-// draws it for its circular form, whose header says what it follows, and a
-// pending Button or IconButton draws it over its label. Apart from both, so a
-// button takes the ring alone: importing the component for it brought every
-// button the line, the wave, the buffer and the determinate ring as well.
+// draws it for its circular form, whose header says what it follows, a pending
+// Button or IconButton draws it over its label, and a collection draws it in
+// the row that loads more. Apart from all of them, so a button or a list takes
+// the ring alone: importing the component for it brought each the line, the
+// wave, the buffer and the determinate ring as well.
 
 /** The middle of the box, and the box, in the units the ring is drawn in. */
 const CENTRE = CIRCULAR_SIZE / 2

@@ -246,14 +246,16 @@ Specific to this repository:
   field stay apart under a forced palette. Decoration is exempt and stays a
   shadow: a `Card`'s elevation and the rule under a `Tabs` flatten in that mode,
   which loses no focus and no boundary.
-- **`Button`, `IconButton` and `TextField` have a size ceiling each**, in
-  `CEILINGS` in `scripts/check-package.mjs`, for a page that renders one and
-  nothing else. A static import inside a component reaches every app that
-  renders it, so `npm run package:check` fails one that takes a bundle past its
-  ceiling, and names the heaviest modules. Take the import out where the
-  component can do without it: a pending button draws `src/ring` rather than
-  `ProgressIndicator`, and an unavailable icon button `src/tooltip` rather than
-  `Tooltip`. Raise the ceiling, in the same pull request, where it cannot.
+- **`Button`, `IconButton`, `TextField`, `List`, `Menu` and `Popover` have a
+  size ceiling each**, in `CEILINGS` in `scripts/check-package.mjs`, for a page
+  that renders one and nothing else, and so does a page with the last three
+  beside an `IconButton`. A static import inside a component reaches every app
+  that renders it, so `npm run package:check` fails one that takes a bundle past
+  its ceiling, and names the heaviest modules. Take the import out where the
+  component can do without it: a pending button and a collection's loading row
+  draw `src/ring` rather than `ProgressIndicator`, and an unavailable icon
+  button `src/tooltip` rather than `Tooltip`. Raise the ceiling, in the same
+  pull request, where it cannot.
 - **A generic prop type gives its parameter a default**,
   `<T extends object = object>`, matching whatever it already constrains.
   Written without one the bare name is a compile error, `TS2314`, so a consumer
