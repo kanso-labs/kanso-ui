@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
 import { useContext, useEffect, useState } from 'react'
+import { ProgressBar } from 'react-aria-components'
 
-import ProgressIndicator from '../components/progress-indicator'
 import { useMessages } from '../i18n'
+import { IndeterminateRing } from '../ring'
+import { ringStyles } from '../ring/styles'
 import { rowStyles } from '../row/styles'
 import { EmptyStatusContext } from './empty'
 import { collectionStyles } from './styles'
@@ -72,18 +74,21 @@ function CollectionEmpty({ variant }: CollectionEmptyProps) {
  * The ring a collection shows while it loads more items.
  *
  * Indeterminate and circular in every collection that has one, since none of
- * them knows how many items are still to come.
+ * them knows how many items are still to come. It is what ProgressIndicator
+ * renders for that ring, drawn from `src/ring` so a page with a list does not
+ * take the rest of that component with it.
  */
 function CollectionLoadMore({ diameter, label }: CollectionLoadMoreProps) {
   const messages = useMessages()
 
   return (
-    <ProgressIndicator
+    <ProgressBar
       aria-label={label ?? messages.loadingMore}
-      diameter={diameter}
       isIndeterminate
-      variant="circular"
-    />
+      {...stylex.props(ringStyles.root)}
+    >
+      <IndeterminateRing diameter={diameter} inherit={false} />
+    </ProgressBar>
   )
 }
 

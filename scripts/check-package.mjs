@@ -87,7 +87,10 @@
 // or not the app uses what it is for, and tree-shaking cannot take it out:
 // IconButton came to weigh a fifth more for a tooltip few of them open, and
 // nothing said so until an app measured its pages. So three components every
-// app ends up with have a ceiling each.
+// app ends up with have a ceiling each. So do the three that bring the most
+// with them, a menu, a list and a popover, and a page holding all of them
+// beside an icon button, where what the parts share is counted once and a
+// second copy of something they could have shared shows.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -187,7 +190,8 @@ check('dist/index.js still imports ./styles.css', () => {
 const CONSUMER = '\0consumer'
 
 /**
- * @param {string} name the component the consumer imports
+ * @param {string} name the component the consumer imports, or several with a
+ *   comma between
  * @returns {Promise<{ chunks: Chunk[], files: string[], modules: string[] }>}
  *   the chunks the bundle emits, the names of every file it emits, and the ids
  *   of every module its chunks render
@@ -208,7 +212,10 @@ async function bundleConsumer(name) {
       {
         load: (id) =>
           id === CONSUMER
-            ? `import { ${name} } from '@kanso-labs/kanso-ui'\nglobalThis.${name} = ${name}\n`
+            ? `import { ${name} } from '@kanso-labs/kanso-ui'\n${name
+                .split(', ')
+                .map((each) => `globalThis.${each} = ${each}\n`)
+                .join('')}`
             : null,
         name: 'consumer',
         resolveId: (id) => (id === 'consumer' ? CONSUMER : null),
@@ -424,40 +431,92 @@ check("a page carries English's words alone, and each locale's apart", () => {
   )
 })
 
-const [iconButtonBundle, fieldBundle, selectBundle] = await Promise.all([
+// A page of the parts that share the most: the popups' positioning, the rows
+// and the loading ring, beside the lighter copies an icon button has.
+const TOGETHER = 'Menu, List, Popover, IconButton'
+
+const [
+  iconButtonBundle,
+  fieldBundle,
+  selectBundle,
+  menuBundle,
+  listBundle,
+  popoverBundle,
+  togetherBundle,
+] = await Promise.all([
   bundleOf('IconButton'),
   bundleOf('TextField'),
   bundleOf('Select'),
+  bundleOf('Menu'),
+  bundleOf('List'),
+  bundleOf('Popover'),
+  bundleOf(TOGETHER),
 ])
+
+// What a component must not bring along however little it weighs, by the module
+// that shows it is there. The ring a pending button and a collection's loading
+// row draw comes from src/ring rather than the whole progress indicator, and
+// the tooltip an unavailable icon button shows from src/tooltip rather than
+// Tooltip. React Aria's overlay positioning is what a popup needs, and a
+// button, a field or a list on its own does not.
+const INDICATOR = /\/dist\/components\/progress-indicator\//u
+const INDICATOR_OR_TOOLTIP =
+  /\/dist\/components\/(?:progress-indicator|tooltip)\//u
+const INDICATOR_TOOLTIP_OR_POSITIONING =
+  /\/overlays\/(?:calculatePosition|useOverlayPosition)\.m?js$|\/dist\/components\/(?:progress-indicator|tooltip)\//u
 
 // The most a page weighs that renders one of these and nothing else, minified
 // and gzipped, with React left out: each measured, then rounded up to the next
-// 500 bytes. A change that takes one past its ceiling either imports something
+// 500 bytes, or to the one after where the next is within 100, which is as much
+// as the order of the modules moves the gzipped size by. A change that takes one past its ceiling either imports something
 // the component does not need on every page, which goes, or is worth its
 // weight, and raises the ceiling here in the same pull request.
-const CEILINGS = {
-  Button: 29_500,
-  IconButton: 33_000,
-  TextField: 43_500,
-}
+const CEILINGS = [
+  {
+    bundle: consumerBundle,
+    ceiling: 29_500,
+    name: 'Button',
+    stray: INDICATOR,
+  },
+  {
+    bundle: iconButtonBundle,
+    ceiling: 33_000,
+    name: 'IconButton',
+    stray: INDICATOR_TOOLTIP_OR_POSITIONING,
+  },
+  {
+    bundle: fieldBundle,
+    ceiling: 43_500,
+    name: 'TextField',
+    stray: INDICATOR_TOOLTIP_OR_POSITIONING,
+  },
+  {
+    bundle: listBundle,
+    ceiling: 66_000,
+    name: 'List',
+    stray: INDICATOR_TOOLTIP_OR_POSITIONING,
+  },
+  {
+    bundle: menuBundle,
+    ceiling: 67_000,
+    name: 'Menu',
+    stray: INDICATOR_OR_TOOLTIP,
+  },
+  {
+    bundle: popoverBundle,
+    ceiling: 38_500,
+    name: 'Popover',
+    stray: INDICATOR_OR_TOOLTIP,
+  },
+  {
+    bundle: togetherBundle,
+    ceiling: 102_500,
+    name: TOGETHER,
+    stray: INDICATOR_OR_TOOLTIP,
+  },
+]
 
-// What a component must not bring along however little it weighs, by the module
-// that shows it is there. React Aria's overlay positioning is what a popover
-// needs and a button does not, and the ring a pending button draws comes from
-// src/ring rather than the whole progress indicator.
-const STRAYS = {
-  Button: /\/dist\/components\/progress-indicator\//u,
-  IconButton:
-    /\/overlays\/(?:calculatePosition|useOverlayPosition)\.m?js$|\/dist\/components\/(?:progress-indicator|tooltip)\//u,
-  TextField:
-    /\/overlays\/(?:calculatePosition|useOverlayPosition)\.m?js$|\/dist\/components\/(?:progress-indicator|tooltip)\//u,
-}
-
-for (const [name, bundle] of /** @type {const} */ ([
-  ['Button', consumerBundle],
-  ['IconButton', iconButtonBundle],
-  ['TextField', fieldBundle],
-])) {
+for (const { bundle, ceiling, name, stray: unwanted } of CEILINGS) {
   check(`a page with only ${name} stays under its ceiling`, () => {
     if (bundle instanceof Error) {
       throw bundle
@@ -465,9 +524,7 @@ for (const [name, bundle] of /** @type {const} */ ([
 
     const page = pageChunks(bundle)
     const modules = page.flatMap((chunk) => Object.entries(chunk.modules))
-    const stray = modules
-      .map(([id]) => id)
-      .filter((id) => STRAYS[name].test(id))
+    const stray = modules.map(([id]) => id).filter((id) => unwanted.test(id))
     if (stray.length > 0) {
       throw new Error(
         `${name} brings ${stray.map(nameOf).join(', ')} to every page that renders one`,
@@ -475,17 +532,17 @@ for (const [name, bundle] of /** @type {const} */ ([
     }
 
     const size = page.reduce((sum, chunk) => sum + gzipped(chunk.code), 0)
-    if (size > CEILINGS[name]) {
+    if (size > ceiling) {
       const heaviest = modules
         .toSorted(([, a], [, b]) => b.length - a.length)
         .slice(0, 8)
         .map(([id, code]) => `${nameOf(id)} (${code.length})`)
       throw new Error(
-        `${name} on its own weighs ${size} bytes gzipped, ${size - CEILINGS[name]} over its ceiling of ${CEILINGS[name]}. Look for a new static import before raising CEILINGS in scripts/check-package.mjs. Its heaviest modules, in bytes before gzip: ${heaviest.join(', ')}`,
+        `${name} on its own weighs ${size} bytes gzipped, ${size - ceiling} over its ceiling of ${ceiling}. Look for a new static import before raising CEILINGS in scripts/check-package.mjs. Its heaviest modules, in bytes before gzip: ${heaviest.join(', ')}`,
       )
     }
 
-    console.log(`        ${name}: ${size} bytes of ${CEILINGS[name]}`)
+    console.log(`        ${name}: ${size} bytes of ${ceiling}`)
   })
 }
 
