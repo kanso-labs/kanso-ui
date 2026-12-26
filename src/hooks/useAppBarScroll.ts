@@ -56,11 +56,6 @@ function createHookRef(): RefObject<HTMLElement | null> {
   return ref
 }
 
-/** Whether `ref` is the one a `useAppBarScroll` handed out. */
-function isHookRef(ref: unknown) {
-  return typeof ref === 'object' && ref !== null && HOOK_REFS.has(ref)
-}
-
 /**
  * Derives an `AppBar`'s `scrolled` and `collapsed` from the element its page
  * scrolls in, for a bar beside that element rather than inside it. Pass `ref`
@@ -117,5 +112,15 @@ function useAppBarScroll({
   return { collapsed, onScroll, ref, scrolled }
 }
 
+/**
+ * Whether `ref` is one a `useAppBarScroll` handed out. A hook only in name:
+ * the React Compiler takes what a component hands a plain function to be
+ * changed by it, and then keeps nothing the component draws from render to
+ * render.
+ */
+function useIsHookRef(ref: unknown) {
+  return typeof ref === 'object' && ref !== null && HOOK_REFS.has(ref)
+}
+
 export type { AppBarScroll, AppBarScrollOptions }
-export { COLLAPSED_BLOCK_SIZE, FOLLOWS_SCROLL, isHookRef, useAppBarScroll }
+export { COLLAPSED_BLOCK_SIZE, FOLLOWS_SCROLL, useAppBarScroll, useIsHookRef }

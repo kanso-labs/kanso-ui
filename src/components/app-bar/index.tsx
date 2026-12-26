@@ -11,7 +11,7 @@ import { warnDeprecated } from '../../deprecation'
 import {
   COLLAPSED_BLOCK_SIZE,
   FOLLOWS_SCROLL,
-  isHookRef,
+  useIsHookRef,
 } from '../../hooks/useAppBarScroll'
 import { useFollowedScroll } from '../../hooks/useFollowedScroll'
 import { hasContent } from '../../render/content'
@@ -924,10 +924,11 @@ function AppBar({
   // A pinned page head whose state nothing holds follows its scroller.
   // So does one whose `useAppBarScroll` has not collapsed it: from the hook,
   // `false` may only say that nothing has scrolled yet.
+  const fromHook = useIsHookRef(props.ref)
   const follows =
     pinned &&
     size !== 'sm' &&
-    (collapsed === undefined || (!collapsed && isHookRef(props.ref)))
+    (collapsed === undefined || (!collapsed && fromHook))
   // The flexible bars at their full height are the only state with a second
   // row. Collapsed, they are the small bar.
   const below = size !== 'sm' && !collapse
