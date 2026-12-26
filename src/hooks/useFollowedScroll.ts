@@ -67,6 +67,9 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
   // settling after one would take the reader back to the top at every press,
   // and an anchor or a restored offset is where the page was asked to be.
   let touched = false
+  // Whether that finger has moved the page, or stopped a settle: a tap on a
+  // page resting part-way moves nothing.
+  let moved = false
 
   const draw = () => {
     if (timelines) {
@@ -87,10 +90,15 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
   }
 
   const settle = () => {
-    if (!touched || touches > 0) {
+    if (touches > 0) {
       return
     }
+    const answers = moved
     touched = false
+    moved = false
+    if (!answers) {
+      return
+    }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return
     }
@@ -147,6 +155,7 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     if (settling !== undefined) {
       return
     }
+    moved ||= touched
     // A fling is still going, so the wait a lifted finger began is over.
     clearTimeout(still)
     if (!reportsEnd) {
@@ -156,6 +165,7 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
   const onTouch = (event: Event) => {
     touches = event instanceof TouchEvent ? event.touches.length : 0
     if (event.type === 'touchstart') {
+      moved ||= settling !== undefined
       stop()
       touched = true
     } else if (touches === 0) {
@@ -171,6 +181,7 @@ function follow(bar: HTMLElement, strip: HTMLElement, head: HTMLElement) {
     }
     stop()
     touched = false
+    moved = false
   }
 
   let bound = new AbortController()

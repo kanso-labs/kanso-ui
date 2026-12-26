@@ -495,6 +495,16 @@ describe('settling', () => {
     expect(page.scroller.scrollTop).toBe(30)
   })
 
+  it('leaves the page where it is for a tap', async () => {
+    const page = open()
+    await page.at(30)
+    touch(page.scroller, 'touchstart', 1)
+    touch(page.scroller, 'touchend')
+    await wait(SETTLED)
+
+    expect(page.scroller.scrollTop).toBe(30)
+  })
+
   it('leaves a page too short to collapse on at its end', async () => {
     const page = open({
       body: { blockSize: `${400 - STRIP - RANGE + 30}px` },
