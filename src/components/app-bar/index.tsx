@@ -476,7 +476,8 @@ const followed = stylex.create({
     opacity: { default: 'calc(1 - var(--app-bar-handover, 0))', [PRINT]: 1 },
   },
   // The divider, a box of its own rather than the background `ruled` draws,
-  // so it can fade. A border under forced colours, which drops the fill.
+  // so it can fade. A border under forced colours, which drops the fill. At
+  // the layer of the top bar's paper, which it comes after and so is drawn on.
   root: {
     '::after': {
       animationDuration: { default: null, [TIMELINES]: 'auto' },
@@ -501,6 +502,7 @@ const followed = stylex.create({
       opacity: 'var(--app-bar-rule, 0)',
       pointerEvents: 'none',
       position: 'absolute',
+      zIndex: 1,
     },
     position: { default: 'sticky', [PRINT]: 'static' },
   },

@@ -519,6 +519,20 @@ describe('following the scroll', () => {
     )
   })
 
+  // Both reach the bar's foot once it has collapsed. The divider comes later
+  // in the document, so at the same layer or a higher one it is on top.
+  it('draws its divider over the paper that covers its page head', () => {
+    const { bar } = open()
+    const paper = Number(
+      getComputedStyle(bar.firstElementChild!, '::before').zIndex,
+    )
+
+    expect(paper).toBeGreaterThan(0)
+    expect(
+      Number(getComputedStyle(bar, '::after').zIndex),
+    ).toBeGreaterThanOrEqual(paper)
+  })
+
   // Rows of a list drawn as they come into view are the bar's own siblings.
   it('measures nothing for content that comes and goes after it', async () => {
     const page = open()
