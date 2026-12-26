@@ -1,9 +1,9 @@
 import type { RenderResult } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { useRef, useState } from 'react'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import Button from '../components/button'
@@ -11,12 +11,14 @@ import ColorPicker from '../components/color-picker'
 import ComboBox from '../components/combo-box'
 import DatePicker from '../components/date-picker'
 import DateRangePicker from '../components/date-range-picker'
+import Dialog from '../components/dialog'
 import FabMenu from '../components/fab-menu'
 import ListBox from '../components/list-box'
 import Menu from '../components/menu'
 import Popover from '../components/popover'
 import SearchView from '../components/search-view'
 import Select from '../components/select'
+import Sheet from '../components/sheet'
 import Tooltip from '../components/tooltip'
 
 // What a surface React Aria holds on the page for its exit must still get
@@ -186,12 +188,196 @@ const CASES: readonly Case[] = [
   },
 ]
 
+/** How a surface is opened from a menu's item: its open state and the menu's button. */
+interface FromMenu {
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  triggerRef: RefObject<HTMLButtonElement | null>
+}
+
+/**
+ * The surfaces a menu's item can open. The ones with a trigger of their own
+ * were not opened by it, so focus goes back to the menu's button from them
+ * too, as React Aria returns it.
+ */
+const FROM_MENU: ReadonlyArray<{
+  make: (props: FromMenu) => ReactNode
+  name: string
+}> = [
+  {
+    make: ({ triggerRef, ...open }) => (
+      <Popover {...open}>
+        <Popover.Content triggerRef={triggerRef}>
+          <Popover.Title>Headline</Popover.Title>
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>
+    ),
+    name: 'Popover',
+  },
+  {
+    make: ({ triggerRef, ...open }) => (
+      <Popover {...open} modal>
+        <Popover.Content triggerRef={triggerRef}>
+          <Popover.Title>Headline</Popover.Title>
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>
+    ),
+    name: 'modal Popover',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <Dialog.Content isOpen={isOpen} onOpenChange={onOpenChange}>
+        <Dialog.Title>Headline</Dialog.Title>
+        <Button>Inside</Button>
+      </Dialog.Content>
+    ),
+    name: 'Dialog',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <Sheet.Content isOpen={isOpen} onOpenChange={onOpenChange}>
+        <Sheet.Title>Headline</Sheet.Title>
+        <Button>Inside</Button>
+      </Sheet.Content>
+    ),
+    name: 'Sheet',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <Menu isOpen={isOpen} onOpenChange={onOpenChange}>
+        <Button>Second</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+        </Menu.Content>
+      </Menu>
+    ),
+    name: 'Menu',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <Select
+        isOpen={isOpen}
+        label="Second"
+        onOpenChange={onOpenChange}
+        options={OPTIONS}
+      />
+    ),
+    name: 'Select',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <DatePicker isOpen={isOpen} label="Second" onOpenChange={onOpenChange} />
+    ),
+    name: 'DatePicker',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <DateRangePicker
+        isOpen={isOpen}
+        label="Second"
+        onOpenChange={onOpenChange}
+      />
+    ),
+    name: 'DateRangePicker',
+  },
+  {
+    make: ({ isOpen, onOpenChange }) => (
+      <ColorPicker
+        defaultValue="#6750A4"
+        isOpen={isOpen}
+        label="Second"
+        onOpenChange={onOpenChange}
+      />
+    ),
+    name: 'ColorPicker',
+  },
+]
+
+/** A popover the page opens as it takes away the button that asked for it. */
+function FromGoneButton() {
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [isOpen, setOpen] = useState(false)
+  return (
+    <>
+      <Button ref={triggerRef}>Stays</Button>
+      {isOpen ? null : (
+        <Button
+          // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- the call site's own handler is what is under test
+          onPress={() => {
+            setOpen(true)
+          }}
+        >
+          Goes
+        </Button>
+      )}
+      <Popover isOpen={isOpen}>
+        <Popover.Content triggerRef={triggerRef}>
+          <Popover.Title>Headline</Popover.Title>
+          <Button
+            // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- as above
+            onPress={() => {
+              setOpen(false)
+            }}
+          >
+            Close
+          </Button>
+        </Popover.Content>
+      </Popover>
+    </>
+  )
+}
+
+/** A menu whose one item opens `make`'s surface, held open by the page. */
+function FromMenuItem({ make }: { make: (props: FromMenu) => ReactNode }) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [isOpen, setOpen] = useState(false)
+  return (
+    <>
+      <Menu>
+        <Button ref={triggerRef}>More</Button>
+        <Menu.Content
+          // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- the call site's own handler is what is under test
+          onAction={() => {
+            setOpen(true)
+          }}
+        >
+          <Menu.Item id="open">Open it</Menu.Item>
+        </Menu.Content>
+      </Menu>
+      {make({ isOpen, onOpenChange: setOpen, triggerRef })}
+    </>
+  )
+}
+
 let host: HTMLElement | null = null
 
 afterEach(() => {
   host?.remove()
   host = null
 })
+
+/**
+ * A Popover placed by a button other than its trigger, whose field takes focus
+ * before the surface can read what had it.
+ */
+function Anchored() {
+  const anchor = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button ref={anchor}>Anchor</Button>
+      <Popover>
+        <Button>Open</Button>
+        <Popover.Content triggerRef={anchor}>
+          <Popover.Title>Headline</Popover.Title>
+          {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- what is under test */}
+          <input aria-label="Field" autoFocus />
+        </Popover.Content>
+      </Popover>
+    </>
+  )
+}
 
 /** A Popover a field in it closes from its own keydown, on Enter. */
 function Closing() {
@@ -227,6 +413,19 @@ async function frames() {
         })
       }),
   )
+}
+
+/**
+ * Holds every exit on the page until the returned call lets it end, so what a
+ * test reads during one does not race its 150ms.
+ */
+function holdExits() {
+  const hold = document.createElement('style')
+  hold.textContent = '[data-exiting] { animation-duration: 600s !important }'
+  document.head.append(hold)
+  return () => {
+    hold.remove()
+  }
 }
 
 /** Starts the surface closing and returns it while its exit runs. */
@@ -481,6 +680,8 @@ describe('focus handed back from a leaving surface', () => {
         expect(document.activeElement?.textContent).toBe('Child')
       })
 
+      const letGo = holdExits()
+      onTestFinished(letGo)
       await act(async () => userEvent.keyboard('{Enter}'))
       // Back on the trigger while both surfaces are still leaving, rather
       // than whenever React Aria next restores focus.
@@ -490,12 +691,94 @@ describe('focus handed back from a leaving surface', () => {
           document.querySelector('[data-placement][data-exiting]'),
         ).not.toBeNull()
       })
+      letGo()
       await waitFor(() => {
         expect(document.querySelector('[data-placement]')).toBeNull()
       })
       expect(document.activeElement).toBe(button)
     },
   )
+
+  it.each(FROM_MENU)(
+    "does not get lost when a $name opened from a menu's item closes",
+    async ({ make }) => {
+      const view = render(<FromMenuItem make={make} />)
+      const button = view.getByRole('button', { name: 'More' })
+      act(() => {
+        button.focus()
+      })
+      await act(async () => userEvent.keyboard('{Enter}'))
+      const item = await view.findByRole('menuitem', { name: 'Open it' })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(item)
+      })
+      await act(async () => userEvent.keyboard('{Enter}'))
+      // The menu has gone, and the item with it, and focus is in the surface
+      // before it closes.
+      await waitFor(() => {
+        expect(item.isConnected).toBe(false)
+        expect([button, document.body]).not.toContain(document.activeElement)
+      })
+
+      await act(async () => userEvent.keyboard('{Escape}'))
+      await waitFor(() => {
+        expect(document.activeElement).toBe(button)
+      })
+    },
+  )
+
+  it('goes to the triggerRef when what opened the Popover is gone', async () => {
+    const view = render(<FromGoneButton />)
+    act(() => {
+      view.getByRole('button', { name: 'Goes' }).focus()
+    })
+    await act(async () => userEvent.keyboard('{Enter}'))
+    const close = await view.findByRole('button', { name: 'Close' })
+    act(() => {
+      close.focus()
+    })
+
+    // The button that opened it comes back as it closes, as a new element
+    // rather than the one that held focus.
+    await act(async () => userEvent.keyboard('{Enter}'))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Stays' }),
+      )
+    })
+  })
+
+  it('goes to the trigger, not the anchor, when a field took focus first', async () => {
+    const view = render(<Anchored />)
+    const button = view.getByRole('button', { name: 'Open' })
+    await act(async () => userEvent.click(button))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('textbox', { name: 'Field' }),
+      )
+    })
+
+    await act(async () => userEvent.keyboard('{Escape}'))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button)
+    })
+  })
+
+  // The list is placed by the field's box, which takes no focus, so the box
+  // is passed over for the field's own button.
+  it('goes to the field of a Select opened with nothing focused', async () => {
+    const view = render(<Select defaultOpen label="Label" options={OPTIONS} />)
+    await waitFor(() => {
+      expect(surface()?.contains(document.activeElement)).toBe(true)
+    })
+
+    await act(async () => userEvent.keyboard('{Escape}'))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: /Label/ }),
+      )
+    })
+  })
 
   it('does not open a hover Popover again as Escape closes it', async () => {
     const view = render(

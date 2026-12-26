@@ -31,6 +31,7 @@ function Popup({ onLeavingChange, ref, ...props }: PopupProps) {
   const settled = useSettledExit(isOpen, {
     inertWhileLeaving: true,
     onLeavingChange,
+    ownTrigger: props.triggerRef,
     remountOnOpen: true,
     trigger,
   })
