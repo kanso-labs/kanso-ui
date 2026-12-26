@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.71.0](https://github.com/kanso-labs/kanso-ui/compare/v0.70.2...v0.71.0) (2026-12-26)
+
+
+### Features
+
+* **app-bar:** move a pinned page head with the scroll ([#2688](https://github.com/kanso-labs/kanso-ui/issues/2688)) ([603e138](https://github.com/kanso-labs/kanso-ui/commit/603e138db50c0e741d58b511adf5e771d999f389))
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.13 ([#2686](https://github.com/kanso-labs/kanso-ui/issues/2686)) ([cc764d1](https://github.com/kanso-labs/kanso-ui/commit/cc764d1e00bd673f634fde615376becc4259a365))
+
 ## [0.70.2](https://github.com/kanso-labs/kanso-ui/compare/v0.70.1...v0.70.2) (2026-12-26)
 
 
