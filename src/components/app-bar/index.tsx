@@ -568,20 +568,23 @@ const handover = stylex.create({
 // A `collapsedHeadline` is there to be read whole, and at large text a figure
 // is wider than the room between the slots, which do not shrink for it. So
 // its type stops growing where it fills that room, down to the size at which
-// a figure of twelve characters fits, such as "US$ 1,245.32"; longer words
-// are cut there, as a headline is — see src/hooks/useFigureRoom.ts. A figure
-// at its own size loses nothing down to a 320px window, with Back and two
-// actions. The subtitle stops in the same proportion, so it never outgrows
-// the headline, and the page head has both in full.
+// a figure of twelve characters fits, such as "US$ 1,245.32" — see
+// src/hooks/useFigureRoom.ts. A figure at its own size loses nothing down to a
+// 320px window, with Back and two actions. The subtitle stops in the same
+// proportion.
+//
+// Neither goes below `label-small`, the smallest type the library sets, so
+// words that would need smaller type are cut, as a headline is. The page
+// head has both in full.
 //
 // The lines keep their roles' line heights, so the top bar is as tall with
 // this as without.
 const short = stylex.create({
   headline: {
-    fontSize: `calc(${typography.tSectionSize} * var(--app-bar-fit, 1))`,
+    fontSize: `max(${typography.labelSmallSize}, ${typography.tSectionSize} * var(--app-bar-fit, 1))`,
   },
   subtitle: {
-    fontSize: `calc(${typography.tBodySmallSize} * var(--app-bar-fit, 1))`,
+    fontSize: `max(${typography.labelSmallSize}, ${typography.tBodySmallSize} * var(--app-bar-fit, 1))`,
   },
 })
 
@@ -747,8 +750,10 @@ type AppBarProps = {
    * the pointer nor the keyboard, so give it words rather than a link.
    *
    * It stops growing with the reader's text where it fills the room between
-   * the slots, so a figure as long as "US$ 1,245.32" is never cut in a narrow
-   * window. Longer words may be. A centred bar has no such limit.
+   * the slots, so a figure as long as "US$ 1,245.32" stays whole beside Back
+   * and two actions down to a 320px window, at twice the text size too. Longer
+   * words, and a narrower window, may cut it at its end. A centred bar has no
+   * such limit.
    *
    * Only a bar that follows the scroll has it: `sm`, the web bar, a bar held
    * by `collapsed` and one without a `headline` ignore it.

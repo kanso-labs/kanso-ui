@@ -65,18 +65,41 @@ function useFigureRoom(ref: RefObject<HTMLElement | null>, fits: boolean) {
     // whose line height grows with it.
     const sizes = new ResizeObserver(measure)
     sizes.observe(block)
-    // Other words, or another font, change neither.
+    // Neither changes with other words, with a font that comes late, or with
+    // a theme or a stylesheet that sets the same line height.
     const changes = new MutationObserver(measure)
     changes.observe(line, {
       characterData: true,
       childList: true,
       subtree: true,
     })
-    document.fonts.addEventListener('loadingdone', measure)
+    changes.observe(document.head, { childList: true })
+    // From outside the bar, whose own style changes as the page scrolls.
+    for (
+      let around = block.parentElement?.parentElement?.parentElement;
+      around != null;
+      around = around.parentElement
+    ) {
+      changes.observe(around, { attributeFilter: ['class', 'style'] })
+    }
+    // Asked for once a font is on its way, as Safari never says that it came:
+    // it sends `loading` and no `loadingdone`.
+    let left = false
+    const measureStill = () => {
+      if (!left) {
+        measure()
+      }
+    }
+    const measureLoaded = () => {
+      void document.fonts.ready.then(measureStill)
+    }
+    document.fonts.addEventListener('loading', measureLoaded)
+    measureLoaded()
     return () => {
+      left = true
       sizes.disconnect()
       changes.disconnect()
-      document.fonts.removeEventListener('loadingdone', measure)
+      document.fonts.removeEventListener('loading', measureLoaded)
       block.style.removeProperty('--app-bar-fit')
     }
   }, [fits, ref])

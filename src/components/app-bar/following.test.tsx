@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import serif from '@fontsource-variable/roboto-serif/files/roboto-serif-latin-wght-normal.woff2'
 import { act, render } from '@testing-library/react'
 import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +15,7 @@ import {
 } from '../../hooks/useAppBarScroll'
 import { HANDOVER, RULE_FADE } from '../../hooks/useFollowedScroll'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { ThemeScope } from '../../theme-scope'
 import { motionDurationMs } from '../../tokens/values'
 import IconButton from '../icon-button'
 import Link from '../link'
@@ -140,6 +142,18 @@ function hyphenLimitOf(element: Element) {
   const style = getComputedStyle(element)
   expect(style.hyphens).toBe('auto')
   return Number.parseInt(style.getPropertyValue('hyphenate-limit-chars'), 10)
+}
+
+/** Sets the title in a font wider than whatever stands in for it. */
+function lateFont(family: string) {
+  styled(`
+    @font-face {
+      font-family: '${family}';
+      size-adjust: 130%;
+      src: url('${serif}?${encodeURIComponent(family)}') format('woff2');
+    }
+    :root { --kui-typography-t-section-font: '${family}', serif; }
+  `)
 }
 
 /** The names of what the hook has measured and handed the bar. */
@@ -897,6 +911,7 @@ function titleOf(copy: Element) {
 /** The reader's text at twice its size. */
 function twiceTheText() {
   styled(`:root {
+    --kui-typography-label-small-size: 22px;
     --kui-typography-t-body-small-line-height: 40px;
     --kui-typography-t-body-small-size: 28px;
     --kui-typography-t-headline-line-height: 80px;
@@ -905,6 +920,8 @@ function twiceTheText() {
     --kui-typography-t-section-size: 44px;
   }`)
 }
+
+const TRACKED = { '--kui-typography-t-section-tracking': '1px' }
 
 describe('a shorter headline once collapsed', () => {
   it('shows it in the top bar alone', async () => {
@@ -972,8 +989,6 @@ describe('a shorter headline once collapsed', () => {
     ['390px', 1],
     ['320px', 2],
     ['390px', 2],
-    // A 390px window zoomed to twice its size.
-    ['195px', 1],
   ])('shows a figure whole in %s at %d times the text', (inlineSize, text) => {
     if (text === 2) {
       twiceTheText()
@@ -997,6 +1012,107 @@ describe('a shorter headline once collapsed', () => {
       expect(sizeOf(title)).toBeGreaterThan(sizeOf(page.copy.lastElementChild!))
       page.view.unmount()
     }
+  })
+
+  // A 390px window zoomed to twice its size leaves the title 35px. The head
+  // has the figure whole, so here it is cut rather than too small to read.
+  it.each([FIGURE, FIGURE_HEADLINE])(
+    'sets nothing below the smallest type, and cuts "%s"',
+    (collapsedHeadline) => {
+      const page = open({
+        ...BUSY,
+        collapsedHeadline,
+        headline: FIGURE_HEADLINE,
+        page: { ...PHONE, inlineSize: '195px' },
+        subtitle: 'Supporting line',
+      })
+      const title = titleOf(page.copy)
+      expect(sizeOf(title)).toBe(11)
+      expect(sizeOf(page.copy.lastElementChild!)).toBe(11)
+      expect(title.scrollWidth).toBeGreaterThan(title.clientWidth)
+      expect(getComputedStyle(title).textOverflow).toBe('ellipsis')
+    },
+  )
+
+  // Neither of these resizes the top bar.
+  it('fits again for a theme and a stylesheet that change', async () => {
+    twiceTheText()
+    const page = (
+      <Page
+        {...BUSY}
+        collapsedHeadline={FIGURE}
+        headline={FIGURE_HEADLINE}
+        page={NARROW}
+      />
+    )
+    const { container, rerender } = render(<ThemeScope>{page}</ThemeScope>)
+    const title = titleOf(container.querySelector('[inert]')!)
+    await frames()
+    const plain = sizeOf(title)
+
+    rerender(<ThemeScope theme={TRACKED}>{page}</ThemeScope>)
+    await frames()
+    const tracked = sizeOf(title)
+    expect(tracked).toBeLessThan(plain)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+
+    styled('[inert] > div { letter-spacing: 2px !important; }')
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(tracked)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  it('fits again for a font that comes late', async () => {
+    twiceTheText()
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    const before = sizeOf(title)
+
+    lateFont('Late Serif')
+    // As long as the font takes, which a busy machine makes seconds.
+    await document.fonts.load("44px 'Late Serif'")
+    await vi.waitFor(() => {
+      expect(sizeOf(title)).toBeLessThan(before)
+    })
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  // Held back, since a font from this machine comes before it can be missed.
+  it('fits again for a font already on its way', async () => {
+    twiceTheText()
+    let arrive!: () => void
+    const ready = new Promise<FontFaceSet>((resolve) => {
+      arrive = () => {
+        resolve(document.fonts)
+      }
+    })
+    vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(ready)
+    styled(':root {}')
+    const sheet = document.head.lastElementChild!
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    await frames()
+    const before = sizeOf(title)
+
+    // Wider letters, as a font brings, with nothing else to tell of them.
+    sheet.textContent = ':root { --kui-typography-t-section-tracking: 2px; }'
+    await frames()
+    expect(sizeOf(title)).toBe(before)
+
+    arrive()
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(before)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
   })
 
   it('follows the room and the text as they change', async () => {
@@ -1092,16 +1208,19 @@ describe('a shorter headline once collapsed', () => {
     expect(sizeOf(titleOf(page.copy))).toBeGreaterThan(22 * 1.4)
   })
 
-  // Its text is as wide as its words, which says nothing of the room there is.
+  // Its text is as wide as its words, so a limit could not tell when there is
+  // room again.
   it('keeps the size of a centred bar', () => {
+    twiceTheText()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const page = open({
+      ...BUSY,
       align: 'center',
-      collapsedHeadline: FIGURE,
+      collapsedHeadline: 'US$ 1,245.32',
       headline: FIGURE_HEADLINE,
+      page: NARROW,
     })
-    expect(page.copy.textContent).toBe(FIGURE)
-    expect(sizeOf(titleOf(page.copy))).toBe(22)
+    expect(sizeOf(titleOf(page.copy))).toBe(44)
   })
 
   // The short title does not say what the link does, so the page head opens.
