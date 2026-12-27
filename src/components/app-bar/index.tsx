@@ -13,6 +13,7 @@ import {
   FOLLOWS_SCROLL,
   useIsHookRef,
 } from '../../hooks/useAppBarScroll'
+import { useFigureRoom } from '../../hooks/useFigureRoom'
 import { useFollowedScroll } from '../../hooks/useFollowedScroll'
 import { hasContent } from '../../render/content'
 import { useRender } from '../../render/useRender'
@@ -60,6 +61,12 @@ import { motionDurationMs, motionEasing } from '../../tokens/values'
 // divider comes in as the collapse ends. Reduced motion keeps all of it,
 // since the reader moves the page, and drops only the settle a lifted finger
 // starts — see src/hooks/useFollowedScroll.ts.
+//
+// `collapsedHeadline` gives that copy shorter words, as a navigation bar on
+// iOS pairs a large title with a title. The top bar's one line cuts a long
+// headline at its end, where a figure in it is lost. Only the copy changes,
+// which is hidden from a screen reader, so the heading keeps the whole
+// headline as its name at every offset.
 //
 // `collapsed` holds the bar in one state instead: collapsed, the page head's
 // text moves up into the top bar, set in `t-section`, and the bar shrinks to
@@ -558,6 +565,29 @@ const handover = stylex.create({
   },
 })
 
+// A `collapsedHeadline` is there to be read whole, and at large text a figure
+// is wider than the room between the slots, which do not shrink for it. So
+// its type stops growing where it fills that room, down to the size at which
+// a figure of twelve characters fits, such as "US$ 1,245.32" — see
+// src/hooks/useFigureRoom.ts. A figure at its own size loses nothing down to a
+// 320px window, with Back and two actions. The subtitle stops in the same
+// proportion.
+//
+// Neither goes below `label-small`, the smallest type the library sets, so
+// words that would need smaller type are cut, as a headline is. The page
+// head has both in full.
+//
+// The lines keep their roles' line heights, so the top bar is as tall with
+// this as without.
+const short = stylex.create({
+  headline: {
+    fontSize: `max(${typography.labelSmallSize}, ${typography.tSectionSize} * var(--app-bar-fit, 1))`,
+  },
+  subtitle: {
+    fontSize: `max(${typography.labelSmallSize}, ${typography.tBodySmallSize} * var(--app-bar-fit, 1))`,
+  },
+})
+
 const followStyles = stylex.create({
   // What the fades and the inset run on before anything is measured: how far
   // down the page head the headline starts, and how much of the bar leaves,
@@ -710,6 +740,26 @@ type AppBarProps = {
    */
   collapsed?: boolean
   /**
+   * What the top bar shows in place of `headline` once a bar that follows the
+   * scroll has collapsed. The top bar has one line and cuts it at its end, so
+   * a headline that holds a figure can give the figure alone here. Left out,
+   * the top bar shows `headline`.
+   *
+   * A screen reader still finds one heading, named by the whole `headline`,
+   * wherever the page is scrolled. This is hidden from it and takes neither
+   * the pointer nor the keyboard, so give it words rather than a link.
+   *
+   * It stops growing with the reader's text where it fills the room between
+   * the slots, so a figure as long as "US$ 1,245.32" stays whole beside Back
+   * and two actions down to a 320px window, at twice the text size too. Longer
+   * words, and a narrower window, may cut it at its end. A centred bar has no
+   * such limit.
+   *
+   * Only a bar that follows the scroll has it: `sm`, the web bar, a bar held
+   * by `collapsed` and one without a `headline` ignore it.
+   */
+  collapsedHeadline?: ReactNode
+  /**
    * Where the bar's content starts on each edge: the headline where nothing
    * comes before it, and the leading icon's glyph where something does, with
    * the headline after the icon button's target. The trailing edge is the
@@ -752,6 +802,7 @@ type AppBarProps = {
    * A `pinned` bar that follows the scroll draws the headline and the
    * subtitle twice: in the page head, as the heading, and after it as the one
    * line the top bar shows, which is `inert` and hidden from a screen reader.
+   * `collapsedHeadline` gives that line shorter words.
    * An element given here is mounted in both, so it should hold no state of
    * its own, and an `id` or a `ref` on it belongs on the bar or the page
    * instead. A test should look for the heading by its role, since its text
@@ -887,10 +938,14 @@ type Line = { size: number; x: number; y: number }
  * ```tsx
  * <AppBar headline="Headline" pinned size="md" trailing={actions} />
  * ```
+ *
+ * Its top bar cuts a long headline to one line, or shows a
+ * `collapsedHeadline` in its place.
  */
 function AppBar({
   align = 'start',
   collapsed,
+  collapsedHeadline,
   contentInset: insetProp,
   contentMaxInlineSize = 'none',
   headingLevel,
@@ -964,6 +1019,11 @@ function AppBar({
   const held = useFollowedScroll({ copyRef, follows, headRef: textRef })
   const hasHeadline = hasContent(headline)
   const hasSubtitle = hasContent(subtitle)
+  const shortens = hasContent(collapsedHeadline)
+  // Held to the room between the slots — see `short`. A centred bar's text is
+  // as wide as its words rather than that room, so it has nothing to go by.
+  const fits = follows && hasHeadline && shortens && !centred
+  useFigureRoom(copyRef, fits)
 
   // How a following bar's own lines fade as the top bar covers them.
   const change = size === 'lg' ? handover.lg : handover.md
@@ -1103,10 +1163,11 @@ function AppBar({
                       {...stylex.props(
                         type.line,
                         type.section,
+                        fits && short.headline,
                         styles.textOneLine,
                       )}
                     >
-                      {headline}
+                      {shortens ? collapsedHeadline : headline}
                     </div>
                   )}
                   {!hasSubtitle ? null : (
@@ -1114,6 +1175,7 @@ function AppBar({
                       {...stylex.props(
                         type.line,
                         type.subtitle,
+                        fits && short.subtitle,
                         styles.textOneLine,
                       )}
                     >

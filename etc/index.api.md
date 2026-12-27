@@ -168,6 +168,7 @@ export function AppBar(input: AppBarProps): ReactElement<unknown, string | JSXEl
 export type AppBarProps = {
     align?: 'center' | 'start';
     collapsed?: boolean;
+    collapsedHeadline?: ReactNode;
     contentInset?: string;
     contentMaxInlineSize?: string;
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;

@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
+import serif from '@fontsource-variable/roboto-serif/files/roboto-serif-latin-wght-normal.woff2'
 import { act, render } from '@testing-library/react'
 import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,9 @@ import {
 } from '../../hooks/useAppBarScroll'
 import { HANDOVER, RULE_FADE } from '../../hooks/useFollowedScroll'
 import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { ThemeScope } from '../../theme-scope'
 import { motionDurationMs } from '../../tokens/values'
+import IconButton from '../icon-button'
 import Link from '../link'
 
 // A pinned page head following the scroll of the page it sits in. Its own
@@ -139,6 +142,18 @@ function hyphenLimitOf(element: Element) {
   const style = getComputedStyle(element)
   expect(style.hyphens).toBe('auto')
   return Number.parseInt(style.getPropertyValue('hyphenate-limit-chars'), 10)
+}
+
+/** Sets the title in a font wider than whatever stands in for it. */
+function lateFont(family: string) {
+  styled(`
+    @font-face {
+      font-family: '${family}';
+      size-adjust: 130%;
+      src: url('${serif}?${encodeURIComponent(family)}') format('woff2');
+    }
+    :root { --kui-typography-t-section-font: '${family}', serif; }
+  `)
 }
 
 /** The names of what the hook has measured and handed the bar. */
@@ -862,6 +877,373 @@ describe('following the scroll', () => {
     const page = open({ headline: <span id="title">Headline</span> })
 
     expect(page.heading!.contains(document.getElementById('title'))).toBe(true)
+  })
+})
+
+// A figure at the end of a headline too long for one line of a phone.
+const FIGURE = '$1,245.32'
+const FIGURE_HEADLINE = `A headline that holds ${FIGURE} overall`
+
+// Back and two actions, as wide as the library draws them.
+const BUSY = {
+  leading: <IconButton aria-label="Back" />,
+  trailing: (
+    <>
+      <IconButton aria-label="Search" />
+      <IconButton aria-label="More" />
+    </>
+  ),
+} satisfies AppBarProps
+
+function sizeOf(element: Element) {
+  return Number.parseFloat(getComputedStyle(element).fontSize)
+}
+
+/** The headline's line in the top bar. */
+function titleOf(copy: Element) {
+  const title = copy.firstElementChild
+  if (title === null) {
+    throw new Error('expected the top bar to hold a title')
+  }
+  return title
+}
+
+/** The reader's text at twice its size. */
+function twiceTheText() {
+  styled(`:root {
+    --kui-typography-label-small-size: 22px;
+    --kui-typography-t-body-small-line-height: 40px;
+    --kui-typography-t-body-small-size: 28px;
+    --kui-typography-t-headline-line-height: 80px;
+    --kui-typography-t-headline-size: 68px;
+    --kui-typography-t-section-line-height: 56px;
+    --kui-typography-t-section-size: 44px;
+  }`)
+}
+
+const TRACKED = { '--kui-typography-t-section-tracking': '1px' }
+
+describe('a shorter headline once collapsed', () => {
+  it('shows it in the top bar alone', async () => {
+    const page = open({ collapsedHeadline: FIGURE, headline: FIGURE_HEADLINE })
+    expect(page.copy.textContent).toBe(FIGURE)
+    expect(page.heading!.textContent).toBe(FIGURE_HEADLINE)
+
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
+    expect(await page.at(900)).toMatchObject({ copy: 1, headline: 0 })
+  })
+
+  it('keeps one heading, named by the whole headline', async () => {
+    const page = open({ collapsedHeadline: FIGURE, headline: FIGURE_HEADLINE })
+    for (const offset of [0, 26, 60, 900]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      expect(page.view.getAllByRole('heading')).toEqual([page.heading])
+      expect(page.heading).toHaveAccessibleName(FIGURE_HEADLINE)
+    }
+    expect(page.copy.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('keeps the heading and the top bar as it comes, changes and goes', async () => {
+    const page = open({ headline: FIGURE_HEADLINE })
+    const { bar } = await page.at(900)
+    for (const short of [FIGURE, <b key="short">$2</b>, undefined]) {
+      page.view.rerender(
+        <Page collapsedHeadline={short} headline={FIGURE_HEADLINE} />,
+      )
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      expect(page.view.getByRole('heading')).toBe(page.heading)
+      expect(page.bar.querySelector('[inert]')).toBe(page.copy)
+      expect(page.read()).toMatchObject({ bar, copy: 1, headline: 0 })
+    }
+    expect(page.copy.textContent).toBe(FIGURE_HEADLINE)
+  })
+
+  it.each(['', false, null, undefined])(
+    'shows the headline for %j',
+    (collapsedHeadline) => {
+      const page = open({ collapsedHeadline, headline: FIGURE_HEADLINE })
+      expect(page.copy.textContent).toBe(FIGURE_HEADLINE)
+      expect(page.copy.getAttribute('style')).toBeNull()
+    },
+  )
+
+  it.each<[string, AppBarProps]>([
+    ['an sm bar', { size: 'sm' }],
+    ['a web bar', { variant: 'web' }],
+    ['a bar held collapsed', { collapsed: true }],
+    ['a bar held open', { collapsed: false }],
+    ['a bar that is not pinned', { pinned: false }],
+    ['a bar without a headline', { headline: undefined }],
+  ])('is ignored by %s', (_, props) => {
+    const { container } = render(
+      <Page collapsedHeadline={FIGURE} headline="Headline" {...props} />,
+    )
+    expect(container.textContent).not.toContain(FIGURE)
+  })
+
+  // With Back and two actions a 320px window leaves the title 160px.
+  it.each([
+    ['320px', 1],
+    ['390px', 1],
+    ['320px', 2],
+    ['390px', 2],
+  ])('shows a figure whole in %s at %d times the text', (inlineSize, text) => {
+    if (text === 2) {
+      twiceTheText()
+    }
+    for (const figure of [FIGURE, 'R$ 1.245,32', 'US$ 1,245.32']) {
+      const page = open({
+        ...BUSY,
+        collapsedHeadline: figure,
+        headline: FIGURE_HEADLINE,
+        page: { ...PHONE, inlineSize },
+        subtitle: 'Supporting line',
+      })
+      const title = titleOf(page.copy)
+      const words = document.createRange()
+      words.selectNodeContents(title)
+
+      expect(words.getBoundingClientRect().width).toBeGreaterThan(0)
+      expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(
+        title.getBoundingClientRect().width,
+      )
+      expect(sizeOf(title)).toBeGreaterThan(sizeOf(page.copy.lastElementChild!))
+      page.view.unmount()
+    }
+  })
+
+  // A 390px window zoomed to twice its size leaves the title 35px. The head
+  // has the figure whole, so here it is cut rather than too small to read.
+  it.each([FIGURE, FIGURE_HEADLINE])(
+    'sets nothing below the smallest type, and cuts "%s"',
+    (collapsedHeadline) => {
+      const page = open({
+        ...BUSY,
+        collapsedHeadline,
+        headline: FIGURE_HEADLINE,
+        page: { ...PHONE, inlineSize: '195px' },
+        subtitle: 'Supporting line',
+      })
+      const title = titleOf(page.copy)
+      expect(sizeOf(title)).toBe(11)
+      expect(sizeOf(page.copy.lastElementChild!)).toBe(11)
+      expect(title.scrollWidth).toBeGreaterThan(title.clientWidth)
+      expect(getComputedStyle(title).textOverflow).toBe('ellipsis')
+    },
+  )
+
+  // Neither of these resizes the top bar.
+  it('fits again for a theme and a stylesheet that change', async () => {
+    twiceTheText()
+    const page = (
+      <Page
+        {...BUSY}
+        collapsedHeadline={FIGURE}
+        headline={FIGURE_HEADLINE}
+        page={NARROW}
+      />
+    )
+    const { container, rerender } = render(<ThemeScope>{page}</ThemeScope>)
+    const title = titleOf(container.querySelector('[inert]')!)
+    await frames()
+    const plain = sizeOf(title)
+
+    rerender(<ThemeScope theme={TRACKED}>{page}</ThemeScope>)
+    await frames()
+    const tracked = sizeOf(title)
+    expect(tracked).toBeLessThan(plain)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+
+    styled('[inert] > div { letter-spacing: 2px !important; }')
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(tracked)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  it('fits again for a font that comes late', async () => {
+    twiceTheText()
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    const before = sizeOf(title)
+
+    lateFont('Late Serif')
+    // As long as the font takes, which a busy machine makes seconds.
+    await document.fonts.load("44px 'Late Serif'")
+    await vi.waitFor(() => {
+      expect(sizeOf(title)).toBeLessThan(before)
+    })
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  // Held back, since a font from this machine comes before it can be missed.
+  it('fits again for a font already on its way', async () => {
+    twiceTheText()
+    let arrive!: () => void
+    const ready = new Promise<FontFaceSet>((resolve) => {
+      arrive = () => {
+        resolve(document.fonts)
+      }
+    })
+    vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(ready)
+    styled(':root {}')
+    const sheet = document.head.lastElementChild!
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    await frames()
+    const before = sizeOf(title)
+
+    // Wider letters, as a font brings, with nothing else to tell of them.
+    sheet.textContent = ':root { --kui-typography-t-section-tracking: 2px; }'
+    await frames()
+    expect(sizeOf(title)).toBe(before)
+
+    arrive()
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(before)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  it('follows the room and the text as they change', async () => {
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+    })
+    const title = titleOf(page.copy)
+    expect(sizeOf(title)).toBe(22)
+
+    twiceTheText()
+    await frames()
+    const wide = sizeOf(title)
+    page.scroller.style.inlineSize = '320px'
+    await frames()
+    expect(sizeOf(title)).toBeLessThan(wide)
+    page.scroller.style.inlineSize = '800px'
+    await frames()
+    expect(sizeOf(title)).toBe(44)
+  })
+
+  // Tracking in pixels stays as smaller type is set, as the widths a browser
+  // rounds do, so what the words give up at first is not enough.
+  it('shows a figure whole where its width does not shrink with its size', () => {
+    twiceTheText()
+    styled(':root { --kui-typography-t-section-tracking: 2px; }')
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    const title = titleOf(page.copy)
+    expect(sizeOf(title)).toBeLessThan(44)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+  })
+
+  it('is as large as its words leave room for', async () => {
+    twiceTheText()
+    const bar = (collapsedHeadline: ReactNode) => (
+      <Page
+        {...BUSY}
+        collapsedHeadline={collapsedHeadline}
+        headline={FIGURE_HEADLINE}
+        page={NARROW}
+      />
+    )
+    const { container, rerender } = render(bar('US$ 1,245.32'))
+    const title = titleOf(container.querySelector('[inert]')!)
+    const long = sizeOf(title)
+
+    rerender(bar(FIGURE))
+    await frames()
+    expect(sizeOf(title)).toBeGreaterThan(long * 1.2)
+    rerender(bar('$2'))
+    await frames()
+    expect(sizeOf(title)).toBe(44)
+
+    // Words no figure is as long as are cut, not shrunk without end.
+    rerender(bar(FIGURE_HEADLINE))
+    await frames()
+    expect(sizeOf(title)).toBeCloseTo(160 / 7.1, 0)
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth)
+  })
+
+  it('takes nothing from text at its own size down to 320px', () => {
+    const page = open({
+      ...BUSY,
+      collapsedHeadline: FIGURE,
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+      subtitle: 'Supporting line',
+    })
+    expect(sizeOf(titleOf(page.copy))).toBe(22)
+    expect(sizeOf(page.copy.lastElementChild!)).toBe(14)
+  })
+
+  it('grows with large text where there is room, and never the bar', async () => {
+    twiceTheText()
+    const props = {
+      ...BUSY,
+      headline: FIGURE_HEADLINE,
+      subtitle: 'Supporting line',
+    }
+    const plain = open(props)
+    const { bar } = await plain.at(900)
+    expect(sizeOf(titleOf(plain.copy))).toBe(44)
+    plain.view.unmount()
+
+    const page = open({ ...props, collapsedHeadline: FIGURE })
+    expect((await page.at(900)).bar).toBe(bar)
+    expect(sizeOf(titleOf(page.copy))).toBeGreaterThan(22 * 1.4)
+  })
+
+  // Its text is as wide as its words, so a limit could not tell when there is
+  // room again.
+  it('keeps the size of a centred bar', () => {
+    twiceTheText()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const page = open({
+      ...BUSY,
+      align: 'center',
+      collapsedHeadline: 'US$ 1,245.32',
+      headline: FIGURE_HEADLINE,
+      page: NARROW,
+    })
+    expect(sizeOf(titleOf(page.copy))).toBe(44)
+  })
+
+  // The short title does not say what the link does, so the page head opens.
+  it('opens the bar for the keyboard on a link in the whole headline', async () => {
+    const page = open({
+      collapsedHeadline: FIGURE,
+      headline: <Link href="#whole">{FIGURE_HEADLINE}</Link>,
+      page: PADDED_SCROLL,
+    })
+    await page.at(500)
+    act(() => {
+      page.view
+        .getByRole('button', { name: 'Back' })
+        .focus({ preventScroll: true })
+    })
+    await act(async () => {
+      await userEvent.keyboard('{Tab}')
+    })
+    await frames()
+
+    const link = page.view.getByRole('link', { name: FIGURE_HEADLINE })
+    expect(document.activeElement).toBe(link)
+    expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
   })
 })
 
