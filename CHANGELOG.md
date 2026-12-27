@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.73.0](https://github.com/kanso-labs/kanso-ui/compare/v0.72.1...v0.73.0) (2026-12-27)
+
+
+### Features
+
+* **app-bar:** let a button give up its label once the bar has collapsed ([#2695](https://github.com/kanso-labs/kanso-ui/issues/2695)) ([ad6f03d](https://github.com/kanso-labs/kanso-ui/commit/ad6f03dc0a64ab65c716ffde1f8522ca2379e3f8))
+
 ## [0.72.1](https://github.com/kanso-labs/kanso-ui/compare/v0.72.0...v0.72.1) (2026-12-27)
 
 
