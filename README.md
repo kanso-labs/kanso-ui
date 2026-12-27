@@ -324,6 +324,24 @@ It is set smaller where the room between the slots is too narrow for it, down to
 11px. Where it does not fit even then, the bar shows the headline instead, cut
 at its end, until there is room again.
 
+A labelled button in `trailing` takes that room. Give it `collapsesLabel` and it
+is its `icon` alone while the bar is collapsed, with its label back at the top.
+It stays one button with one name, which a tooltip shows while the label is
+gone:
+
+```tsx
+<AppBar
+  headline="Headline"
+  pinned
+  size="lg"
+  trailing={
+    <Button collapsesLabel icon={<PlusIcon />}>
+      Add item
+    </Button>
+  }
+/>
+```
+
 `collapsed` holds the bar in one state instead, for a bar beside the element
 that scrolls rather than inside it. `useAppBarScroll` derives it from that
 element's scroll. Leave it out of a pinned bar inside its scroller, whose page

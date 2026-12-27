@@ -1,18 +1,28 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { createElement, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react'
 
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { CollapsingLabel } from '../../button/collapsing-label'
+import { ButtonLabelsContext } from '../../button/context'
+import { collapsingStyles } from '../../button/label-styles'
 import { warnDeprecated } from '../../deprecation'
 import {
   COLLAPSED_BLOCK_SIZE,
   FOLLOWS_SCROLL,
   useIsHookRef,
 } from '../../hooks/useAppBarScroll'
+import { useButtonLabels } from '../../hooks/useButtonLabels'
 import { useFigureRoom } from '../../hooks/useFigureRoom'
 import { useFollowedScroll } from '../../hooks/useFollowedScroll'
 import { hasContent } from '../../render/content'
@@ -27,6 +37,7 @@ import {
   typography,
 } from '../../tokens/design.tokens.stylex'
 import { motionDurationMs, motionEasing } from '../../tokens/values'
+import { ReasonTooltip } from '../../tooltip'
 
 // Kanso's app bar, from its AppBar page and the `k-appbar`, `k-topbar` and
 // `k-pagehead` classes, keeping Material Design's flexible bars' collapse.
@@ -79,6 +90,13 @@ import { motionDurationMs, motionEasing } from '../../tokens/values'
 // Kanso's bars have no fill change on scroll; `scrolled` draws the web bar's
 // `divider` under a phone bar instead, and both draw a `CanvasText` edge
 // under forced colours, where the hairline is a background.
+//
+// **A button in `trailing` may give up its label once the bar has
+// collapsed**, for the room the title then needs — `collapsesLabel` in Button,
+// which this bar tells through a context. The slot's column is as wide as the
+// button without its label at every moment, so the title beside it is laid out
+// and fitted once. The label goes as the titles start to change over, and the
+// top bar's title comes in only after it has gone — see `labelled`.
 //
 // `align="center"` is deprecated: Kanso's bars start their text at the
 // start. It keeps working, centred on the bar, and says so once in
@@ -593,6 +611,37 @@ const short = stylex.create({
   },
 })
 
+// A bar with a button that gives up its label — see
+// src/hooks/useButtonLabels.ts. The slot takes the title's column as well as
+// its own, held to its end, so a label reaches over the middle of the top bar
+// rather than widening the column.
+//
+// The top bar's title stands under that label until it has gone, and a figure
+// part covered reads as another figure. So the title is clear until then, and
+// comes in once the label has had its time, at once where nothing moves. It
+// goes at once, since the label comes back only where the title is clear.
+const labelled = stylex.create({
+  arrives: {
+    opacity: 1,
+    transitionDelay: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationMedium1,
+    },
+    transitionDuration: {
+      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: motion.durationShort2,
+    },
+    transitionProperty: 'opacity',
+    transitionTimingFunction: motion.easingStandard,
+  },
+  still: {
+    transitionProperty: 'none',
+  },
+  trailing: { gridArea: '1 / 2 / 2 / trailing' },
+  trailingFollowed: { gridArea: '1 / 2 / -1 / trailing' },
+  waits: { opacity: 0 },
+})
+
 const followStyles = stylex.create({
   // What the fades and the inset run on before anything is measured: how far
   // down the page head the headline starts, and how much of the bar leaves,
@@ -696,6 +745,11 @@ const rowStyles = stylex.create({
 // and the text taking what they leave.
 const START_COLUMNS = 'auto minmax(0, 1fr) auto'
 
+// The same with a button that gives up its label at the end, whose column is
+// as wide as the slot without it — see `labelled`.
+const LABELLED_COLUMN = 'var(--app-bar-end, auto)'
+const LABELLED_COLUMNS = `auto minmax(0, 1fr) ${LABELLED_COLUMN}`
+
 // The text in the second row runs under the slots as well as between them, so
 // it puts back what the row's padding held off an edge for a slot's glyph, and
 // the headline starts on the inset again. A function style for the reason the
@@ -759,7 +813,8 @@ type AppBarProps = {
    * then, the top bar shows `headline` instead, cut at its end, since a figure
    * cut short reads as another figure; it comes back once there is room. So a
    * wide button beside the bar's icon buttons can leave a narrow pane without
-   * it. A centred bar never sets it smaller or swaps it.
+   * it, unless the button gives up its label there — see `collapsesLabel` in
+   * `Button`. A centred bar never sets it smaller or swaps it.
    *
    * An element given here is mounted once and keeps its state through a swap.
    * A page rendered on a server shows `headline` until its code runs.
@@ -889,7 +944,8 @@ type AppBarProps = {
   subtitle?: ReactNode
   /**
    * Actions, at the far end: icon buttons, and on the web Kanso's one Add
-   * button before them.
+   * button before them. A `Button` with an `icon` and `collapsesLabel` is that
+   * icon alone while the bar is collapsed, and has its label again as it opens.
    */
   trailing?: ReactNode
   /**
@@ -1026,14 +1082,59 @@ function AppBar({
   const textRef = useCollapseMotion(collapse, align)
   const copyRef = useRef<HTMLDivElement>(null)
   const spareRef = useRef<HTMLDivElement>(null)
-  const held = useFollowedScroll({ copyRef, follows, headRef: textRef })
+  const endRef = useRef<HTMLDivElement>(null)
+  const refitRef = useRef<(() => void) | null>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const startRef = useRef<HTMLDivElement>(null)
+  const { isDrawn, isPast, isTight, moves, onPass, register, some } =
+    useButtonLabels({
+      collapses: size !== 'sm' && hasTrailing,
+      endRef,
+      refitRef,
+      rowRef,
+      startRef,
+    })
+  const held = useFollowedScroll({
+    copyRef,
+    follows,
+    headRef: textRef,
+    onPass,
+  })
+  // Whether the buttons are their icons alone: a bar held open for the keyboard
+  // shows whole, their labels included.
+  const isCollapsed =
+    some && (collapse || isTight || (follows && isPast && !held))
+  const labels = useMemo(
+    () => ({
+      isCollapsed,
+      isMeasured: some,
+      Label: CollapsingLabel,
+      moves,
+      name: nameButton,
+      register,
+      styles: collapsingStyles,
+    }),
+    [isCollapsed, moves, register, some],
+  )
+  // The top bar's title, clear for as long as a label may be over it.
+  const uncovered =
+    some &&
+    isDrawn &&
+    (isCollapsed
+      ? [labelled.arrives, !moves && labelled.still]
+      : labelled.waits)
   const hasHeadline = hasContent(headline)
   const hasSubtitle = hasContent(subtitle)
   const shortens = hasContent(collapsedHeadline)
   // Held to the room between the slots — see `short`. A centred bar's text is
   // as wide as its words rather than that room, so it has nothing to go by.
   const fits = follows && hasHeadline && shortens && !centred
-  const isTooWide = useFigureRoom({ blockRef: copyRef, fits, spareRef })
+  const isTooWide = useFigureRoom({
+    blockRef: copyRef,
+    fits,
+    refitRef,
+    spareRef,
+  })
   const showsShort = shortens && !isTooWide
 
   // How a following bar's own lines fade as the top bar covers them.
@@ -1063,8 +1164,15 @@ function AppBar({
               searches
                 ? WEB_SEARCH_COLUMNS
                 : centred
-                  ? centredColumns(contentInset, hasLeading, hasTrailing)
-                  : START_COLUMNS,
+                  ? centredColumns(
+                      contentInset,
+                      hasLeading,
+                      hasTrailing,
+                      some ? LABELLED_COLUMN : 'auto',
+                    )
+                  : some
+                    ? LABELLED_COLUMNS
+                    : START_COLUMNS,
               follows
                 ? 'var(--app-bar-row) 1fr'
                 : below
@@ -1080,6 +1188,7 @@ function AppBar({
                 hasSubtitle ? ROW_LINES.withSubtitle : ROW_LINES.headline,
               ),
           )}
+          ref={rowRef}
         >
           {withStart(
             searches,
@@ -1093,6 +1202,7 @@ function AppBar({
                     follows && followed.top,
                     follows && followed.leading,
                   )}
+                  ref={startRef}
                 >
                   {leading}
                 </div>
@@ -1179,6 +1289,7 @@ function AppBar({
                         type.section,
                         fits && short.headline,
                         styles.textOneLine,
+                        uncovered,
                       )}
                       key={showsShort ? 'short' : 'headline'}
                     >
@@ -1192,6 +1303,7 @@ function AppBar({
                         type.subtitle,
                         fits && short.subtitle,
                         styles.textOneLine,
+                        uncovered,
                       )}
                     >
                       {subtitle}
@@ -1231,9 +1343,14 @@ function AppBar({
                 styles.trailing,
                 follows && followed.top,
                 follows && followed.trailing,
+                some &&
+                  (follows ? labelled.trailingFollowed : labelled.trailing),
               )}
+              ref={endRef}
             >
-              {trailing}
+              <ButtonLabelsContext value={labels}>
+                {trailing}
+              </ButtonLabelsContext>
             </div>
           )}
         </div>
@@ -1272,16 +1389,19 @@ function AppBar({
  * with no slot puts back what that padding held off for a glyph as its
  * column's least width. A headline long enough to reach that edge stops on
  * the inset, as it does at the start.
+ *
+ * `end` is the least width of a trailing slot's column.
  */
 function centredColumns(
   contentInset: string,
   hasLeading: boolean,
   hasTrailing: boolean,
+  end: string,
 ) {
   const room = glyphRoom(contentInset, hasLeading || hasTrailing)
-  const side = (hasSlot: boolean) =>
-    hasSlot ? 'minmax(auto, 1fr)' : `minmax(${room}, 1fr)`
-  return `${side(hasLeading)} auto ${side(hasTrailing)}`
+  const side = (hasSlot: boolean, least: string) =>
+    `minmax(${hasSlot ? least : room}, 1fr)`
+  return `${side(hasLeading, 'auto')} auto ${side(hasTrailing, end)}`
 }
 
 /**
@@ -1386,6 +1506,15 @@ function isRightToLeft(element: Element) {
 /** The transform an element is drawn with, `none` reading as no change. */
 function matrixOf(element: Element) {
   return new DOMMatrixReadOnly(getComputedStyle(element).transform)
+}
+
+/** Puts a button that has given up its label in a tooltip with its name. */
+function nameButton(button: ReactElement, label: ReactNode) {
+  return (
+    <ReasonTooltip isName label={label}>
+      {button}
+    </ReasonTooltip>
+  )
 }
 
 /**

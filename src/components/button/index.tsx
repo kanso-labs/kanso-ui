@@ -19,12 +19,17 @@ import type {
   ButtonState,
   ButtonToggleForm,
 } from '../../button'
-import type { ButtonGroupItem, ButtonStyles } from '../../button/context'
+import type {
+  ButtonGroupItem,
+  ButtonLabels,
+  ButtonStyles,
+} from '../../button/context'
 import type { DrawnSize } from '../../button/size'
 
 import { ButtonBase, ToggleButtonBase } from '../../button'
 import {
   ButtonGroupItemContext,
+  ButtonLabelsContext,
   ButtonStylesContext,
 } from '../../button/context'
 import { groupPressHandlers } from '../../button/group'
@@ -33,6 +38,7 @@ import { drawnSize } from '../../button/size'
 import { pressThen } from '../../button/toggle'
 import { useMessages } from '../../i18n'
 import { joinIds } from '../../render/aria'
+import { hasContent } from '../../render/content'
 import { focus } from '../../styles/focus'
 import { kansoDisabled } from '../../styles/kanso-disabled'
 import { stateLayers } from '../../styles/state-layer'
@@ -160,6 +166,17 @@ import {
 // draw their selection by the group's corner and the bold label, and a
 // `text` button, whose corner has no container to show it, by an underline
 // in the label's colour beside the bold, as a selected tab is marked.
+//
+// **A button may give up its label in a collapsed AppBar.** Given
+// `collapsesLabel` it is drawn as its icon alone, as wide as it is tall, while
+// the bar around it is collapsed, as Material Design's extended FAB becomes a
+// FAB when the page is scrolled. It is one button throughout: the label is
+// clipped out of sight and stays its text, so its name, its place and its
+// focus do not change, and a tooltip shows the name to a reader who sees the
+// icon alone. The bar is what knows, through `ButtonLabelsContext`, and what
+// brings the tooltip and the label's drawing, in
+// src/button/collapsing-label.tsx, so a Button anywhere else pays for neither.
+// An unavailable button keeps its label, since its reason is there to be read.
 //
 // **Under forced colours a container is drawn as a rule.** That mode drops
 // the shadow and paints author backgrounds in a system colour, which left a
@@ -563,6 +580,26 @@ type ButtonProps = ButtonAvailability &
     /** A function may compute the class from the button's render state. */
     className?: ClassNameOrFunction<ButtonState>
     /**
+     * Has the button give up its label for its `icon` alone while the
+     * `AppBar` whose `trailing` it sits in is collapsed, and take it back as
+     * the bar opens, for a bar whose title needs the room. It stays one button
+     * with one name, and shows that name in a tooltip while the label is gone.
+     *
+     * It is for one labelled action in a phone bar's `md` or `lg`. The button
+     * is its icon at the top of the page as well where the row has no room
+     * for the label on one line. Anywhere else, without an `icon`, in a
+     * `ButtonGroup` or a `SplitButton` and beside `unavailableReason`, it
+     * changes nothing.
+     *
+     * The tooltip draws `children` a second time, so an element there with an
+     * `id` or a state of its own is on the page twice while the tooltip shows;
+     * a string is safe. A `Tooltip` of yours around the button gives way to the
+     * name until the label is back. In a bar held by `collapsed`, a long
+     * headline may pass under the label while that goes.
+     * @default false
+     */
+    collapsesLabel?: boolean
+    /**
      * Disables the press ripple. A press then draws its layer flat instead,
      * at Kanso's pressed opacity, 12%, which is the opacity the ripple
      * reaches too, so the button reads the same either way.
@@ -664,6 +701,7 @@ type ToggleVariant = Exclude<ButtonVariant, 'accent' | 'critical' | 'text'>
  */
 function Button({
   children,
+  collapsesLabel = false,
   defaultSelected,
   href,
   icon,
@@ -689,6 +727,9 @@ function Button({
   // A component drawn on Button, such as SpotlightCard's actions, lays its
   // own styles over the button's; see src/button/context.ts.
   const own = useContext(ButtonStylesContext)
+  // The app bar around it, for a button that gives up its label there.
+  const bar = useContext(ButtonLabelsContext)
+  const labels = collapsesLabel ? bar : null
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'Button')
   // A group that selects is React Aria's ToggleButtonGroup, whose buttons
   // have to be toggles to take part in its selection.
@@ -758,17 +799,33 @@ function Button({
     ? joinIds(props['aria-describedby'], reasonId)
     : props['aria-describedby']
 
+  const collapses =
+    labels !== null &&
+    group === null &&
+    !inSelectingGroup &&
+    !isUnavailable &&
+    hasContent(icon) &&
+    hasContent(children)
+
   // The icon goes in with the label, inside what ButtonBase hides while the
   // button is pending, so the ring takes the place of both.
-  const content =
-    icon === undefined ? (
-      reasoned
-    ) : (
-      <>
+  const content = collapses ? (
+    <labels.Label
+      icon={icon}
+      iconSize={iconSizes[size]}
+      labels={labels}
+      size={size}
+    >
+      {reasoned}
+    </labels.Label>
+  ) : (
+    <>
+      {icon === undefined ? null : (
         <span {...stylex.props(styles.icon, iconSizes[size])}>{icon}</span>
-        {reasoned}
-      </>
-    )
+      )}
+      {reasoned}
+    </>
+  )
 
   // A selecting ButtonGroup around it makes it React Aria's ToggleButton, to
   // take part in the group's selection — a text button too, which draws its
@@ -782,8 +839,8 @@ function Button({
         aria-describedby={describedBy}
         classes={
           isToggleVariant(variant)
-            ? toggleClasses(shape, size, variant, group, ripples)
-            : buttonClasses(shape, size, variant, group, ripples, own)
+            ? toggleClasses(shape, size, variant, group, ripples, null)
+            : buttonClasses(shape, size, variant, group, ripples, own, null)
         }
         // A selecting group's toggle takes no unavailable state — see the
         // header.
@@ -795,15 +852,23 @@ function Button({
     )
   }
 
-  return (
+  const collapsing = collapses ? labels : null
+  const button = (
     <ButtonBase
       {...props}
       {...press}
       aria-describedby={describedBy}
       classes={
         isToggle
-          ? toggleClasses(shape, size, toggleVariant, group, ripples)
-          : buttonClasses(shape, size, variant, group, ripples, own)
+          ? toggleClasses(
+              shape,
+              size,
+              toggleVariant,
+              group,
+              ripples,
+              collapsing,
+            )
+          : buttonClasses(shape, size, variant, group, ripples, own, collapsing)
       }
       // Marks a destructive action, so a Dialog or a Sheet opening never
       // places focus on it — see src/overlay/initial-focus.ts.
@@ -822,6 +887,17 @@ function Button({
       {content}
     </ButtonBase>
   )
+
+  // In the tooltip whether or not the label is gone, which is what keeps the
+  // button the same element, with its focus, as it goes and comes back.
+  return labels === null
+    ? button
+    : labels.name(
+        button,
+        collapses && labels.isCollapsed
+          ? (props['aria-label'] ?? children)
+          : undefined,
+      )
 }
 
 // The button's own classes, from React Aria's render state — see the header
@@ -836,6 +912,7 @@ function buttonClasses(
   group: ButtonGroupItem | null,
   ripples: boolean,
   own: ButtonStyles | null,
+  labels: ButtonLabels | null,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
@@ -845,6 +922,7 @@ function buttonClasses(
       sizes[size],
       shape === 'square' ? squareShapes[size] : roundShapes[size],
       variant === 'outlined' && edgedSizes[size],
+      labels?.styles(size, variant === 'outlined'),
       // Selected only in a selecting group, which these variants join for
       // the group's sake — see the header.
       state.isSelected === true && styles.selectedLabel,
@@ -901,6 +979,7 @@ function toggleClasses(
   variant: ToggleVariant,
   group: ButtonGroupItem | null,
   ripples: boolean,
+  labels: ButtonLabels | null,
 ) {
   const edged = variant === 'outlined' || variant === 'tonal'
   return (state: ButtonClassesState) => {
@@ -916,6 +995,7 @@ function toggleClasses(
       isSelected &&
         (shape === 'square' ? roundShapes[size] : squareShapes[size]),
       edged && edgedSizes[size],
+      labels?.styles(size, edged),
       isSelected && styles.selectedLabel,
       state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,

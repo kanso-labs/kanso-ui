@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import * as stylex from '@stylexjs/stylex'
-import { expect } from 'storybook/test'
+import { expect, waitFor } from 'storybook/test'
 
 import type { AppBarProps } from '.'
 
@@ -49,6 +49,22 @@ const BackIcon = () => (
     width="24"
   >
     <path d="M19 12H5M12 19l-7-7 7-7" />
+  </svg>
+)
+
+const AddIcon = () => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    height="1em"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="2"
+    viewBox="0 0 24 24"
+    width="1em"
+  >
+    <path d="M12 5v14M5 12h14" />
   </svg>
 )
 
@@ -144,6 +160,17 @@ const TWO_ACTIONS = (
   </>
 )
 
+// A labelled action before two others, which leaves a narrow bar's figure no
+// room until it gives up its label.
+const LABELLED_ACTION = (
+  <>
+    <Button collapsesLabel icon={<AddIcon />} variant="accent">
+      Add item
+    </Button>
+    {TWO_ACTIONS}
+  </>
+)
+
 const styles = stylex.create({
   // A frame around each sample, so a bar's own surface is legible against the
   // page rather than blending into it.
@@ -163,6 +190,10 @@ const styles = stylex.create({
   // to hold.
   narrow: {
     inlineSize: '320px',
+  },
+  // As wide as a list beside an open screen.
+  pane: {
+    inlineSize: '360px',
   },
   sample: {
     display: 'flex',
@@ -586,6 +617,46 @@ const CollapsedHeadlineTooWide: Story = {
   ),
 }
 
+// A button with `collapsesLabel`, on a page at its top and on one that is
+// scrolled. The bar takes its label away with the headline and gives it back
+// at the top, so the figure has the room the label took. It is one button
+// with one name in both.
+const CollapsesLabel: Story = {
+  play: async ({ canvas }) => {
+    const [first, second] = canvas.getAllByRole('button', { name: 'Add item' })
+    const bar = second.closest('header')
+    if (bar === null) {
+      throw new Error('expected the button to be in a bar')
+    }
+    await pageOf(bar).at(400)
+    // The motion is the button's own, and has a time rather than an offset.
+    await waitFor(async () => {
+      await expect(second.getBoundingClientRect().width).toBeCloseTo(40, 0)
+    })
+    await expect(first.getBoundingClientRect().width).toBeGreaterThan(100)
+    const [title] = bar.querySelectorAll('[inert] > div')
+    await waitFor(async () => {
+      await expect(getComputedStyle(title).opacity).toBe('1')
+    })
+    await expect(title.textContent).toBe('$1,245.32')
+  },
+  render: () => (
+    <div {...stylex.props(styles.pane, styles.stack)}>
+      {['At its top', 'Scrolled'].map((label) => (
+        <section aria-label={label} key={label}>
+          <ScrollingPage
+            collapsedHeadline="$1,245.32"
+            headline={FIGURE_HEADLINE}
+            paragraphs={LONG_PAGE}
+            subtitle={undefined}
+            trailing={LABELLED_ACTION}
+          />
+        </section>
+      ))}
+    </div>
+  ),
+}
+
 // A page that scrolls less than its page head is tall takes the bar with it
 // as far as it goes. The page keeps its length throughout, so nothing pulls
 // the bar back open.
@@ -709,6 +780,7 @@ export {
   Collapsed,
   CollapsedHeadline,
   CollapsedHeadlineTooWide,
+  CollapsesLabel,
   Collapsing,
   Default,
   HeadingLevel,

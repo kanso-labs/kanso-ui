@@ -28,6 +28,11 @@ type FigureRoom = {
   /** Whether the words are to fit at all. */
   fits: boolean
   /**
+   * Handed what fits the words again, for whatever changes the room itself and
+   * so cannot wait to be told of it.
+   */
+  refitRef: RefObject<(() => void) | null>
+  /**
    * The words again, out of sight, while the line shows the headline: what is
    * measured to tell when there is room for them. It is there only then, and
    * is the element the line showed them in, moved.
@@ -48,7 +53,7 @@ const PASSES = 4
  * type size leaves them room, 1 at the most. Returns whether no size does, so
  * that the line shows the headline in their place.
  */
-function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
+function useFigureRoom({ blockRef, fits, refitRef, spareRef }: FigureRoom) {
   // Too wide until measured, so a page from a server that opens scrolled shows
   // the headline until its code runs, and never a cut figure. The browser's
   // first paint of its own already knows.
@@ -109,6 +114,7 @@ function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
         })
       }
     }
+    refitRef.current = update
     // Wider or narrower with the window and the slots, taller with the text,
     // whose line height grows with it.
     const sizes = new ResizeObserver(update)
@@ -145,12 +151,13 @@ function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
     updateLoaded()
     return () => {
       left = true
+      refitRef.current = null
       sizes.disconnect()
       changes.disconnect()
       document.fonts.removeEventListener('loading', updateLoaded)
       block.style.removeProperty('--app-bar-fit')
     }
-  }, [blockRef, fits, spareRef])
+  }, [blockRef, fits, refitRef, spareRef])
   return fits && isTooWide
 }
 

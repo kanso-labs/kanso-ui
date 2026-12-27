@@ -46,6 +46,11 @@ type FollowedScroll = {
   follows: boolean
   /** The block under the row, holding the kicker, headline and subtitle. */
   headRef: RefObject<HTMLElement | null>
+  /**
+   * Told whether the page is scrolled past where the headline starts to give
+   * way to its copy, at first and again as that may have changed.
+   */
+  onPass: (isPast: boolean) => void
 }
 
 /** The bar's own elements, which every measure reads. */
@@ -81,7 +86,11 @@ function endingBy(limit: number, { from, to }: Span): Span {
     : { from: limit - length, to: limit }
 }
 
-function follow(parts: Parts, onHold: (holds: boolean) => void) {
+function follow(
+  parts: Parts,
+  onHold: (holds: boolean) => void,
+  onPass: (isPast: boolean) => void,
+) {
   const { bar, copy, head } = parts
   const row = head.parentElement ?? bar
   const timelines = CSS.supports('animation-timeline: scroll()')
@@ -119,6 +128,12 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
         String(shareOf(scroller.scrollTop, span)),
       )
     }
+  }
+
+  // By a pixel, since a page may end where the change starts, and rest at a
+  // fraction past it.
+  const tell = () => {
+    onPass(scroller.scrollTop - track.fades.handover.from >= 1)
   }
 
   const hold = (next: boolean) => {
@@ -205,6 +220,7 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
       track = measure(parts, scroller)
     }
     draw()
+    tell()
     if (asked) {
       hold(false)
     }
@@ -306,7 +322,20 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
   let frame = 0
   const isSlot = ({ target }: ResizeObserverEntry) =>
     target.parentElement === row && target !== copy && target !== head
-  const sizes = new ResizeObserver((entries) => {
+  // A slot that is only wider or narrower, as one is in every frame of a label
+  // going, is as tall as it was, and moves nothing measured here.
+  const heights = new WeakMap<Element, number>()
+  const isAsTall = (entry: ResizeObserverEntry) => {
+    const height = entry.borderBoxSize[0].blockSize
+    const last = heights.get(entry.target)
+    heights.set(entry.target, height)
+    return isSlot(entry) && height === last
+  }
+  const sizes = new ResizeObserver((all) => {
+    const entries = all.filter((entry) => !isAsTall(entry))
+    if (entries.length === 0) {
+      return
+    }
     cancelAnimationFrame(frame)
     // A slot that has grown makes the whole row grow, which a browser reports
     // as a loop when it happens in answer to a resize, so that waits a frame.
@@ -376,10 +405,12 @@ function follow(parts: Parts, onHold: (holds: boolean) => void) {
     }
     track = measure(parts, scroller)
     draw()
+    tell()
   }
 
   bind()
   draw()
+  tell()
   watch()
   bar.addEventListener('focusin', onFocus)
   bar.addEventListener('focusout', onBlur)
@@ -535,7 +566,12 @@ function shareOf(offset: number, { from, to }: Span) {
  * Has the bar around `headRef` follow what scrolls it — see the header — and
  * returns whether focus is holding its page head open.
  */
-function useFollowedScroll({ copyRef, follows, headRef }: FollowedScroll) {
+function useFollowedScroll({
+  copyRef,
+  follows,
+  headRef,
+  onPass,
+}: FollowedScroll) {
   const [held, setHeld] = useState(false)
   useLayoutEffect(() => {
     const copy = copyRef.current
@@ -544,8 +580,8 @@ function useFollowedScroll({ copyRef, follows, headRef }: FollowedScroll) {
     if (!follows || copy === null || head === null || bar == null) {
       return undefined
     }
-    return follow({ bar, copy, head }, setHeld)
-  }, [copyRef, follows, headRef])
+    return follow({ bar, copy, head }, setHeld, onPass)
+  }, [copyRef, follows, headRef, onPass])
   return held
 }
 
