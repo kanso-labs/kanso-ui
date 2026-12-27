@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.72.0](https://github.com/kanso-labs/kanso-ui/compare/v0.71.0...v0.72.0) (2026-12-27)
+
+
+### Features
+
+* **app-bar:** let a collapsed bar say something shorter than its headline ([#2690](https://github.com/kanso-labs/kanso-ui/issues/2690)) ([74139a4](https://github.com/kanso-labs/kanso-ui/commit/74139a499ccddfdad3f9ad6aa3c65e48549eb48e)), refs [#2689](https://github.com/kanso-labs/kanso-ui/issues/2689)
+
 ## [0.71.0](https://github.com/kanso-labs/kanso-ui/compare/v0.70.2...v0.71.0) (2026-12-26)
 
 
