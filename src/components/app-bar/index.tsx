@@ -91,9 +91,9 @@ import { ReasonTooltip } from '../../tooltip'
 // `divider` under a phone bar instead, and both draw a `CanvasText` edge
 // under forced colours, where the hairline is a background.
 //
-// **A button in a slot may give up its label once the bar has collapsed**, for
-// the room the title then needs — `collapsesLabel` in Button, which this bar
-// tells through a context. The column of the slot it is in is as wide as the
+// **A button in `trailing` may give up its label once the bar has
+// collapsed**, for the room the title then needs — `collapsesLabel` in Button,
+// which this bar tells through a context. The slot's column is as wide as the
 // button without its label at every moment, so the title beside it is laid out
 // and fitted once. The label goes as the titles start to change over, and the
 // top bar's title comes in only after it has gone — see `labelled`.
@@ -1086,13 +1086,14 @@ function AppBar({
   const refitRef = useRef<(() => void) | null>(null)
   const rowRef = useRef<HTMLDivElement>(null)
   const startRef = useRef<HTMLDivElement>(null)
-  const { isPast, isTight, moves, onPass, register, some } = useButtonLabels({
-    collapses: size !== 'sm' && hasTrailing,
-    endRef,
-    refitRef,
-    rowRef,
-    startRef,
-  })
+  const { isDrawn, isPast, isTight, moves, onPass, register, some } =
+    useButtonLabels({
+      collapses: size !== 'sm' && hasTrailing,
+      endRef,
+      refitRef,
+      rowRef,
+      startRef,
+    })
   const held = useFollowedScroll({
     copyRef,
     follows,
@@ -1118,6 +1119,7 @@ function AppBar({
   // The top bar's title, clear for as long as a label may be over it.
   const uncovered =
     some &&
+    isDrawn &&
     (isCollapsed
       ? [labelled.arrives, !moves && labelled.still]
       : labelled.waits)

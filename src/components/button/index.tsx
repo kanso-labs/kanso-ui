@@ -581,15 +581,21 @@ type ButtonProps = ButtonAvailability &
     className?: ClassNameOrFunction<ButtonState>
     /**
      * Has the button give up its label for its `icon` alone while the
-     * `AppBar` whose slot it sits in is collapsed, and take it back as the bar
-     * opens, for a bar whose title needs the room. It stays one button with
-     * one name, and shows that name in a tooltip while the label is gone.
+     * `AppBar` whose `trailing` it sits in is collapsed, and take it back as
+     * the bar opens, for a bar whose title needs the room. It stays one button
+     * with one name, and shows that name in a tooltip while the label is gone.
      *
      * It is for one labelled action in a phone bar's `md` or `lg`. The button
      * is its icon at the top of the page as well where the row has no room
      * for the label on one line. Anywhere else, without an `icon`, in a
-     * selecting `ButtonGroup` and beside `unavailableReason`, it changes
-     * nothing.
+     * `ButtonGroup` or a `SplitButton` and beside `unavailableReason`, it
+     * changes nothing.
+     *
+     * The tooltip draws `children` a second time, so an element there with an
+     * `id` or a state of its own is on the page twice while the tooltip shows;
+     * a string is safe. A `Tooltip` of yours around the button gives way to the
+     * name until the label is back. In a bar held by `collapsed`, a long
+     * headline may pass under the label while that goes.
      * @default false
      */
     collapsesLabel?: boolean

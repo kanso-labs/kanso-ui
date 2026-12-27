@@ -19,6 +19,11 @@ import type { LabelParts } from '../button/context'
 // Nothing here answers to a size it has set itself.
 
 type ButtonLabelsState = {
+  /**
+   * Whether any of the labels is one the page draws, gone or not. A button the
+   * page's own styles hide has none that could stand over the title.
+   */
+  isDrawn: boolean
   /** Whether the page is scrolled past where the bar's titles change over. */
   isPast: boolean
   /**
@@ -45,6 +50,7 @@ type LabelsRefs = {
 }
 
 const AT_REST: ButtonLabelsState = {
+  isDrawn: false,
   isPast: false,
   isTight: false,
   moves: false,
@@ -62,10 +68,13 @@ function createLabels() {
   let sizes: ResizeObserver | undefined
 
   // Read by React as a store, which draws a change before the next paint
-  // whatever told of it. A bar with no such button is never drawn again for it.
+  // whatever told of it, from the bar's second render on: what the first one's
+  // effects tell is looked for in useButtonLabels. A bar with no such button is
+  // never drawn again for it.
   const update = (change: Partial<ButtonLabelsState>) => {
     const next = { ...state, ...change }
     const isSame =
+      next.isDrawn === state.isDrawn &&
       next.isPast === state.isPast &&
       next.isTight === state.isTight &&
       next.moves === state.moves &&
@@ -115,14 +124,15 @@ function createLabels() {
 
     /** Returns whether the column has changed. */
     const measure = () => {
-      const width = lengthOf(end, 'width')
       // A bar that is not drawn, or one in jsdom, which has no layout.
-      if (width === 0) {
+      if (!isDrawn(end)) {
         return false
       }
+      const width = lengthOf(end, 'width')
+      const drawn = [...labels].filter(({ box }) => isDrawn(box))
       let shown = 0
       let whole = 0
-      for (const { box, lead, text } of labels) {
+      for (const { box, lead, text } of drawn) {
         shown += lengthOf(box, 'width') + lengthOf(lead, 'padding-inline-start')
         whole += widthOf(text) + lengthOf(text, 'padding-inline-end')
       }
@@ -133,7 +143,10 @@ function createLabels() {
         lengthOf(row, 'padding-inline-start') -
         lengthOf(row, 'padding-inline-end') -
         (start === null ? 0 : lengthOf(start, 'width') + marginsOf(start))
-      update({ isTight: rest + whole > room + ROUNDING })
+      update({
+        isDrawn: drawn.length > 0,
+        isTight: rest + whole > room + ROUNDING,
+      })
       if (Math.abs(rest - column) <= ROUNDING) {
         return false
       }
@@ -185,11 +198,16 @@ function createLabels() {
       sizes?.disconnect()
       sizes = undefined
       row.style.removeProperty('--app-bar-end')
-      update({ isTight: false, moves: false })
+      update({ isDrawn: false, isTight: false, moves: false })
     }
   }
 
   return { onPass, read: () => state, register, subscribe, watch }
+}
+
+/** Whether the page gives the element a box, be it one of no width. */
+function isDrawn(element: Element) {
+  return element.getClientRects().length > 0
 }
 
 /** A length in an element's own pixels, whatever draws it larger. */
@@ -223,6 +241,15 @@ function useButtonLabels({
 }: LabelsRefs & { collapses: boolean }) {
   const [labels] = useState(createLabels)
   const state = useSyncExternalStore(labels.subscribe, labels.read, readAtRest)
+  // React subscribes to a store only after a paint, and by then the buttons and
+  // the page have told of themselves. A look before it has a bar that arrives
+  // collapsed show its icons in its first frame. It is the same state, and no
+  // render, in a bar with no such button.
+  const [, look] = useState(labels.read)
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- before the paint
+    look(labels.read())
+  }, [labels])
   const watches = collapses && state.some
   useLayoutEffect(
     () =>

@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { act, render } from '@testing-library/react'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { I18nProvider } from 'react-aria-components'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -53,7 +54,14 @@ const BOTH = (
     {SEARCH}
   </>
 )
+const LINK = (
+  <Button collapsesLabel href="#item" icon={PLUS}>
+    {NAME}
+  </Button>
+)
 const PARENT = <Link href="#parent">Parent</Link>
+
+type OpenPage = ReturnType<typeof open>
 
 type PageProps = AppBarProps & {
   /** What the button is given over the prop under test. */
@@ -61,6 +69,8 @@ type PageProps = AppBarProps & {
     ButtonProps,
     'collapsesLabel' | 'icon' | 'size' | 'unavailableReason' | 'variant'
   >
+  /** Whether the page has its bar yet. */
+  hasBar?: boolean
   /** Where the page is scrolled as it opens. */
   opensAt?: number
   width?: string
@@ -79,11 +89,18 @@ async function frames() {
   await act(async () => {
     for (let frame = 0; frame < 2; frame += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-      await new Promise((resolve) => {
-        requestAnimationFrame(resolve)
-      })
+      await nextFrame()
     }
   })
+}
+
+/** Whether the button stands over any of the title while the title shows. */
+function isCovered({ button, copy }: Pick<OpenPage, 'button' | 'copy'>) {
+  const title = copy.firstElementChild!
+  return (
+    getComputedStyle(title).opacity !== '0' &&
+    button.getBoundingClientRect().left < title.getBoundingClientRect().right
+  )
 }
 
 /** Whether the words are drawn whole in the line that holds them. */
@@ -105,11 +122,17 @@ function labelOf(button: Element) {
   }
 }
 
-function open(props: PageProps = {}) {
+async function nextFrame() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(resolve)
+  })
+}
+
+function open(props: PageProps = {}, role: 'button' | 'link' = 'button') {
   const view = render(<Page {...props} />)
   const scroller = view.getByTestId('scroller')
   const bar = view.getByRole('banner')
-  const button = view.getByRole('button', { name: NAME })
+  const button = view.getByRole(role, { name: NAME })
   return {
     /** Scrolls to `offset`, and lets what that starts come to its end. */
     at: async (offset: number) => {
@@ -128,6 +151,7 @@ function open(props: PageProps = {}) {
 
 function Page({
   button,
+  hasBar = true,
   opensAt = 0,
   width = PANE.inlineSize,
   ...props
@@ -139,25 +163,82 @@ function Page({
   const page = useMemo(() => ({ ...PANE, inlineSize: width }), [width])
   return (
     <div data-testid="scroller" ref={scroller} style={page}>
-      <AppBar
-        collapsedHeadline={FIGURE}
-        headline={HEADLINE}
-        leading={BACK}
-        pinned
-        size="md"
-        trailing={
-          <>
-            <Button collapsesLabel icon={PLUS} {...button}>
-              {NAME}
-            </Button>
-            {SEARCH}
-          </>
-        }
-        {...props}
-      />
+      {hasBar && (
+        <AppBar
+          collapsedHeadline={FIGURE}
+          headline={HEADLINE}
+          leading={BACK}
+          pinned
+          size="md"
+          trailing={
+            <>
+              <Button collapsesLabel icon={PLUS} {...button}>
+                {NAME}
+              </Button>
+              {SEARCH}
+            </>
+          }
+          {...props}
+        />
+      )}
       <div data-testid="content" style={LONG} />
     </div>
   )
+}
+
+/**
+ * A root of its own, without the `act` Testing Library renders in. That runs
+ * every effect before it returns, which React otherwise leaves for after the
+ * first paint.
+ */
+function rootOf() {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  restore.push(() => {
+    root.unmount()
+    host.remove()
+    vi.unstubAllGlobals()
+  })
+  return {
+    /**
+     * Draws the page, and returns what the button's first commit left on it,
+     * read before React or the browser does anything more: how wide the button
+     * is, and what moves in the three frames that follow.
+     */
+    first: async (props: PageProps) => {
+      const committed = new Promise<HTMLElement>((resolve) => {
+        const changes = new MutationObserver(() => {
+          const button = [...host.querySelectorAll('button')].find(
+            ({ textContent }) => textContent === NAME,
+          )
+          if (button !== undefined) {
+            changes.disconnect()
+            resolve(button)
+          }
+        })
+        changes.observe(host, { childList: true, subtree: true })
+      })
+      root.render(<Page {...props} />)
+      const button = await committed
+      const { width } = button.getBoundingClientRect()
+      let moving = 0
+      for (let frame = 0; frame < 3; frame += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await nextFrame()
+        moving += transitionsOf(host).length
+      }
+      return { moving, width }
+    },
+    host,
+    render: async (props: PageProps) => {
+      root.render(<Page {...props} />)
+      await nextFrame()
+      await nextFrame()
+      await nextFrame()
+    },
+  }
 }
 
 /** Has every transition under the element come to its end. */
@@ -178,6 +259,7 @@ function styled(css: string) {
   restore.push(() => {
     sheet.remove()
   })
+  return sheet
 }
 
 function transitionsOf(element: Element) {
@@ -258,6 +340,44 @@ describe('a button that gives up its label', () => {
       ])
       expect(page.button).toHaveAccessibleName(NAME)
       expect(document.activeElement).toBe(page.button)
+    }
+  })
+
+  it('is one link too, that Enter follows at any moment', async () => {
+    const page = open({ trailing: LINK }, 'link')
+    const follows = vi.fn<(event: Event) => void>((event) => {
+      event.preventDefault()
+    })
+    window.addEventListener('click', follows, true)
+    restore.push(() => {
+      window.removeEventListener('click', follows, true)
+    })
+    act(() => {
+      page.button.focus({ preventScroll: true })
+    })
+    let presses = 0
+    for (const offset of [500, 0]) {
+      page.scroller.scrollTop = offset
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      for (const isSettled of [false, true]) {
+        if (isSettled) {
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          await settle(page.bar)
+        }
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await act(async () => {
+          await userEvent.keyboard('{Enter}')
+        })
+        presses += 1
+        expect(follows).toHaveBeenCalledTimes(presses)
+        expect(document.activeElement).toBe(page.button)
+        expect(page.view.getAllByRole('link', { name: NAME })).toEqual([
+          page.button,
+        ])
+        expect(page.button).toHaveAttribute('href', '#item')
+      }
+      expect(labelOf(page.button).width > 0).toBe(offset === 0)
     }
   })
 
@@ -436,10 +556,7 @@ describe('the motion', () => {
       expect(isWhole(title)).toBe(true)
       expect(page.copy.getBoundingClientRect().width).toBeCloseTo(room, 0)
       const isShown = getComputedStyle(title).opacity !== '0'
-      const isClear =
-        page.button.getBoundingClientRect().left >=
-        title.getBoundingClientRect().right
-      expect(isShown && !isClear).toBe(false)
+      expect(isCovered(page)).toBe(false)
       shown += isShown ? 1 : 0
       widths.push(page.button.getBoundingClientRect().width)
     }
@@ -450,6 +567,48 @@ describe('the motion', () => {
       expect(width).toBeLessThanOrEqual((widths[index - 1] ?? width) + 0.1)
     }
     await settle(page.bar)
+  })
+
+  it('turns round midway, and waits for the label again', async () => {
+    const page = open()
+    await frames()
+    const wide = page.button.getBoundingClientRect().width
+    const title = page.copy.firstElementChild!
+    const widthAt = async (time: number) => {
+      for (const transition of transitionsOf(page.bar)) {
+        transition.pause()
+        transition.currentTime = time
+      }
+      await frames()
+      expect(isCovered(page)).toBe(false)
+      return page.button.getBoundingClientRect().width
+    }
+
+    page.scroller.scrollTop = 500
+    await frames()
+    const going = await widthAt(60)
+    expect(going).toBeGreaterThan(CONTROL + 1)
+    expect(going).toBeLessThan(wide - 1)
+
+    // Back from where it was, with the title still clear.
+    page.scroller.scrollTop = 0
+    await frames()
+    expect(await widthAt(0)).toBeCloseTo(going, 0)
+    expect(getComputedStyle(title).opacity).toBe('0')
+    const coming = await widthAt(20)
+    expect(coming).toBeGreaterThan(going)
+
+    page.scroller.scrollTop = 500
+    await frames()
+    expect(await widthAt(0)).toBeCloseTo(coming, 0)
+    expect(getComputedStyle(title).opacity).toBe('0')
+    for (let time = 0; time <= 400; time += 20) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await widthAt(time)
+    }
+    await settle(page.bar)
+    expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
+    expect(getComputedStyle(title).opacity).toBe('1')
   })
 
   it('clears the title before the label is back over it', async () => {
@@ -485,6 +644,52 @@ describe('the motion', () => {
     expect(getComputedStyle(page.copy).opacity).toBe('1')
     await page.at(0)
     expect(page.button.getBoundingClientRect().width).toBeGreaterThan(100)
+  })
+})
+
+describe('the first frame', () => {
+  it.each<[string, PageProps]>([
+    ['held collapsed', { collapsed: true, pinned: false }],
+    [
+      'held collapsed, with a long title alone',
+      { collapsed: true, collapsedHeadline: undefined, pinned: false },
+    ],
+    [
+      'with no room for the label',
+      { collapsedHeadline: undefined, width: '200px' },
+    ],
+  ])('has the icon in a bar that arrives %s', async (_name, props) => {
+    const { moving, width } = await rootOf().first(props)
+    expect(width).toBeCloseTo(CONTROL, 0)
+    expect(moving).toBe(0)
+  })
+
+  it('has the icon in a bar that arrives on a scrolled page', async () => {
+    const page = rootOf()
+    const props = { collapsedHeadline: undefined }
+    await page.render({ ...props, hasBar: false })
+    page.host.firstElementChild!.scrollTop = 500
+    await nextFrame()
+    const { moving, width } = await page.first(props)
+    expect(width).toBeCloseTo(CONTROL, 0)
+    expect(moving).toBe(0)
+  })
+
+  it('has the icon where the button arrives in a collapsed bar', async () => {
+    const page = rootOf()
+    await page.render({ trailing: SEARCH })
+    page.host.firstElementChild!.scrollTop = 500
+    await nextFrame()
+    await nextFrame()
+    const { moving, width } = await page.first({ trailing: BOTH })
+    expect(width).toBeCloseTo(CONTROL, 0)
+    expect(moving).toBe(0)
+  })
+
+  it('has the label in a bar that arrives open', async () => {
+    const { moving, width } = await rootOf().first({})
+    expect(width).toBeGreaterThan(100)
+    expect(moving).toBe(0)
   })
 })
 
@@ -594,6 +799,37 @@ describe('the room beside it', () => {
     expect(right).toBeLessThanOrEqual(left)
     expect(left - right).toBeLessThan(12)
     expect(getComputedStyle(page.copy.firstElementChild!).opacity).toBe('1')
+  })
+
+  it.each([
+    ['beside another action', BOTH],
+    ['alone', ADD],
+  ])('is all there where the page hides it, %s', async (_name, trailing) => {
+    const page = open({ trailing })
+    const beside = page.copy.getBoundingClientRect().width
+    const sheet = styled(
+      'header button:not([aria-label]) { display: none !important; }',
+    )
+    await frames()
+    expect(page.copy.getBoundingClientRect().width).toBeGreaterThan(
+      beside + CONTROL - 1,
+    )
+    // No label is there to wait for, on the way down or back.
+    const title = page.copy.firstElementChild!
+    page.scroller.scrollTop = 500
+    await frames()
+    expect(getComputedStyle(title).opacity).toBe('1')
+    expect(transitionsOf(page.copy)).toEqual([])
+
+    sheet.remove()
+    await frames()
+    expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
+    expect(transitionsOf(page.button)).toEqual([])
+    expect(page.copy.getBoundingClientRect().width).toBeCloseTo(beside, 0)
+    expect(getComputedStyle(title).opacity).toBe('1')
+    // Told by the layout alone, which a browser may report — see the test of
+    // an action that grows.
+    errors.mockClear()
   })
 
   it('is its icon at the top too where the label has no room', async () => {

@@ -158,7 +158,9 @@ function rulesReaching(
         continue
       }
 
-      if (rule instanceof CSSGroupingRule) {
+      // Not a style rule, which is a grouping rule itself in a browser
+      // whose style rules hold others, as Firefox's do.
+      if (rule instanceof CSSGroupingRule && !(rule instanceof CSSStyleRule)) {
         walk([...rule.cssRules], held)
         continue
       }

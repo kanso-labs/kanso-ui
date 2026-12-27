@@ -35,7 +35,7 @@ type ButtonGroupItem = {
 }
 
 /**
- * What an AppBar tells the buttons in its slots that give up their label once
+ * What an AppBar tells the buttons in its `trailing` that give up their label once
  * it has collapsed — see `collapsesLabel` in Button.
  */
 type ButtonLabels = {
