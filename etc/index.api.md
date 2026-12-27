@@ -323,6 +323,7 @@ export type ButtonProps = ButtonAvailability & ButtonDOMProps & (ButtonLinkForm 
 })) & {
     children?: ReactNode;
     className?: ClassNameOrFunction<ButtonState>;
+    collapsesLabel?: boolean;
     disableRipple?: boolean;
     icon?: ReactNode;
     pendingLabel?: string;

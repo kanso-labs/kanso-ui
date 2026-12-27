@@ -29,6 +29,9 @@ import { TOOLTIP_DELAY, tooltipStyles } from './styles'
 // with its one arrangement fixed — below the button, or above it for want of
 // room — and drawn from the same styles, so the two look and move alike.
 //
+// An AppBar's button that has given up its label shows its name in it too —
+// `collapsesLabel` in Button — brought by the bar rather than by every Button.
+//
 // **It is here for its weight.** Every IconButton can be unavailable, so every
 // page with one carries what this imports, and TextField and Snackbar bring an
 // IconButton along. React Aria's trigger is light: when a tooltip opens and
@@ -68,7 +71,7 @@ function closersOf(around: ContextType<typeof FocusableContext>) {
 }
 
 /** The reason, portalled where every overlay goes, while there is one. */
-function Reason({ label }: { label: string | undefined }) {
+function Reason({ label }: { label: ReactNode }) {
   const state = useContext(TooltipTriggerStateContext)
   const buttonRef = useSlottedContext(TooltipContext)?.triggerRef
   const { getContainer } = usePortalContext()
@@ -118,7 +121,7 @@ function ReasonSurface({
 }: {
   buttonRef: RefObject<Element | null>
   getContainer: (() => HTMLElement | null) | null | undefined
-  label: string
+  label: ReactNode
   settledRef: RefCallback<HTMLElement>
   state: TriggerState
 }) {
@@ -229,11 +232,17 @@ function ReasonSurface({
  */
 function ReasonTooltip({
   children,
+  isName = false,
   label,
 }: {
   children: ReactNode
-  /** What the tooltip says, or undefined while the button is available. */
-  label: string | undefined
+  /**
+   * Whether the label is the button's own name rather than a word about it.
+   * The button is then not described by it, or the name would be read twice.
+   */
+  isName?: boolean
+  /** What the tooltip says, or undefined while there is nothing to say. */
+  label: ReactNode
 }) {
   // What a Tooltip around the button hands it, read before React Aria's
   // trigger below puts its own in the way.
@@ -244,7 +253,7 @@ function ReasonTooltip({
   return (
     <FocusableContext value={isOwn ? closersOf(around) : null}>
       <TooltipTrigger delay={TOOLTIP_DELAY}>
-        <TriggerScope around={around} isOwn={isOwn}>
+        <TriggerScope around={around} isName={isName} isOwn={isOwn}>
           {children}
         </TriggerScope>
         <Reason label={label} />
@@ -257,13 +266,16 @@ function ReasonTooltip({
 function TriggerScope({
   around,
   children,
+  isName,
   isOwn,
 }: {
   around: ContextType<typeof FocusableContext>
   children: ReactNode
+  isName: boolean
   isOwn: boolean
 }) {
-  const own = useContext(FocusableContext)
+  const trigger = useContext(FocusableContext)
+  const own = isName ? { ...trigger, 'aria-describedby': undefined } : trigger
   return (
     <FocusableContext value={isOwn ? own : around}>{children}</FocusableContext>
   )
