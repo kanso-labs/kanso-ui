@@ -8,6 +8,7 @@ import type { AppBarProps } from '.'
 import AppBar from '.'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
+import Button from '../button'
 import Container from '../container'
 import IconButton from '../icon-button'
 import Link from '../link'
@@ -556,6 +557,35 @@ const CollapsedHeadline: Story = {
   ),
 }
 
+// Beside a wide button the figure has no room even in the smallest type. The
+// bar shows its headline then, cut as any title is, since a figure cut short
+// reads as another figure.
+const CollapsedHeadlineTooWide: Story = {
+  play: async ({ canvas }) => {
+    const bar = canvas.getByRole('banner')
+    await pageOf(bar).at(400)
+    await expect(
+      bar.querySelector('[inert]')?.firstElementChild?.textContent,
+    ).toBe(FIGURE_HEADLINE)
+  },
+  render: () => (
+    <div {...stylex.props(styles.narrow)}>
+      <ScrollingPage
+        collapsedHeadline="US$ 1,245.32"
+        headline={FIGURE_HEADLINE}
+        paragraphs={LONG_PAGE}
+        subtitle={undefined}
+        trailing={
+          <>
+            <Button>Add item</Button>
+            {TWO_ACTIONS}
+          </>
+        }
+      />
+    </div>
+  ),
+}
+
 // A page that scrolls less than its page head is tall takes the bar with it
 // as far as it goes. The page keeps its length throughout, so nothing pulls
 // the bar back open.
@@ -678,6 +708,7 @@ export {
   CenterAligned,
   Collapsed,
   CollapsedHeadline,
+  CollapsedHeadlineTooWide,
   Collapsing,
   Default,
   HeadingLevel,

@@ -4,7 +4,8 @@ import sans from '@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-
 import mono from '@fontsource-variable/roboto-mono/files/roboto-mono-latin-wght-normal.woff2'
 import serif from '@fontsource-variable/roboto-serif/files/roboto-serif-latin-wght-normal.woff2'
 import { act, render } from '@testing-library/react'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { renderToString } from 'react-dom/server'
 import {
   afterAll,
   afterEach,
@@ -1268,6 +1269,26 @@ const WIDE = {
 } satisfies AppBarProps
 const PANE = { ...PHONE, inlineSize: '360px' } satisfies CSSProperties
 
+type Say = (words: string) => void
+
+/** Widens or narrows the page until its top bar has `room` for a title. */
+async function giveRoom(copy: Element, room: number) {
+  const scroller = copy.closest<HTMLElement>('[data-testid="scroller"]')!
+  const spare = room - copy.getBoundingClientRect().width
+  const { width } = scroller.getBoundingClientRect()
+  scroller.style.inlineSize = `${width + spare}px`
+  await frames()
+}
+
+/** A figure whose words are its own state, handed over as it mounts. */
+function Loaded({ onMount }: { onMount: (say: Say) => void }) {
+  const [words, setWords] = useState('$0')
+  useEffect(() => {
+    onMount(setWords)
+  }, [onMount])
+  return <span>{words}</span>
+}
+
 /** What a reader sees in the top bar, and whether all of it is there. */
 function shownIn(copy: Element) {
   const title = titleOf(copy)
@@ -1437,12 +1458,9 @@ describe.each([
       />
     )
     const small = <span style={face}>$2</span>
-    const { container, getByTestId, rerender } = render(bar(small))
+    const { container, rerender } = render(bar(small))
     const copy = container.querySelector('[inert]')!
-    // 50px of room, however wide the button's own words are drawn.
-    const { width } = copy.getBoundingClientRect()
-    getByTestId('scroller').style.inlineSize = `${360 + 50 - width}px`
-    await frames()
+    await giveRoom(copy, 50)
     expect(shownIn(copy)).toMatchObject({ isWhole: true, words: '$2' })
     rerender(bar(figure))
     await frames()
@@ -1451,6 +1469,125 @@ describe.each([
     await frames()
     expect(shownIn(copy)).toMatchObject({ isWhole: true, words: '$2' })
     expect(copy.textContent).toBe('$2')
+  })
+
+  it('is set in the smallest type before it gives way, and no smaller', async () => {
+    const page = open({
+      ...WIDE,
+      collapsedHeadline: figure,
+      headline: FIGURE_HEADLINE,
+      page: { ...PHONE, inlineSize: '800px' },
+    })
+    // Measured at 11px rather than worked out from a larger size, since some
+    // browsers round the width of each letter.
+    const title = titleOf(page.copy)
+    const probe = document.createElement('div')
+    probe.className = title.className
+    probe.innerHTML = title.innerHTML
+    probe.style.fontSize = '11px'
+    probe.style.position = 'absolute'
+    page.copy.append(probe)
+    const words = document.createRange()
+    words.selectNodeContents(probe)
+    const { width } = words.getBoundingClientRect()
+    probe.remove()
+
+    await giveRoom(page.copy, width + 1)
+    const small = shownIn(page.copy)
+    expect(small).toMatchObject({ isWhole: true, words: LONG_FIGURE })
+    expect(small.size).toBeGreaterThanOrEqual(11)
+    expect(small.size).toBeLessThan(12)
+
+    await giveRoom(page.copy, width - 1)
+    expect(shownIn(page.copy).words).toBe(FIGURE_HEADLINE)
+  })
+})
+
+describe('a shorter headline with a life of its own', () => {
+  it('is moved as it gives way and comes back, not mounted again', async () => {
+    const onMount = vi.fn<(say: Say) => void>()
+    const page = open({
+      ...WIDE,
+      collapsedHeadline: <Loaded onMount={onMount} />,
+      headline: FIGURE_HEADLINE,
+      page: PANE,
+    })
+    await giveRoom(page.copy, 50)
+    expect(shownIn(page.copy)).toMatchObject({ isWhole: true, words: '$0' })
+
+    act(() => {
+      onMount.mock.calls[0][0](LONG_FIGURE)
+    })
+    await wait(200)
+    expect(shownIn(page.copy).words).toBe(FIGURE_HEADLINE)
+    await giveRoom(page.copy, 300)
+    expect(shownIn(page.copy)).toMatchObject({
+      isWhole: true,
+      words: LONG_FIGURE,
+    })
+    expect(onMount).toHaveBeenCalledOnce()
+  })
+
+  // jsdom has no layout, and no box for a range to give.
+  it('is not measured in a bar that is not drawn', () => {
+    const box = vi
+      .spyOn(Range.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => {
+        throw new Error('expected no range to be asked for its box')
+      })
+    const { container } = render(
+      <div hidden>
+        <Page collapsedHeadline={FIGURE} headline={FIGURE_HEADLINE} />
+      </div>,
+    )
+    expect(container.querySelector('[inert]')!.textContent).toBe(FIGURE)
+    expect(box).not.toHaveBeenCalled()
+  })
+})
+
+describe('a shorter headline from a server', () => {
+  it.each([
+    ['a figure with room', BUSY, <b key="whole">{FIGURE}</b>, FIGURE],
+    ['a figure without', WIDE, <b key="cut">{LONG_FIGURE}</b>, FIGURE_HEADLINE],
+  ])('is the headline until %s is measured', async (_, slots, short, shown) => {
+    const problems = vi.fn<(problem: unknown) => void>()
+    vi.spyOn(console, 'error').mockImplementation(problems)
+    const element = (
+      <Page
+        {...slots}
+        collapsedHeadline={short}
+        headline={FIGURE_HEADLINE}
+        opensAt={900}
+        page={PANE}
+      />
+    )
+    const host = document.createElement('div')
+    host.innerHTML = renderToString(element)
+    document.body.append(host)
+    restore.push(() => {
+      host.remove()
+    })
+
+    // As the browser draws it before any code runs, already scrolled.
+    host.querySelector('[data-testid="scroller"]')!.scrollTop = 900
+    const copy = host.querySelector('[inert]')!
+    expect(shownIn(copy)).toEqual({
+      isWhole: false,
+      size: 22,
+      words: FIGURE_HEADLINE,
+    })
+
+    render(element, {
+      container: host,
+      hydrate: true,
+      onRecoverableError: problems,
+    })
+    expect(host.querySelector('[inert]')).toBe(copy)
+    expect(shownIn(copy).words).toBe(shown)
+    await frames()
+    expect(shownIn(copy).words).toBe(shown)
+    expect(host.querySelectorAll('h1')).toHaveLength(1)
+    expect(problems).not.toHaveBeenCalled()
   })
 })
 

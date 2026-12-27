@@ -761,6 +761,9 @@ type AppBarProps = {
    * wide button beside the bar's icon buttons can leave a narrow pane without
    * it. A centred bar never sets it smaller or swaps it.
    *
+   * An element given here is mounted once and keeps its state through a swap.
+   * A page rendered on a server shows `headline` until its code runs.
+   *
    * Only a bar that follows the scroll has it: `sm`, the web bar, a bar held
    * by `collapsed` and one without a `headline` ignore it.
    */
@@ -1166,6 +1169,9 @@ function AppBar({
                   inert
                   ref={copyRef}
                 >
+                  {/* The short headline has one key wherever it is, so that a
+                      swap moves it: mounted again, one that counts up to its
+                      figure would start over, fit, and be swapped for ever. */}
                   {!hasHeadline ? null : (
                     <div
                       {...stylex.props(
@@ -1174,6 +1180,7 @@ function AppBar({
                         fits && short.headline,
                         styles.textOneLine,
                       )}
+                      key={showsShort ? 'short' : 'headline'}
                     >
                       {showsShort ? collapsedHeadline : headline}
                     </div>
@@ -1199,6 +1206,7 @@ function AppBar({
                         short.headline,
                         short.spare,
                       )}
+                      key="short"
                       ref={spareRef}
                     >
                       {collapsedHeadline}

@@ -29,7 +29,8 @@ type FigureRoom = {
   fits: boolean
   /**
    * The words again, out of sight, while the line shows the headline: what is
-   * measured to tell when there is room for them. It is there only then.
+   * measured to tell when there is room for them. It is there only then, and
+   * is the element the line showed them in, moved.
    */
   spareRef: RefObject<HTMLElement | null>
 }
@@ -48,7 +49,10 @@ const PASSES = 4
  * that the line shows the headline in their place.
  */
 function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
-  const [isTooWide, setIsTooWide] = useState(false)
+  // Too wide until measured, so a page from a server that opens scrolled shows
+  // the headline until its code runs, and never a cut figure. The browser's
+  // first paint of its own already knows.
+  const [isTooWide, setIsTooWide] = useState(true)
   useLayoutEffect(() => {
     const block = blockRef.current
     if (!fits || block === null) {
@@ -58,19 +62,31 @@ function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
     // of the two the line shows, so one answer cannot undo the last.
     const measure = () => {
       const line = spareRef.current ?? block.firstElementChild
+      // Read as drawn, as the words' own width is, so a zoom or a transform
+      // makes no difference.
+      const room = block.getBoundingClientRect().width
       block.style.removeProperty('--app-bar-fit')
-      if (line === null) {
+      // A bar that is not drawn has nothing to fit. Nor has one in jsdom,
+      // which has no layout and whose ranges have no box to ask for.
+      if (line === null || room === 0) {
         return false
       }
       const words = document.createRange()
       words.selectNodeContents(line)
-      // Both widths are read as drawn, so a zoom or a transform makes no
-      // difference.
-      const room = block.getBoundingClientRect().width
       const taken = () => words.getBoundingClientRect().width
+      const give = (share: number) => {
+        block.style.setProperty('--app-bar-fit', String(share))
+      }
+      // The styles hold any share to their smallest size, so none at all asks
+      // for that. It comes first: words it does not help need no other try.
+      give(0)
+      const isWider = taken() > room
+      block.style.removeProperty('--app-bar-fit')
+      if (isWider) {
+        return true
+      }
       // More than once, since a browser that rounds the width of each letter
-      // draws smaller type wider than its size says. The styles hold any
-      // share to their smallest size, which is what the last pass asks for.
+      // draws smaller type wider than its size says.
       let share = 1
       for (let pass = 1; pass <= PASSES; pass += 1) {
         const width = taken()
@@ -78,13 +94,9 @@ function useFigureRoom({ blockRef, fits, spareRef }: FigureRoom) {
           return false
         }
         share = pass === PASSES ? 0 : ((share * room) / width) * SPARE
-        block.style.setProperty('--app-bar-fit', String(share))
+        give(share)
       }
-      if (taken() <= room) {
-        return false
-      }
-      block.style.removeProperty('--app-bar-fit')
-      return true
+      return false
     }
     setIsTooWide(measure())
     // Drawn with the change that asked for it, so no frame shows the words cut
