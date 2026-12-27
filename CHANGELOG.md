@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.72.1](https://github.com/kanso-labs/kanso-ui/compare/v0.72.0...v0.72.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **app-bar:** keep a short headline whole, or show the headline ([#2692](https://github.com/kanso-labs/kanso-ui/issues/2692)) ([8c4cf28](https://github.com/kanso-labs/kanso-ui/commit/8c4cf280af306517de6d92f456359d717323dd89))
+
 ## [0.72.0](https://github.com/kanso-labs/kanso-ui/compare/v0.71.0...v0.72.0) (2026-12-27)
 
 
