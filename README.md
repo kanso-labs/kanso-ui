@@ -320,6 +320,10 @@ with the whole headline as its name:
 />
 ```
 
+It is set smaller where the room between the slots is too narrow for it, down to
+11px. Where it does not fit even then, the bar shows the headline instead, cut
+at its end, until there is room again.
+
 `collapsed` holds the bar in one state instead, for a bar beside the element
 that scrolls rather than inside it. `useAppBarScroll` derives it from that
 element's scroll. Leave it out of a pinned bar inside its scroller, whose page
