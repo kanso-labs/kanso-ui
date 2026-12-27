@@ -565,23 +565,28 @@ const handover = stylex.create({
   },
 })
 
-// A `collapsedHeadline` is there to be read whole, and at large text a figure
-// is wider than the room between the slots, which do not shrink for it. So
-// its type stops growing where it fills that room, down to the size at which
-// a figure of twelve characters fits, such as "US$ 1,245.32" — see
-// src/hooks/useFigureRoom.ts. A figure at its own size loses nothing down to a
-// 320px window, with Back and two actions. The subtitle stops in the same
-// proportion.
+// A `collapsedHeadline` is there to be read whole, and at large text, in a
+// wide face or beside wide slots it is wider than the room between them. So
+// its type stops growing where it fills that room — see
+// src/hooks/useFigureRoom.ts. The subtitle stops in the same proportion.
 //
-// Neither goes below `label-small`, the smallest type the library sets, so
-// words that would need smaller type are cut, as a headline is. The page
-// head has both in full.
+// Neither goes below `label-small`, the smallest type the library sets. Words
+// too wide even for that give their line back to the headline, cut at its
+// end as any title is, since a figure cut short reads as another figure.
+// They stay in the block out of sight, for as long as that lasts, to be
+// measured against the room.
 //
 // The lines keep their roles' line heights, so the top bar is as tall with
 // this as without.
 const short = stylex.create({
   headline: {
     fontSize: `max(${typography.labelSmallSize}, ${typography.tSectionSize} * var(--app-bar-fit, 1))`,
+  },
+  spare: {
+    blockSize: 0,
+    insetInline: 0,
+    position: 'absolute',
+    visibility: 'hidden',
   },
   subtitle: {
     fontSize: `max(${typography.labelSmallSize}, ${typography.tBodySmallSize} * var(--app-bar-fit, 1))`,
@@ -749,11 +754,15 @@ type AppBarProps = {
    * wherever the page is scrolled. This is hidden from it and takes neither
    * the pointer nor the keyboard, so give it words rather than a link.
    *
-   * It stops growing with the reader's text where it fills the room between
-   * the slots, so a figure as long as "US$ 1,245.32" stays whole beside Back
-   * and two actions down to a 320px window, at twice the text size too. Longer
-   * words, and a narrower window, may cut it at its end. A centred bar has no
-   * such limit.
+   * It is set smaller where the room between the slots is too narrow for it,
+   * down to the library's smallest type, 11px. Where it does not fit even
+   * then, the top bar shows `headline` instead, cut at its end, since a figure
+   * cut short reads as another figure; it comes back once there is room. So a
+   * wide button beside the bar's icon buttons can leave a narrow pane without
+   * it. A centred bar never sets it smaller or swaps it.
+   *
+   * An element given here is mounted once and keeps its state through a swap.
+   * A page rendered on a server shows `headline` until its code runs.
    *
    * Only a bar that follows the scroll has it: `sm`, the web bar, a bar held
    * by `collapsed` and one without a `headline` ignore it.
@@ -802,7 +811,7 @@ type AppBarProps = {
    * A `pinned` bar that follows the scroll draws the headline and the
    * subtitle twice: in the page head, as the heading, and after it as the one
    * line the top bar shows, which is `inert` and hidden from a screen reader.
-   * `collapsedHeadline` gives that line shorter words.
+   * `collapsedHeadline` gives that line shorter words where they fit.
    * An element given here is mounted in both, so it should hold no state of
    * its own, and an `id` or a `ref` on it belongs on the bar or the page
    * instead. A test should look for the heading by its role, since its text
@@ -1016,6 +1025,7 @@ function AppBar({
   const oneLine = (centred && !below) || web
   const textRef = useCollapseMotion(collapse, align)
   const copyRef = useRef<HTMLDivElement>(null)
+  const spareRef = useRef<HTMLDivElement>(null)
   const held = useFollowedScroll({ copyRef, follows, headRef: textRef })
   const hasHeadline = hasContent(headline)
   const hasSubtitle = hasContent(subtitle)
@@ -1023,7 +1033,8 @@ function AppBar({
   // Held to the room between the slots — see `short`. A centred bar's text is
   // as wide as its words rather than that room, so it has nothing to go by.
   const fits = follows && hasHeadline && shortens && !centred
-  useFigureRoom(copyRef, fits)
+  const isTooWide = useFigureRoom({ blockRef: copyRef, fits, spareRef })
+  const showsShort = shortens && !isTooWide
 
   // How a following bar's own lines fade as the top bar covers them.
   const change = size === 'lg' ? handover.lg : handover.md
@@ -1158,6 +1169,9 @@ function AppBar({
                   inert
                   ref={copyRef}
                 >
+                  {/* The short headline has one key wherever it is, so that a
+                      swap moves it: mounted again, one that counts up to its
+                      figure would start over, fit, and be swapped for ever. */}
                   {!hasHeadline ? null : (
                     <div
                       {...stylex.props(
@@ -1166,8 +1180,9 @@ function AppBar({
                         fits && short.headline,
                         styles.textOneLine,
                       )}
+                      key={showsShort ? 'short' : 'headline'}
                     >
-                      {shortens ? collapsedHeadline : headline}
+                      {showsShort ? collapsedHeadline : headline}
                     </div>
                   )}
                   {!hasSubtitle ? null : (
@@ -1180,6 +1195,21 @@ function AppBar({
                       )}
                     >
                       {subtitle}
+                    </div>
+                  )}
+                  {!isTooWide ? null : (
+                    <div
+                      {...stylex.props(
+                        type.line,
+                        type.section,
+                        styles.textOneLine,
+                        short.headline,
+                        short.spare,
+                      )}
+                      key="short"
+                      ref={spareRef}
+                    >
+                      {collapsedHeadline}
                     </div>
                   )}
                 </div>
