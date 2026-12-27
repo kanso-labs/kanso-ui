@@ -1,9 +1,10 @@
 import type * as stylex from '@stylexjs/stylex'
-import type { ReactElement, ReactNode } from 'react'
+import type { ComponentType, ReactElement, ReactNode } from 'react'
 
 import { createContext } from 'react'
 
 import type { ButtonState } from '.'
+import type { DrawnSize } from './size'
 
 // What a group hands each Button or IconButton in it: ButtonGroup's two
 // variants and SplitButton's two halves. Apart from ./index.tsx so that file
@@ -45,15 +46,22 @@ type ButtonLabels = {
    * line. Before that, as on a page from a server, a label wraps as any does.
    */
   isMeasured: boolean
+  /**
+   * Draws a button's icon and label, the label as one that goes. The bar brings
+   * this and `styles`, since a Button on its own has no use for their weight.
+   */
+  Label: ComponentType<CollapsingLabelProps>
   /** Whether a change is drawn moving, which the first one is not. */
   moves: boolean
   /**
-   * Puts a button in the tooltip that shows its name while its label is gone.
-   * The bar brings it, since a Button on its own has no use for its weight.
+   * Puts a button in the tooltip that shows its name while its label is gone,
+   * which the bar brings too.
    */
   name: (button: ReactElement, label: ReactNode) => ReactElement
   /** Tells the bar of a label's elements, until the returned call. */
   register: (parts: LabelParts) => () => void
+  /** What such a button lays over its size's own styles, edged or not. */
+  styles: (size: DrawnSize, isEdged: boolean) => stylex.StyleXStyles[]
 }
 
 /**
@@ -65,6 +73,17 @@ type ButtonLabels = {
  * does. Private to the library: nothing outside `src` provides it.
  */
 type ButtonStyles = (state: ButtonState) => stylex.StyleXStyles[]
+
+/** What a button that gives up its label hands the bar's drawing of it. */
+type CollapsingLabelProps = {
+  /** The label. */
+  children: ReactNode
+  icon: ReactNode
+  /** The size's own type size for the icon, which the icon is drawn at. */
+  iconSize: stylex.StyleXStyles
+  labels: ButtonLabels
+  size: DrawnSize
+}
 
 /** The five sizes Button and IconButton share. */
 type GroupSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
@@ -89,6 +108,7 @@ export type {
   ButtonGroupItem,
   ButtonLabels,
   ButtonStyles,
+  CollapsingLabelProps,
   GroupSize,
   LabelParts,
 }

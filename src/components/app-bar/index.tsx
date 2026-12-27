@@ -13,7 +13,9 @@ import {
 
 import type { RenderComponentProps } from '../../render/useRender'
 
+import { CollapsingLabel } from '../../button/collapsing-label'
 import { ButtonLabelsContext } from '../../button/context'
+import { collapsingStyles } from '../../button/label-styles'
 import { warnDeprecated } from '../../deprecation'
 import {
   COLLAPSED_BLOCK_SIZE,
@@ -1105,9 +1107,11 @@ function AppBar({
     () => ({
       isCollapsed,
       isMeasured: some,
+      Label: CollapsingLabel,
       moves,
       name: nameButton,
       register,
+      styles: collapsingStyles,
     }),
     [isCollapsed, moves, register, some],
   )

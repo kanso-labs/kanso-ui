@@ -19,11 +19,14 @@ import type {
   ButtonState,
   ButtonToggleForm,
 } from '../../button'
-import type { ButtonGroupItem, ButtonStyles } from '../../button/context'
+import type {
+  ButtonGroupItem,
+  ButtonLabels,
+  ButtonStyles,
+} from '../../button/context'
 import type { DrawnSize } from '../../button/size'
 
 import { ButtonBase, ToggleButtonBase } from '../../button'
-import { CollapsingLabel } from '../../button/collapsing-label'
 import {
   ButtonGroupItemContext,
   ButtonLabelsContext,
@@ -171,8 +174,9 @@ import {
 // clipped out of sight and stays its text, so its name, its place and its
 // focus do not change, and a tooltip shows the name to a reader who sees the
 // icon alone. The bar is what knows, through `ButtonLabelsContext`, and what
-// brings the tooltip, so a Button anywhere else pays for neither. An
-// unavailable button keeps its label, since its reason is there to be read.
+// brings the tooltip and the label's drawing, in
+// src/button/collapsing-label.tsx, so a Button anywhere else pays for neither.
+// An unavailable button keeps its label, since its reason is there to be read.
 //
 // **Under forced colours a container is drawn as a rule.** That mode drops
 // the shadow and paints author backgrounds in a system colour, which left a
@@ -490,36 +494,6 @@ const edgedSizes = stylex.create({
   xs: { paddingInline: `calc(${spacing.kansoLg} - ${EDGE})` },
 })
 
-// A button that can give up its label: the padding the icon alone has, which
-// makes it as wide as it is tall, and no gap. The rest of the size's padding
-// and the gap are in what goes with the label — see `labelStyles` in
-// src/button/styles.ts — so the button is as wide as any other while its label
-// shows. Without it, it is narrower than the touch target, so the press area
-// reaches past the sides as well.
-const COLLAPSED_PADDINGS = {
-  lg: `(${sizing.kansoControlXl} - ${sizing.kansoIconLg}) / 2`,
-  md: `(${sizing.kansoControlMd} - ${sizing.kansoIconMd}) / 2`,
-  xs: `(${sizing.kansoControlSm} - ${sizing.kansoIconMd}) / 2`,
-} as const
-
-const collapsingSizes = stylex.create({
-  lg: { gap: 0, paddingInline: `calc(${COLLAPSED_PADDINGS.lg})` },
-  md: {
-    '::before': {
-      insetInline: `min(0px, calc((100% - ${TARGET_SIZE}) / 2))`,
-    },
-    gap: 0,
-    paddingInline: `calc(${COLLAPSED_PADDINGS.md})`,
-  },
-  xs: { gap: 0, paddingInline: `calc(${COLLAPSED_PADDINGS.xs})` },
-})
-
-const collapsingEdgedSizes = stylex.create({
-  lg: { paddingInline: `calc(${COLLAPSED_PADDINGS.lg} - ${EDGE})` },
-  md: { paddingInline: `calc(${COLLAPSED_PADDINGS.md} - ${EDGE})` },
-  xs: { paddingInline: `calc(${COLLAPSED_PADDINGS.xs} - ${EDGE})` },
-})
-
 // The icon each size draws. The gap before it is the size's own.
 const iconSizes = stylex.create({
   lg: { fontSize: sizing.kansoIconLg },
@@ -830,14 +804,14 @@ function Button({
   // The icon goes in with the label, inside what ButtonBase hides while the
   // button is pending, so the ring takes the place of both.
   const content = collapses ? (
-    <CollapsingLabel
+    <labels.Label
       icon={icon}
       iconSize={iconSizes[size]}
       labels={labels}
       size={size}
     >
       {reasoned}
-    </CollapsingLabel>
+    </labels.Label>
   ) : (
     <>
       {icon === undefined ? null : (
@@ -859,8 +833,8 @@ function Button({
         aria-describedby={describedBy}
         classes={
           isToggleVariant(variant)
-            ? toggleClasses(shape, size, variant, group, ripples, false)
-            : buttonClasses(shape, size, variant, group, ripples, own, false)
+            ? toggleClasses(shape, size, variant, group, ripples, null)
+            : buttonClasses(shape, size, variant, group, ripples, own, null)
         }
         // A selecting group's toggle takes no unavailable state — see the
         // header.
@@ -872,6 +846,7 @@ function Button({
     )
   }
 
+  const collapsing = collapses ? labels : null
   const button = (
     <ButtonBase
       {...props}
@@ -879,8 +854,15 @@ function Button({
       aria-describedby={describedBy}
       classes={
         isToggle
-          ? toggleClasses(shape, size, toggleVariant, group, ripples, collapses)
-          : buttonClasses(shape, size, variant, group, ripples, own, collapses)
+          ? toggleClasses(
+              shape,
+              size,
+              toggleVariant,
+              group,
+              ripples,
+              collapsing,
+            )
+          : buttonClasses(shape, size, variant, group, ripples, own, collapsing)
       }
       // Marks a destructive action, so a Dialog or a Sheet opening never
       // places focus on it — see src/overlay/initial-focus.ts.
@@ -924,7 +906,7 @@ function buttonClasses(
   group: ButtonGroupItem | null,
   ripples: boolean,
   own: ButtonStyles | null,
-  collapses: boolean,
+  labels: ButtonLabels | null,
 ) {
   return (state: ButtonClassesState) =>
     stylex.props(
@@ -934,8 +916,7 @@ function buttonClasses(
       sizes[size],
       shape === 'square' ? squareShapes[size] : roundShapes[size],
       variant === 'outlined' && edgedSizes[size],
-      collapses && collapsingSizes[size],
-      collapses && variant === 'outlined' && collapsingEdgedSizes[size],
+      labels?.styles(size, variant === 'outlined'),
       // Selected only in a selecting group, which these variants join for
       // the group's sake — see the header.
       state.isSelected === true && styles.selectedLabel,
@@ -992,7 +973,7 @@ function toggleClasses(
   variant: ToggleVariant,
   group: ButtonGroupItem | null,
   ripples: boolean,
-  collapses: boolean,
+  labels: ButtonLabels | null,
 ) {
   const edged = variant === 'outlined' || variant === 'tonal'
   return (state: ButtonClassesState) => {
@@ -1008,8 +989,7 @@ function toggleClasses(
       isSelected &&
         (shape === 'square' ? roundShapes[size] : squareShapes[size]),
       edged && edgedSizes[size],
-      collapses && collapsingSizes[size],
-      collapses && edged && collapsingEdgedSizes[size],
+      labels?.styles(size, edged),
       isSelected && styles.selectedLabel,
       state.isHovered && !state.isPressed && stateLayers.hovered,
       state.isFocusVisible && stateLayers.focused,

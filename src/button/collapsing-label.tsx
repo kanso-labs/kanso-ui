@@ -1,27 +1,14 @@
-import type { ReactNode } from 'react'
-
 import * as stylex from '@stylexjs/stylex'
 import { useLayoutEffect, useRef } from 'react'
 
-import type { ButtonLabels } from './context'
-import type { DrawnSize } from './size'
+import type { CollapsingLabelProps } from './context'
 
-import { labelStyles, leadSizes, textSizes } from './styles'
+import { labelStyles, leadSizes, textSizes } from './label-styles'
 
 // The icon and the label of a button that gives up the label while the app bar
 // it sits in is collapsed — `collapsesLabel` in Button. The label is never
-// taken out: it is clipped to nothing and clear, and stays the text the button
-// is named by.
-
-type CollapsingLabelProps = {
-  /** The label. */
-  children: ReactNode
-  icon: ReactNode
-  /** The size's own type size for the icon, which the icon is drawn at. */
-  iconSize: stylex.StyleXStyles
-  labels: ButtonLabels
-  size: DrawnSize
-}
+// taken out: it is clipped to nothing and transparent, and stays the text the
+// button is named by.
 
 function CollapsingLabel({
   children,

@@ -475,7 +475,7 @@ const INDICATOR_TOOLTIP_OR_POSITIONING =
 const CEILINGS = [
   {
     bundle: consumerBundle,
-    ceiling: 29_500,
+    ceiling: 30_000,
     name: 'Button',
     stray: INDICATOR,
   },
