@@ -295,13 +295,14 @@ async function restOnTheWay(canvasElement: HTMLElement) {
     const isThere = section.ariaLabel === THERE
     // The page's own subtitle goes a little later than the headline docks.
     const there = Math.ceil(Math.max(dock, offsetOf('subtitle-to')))
-    // Where the top bar's foot is half way down the first line.
+    // Where the top bar's foot goes through the first line, which shrinks
+    // towards its baseline.
     const { bottom, height, top } = headline.getBoundingClientRect()
     const line = Number.parseFloat(getComputedStyle(headline).lineHeight)
     const lines = Math.max(1, Math.round(height / line))
     const crossing =
       top +
-      (bottom - top) / lines / 2 -
+      ((bottom - top) / lines) * 0.6 -
       bar.getBoundingClientRect().top -
       COLLAPSED_BLOCK_SIZE
     // oxlint-disable-next-line no-await-in-loop -- inherently sequential

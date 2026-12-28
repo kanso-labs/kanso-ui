@@ -312,6 +312,13 @@ page does. It fades into the small bar without moving instead where the bar has
 a `collapsedHeadline` or is `align="center"`, where the reader has asked for
 less motion, and in a browser without
 [scroll-driven animations](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Scroll-driven_animations).
+Safari 26.0 to 26.3 runs those on the main thread, so there the headline may be
+a frame behind the page.
+
+Words that do not fit between the slots fade out at the end of that room as the
+headline shrinks. That takes an opaque bar: with a half-transparent
+`background-color` of your own, a headline too wide for the room fades across in
+place too.
 
 The collapsed bar has one line for the headline and cuts a longer one at its
 end. Where the part worth keeping is there, such as a figure, give the bar a

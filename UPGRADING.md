@@ -1412,4 +1412,24 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
 - **The headline is in the document twice**, as before, the second time `inert`
   and hidden from a screen reader. Find it by its `heading` role.
 - **CSS of your own on the heading** must not set `transform`, `translate`,
-  `transform-origin`, `clip-path`, `position` or `z-index`.
+  `transform-origin`, `clip-path`, `position`, `z-index` or a background, nor
+  style its `::after`, which the bar draws.
+- **The heading is `position: relative`**, so something absolutely placed inside
+  the headline is placed from the heading, where it was placed from the bar.
+- **No element is added to the bar's row or taken from it**, and the page head
+  clips nothing: a menu or a focus ring that hangs out of it shows as before.
+  The heading itself is clipped to its first line, and only once it has gone,
+  where it had several.
+- **A headline wider than the room between the slots** fades at the end of that
+  room as it shrinks, and the title that takes over ends in an ellipsis as
+  before. A page that stops half way rests on the faded one. In a bar whose own
+  colour is half transparent such a headline still fades across in place, since
+  a colour one sees through cannot hide the words that do not fit. So does one
+  that would end past the edge of the page beside a very wide slot.
+- **The page's subtitle goes later**: as the top bar covers it, over its own
+  height, where it went with the headline before that. The top bar's comes in
+  with the title, so under a headline of several lines both are drawn for a
+  while.
+- **In Safari 26.0 to 26.3** the headline may be a frame behind the page. Those
+  versions run scroll-driven animations on the main thread, and Safari 26.4 does
+  not.
