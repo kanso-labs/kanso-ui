@@ -1,0 +1,1368 @@
+import type { CSSProperties, ReactNode } from 'react'
+
+import sans from '@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2'
+import optical from '@fontsource-variable/roboto-serif/files/roboto-serif-latin-opsz-normal.woff2'
+import serif from '@fontsource-variable/roboto-serif/files/roboto-serif-latin-wght-normal.woff2'
+import { act, render } from '@testing-library/react'
+import { useLayoutEffect, useRef } from 'react'
+import { renderToString } from 'react-dom/server'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { page as tab, userEvent } from 'vitest/browser'
+
+import type { AppBarProps } from '.'
+
+import AppBar from '.'
+import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
+import { declarationsHeld } from '../../styles/stylesheet.testing'
+import { motionDurationMs } from '../../tokens/values'
+import Button from '../button'
+import IconButton from '../icon-button'
+import Link from '../link'
+
+// The headline of a following bar on its way to the top bar. Its own file,
+// since what is read here is where a title is drawn at each offset, against
+// what the page and the top bar's title say, rather than how the bar follows.
+
+const STRIP = COLLAPSED_BLOCK_SIZE
+
+const BLOCK = { display: 'block' } satisfies CSSProperties
+const PHONE = {
+  blockSize: '400px',
+  inlineSize: '390px',
+  overflowY: 'auto',
+} satisfies CSSProperties
+const NARROW = { ...PHONE, inlineSize: '320px' } satisfies CSSProperties
+const LONG = { blockSize: '2000px' } satisfies CSSProperties
+const NOTCHED = { paddingBlockStart: '30px' } satisfies CSSProperties
+// What hangs out of the page head, and what it hangs from.
+const HANGS = {
+  blockSize: '300px',
+  inlineSize: '120px',
+  insetBlockStart: '100%',
+  insetInlineStart: 0,
+  position: 'absolute',
+  zIndex: 2,
+} satisfies CSSProperties
+const HOLDS = { position: 'relative' } satisfies CSSProperties
+const TINTED = { backgroundColor: 'rgb(200 0 0)' } satisfies CSSProperties
+
+// What a mark takes: nothing, with its foot on the baseline of its line.
+const MARK = { display: 'inline-block' } satisfies CSSProperties
+
+const BACK = <IconButton aria-label="Back" />
+const PARENT = <Link href="#parent">Parent</Link>
+const MORE = <IconButton aria-label="More" />
+const TWO = (
+  <>
+    <IconButton aria-label="Search" />
+    {MORE}
+  </>
+)
+const PLUS = <svg height="1em" viewBox="0 0 24 24" width="1em" />
+const HIDDEN = <b hidden>Headline</b>
+const THREE = (
+  <>
+    {TWO}
+    <IconButton aria-label="Edit" />
+  </>
+)
+const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
+
+const TWO_LINES = 'A headline that needs two lines'
+const THREE_LINES = 'A headline long enough to need three lines of a phone'
+const ONE_LONG_LINE = 'Headline of one line'
+// As long a line as a phone holds at each size.
+const LINE = { lg: 'Headline one', md: ONE_LONG_LINE } as const
+
+type PageProps = AppBarProps & {
+  /** The box the scroller is in. */
+  around?: CSSProperties
+  /** The content's height. */
+  body?: CSSProperties
+  dir?: 'ltr' | 'rtl'
+  /** Where the page is scrolled as it opens. */
+  opensAt?: number
+  page?: CSSProperties
+}
+
+type Point = { x: number; y: number }
+
+/** A slot of a size of its own. */
+function boxOf(blockSize: number, inlineSize: number) {
+  return <svg height={blockSize} style={BLOCK} width={inlineSize} />
+}
+
+/** A link to a stylesheet, whose rules come after it is in the page. */
+async function comesLate(css: string) {
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = URL.createObjectURL(new Blob([css], { type: 'text/css' }))
+  restore.push(() => {
+    link.remove()
+    URL.revokeObjectURL(link.href)
+  })
+  await act(async () => {
+    await new Promise((resolve) => {
+      link.addEventListener('load', resolve)
+      document.head.append(link)
+    })
+  })
+}
+
+/** A finger that takes the page to `offset`, lets go and is waited for. */
+async function dragTo(page: ReturnType<typeof open>, offset: number) {
+  const touch = (type: string, fingers: number) => {
+    page.scroller.dispatchEvent(
+      new TouchEvent(type, {
+        bubbles: true,
+        touches: Array.from(
+          { length: fingers },
+          (_, identifier) => new Touch({ identifier, target: page.scroller }),
+        ),
+      }),
+    )
+  }
+  touch('touchstart', 1)
+  touch('touchmove', 1)
+  await page.at(offset)
+  touch('touchend', 0)
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350 + motionDurationMs.medium1)
+    })
+  })
+  return page.scroller.scrollTop
+}
+
+/** Holds the headline to its place, and the two opacities to one. */
+async function expectFades(page: ReturnType<typeof open>) {
+  expect(travels(page.bar)).toBe(false)
+  let between = 0
+  for (let offset = 0; offset <= page.range; offset += 2) {
+    // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+    const { copy, headline, large } = await page.at(offset)
+    const style = getComputedStyle(page.heading)
+    expect(copy + headline).toBeCloseTo(1, 2)
+    expect(style.transform).toBe('none')
+    expect(style.translate).toBe('none')
+    expect(large.start.x).toBeCloseTo(page.rest.large.start.x, 1)
+    between += copy > 0 && headline > 0 ? 1 : 0
+  }
+  expect(between).toBeGreaterThan(0)
+  expect(page.read().copy).toBe(1)
+  expect(getComputedStyle(page.heading).zIndex).toBe('auto')
+}
+
+/** The patch over the words that go past the room. */
+function fadeOf(heading: Element) {
+  return getComputedStyle(heading, '::after')
+}
+
+/** Two frames: one to report a scroll, one to draw what answers it. */
+async function frames() {
+  await act(async () => {
+    for (let frame = 0; frame < 2; frame += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+    }
+  })
+}
+
+/** What the bar was handed for the travel, by name. */
+function handed(bar: HTMLElement) {
+  return Object.fromEntries(
+    Array.from(bar.style)
+      .filter((name) => name.startsWith('--app-bar-') && !/gone/u.test(name))
+      .map((name) => [name, bar.style.getPropertyValue(name)]),
+  )
+}
+
+/** How far from the bar's colour each column of its top bar is painted. */
+async function inked(page: ReturnType<typeof open>, rows: number) {
+  const shot = await tab.screenshot({
+    element: page.scroller,
+    save: false,
+  })
+  const image = new Image()
+  image.src = `data:image/png;base64,${shot}`
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const context = canvas.getContext('2d')!
+  context.drawImage(image, 0, 0)
+  const scale = image.width / page.scroller.offsetWidth
+  const { data, width } = context.getImageData(
+    0,
+    0,
+    image.width,
+    Math.round(rows * scale),
+  )
+  // The top corner is the bar's own colour, wherever the page is.
+  const columns = Array.from({ length: page.scroller.offsetWidth }, () => 0)
+  for (let at = 0; at < data.length; at += 4) {
+    const column = Math.floor(((at / 4) % width) / scale)
+    const apart = Math.max(
+      Math.abs(data[at] - data[0]),
+      Math.abs(data[at + 1] - data[1]),
+      Math.abs(data[at + 2] - data[2]),
+    )
+    columns[column] = Math.max(columns[column], apart)
+  }
+  return columns
+}
+
+function layerOf(element: Element, pseudo?: string) {
+  return Number(getComputedStyle(element, pseudo).zIndex)
+}
+
+/** The words with a mark at either end, which say where they are drawn. */
+function marked(words: ReactNode) {
+  return (
+    <>
+      <i data-mark="start" style={MARK} />
+      {words}
+      <i data-mark="end" style={MARK} />
+    </>
+  )
+}
+
+/** Answers the query for reduced motion as `reduces` says at the time. */
+function motion() {
+  const matchMedia = window.matchMedia.bind(window)
+  const list = Object.assign(new EventTarget(), { matches: true })
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query.includes('prefers-reduced-motion')
+      ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one part of a query the bar reads
+        (list as unknown as MediaQueryList)
+      : matchMedia(query),
+  )
+  return (reduces: boolean) => {
+    list.matches = reduces
+    list.dispatchEvent(new Event('change'))
+  }
+}
+
+function opacityOf(element: Element) {
+  return Number.parseFloat(getComputedStyle(element).opacity)
+}
+
+function open({ headline = 'Headline', ...props }: PageProps = {}) {
+  const view = render(<Page headline={marked(headline)} {...props} />)
+  const scroller = view.getByTestId('scroller')
+  const bar = view.getByRole('banner')
+  const heading = view.getByRole('heading')
+  const copy = bar.querySelector<HTMLElement>('[inert]')!
+
+  /** Where the marks of a title are drawn, from the scroller's own corner. */
+  const placeOf = (title: Element) => {
+    const corner = scroller.getBoundingClientRect()
+    const at = (end: string): Point => {
+      const box = title
+        .querySelector(`[data-mark="${end}"]`)!
+        .getBoundingClientRect()
+      return { x: box.left - corner.left, y: box.bottom - corner.top }
+    }
+    return { end: at('end'), start: at('start') }
+  }
+  const read = () => ({
+    copy: opacityOf(copy),
+    foot:
+      bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top,
+    headline: opacityOf(heading),
+    large: placeOf(heading),
+    small: placeOf(copy),
+  })
+  const at = async (offset: number) => {
+    scroller.scrollTop = offset
+    await frames()
+    return read()
+  }
+  /** How far the page scrolls the bar, and where the headline docks. */
+  const rest = read()
+  const range = rest.foot - STRIP
+  return {
+    at,
+    bar,
+    copy,
+    dock: rest.large.start.y - rest.small.start.y,
+    heading,
+    range,
+    read,
+    rest,
+    scroller,
+    view,
+  }
+}
+
+/** A page that scrolls no further than `room`. */
+function openShort(room: number, props: PageProps = {}) {
+  const { rest, view } = open(props)
+  view.unmount()
+  return open({
+    ...props,
+    body: { blockSize: `${400 - rest.foot + room}px` },
+  })
+}
+
+function Page({
+  around,
+  body = LONG,
+  dir,
+  opensAt = 0,
+  page = PHONE,
+  ...props
+}: PageProps) {
+  const scroller = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    scroller.current?.scrollTo(0, opensAt)
+  }, [opensAt])
+  return (
+    <div dir={dir} style={around}>
+      <div data-testid="scroller" ref={scroller} style={page}>
+        <AppBar leading={BACK} pinned size="md" trailing={MORE} {...props} />
+        <div data-testid="content" style={body} />
+      </div>
+    </div>
+  )
+}
+
+/** What the page's print styles set on the element. */
+function printed(element: Element) {
+  return declarationsHeld(element, 'print')
+}
+
+/** Adds styles to the page for as long as the test runs. */
+function styled(css: string) {
+  const sheet = document.createElement('style')
+  sheet.textContent = css
+  document.head.append(sheet)
+  restore.push(() => {
+    sheet.remove()
+  })
+}
+
+/** Whether the headline is one the bar has somewhere to take to. */
+function travels(bar: HTMLElement) {
+  return bar.style.getPropertyValue('--app-bar-travel') !== ''
+}
+
+/** A headline with an icon as wide as asked for. */
+function withIcon(width: number) {
+  return (
+    <>
+      <svg height="20" width={width} /> Item
+    </>
+  )
+}
+
+function withoutTimelines() {
+  vi.spyOn(CSS, 'supports').mockReturnValue(false)
+  styled('*, *::before, *::after { animation: none !important; }')
+}
+
+const faces: FontFace[] = []
+const restore: (() => void)[] = []
+
+beforeAll(async () => {
+  for (const [family, url] of [
+    ['Roboto Flex', sans],
+    ['Roboto Serif', serif],
+    ['Optical Serif', optical],
+  ]) {
+    const face = new FontFace(family, `url(${url}) format('woff2')`, {
+      weight: '100 900',
+    })
+    document.fonts.add(face)
+    faces.push(face)
+  }
+  await Promise.all(faces.map(async (face) => face.load()))
+})
+
+afterAll(() => {
+  for (const face of faces) {
+    document.fonts.delete(face)
+  }
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  for (const undo of restore.splice(0)) {
+    undo()
+  }
+})
+
+describe('the way to the top bar', () => {
+  it.each([
+    ['md', 'ltr'],
+    ['md', 'rtl'],
+    ['lg', 'ltr'],
+    ['lg', 'rtl'],
+  ] as const)(
+    'moves with the page, then stands on the title, %s and %s',
+    async (size, dir) => {
+      const page = open({ dir, headline: LINE[size], size })
+      const { dock, range, rest } = page
+      const seen: Record<number, ReturnType<typeof page.read>> = {}
+      const apart: number[] = []
+      const offsets = Array.from({ length: range + 5 }, (_, offset) => offset)
+      for (const offset of offsets) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const now = await page.at(offset)
+        const { large, small } = now
+        seen[offset] = now
+        // Nothing of its own moves it up until it is there.
+        const up = Math.max(rest.large.start.y - offset, small.start.y)
+        expect(Math.abs(large.start.y - up)).toBeLessThanOrEqual(0.5)
+        if (offset >= dock) {
+          apart.push(
+            Math.abs(large.start.x - small.start.x),
+            Math.abs(large.end.x - small.end.x),
+          )
+        }
+      }
+      expect(apart.length).toBeGreaterThan(10)
+      expect(Math.max(...apart)).toBeLessThan(0.5)
+      // It only ever comes nearer, and never by a jump.
+      const way = Math.sign(rest.small.start.x - rest.large.start.x)
+      for (const offset of offsets.slice(1)) {
+        const step =
+          (seen[offset].large.start.x - seen[offset - 1].large.start.x) * way
+        expect(step).toBeGreaterThanOrEqual(-0.05)
+        expect(step).toBeLessThan(4)
+        const wide = (at: number) =>
+          Math.abs(seen[at].large.end.x - seen[at].large.start.x)
+        expect(wide(offset - 1) - wide(offset)).toBeGreaterThanOrEqual(-0.05)
+      }
+      // The way back is the same one.
+      for (const offset of [70, 49, 42, 35, 28, 14, 0]) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        expect(await page.at(offset)).toEqual(seen[offset])
+      }
+    },
+  )
+
+  it('takes the size of the title, by its type and by its words', async () => {
+    styled(':root { --kui-typography-t-section-tracking: 1px; }')
+    const page = open({ headline: ONE_LONG_LINE })
+    const now = await page.at(page.dock + 1)
+    const { a, d } = new DOMMatrixReadOnly(
+      getComputedStyle(page.heading).transform,
+    )
+
+    expect(d).toBeCloseTo(22 / 34, 3)
+    expect(a).toBeGreaterThan(d + 0.02)
+    expect(Math.abs(now.large.end.x - now.small.end.x)).toBeLessThan(0.75)
+  })
+
+  // One font draws other letters at 34px than at 22px, and neither role's own
+  // letter spacing says so.
+  it.each(['md', 'lg'] as const)(
+    'ends where the title ends in a font of optical sizes, %s',
+    async (size) => {
+      styled(`:root {
+        --kui-typography-t-display-font: 'Optical Serif';
+        --kui-typography-t-headline-font: 'Optical Serif';
+        --kui-typography-t-section-font: 'Optical Serif';
+      }`)
+      const page = open({ headline: LINE[size], size, trailing: undefined })
+      const { large, small } = await page.at(page.dock + 1)
+      expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+    },
+  )
+
+  it.each<[string, PageProps]>([
+    ['Back and an action', {}],
+    ['no kicker, in lg', { size: 'lg' }],
+    ['a kicker', { kicker: 'Kicker' }],
+    ['a wide slot', { leading: WIDE }],
+    ['two lines', { headline: TWO_LINES, trailing: TWO }],
+    ['right to left', { dir: 'rtl', headline: TWO_LINES, trailing: TWO }],
+  ])('is never drawn over a control, with %s', async (_, props) => {
+    const page = open(props)
+    const slots = [...page.bar.firstElementChild!.children].filter(
+      (part) =>
+        part !== page.copy &&
+        !part.contains(page.heading) &&
+        part.childElementCount > 0,
+    )
+    expect(slots).toHaveLength(2)
+    expect(fadeOf(page.heading).visibility).toBe('hidden')
+    expect(getComputedStyle(page.heading).backgroundColor).toBe(
+      'rgba(0, 0, 0, 0)',
+    )
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      const words = document.createRange()
+      words.selectNodeContents(page.heading)
+      const lines = [...words.getClientRects()].filter(({ width }) => width > 0)
+      for (const slot of slots) {
+        for (const control of slot.children) {
+          const box = control.getBoundingClientRect()
+          const isOver = lines.some(
+            (line) =>
+              line.top < box.bottom - 0.5 &&
+              line.bottom > box.top + 0.5 &&
+              line.left < box.right - 0.5 &&
+              line.right > box.left + 0.5,
+          )
+          expect(isOver).toBe(false)
+        }
+      }
+    }
+  })
+
+  // What is wider than the room fades before it is beside the controls. Read
+  // from what is painted, since the words themselves are laid out under them.
+  it.each<[string, PageProps]>([
+    ['one line', { headline: ONE_LONG_LINE }],
+    ['one line, right to left', { dir: 'rtl', headline: ONE_LONG_LINE }],
+    ['one line, lg', { headline: LINE.lg, size: 'lg' }],
+    ['three lines', { headline: THREE_LINES }],
+  ])(
+    'paints nothing beside the controls or under them, of %s',
+    async (_, props) => {
+      const page = open({ page: NARROW, trailing: THREE, ...props })
+      const isMirrored = props.dir === 'rtl'
+      const corner = page.scroller.getBoundingClientRect()
+      const room = page.copy.getBoundingClientRect()
+      const edge = isMirrored
+        ? room.left - corner.left
+        : room.right - corner.left
+      expect(travels(page.bar)).toBe(true)
+      expect(fadeOf(page.heading)).toMatchObject({
+        backgroundColor: getComputedStyle(page.bar).backgroundColor,
+        opacity: '0',
+        visibility: 'visible',
+      })
+      let faded = 0
+      for (let offset = 0; offset <= page.range; offset += 4) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await page.at(offset)
+        // Down to where the controls end, and so clear of the divider.
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const columns = await inked(page, 48)
+        const beside = isMirrored
+          ? columns.slice(0, Math.floor(edge))
+          : columns.slice(Math.ceil(edge))
+        expect(Math.max(...beside)).toBeLessThan(12)
+        // And up to there it thins out, rather than stopping at a letter.
+        const last = isMirrored
+          ? columns.slice(Math.ceil(edge), Math.ceil(edge) + 3)
+          : columns.slice(Math.floor(edge) - 3, Math.floor(edge))
+        expect(offset < page.dock ? Math.max(...last) : 0).toBeLessThan(60)
+        faded += Number(fadeOf(page.heading).opacity) === 1 ? 1 : 0
+        const words = isMirrored
+          ? columns.slice(Math.ceil(edge) + 30)
+          : columns.slice(0, Math.floor(edge) - 30)
+        expect(
+          offset > page.dock - 12 && offset < page.dock
+            ? Math.max(...words)
+            : 255,
+        ).toBeGreaterThan(150)
+      }
+      expect(faded).toBeGreaterThan(3)
+    },
+  )
+
+  it('draws no patch of its own while the keyboard has it held', async () => {
+    const page = open({
+      headline: ONE_LONG_LINE,
+      kicker: PARENT,
+      page: NARROW,
+      trailing: THREE,
+    })
+    await page.at(500)
+    expect(fadeOf(page.heading).opacity).toBe('1')
+    act(() => {
+      page.view
+        .getByRole('button', { name: 'Back' })
+        .focus({ preventScroll: true })
+    })
+    await act(async () => {
+      await userEvent.keyboard('{Tab}')
+    })
+    await frames()
+    expect(page.read().headline).toBe(1)
+    expect(fadeOf(page.heading).opacity).toBe('0')
+  })
+
+  // It shrinks quickly at first and slows to a stop: 1 - (1 - t)^1.7.
+  it('has gone most of its way aside by the middle of it', async () => {
+    const page = open()
+    const last = Number.parseFloat(
+      page.bar.style.getPropertyValue('--app-bar-travel-to'),
+    )
+    const way = page.rest.small.start.x - page.rest.large.start.x
+    for (const share of [0.25, 0.5, 0.75]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { large } = await page.at(Math.round(last * share))
+      const now = page.scroller.scrollTop / last
+      const gone = (large.start.x - page.rest.large.start.x) / way
+      expect(gone).toBeCloseTo(1 - (1 - now) ** 1.7, 1)
+      expect(gone - now).toBeGreaterThan(0.08)
+    }
+  })
+
+  it('is over the paper of the top bar, and under its slots', async () => {
+    const page = open({ style: TINTED })
+    await page.at(page.dock + 1)
+    const row = page.bar.firstElementChild!
+
+    expect(layerOf(page.heading)).toBeGreaterThanOrEqual(
+      layerOf(row, '::before'),
+    )
+    expect(layerOf(page.heading)).toBeLessThan(layerOf(row.firstElementChild!))
+    expect(layerOf(page.heading)).toBeLessThan(layerOf(page.copy))
+  })
+
+  it('takes a headline of an icon, a span and words', async () => {
+    const page = open({
+      headline: (
+        <>
+          <svg height="28" width="28" /> <span lang="en">Item</span> name
+        </>
+      ),
+    })
+    const { large, small } = await page.at(page.dock + 1)
+
+    expect(travels(page.bar)).toBe(true)
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  // One that does not scale with the type is as large in the title as here, so
+  // the two cross rather than one coming in over the other.
+  it.each([
+    ['of a fixed size', 28, 0],
+    ['as tall as the words', '1em', 1],
+  ])('changes over with an icon %s', async (_, size, least) => {
+    const page = open({
+      headline: (
+        <>
+          <svg height={size} width={size} /> Item
+        </>
+      ),
+    })
+    let lowest = 1
+    for (let offset = page.dock; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy, headline } = await page.at(offset)
+      lowest = Math.min(lowest, Math.max(copy, headline))
+      expect(least === 0 ? copy + headline : 1).toBeCloseTo(1, 1)
+    }
+    expect(lowest > 0.99).toBe(least === 1)
+  })
+
+  // A slot this tall leaves the title less way to come than the page scrolls,
+  // and the headline goes further up than the page head does.
+  it.each([
+    [80, 'Headline'],
+    [120, 'Headline'],
+    [160, 'Headline'],
+    [120, TWO_LINES],
+    [160, TWO_LINES],
+  ])('is there whole beside a slot of %spx, %s', async (tall, headline) => {
+    const page = open({
+      headline,
+      page: NARROW,
+      trailing: boxOf(tall, 40),
+    })
+    expect(travels(page.bar)).toBe(true)
+    const last = page.rest.foot - tall
+    for (let offset = 0; offset <= last; offset += 2) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const now = await page.at(offset)
+      const box = page.heading.getBoundingClientRect()
+      const top = page.scroller.getBoundingClientRect().top
+      // One of the two is always there, and nothing cuts it.
+      expect(now.copy + now.headline).toBeGreaterThan(0.99)
+      expect(now.headline > 0.01 ? box.top - top : 0).toBeGreaterThanOrEqual(0)
+      expect(
+        now.headline > 0.01 ? box.bottom - top - now.foot : 0,
+      ).toBeLessThanOrEqual(0.5)
+    }
+    const { large, small } = await page.at(last - 7)
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+  })
+
+  // A menu that is not in a portal, and a wide focus ring, hang out of it.
+  it.each([
+    ['one line', 'Headline'],
+    ['two lines', TWO_LINES],
+  ])('cuts nothing that hangs out of the page head, %s', async (_, words) => {
+    const page = open({
+      headline: words,
+      kicker: (
+        <span style={HOLDS}>
+          Kicker
+          <span data-testid="menu" style={HANGS} />
+        </span>
+      ),
+    })
+    const menu = page.view.getByTestId('menu')
+    for (const offset of [0, 10]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { foot } = await page.at(offset)
+      const box = menu.getBoundingClientRect()
+      const top = page.scroller.getBoundingClientRect().top
+      expect(box.bottom - top).toBeGreaterThan(foot + 50)
+      expect(document.elementFromPoint(box.left + 60, top + foot + 40)).toBe(
+        menu,
+      )
+      for (const part of [page.heading, page.heading.parentElement!]) {
+        const { clipPath, overflow } = getComputedStyle(part)
+        expect([clipPath, overflow]).toEqual(['none', 'visible'])
+      }
+    }
+  })
+})
+
+describe('the change at the title', () => {
+  it.each(['md', 'lg'] as const)(
+    'has the title whole before the headline goes, %s',
+    async (size) => {
+      const page = open({ size })
+      let both = 0
+      for (let offset = 0; offset <= page.range; offset += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const { copy, headline } = await page.at(offset)
+        const isOnItsWay = offset < page.dock - 0.5
+        expect(isOnItsWay ? copy : 0).toBe(0)
+        expect(isOnItsWay ? headline : 1).toBe(1)
+        expect(Math.max(copy, headline)).toBeGreaterThan(0.99)
+        both += Math.min(copy, headline) > 0 ? 1 : 0
+      }
+      expect(both).toBeGreaterThan(3)
+      expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+    },
+  )
+
+  it.each([
+    ['two lines', TWO_LINES],
+    ['three lines', THREE_LINES],
+  ])('has %s gone before the foot of the bar', async (_, headline) => {
+    const page = open({ headline, page: NARROW })
+    let last = 0
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const now = await page.at(offset)
+      const { bottom } = page.heading.getBoundingClientRect()
+      const below =
+        bottom - page.scroller.getBoundingClientRect().top - now.foot
+      const isDrawn = now.headline > 0.01
+      expect(isDrawn ? below : 0).toBeLessThanOrEqual(0.5)
+      last = isDrawn ? offset : last
+      // Two readings of other words, which cross instead.
+      expect(now.copy + now.headline).toBeCloseTo(1, 1)
+    }
+    expect(last).toBeGreaterThan(page.dock)
+    expect(last).toBeLessThan(page.range)
+    expect(page.copy.firstElementChild!.scrollWidth).toBeGreaterThan(
+      page.copy.clientWidth,
+    )
+  })
+
+  // The two ends of a headline this size are nearer each other, so there is less
+  // time for its second line to go before the subtitle is under it.
+  it('has two lines gone before the subtitle comes up to them', async () => {
+    styled(`:root {
+      --kui-typography-t-section-line-height: 32px;
+      --kui-typography-t-section-size: 27px;
+    }`)
+    const page = open({ headline: TWO_LINES, subtitle: 'Supporting line' })
+    const own = page.heading.nextElementSibling!
+    expect(travels(page.bar)).toBe(true)
+    let last = 0
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { headline } = await page.at(offset)
+      const { bottom } = page.heading.getBoundingClientRect()
+      const isDrawn = headline > 0.01
+      expect(
+        isDrawn ? bottom - own.getBoundingClientRect().top : 0,
+      ).toBeLessThanOrEqual(0.5)
+      last = isDrawn ? offset : last
+    }
+    expect(last).toBeGreaterThan(page.dock + 4)
+    expect(last).toBeLessThan(page.dock + 16)
+  })
+
+  it('fades across where its lines would have no time to go', async () => {
+    styled(`:root {
+      --kui-typography-t-section-line-height: 40px;
+      --kui-typography-t-section-size: 34px;
+    }`)
+    const page = open({ headline: TWO_LINES, subtitle: 'Supporting line' })
+    await frames()
+    expect(travels(page.bar)).toBe(false)
+    page.view.unmount()
+    expect(travels(open({ subtitle: 'Supporting line' }).bar)).toBe(true)
+  })
+
+  it('takes no pointer once it has gone, and does while it is there', async () => {
+    const page = open({ headline: <a href="#item">Item</a> })
+    const link = page.heading.querySelector('a')!
+    const isHit = () => {
+      const box = link.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      )
+      return link.contains(hit)
+    }
+    expect(isHit()).toBe(true)
+    await page.at(page.dock - 5)
+    expect(isHit()).toBe(true)
+    await page.at(page.range + 50)
+    expect(isHit()).toBe(false)
+    await page.at(0)
+    expect(isHit()).toBe(true)
+  })
+})
+
+describe('a bar whose titles fade across', () => {
+  // oxlint-disable-next-line vitest/expect-expect -- held by `expectFades`
+  it.each<[string, PageProps]>([
+    ['a shorter title', { collapsedHeadline: marked('Item') }],
+    ['a centred bar', { align: 'center' }],
+  ])('is one with %s', async (_, props) => {
+    await expectFades(open(props))
+  })
+
+  // oxlint-disable-next-line vitest/expect-expect -- `expectFades` holds them
+  it('is one without scroll timelines', async () => {
+    withoutTimelines()
+    await expectFades(open())
+  })
+
+  it('is one for less motion, from when it is asked for', async () => {
+    const reduce = motion()
+    const page = open()
+    await expectFades(page)
+    await page.at(0)
+    act(() => {
+      reduce(false)
+    })
+    expect(travels(page.bar)).toBe(true)
+    await page.at(page.dock + 1)
+    act(() => {
+      reduce(true)
+    })
+    await page.at(0)
+    await expectFades(page)
+  })
+
+  // What is wider than the room fades behind the bar's own colour, which hides
+  // nothing where one sees through it.
+  it('is one in a sheer colour, with a headline too wide for it', async () => {
+    const sheer = { backgroundColor: 'rgb(200 0 0 / 50%)' }
+    const props = { headline: ONE_LONG_LINE, page: NARROW, trailing: THREE }
+    const page = open({ ...props, style: sheer })
+    await expectFades(page)
+    page.view.rerender(<Page {...props} headline={marked(ONE_LONG_LINE)} />)
+    await frames()
+    expect(travels(page.bar)).toBe(true)
+    page.view.unmount()
+    expect(travels(open({ style: sheer }).bar)).toBe(true)
+  })
+
+  it('is one before anything is measured', async () => {
+    const host = document.createElement('div')
+    host.innerHTML = renderToString(<Page headline={marked('Headline')} />)
+    document.body.append(host)
+    restore.push(() => {
+      host.remove()
+    })
+    const heading = host.querySelector('h1')!
+    const copy = host.querySelector('[inert]')!
+    const scroller = host.querySelector('[data-testid="scroller"]')!
+    for (const offset of [0, 20, 26, 40, 60, 72]) {
+      scroller.scrollTop = offset
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      expect(getComputedStyle(heading).transform).toBe('none')
+      expect(getComputedStyle(heading).translate).toBe('none')
+      expect(getComputedStyle(heading).zIndex).toBe('auto')
+      expect(opacityOf(heading) + opacityOf(copy)).toBeCloseTo(1, 2)
+    }
+    expect(opacityOf(copy)).toBe(1)
+  })
+
+  it('has nowhere to go in a bar that does not follow', () => {
+    for (const props of [
+      { size: 'sm' },
+      { variant: 'web' },
+      { collapsed: false },
+      { collapsed: true },
+    ] as const) {
+      const view = render(
+        <AppBar headline="Headline" pinned size="md" {...props} />,
+      )
+      expect(travels(view.getByRole('banner'))).toBe(false)
+      const title = view.getByText('Headline')
+      expect(getComputedStyle(title).transform).toBe('none')
+      expect(getComputedStyle(title).position).toBe('static')
+      view.unmount()
+    }
+  })
+})
+
+describe('what it keeps working', () => {
+  it('has the headline whole in its place for the keyboard', async () => {
+    const page = open({ headline: TWO_LINES, kicker: PARENT, page: NARROW })
+    await page.at(500)
+    act(() => {
+      page.view
+        .getByRole('button', { name: 'Back' })
+        .focus({ preventScroll: true })
+    })
+    await act(async () => {
+      await userEvent.keyboard('{Tab}')
+    })
+    await frames()
+    const now = page.read()
+
+    expect(document.activeElement).toBe(
+      page.view.getByRole('link', { name: 'Parent' }),
+    )
+    expect(now).toMatchObject({ copy: 0, headline: 1 })
+    expect(now.large.start.x).toBeCloseTo(page.rest.large.start.x, 0)
+    expect(now.large.start.y).toBeCloseTo(page.rest.large.start.y, 0)
+    expect(now.large.end.x).toBeCloseTo(page.rest.large.end.x, 0)
+    const style = getComputedStyle(page.heading)
+    expect(style.clipPath).toBe('none')
+    expect(style.pointerEvents).toBe('auto')
+    // Drawn over rather than taken off, for the reason the fades are.
+    expect(style.animationName.split(', ')).toHaveLength(3)
+  })
+
+  it('stands in for a title that a label is over', async () => {
+    const page = open({
+      headline: ONE_LONG_LINE,
+      trailing: (
+        <Button collapsesLabel icon={PLUS}>
+          Add item
+        </Button>
+      ),
+    })
+    // The bar's first frame, before which a change is not drawn moving.
+    await frames()
+    const title = page.copy.firstElementChild!
+    const trailing = page.view.getByRole('button', {
+      name: 'Add item',
+    }).parentElement!
+    await page.at(500)
+    const going = title.getAnimations()
+    expect(going.length).toBeGreaterThan(0)
+    for (const transition of going) {
+      transition.pause()
+    }
+    const time = motionDurationMs.medium1 + motionDurationMs.short2
+    for (const share of [0, 0.3, 0.7, 0.9]) {
+      for (const transition of going) {
+        transition.currentTime = time * share
+      }
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      expect(opacityOf(title)).toBeLessThan(1)
+      expect(page.read().headline).toBe(1)
+      // And behind the slot, where that is still wider than its column.
+      expect(getComputedStyle(trailing).backgroundColor).toBe(
+        getComputedStyle(page.bar).backgroundColor,
+      )
+    }
+    await act(async () => {
+      for (const transition of going) {
+        transition.finish()
+      }
+      await Promise.resolve()
+    })
+    await frames()
+    expect(opacityOf(title)).toBe(1)
+    expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
+    expect(getComputedStyle(trailing).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(await page.at(0)).toMatchObject({ copy: 0, headline: 1 })
+  })
+
+  it('stands in with its first line alone', async () => {
+    const page = open({
+      headline: TWO_LINES,
+      page: NARROW,
+      trailing: (
+        <Button collapsesLabel icon={PLUS}>
+          Add item
+        </Button>
+      ),
+    })
+    await frames()
+    await page.at(500)
+    for (const transition of page.copy.firstElementChild!.getAnimations()) {
+      transition.pause()
+    }
+    expect(page.read().headline).toBe(1)
+    expect(getComputedStyle(page.heading).clipPath).toMatch(/^inset\(0px/u)
+    const lines = page.heading.getBoundingClientRect().height
+    const kept = /\s([\d.]+)px\)$/u.exec(
+      getComputedStyle(page.heading).clipPath,
+    )!
+    expect(Number(kept[1])).toBeGreaterThan(lines / 2)
+  })
+
+  // Wherever such a page is left, one title is there whole.
+  it.each([
+    ['one line', 'Headline'],
+    ['two lines', TWO_LINES],
+  ])('ends a short page with a title whole, of %s', async (_, headline) => {
+    const { dock, range, view } = open({ headline, page: NARROW })
+    const tall = view.getByRole('banner').getBoundingClientRect().height
+    view.unmount()
+    for (let room = 10; room <= range; room += 5) {
+      const page = open({
+        body: { blockSize: `${400 - tall + room}px` },
+        headline,
+        page: NARROW,
+      })
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy, headline: left } = await page.at(room)
+      expect(page.scroller.scrollTop).toBeCloseTo(room, 0)
+      expect(Math.max(copy, left)).toBeGreaterThan(0.99)
+      expect(Math.min(copy, left)).toBeLessThan(0.01)
+      expect(room < dock ? copy : 0).toBe(0)
+      page.view.unmount()
+    }
+  })
+
+  it.each<[string, PageProps]>([
+    ['one line', {}],
+    ['one line, lg', { size: 'lg' }],
+    ['two lines', { headline: TWO_LINES }],
+    ['three lines', { headline: THREE_LINES, page: NARROW }],
+  ])('has a subtitle at every offset, under %s', async (_, props) => {
+    const page = open({ subtitle: 'Supporting line', ...props })
+    const own = page.heading.nextElementSibling!
+    const isLong = props.headline !== undefined
+    expect(travels(page.bar)).toBe(true)
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy, headline } = await page.at(offset)
+      const top = page.scroller.getBoundingClientRect().top
+      const box = own.getBoundingClientRect()
+      expect(Math.max(copy, opacityOf(own))).toBeGreaterThan(0.3)
+      // Its own stays until the top bar covers it.
+      expect(box.top - top >= STRIP ? opacityOf(own) : 1).toBeGreaterThan(0.99)
+      // And the lines held in the top bar have gone before it is under them.
+      const { bottom } = page.heading.getBoundingClientRect()
+      expect(
+        isLong && headline > 0.01 ? bottom - box.top : 0,
+      ).toBeLessThanOrEqual(0.5)
+    }
+    expect(page.read().copy).toBe(1)
+    expect(opacityOf(own)).toBe(0)
+  })
+
+  it.each([
+    ['one line', 'Headline'],
+    ['two lines', TWO_LINES],
+  ])('ends a short page with a subtitle, under %s', async (_, headline) => {
+    const props = { headline, page: NARROW, subtitle: 'Supporting line' }
+    const { range, rest, view } = open(props)
+    view.unmount()
+    for (let room = 10; room <= range; room += 4) {
+      const page = open({
+        ...props,
+        body: { blockSize: `${400 - rest.foot + room}px` },
+      })
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy } = await page.at(room)
+      const own = page.heading.nextElementSibling!
+      const top =
+        own.getBoundingClientRect().top -
+        page.scroller.getBoundingClientRect().top
+      const isInPlace = opacityOf(own) > 0.99 && top >= STRIP - 0.5
+      expect(copy > 0.99 || isInPlace).toBe(true)
+      page.view.unmount()
+    }
+  })
+
+  // A page that cannot scroll the bar away rests where a finger leaves it,
+  // unless something is part drawn there.
+  it('rests where it is left on a short page with nothing part drawn', async () => {
+    const page = openShort(45)
+    expect(travels(page.bar)).toBe(true)
+    expect(await dragTo(page, 26)).toBe(26)
+    page.view.unmount()
+    const other = openShort(90, { subtitle: 'Supporting line' })
+    const own = other.heading.nextElementSibling!
+    expect(travels(other.bar)).toBe(true)
+    expect(await dragTo(other, 58)).toBeLessThan(52)
+    expect(opacityOf(own)).toBeGreaterThan(0.95)
+  })
+
+  it('draws a page that opens scrolled as one scrolled there', async () => {
+    const page = open()
+    const offsets = [30, Math.round(page.dock) + 2, 500]
+    const drawn = []
+    for (const offset of offsets) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      drawn.push(await page.at(offset))
+    }
+    page.view.unmount()
+    for (const [index, opensAt] of offsets.entries()) {
+      const restored = open({ opensAt })
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await frames()
+      expect(restored.read()).toEqual(drawn[index])
+      restored.view.unmount()
+    }
+  })
+
+  it.each<[string, number, PageProps]>([
+    ['zoomed', 2, { around: { zoom: 2 } }],
+    ['zoomed by a part', 1.25, { around: { zoom: 1.25 } }],
+    ['scaled', 1.5, { around: { transform: 'scale(1.5)' } }],
+    ['under a notch', 1, { style: NOTCHED }],
+    ['in a measure', 1, { contentMaxInlineSize: '300px' }],
+  ])('stands on the title %s', async (_, factor, props) => {
+    const page = open(props)
+    const offset = page.dock / factor
+    for (const past of [1, 5, 9]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { large, small } = await page.at(offset + past)
+      expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5 * factor)
+      expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5 * factor)
+      expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75 * factor)
+    }
+  })
+
+  it('stands on the title at twice the text size, with a subtitle', async () => {
+    styled(`:root {
+      --kui-typography-t-headline-size: 68px;
+      --kui-typography-t-headline-line-height: 80px;
+      --kui-typography-t-section-size: 44px;
+      --kui-typography-t-section-line-height: 56px;
+      --kui-typography-t-body-small-size: 28px;
+      --kui-typography-t-body-small-line-height: 40px;
+    }`)
+    const page = open({ headline: 'Item', subtitle: 'Supporting line' })
+    const { large, small } = await page.at(page.dock + 1)
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  it('has a bar of its own in each of two scrollers', async () => {
+    const view = render(
+      <>
+        <Page headline={marked('First item')} />
+        <Page headline={marked('Second item')} />
+      </>,
+    )
+    const [first, second] = view.getAllByRole('heading')
+    view.getAllByTestId('scroller')[1].scrollTop = 40
+    await frames()
+    expect(getComputedStyle(first).transform).toMatch(/none|1, 0, 0, 1, 0, 0/u)
+    expect(getComputedStyle(second).transform).toMatch(/matrix\(0\./u)
+  })
+
+  it.each([
+    [130, 'md', 'ltr', NARROW],
+    [160, 'md', 'ltr', NARROW],
+    [200, 'md', 'ltr', PHONE],
+    [200, 'md', 'rtl', PHONE],
+    [130, 'lg', 'ltr', NARROW],
+    [160, 'lg', 'rtl', NARROW],
+    [200, 'lg', 'ltr', PHONE],
+    [200, 'lg', 'rtl', PHONE],
+  ] as const)(
+    'never scrolls the page sideways, beside %spx in %s, %s',
+    async (inlineSize, size, dir, around) => {
+      const wide = boxOf(40, inlineSize)
+      for (const headline of [
+        'Headline',
+        'Headline of a line as wide as it gets here',
+      ]) {
+        const page = open({ dir, headline, leading: wide, page: around, size })
+        expect(headline === 'Headline' ? travels(page.bar) : true).toBe(true)
+        for (let offset = 0; offset <= page.range + 10; offset += 2) {
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          await page.at(offset)
+          expect(page.scroller.scrollWidth).toBe(page.scroller.clientWidth)
+        }
+        page.view.unmount()
+      }
+    },
+  )
+
+  it('prints the headline where it is laid out', () => {
+    const { heading } = open()
+
+    expect(printed(heading).get('animation-name')).toBe('none')
+    expect(printed(heading).get('clip-path')).toBe('none')
+    expect(printed(heading).get('width')).toBe('auto')
+  })
+
+  it('is one heading at every offset, and its copy is out of the way', async () => {
+    const page = open()
+    for (const offset of [0, 30, page.dock + 2, 500]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      expect(page.view.getAllByRole('heading')).toEqual([page.heading])
+      expect(page.heading).toHaveAccessibleName('Headline')
+      expect(page.copy.inert).toBe(true)
+    }
+  })
+})
+
+describe('the measure', () => {
+  it('reads the same wherever the page is scrolled', async () => {
+    const page = open({ headline: TWO_LINES, page: NARROW })
+    const first = handed(page.bar)
+    expect(first['--app-bar-travel']).toMatch(/^translate/u)
+    for (const offset of [20, page.dock + 3, page.range, 700]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(handed(page.bar)).toEqual(first)
+    }
+  })
+
+  it('leaves nothing of its own in the headline', () => {
+    const { copy, heading } = open()
+    for (const line of [heading, copy.firstElementChild!]) {
+      expect(line.querySelectorAll('span')).toHaveLength(0)
+      expect(line.hasAttribute('style')).toBe(false)
+    }
+  })
+
+  it('is not made as the page scrolls', async () => {
+    const page = open()
+    await frames()
+    const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    const writes: MutationRecord[] = []
+    const changes = new MutationObserver((records) => {
+      writes.push(...records)
+    })
+    changes.observe(page.scroller, { attributes: true, subtree: true })
+    for (let offset = 0; offset < page.range - 1; offset += 3) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+    }
+    changes.disconnect()
+    expect(reads).not.toHaveBeenCalled()
+    expect(writes).toHaveLength(0)
+  })
+
+  it.each<[string, (page: ReturnType<typeof open>) => void]>([
+    [
+      'other words of one line',
+      ({ view }) => {
+        view.rerender(<Page headline={marked('Other words')} />)
+      },
+    ],
+    [
+      'words changed in place',
+      ({ copy, heading }) => {
+        for (const line of [heading, copy.firstElementChild!]) {
+          line.childNodes[1].nodeValue = 'Other words'
+        }
+      },
+    ],
+    [
+      'letter spacing',
+      () => {
+        styled(':root { --kui-typography-t-section-tracking: 2px; }')
+      },
+    ],
+    [
+      'a leading slot that goes',
+      ({ view }) => {
+        view.rerender(<Page headline={marked('Headline')} leading={null} />)
+      },
+    ],
+    [
+      'the other direction',
+      ({ view }) => {
+        view.rerender(<Page dir="rtl" headline={marked('Headline')} />)
+      },
+    ],
+  ])('is made again for %s', async (_, change) => {
+    const page = open()
+    await frames()
+    act(() => {
+      change(page)
+    })
+    await frames()
+    const { large, small } = await page.at(page.dock + 1)
+
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  it('is made again once a stylesheet has come', async () => {
+    const page = open({ headline: ONE_LONG_LINE, trailing: undefined })
+    await frames()
+    await comesLate(':root { --kui-typography-t-section-tracking: 3px; }')
+    await frames()
+    const { large, small } = await page.at(page.dock + 1)
+    expect(getComputedStyle(page.copy.firstElementChild!).letterSpacing).toBe(
+      '3px',
+    )
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  it('is made again for an icon that has grown', async () => {
+    const page = open({ headline: withIcon(28) })
+    await frames()
+    page.view.rerender(<Page headline={marked(withIcon(80))} />)
+    await frames()
+    const { large, small } = await page.at(page.dock + 1)
+    expect(large.end.x - large.start.x).toBeGreaterThan(80)
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  it('is made again once a font has come', async () => {
+    styled(`
+      @font-face {
+        font-family: 'Late Serif';
+        size-adjust: 130%;
+        src: url('${serif}?late') format('woff2');
+      }
+      :root { --kui-typography-t-section-font: 'Late Serif', serif; }
+    `)
+    const page = open({ headline: ONE_LONG_LINE, trailing: undefined })
+    await act(async () => {
+      await document.fonts.ready
+    })
+    await frames()
+    const { large, small } = await page.at(page.dock + 1)
+    expect(document.fonts.check("22px 'Late Serif'")).toBe(true)
+    expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  it('gives way to the fade for a headline it cannot read', async () => {
+    const page = open()
+    expect(travels(page.bar)).toBe(true)
+    page.view.rerender(<Page headline={HIDDEN} />)
+    await frames()
+    expect(travels(page.bar)).toBe(false)
+    page.scroller.scrollTop = 500
+    await frames()
+    expect(opacityOf(page.copy)).toBe(1)
+  })
+})

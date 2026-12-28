@@ -1389,3 +1389,47 @@ or `false` is unchanged.
 - **A headline hyphenates only words longer than a phone's line**, at every
   size, and none where the browser does not support `hyphenate-limit-chars`. A
   word too wide for its line there breaks without a hyphen.
+
+### A pinned page head's headline travels into the top bar (after 0.73.0)
+
+The headline of a `pinned` `AppBar` at `md` or `lg` that follows its page now
+shrinks and slides into the place of the top bar's title as the page scrolls,
+and the title takes over there. The two faded across, each in its own place. No
+prop changes, and nothing has to be done for it.
+
+It still fades across, as before, where the bar has a `collapsedHeadline` or is
+`align="center"`, for a reader who has asked for less motion, and in a browser
+without scroll-driven animations. A bar held by `collapsed` is unchanged.
+
+- **A test that reads opacities** may need a change. The two titles' no longer
+  add up to one while they change over: the top bar's title is whole before the
+  headline goes. They change over later too, once the headline is in the title's
+  place.
+- **A test that reads where the heading is** finds it transformed: from the
+  first pixel of scroll `getBoundingClientRect` gives the box it is drawn in,
+  smaller than the one it is laid out in. The heading takes no pointer once it
+  has gone.
+- **The headline is in the document twice**, as before, the second time `inert`
+  and hidden from a screen reader. Find it by its `heading` role.
+- **CSS of your own on the heading** must not set `transform`, `translate`,
+  `transform-origin`, `clip-path`, `position`, `z-index` or a background, nor
+  style its `::after`, which the bar draws.
+- **The heading is `position: relative`**, so something absolutely placed inside
+  the headline is placed from the heading, where it was placed from the bar.
+- **No element is added to the bar's row or taken from it**, and the page head
+  clips nothing: a menu or a focus ring that hangs out of it shows as before.
+  The heading itself is clipped to its first line, and only once it has gone,
+  where it had several.
+- **A headline wider than the room between the slots** fades at the end of that
+  room as it shrinks, and the title that takes over ends in an ellipsis as
+  before. A page that stops half way rests on the faded one. In a bar whose own
+  colour is half transparent such a headline still fades across in place, since
+  a colour one sees through cannot hide the words that do not fit. So does one
+  that would end past the edge of the page beside a very wide slot.
+- **The page's subtitle goes later**: as the top bar covers it, over its own
+  height, where it went with the headline before that. The top bar's comes in
+  with the title, so under a headline of several lines both are drawn for a
+  while.
+- **In Safari 26.0 to 26.3** the headline may be a frame behind the page. Those
+  versions run scroll-driven animations on the main thread, and Safari 26.4 does
+  not.
