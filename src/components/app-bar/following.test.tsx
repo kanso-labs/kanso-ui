@@ -1847,7 +1847,7 @@ describe('focus', () => {
     expect(page.scroller.scrollTop).toBe(500)
     // Its fades still run under that. WebKit gives one that is taken off and
     // put back no progress until the page scrolls again.
-    for (const element of [page.heading!, page.copy]) {
+    for (const element of [page.heading!, titleOf(page.copy)]) {
       expect(getComputedStyle(element).animationName).not.toBe('none')
     }
 

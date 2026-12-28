@@ -533,10 +533,10 @@ describe('the motion', () => {
     const lead = box.previousElementSibling!
     expect(getComputedStyle(lead).transitionDuration).toBe(seconds)
     expect(reducedMotionOf(lead, 'transition-duration').reduced).toBe('0s')
-    const title = page.copy.firstElementChild!
-    expect(getComputedStyle(title).transitionDelay).toBe(seconds)
-    expect(reducedMotionOf(title, 'transition-delay').reduced).toBe('0s')
-    expect(reducedMotionOf(title, 'transition-duration').reduced).toBe('0s')
+    const { copy } = page
+    expect(getComputedStyle(copy).transitionDelay).toBe(seconds)
+    expect(reducedMotionOf(copy, 'transition-delay').reduced).toBe('0s')
+    expect(reducedMotionOf(copy, 'transition-duration').reduced).toBe('0s')
   })
 
   it('shows the figure whole and clear of the button in every frame', async () => {

@@ -76,7 +76,7 @@ type Places = {
   shift: number
   /** Where the words under the title start, from the top of the row. */
   small: number | undefined
-  /** How far above its baseline the headline's face goes, at its own size. */
+  /** How far above its baseline what the headline draws goes, at its own size. */
   tall: number
   /** The baseline of the title, from the top of the row. */
   to: number
@@ -319,7 +319,7 @@ function placesOf(
       scale: { block, inline },
       shift: away(titleBox, 'start') / drawn,
       small: line ? (wordsOf(line).top - room.top) / drawn : undefined,
-      tall: large.tall / drawn,
+      tall: Math.max(large.tall, large.baseline - highest) / drawn,
       // The top bar is stuck, so what is in it is counted from its own top,
       // which is the row's while the bar is open.
       to: (small.baseline - room.top) / drawn,
