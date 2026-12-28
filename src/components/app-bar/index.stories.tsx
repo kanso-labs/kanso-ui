@@ -779,7 +779,7 @@ const TravellingTooLong: Story = {
   play: async ({ canvasElement }) => {
     await restOnTheWay(canvasElement)
   },
-  render: () => <OnTheWay headline="Headline of one line" trailing={ACTIONS} />,
+  render: () => <OnTheWay headline="Headline in full" trailing={ACTIONS} />,
 }
 
 // The kicker fades as the top bar covers it, and the subtitle comes in there
