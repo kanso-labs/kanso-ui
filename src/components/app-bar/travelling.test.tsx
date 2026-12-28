@@ -1473,12 +1473,20 @@ describe('what it keeps working', () => {
     ['md', 48, 74],
     ['lg', 60, 83],
   ] as const)('on a page that has its length late, %s', (size, from, to) => {
-    const props = { size, subtitle: 'Supporting line' }
+    // A scrollbar that came with the length would have the bar measured there.
+    const props = {
+      page: { ...PHONE, scrollbarWidth: 'none' },
+      size,
+      subtitle: 'Supporting line',
+    } as const
 
     it('comes to its end in one, or by steps', async () => {
       for (let room = from; room <= to; room += 1) {
         for (const step of room % 2 === 0 ? [room, 7] : [room]) {
           const page = open({ ...props, body: {} })
+          // It is measured again as it is first observed, which is before that.
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          await frames()
           // oxlint-disable-next-line no-await-in-loop -- inherently sequential
           await give(page, room)
           // oxlint-disable-next-line no-await-in-loop -- inherently sequential
