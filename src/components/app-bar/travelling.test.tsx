@@ -657,17 +657,18 @@ describe('the way to the top bar', () => {
     },
   )
 
-  it('is as tall a patch as a headline of words, and no taller', () => {
+  // A pixel more on each side, for what ends part of the way through one, which
+  // is short of the lines above it and below.
+  it('has a patch as tall as a headline of words, and hardly taller', () => {
     const page = open({
       headline: ONE_LONG_LINE,
       page: NARROW,
       trailing: THREE,
     })
     const { height } = page.heading.getBoundingClientRect()
-    expect(Number.parseFloat(fadeOf(page.heading).height)).toBeCloseTo(
-      height,
-      0,
-    )
+    const more = Number.parseFloat(fadeOf(page.heading).height) - height
+    expect(more).toBeGreaterThan(1.9)
+    expect(more).toBeLessThan(2.6)
   })
 
   // Only where its box would pass the edge of the bar, and by whole pixels, so

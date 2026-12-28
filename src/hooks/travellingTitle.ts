@@ -296,8 +296,9 @@ function placesOf(
     ]
     const lowest = Math.max(...drawnIn.map(({ bottom }) => bottom))
     const highest = Math.min(...drawnIn.map(({ top }) => top))
-    // And a pixel more, since the two would end part of the way through one.
-    const hang = (out: number) => (out > 0.05 ? out / drawn + 1 : 0)
+    // And a pixel more, since the two would end part of the way through one, and
+    // a line of what is behind would show there: of a selection, in Firefox.
+    const hang = (out: number) => Math.max(0, out) / drawn + 1
     const top = row.getBoundingClientRect().top
     return {
       below: (box.bottom - large.baseline) / drawn,
