@@ -288,9 +288,9 @@ page beneath it. Give it the page's measure and the page's gutter:
 ```
 
 A `pinned` `md` or `lg` `AppBar` follows the page it sits in, with nothing to
-wire: the page carries the headline away, the small bar takes it over, and it
-comes back as the page returns to its top. The bar goes inside whatever scrolls,
-the window or an element of your own:
+wire: the headline shrinks into the small bar as the page scrolls, and comes
+back as the page returns to its top. The bar goes inside whatever scrolls, the
+window or an element of your own:
 
 ```tsx
 <div style={{ overflowY: 'auto', scrollPaddingBlockStart: '56px' }}>
@@ -305,6 +305,13 @@ it, and so does focus moving back up the page. The bar's row grows with its
 text, so a page read at a larger size needs more. The bar has to be free to
 leave its parent as the page scrolls, so a wrapper only as tall as the bar holds
 it open.
+
+The headline travels to the place of the small bar's title, which takes over
+there. How far it is depends on the page's scroll alone, so it stops where the
+page does. It fades into the small bar without moving instead where the bar has
+a `collapsedHeadline` or is `align="center"`, where the reader has asked for
+less motion, and in a browser without
+[scroll-driven animations](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Scroll-driven_animations).
 
 The collapsed bar has one line for the headline and cuts a longer one at its
 end. Where the part worth keeping is there, such as a figure, give the bar a

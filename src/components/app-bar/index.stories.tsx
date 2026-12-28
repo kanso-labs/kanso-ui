@@ -7,6 +7,7 @@ import type { AppBarProps } from '.'
 
 import AppBar from '.'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
+import { ThemeScope } from '../../theme-scope'
 import { colors, radii, spacing } from '../../tokens/design.tokens.stylex'
 import Button from '../button'
 import Container from '../container'
@@ -160,13 +161,18 @@ const TWO_ACTIONS = (
   </>
 )
 
+// An action that is its icon alone once the bar has collapsed.
+const ADD_ITEM = (
+  <Button collapsesLabel icon={<AddIcon />} variant="accent">
+    Add item
+  </Button>
+)
+
 // A labelled action before two others, which leaves a narrow bar's figure no
 // room until it gives up its label.
 const LABELLED_ACTION = (
   <>
-    <Button collapsesLabel icon={<AddIcon />} variant="accent">
-      Add item
-    </Button>
+    {ADD_ITEM}
     {TWO_ACTIONS}
   </>
 )
@@ -222,6 +228,18 @@ const styles = stylex.create({
   },
 })
 
+// The type a page head and its top bar are set in, at twice its size.
+const LARGE_TEXT = {
+  '--kui-typography-t-body-small-line-height': '40px',
+  '--kui-typography-t-body-small-size': '28px',
+  '--kui-typography-t-display-line-height': '104px',
+  '--kui-typography-t-display-size': '88px',
+  '--kui-typography-t-headline-line-height': '80px',
+  '--kui-typography-t-headline-size': '68px',
+  '--kui-typography-t-section-line-height': '56px',
+  '--kui-typography-t-section-size': '44px',
+}
+
 const FIGURE_HEADLINE = 'A headline that holds $1,245.32 overall'
 
 // How many paragraphs each scrolling page holds. The short one overflows its
@@ -258,6 +276,32 @@ function pageOf(bar: HTMLElement) {
         offset: scroller.scrollTop,
       }
     },
+  }
+}
+
+/** Rests each page at the place on the headline's way its label names. */
+async function restOnTheWay(canvasElement: HTMLElement) {
+  for (const section of canvasElement.querySelectorAll('section')) {
+    const bar = section.querySelector('header')
+    const headline = section.querySelector('h1')
+    const title = section.querySelector('[inert] > div')
+    if (bar === null || headline === null || title === null) {
+      throw new Error('expected each section to hold a page')
+    }
+    const dock = Number.parseFloat(
+      bar.style.getPropertyValue('--app-bar-dock-from'),
+    )
+    const isThere = section.ariaLabel === THERE
+    // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+    await pageOf(bar).at(isThere ? Math.ceil(dock) : dock / 2)
+    if (isThere) {
+      const side = getComputedStyle(bar).direction === 'rtl' ? 'right' : 'left'
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await expect(headline.getBoundingClientRect()[side]).toBeCloseTo(
+        title.getBoundingClientRect()[side],
+        0,
+      )
+    }
   }
 }
 
@@ -299,6 +343,28 @@ function ScrollingPage({
           </Text>
         ))}
       </div>
+    </div>
+  )
+}
+
+const ON_ITS_WAY = 'On its way'
+const THERE = 'In the top bar'
+
+// The headline half way to the top bar, and as it comes to rest there, before
+// the title takes over. Sections, for the reason `CollapsedHeadline` gives.
+function OnTheWay(props: AppBarProps) {
+  return (
+    <div {...stylex.props(styles.pane, styles.stack)}>
+      {[ON_ITS_WAY, THERE].map((label) => (
+        <section aria-label={label} key={label}>
+          <ScrollingPage
+            paragraphs={LONG_PAGE}
+            size="md"
+            subtitle={undefined}
+            {...props}
+          />
+        </section>
+      ))}
     </div>
   )
 }
@@ -530,8 +596,8 @@ const Collapsed: Story = {
 }
 
 // A page head following its page: it leaves with the content right under it,
-// the headline changes over to the top bar as it goes, and the divider comes
-// in last. The play scrolls part of the way, then past the end, so the story
+// the headline travels to the top bar as it goes, and the divider comes in
+// last. The play scrolls part of the way, then past the end, so the story
 // opens collapsed and its snapshot is of a scrolled page.
 const Collapsing: Story = {
   play: async ({ canvas }) => {
@@ -677,6 +743,82 @@ const ShortPage: Story = {
   render: () => <ScrollingPage paragraphs={SHORT_PAGE} />,
 }
 
+// The headline of a page on its way to the top bar: it leaves with the page,
+// shrinks and slides beside Back, and comes to rest where the title of the top
+// bar is, which takes over there. Two pages, held at two places on that way.
+const Travelling: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => <OnTheWay size="lg" />,
+}
+
+// A headline of two lines shrinks as one block, and its first line is what
+// comes to rest. The top bar has one line and cuts the headline at its end, so
+// the two fade across there, before the second line reaches the bar's foot.
+const TravellingTwoLines: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => (
+    <OnTheWay
+      headline="A headline that needs two lines"
+      trailing={TWO_ACTIONS}
+    />
+  ),
+}
+
+// One line in the page head that is still too long for the top bar goes behind
+// the actions, where the title is cut.
+const TravellingTooLong: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => <OnTheWay headline="Headline of one line" trailing={ACTIONS} />,
+}
+
+// The kicker fades as the top bar covers it, and the subtitle comes in there
+// with the title.
+const TravellingWithSupportingLines: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => <OnTheWay kicker="Kicker" subtitle="Supporting line" />,
+}
+
+// A label takes the title's place until the page is scrolled. The headline
+// stays there until the label has gone and the title is drawn.
+const TravellingWithAction: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => <OnTheWay trailing={ADD_ITEM} />,
+}
+
+// Right to left the headline starts at the right, and so does the title.
+const TravellingRightToLeft: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => (
+    <div dir="rtl">
+      <OnTheWay trailing={TWO_ACTIONS} />
+    </div>
+  ),
+}
+
+// Both ends are read from the page, so they meet at any size of text.
+const TravellingLargeText: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => (
+    <ThemeScope theme={LARGE_TEXT}>
+      <OnTheWay headline="Item" subtitle="Supporting line" />
+    </ThemeScope>
+  ),
+}
+
 // Its own story because the heights are minimums rather than fixed: in a window
 // too narrow for the headline the bar grows to a second line instead of cutting
 // it off. A page head wraps it against its whole width, in the row under the
@@ -791,6 +933,13 @@ export {
   Scrolled,
   ShortPage,
   Sizes,
+  Travelling,
+  TravellingLargeText,
+  TravellingRightToLeft,
+  TravellingTooLong,
+  TravellingTwoLines,
+  TravellingWithAction,
+  TravellingWithSupportingLines,
   Web,
 }
 

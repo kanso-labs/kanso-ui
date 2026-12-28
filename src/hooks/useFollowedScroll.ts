@@ -2,13 +2,16 @@ import type { RefObject } from 'react'
 
 import { useLayoutEffect, useState } from 'react'
 
+import type { Places, Span } from './travellingTitle'
+
 import { motionDurationMs, motionEasing } from '../tokens/values'
+import { laidOut, placesOf, PROPERTIES, travelBetween } from './travellingTitle'
 
 // What a pinned page head needs from script to follow the scroll. The
 // movement itself needs none: the bar is `position: sticky` with a negative
 // inset, so the page carries it away until its top row is what is left, and
 // what the row holds is sticky inside it. The fades run on the scroller's own
-// timeline. Four things CSS cannot say are here:
+// timeline. Five things CSS cannot say are here:
 //
 // - The inset is the row's height less the bar's, and no CSS length reads an
 //   element's own height, so it is measured whenever one of the two resizes.
@@ -20,9 +23,18 @@ import { motionDurationMs, motionEasing } from '../tokens/values'
 // - A touch that lets go part-way settles to the nearer end.
 // - The keyboard's focus in the page head holds it open, until the reader
 //   scrolls on, and focus anywhere in the bar leaves the page where it is.
+// - A headline that the top bar shows in the same words travels there, on the
+//   same timeline — see ./travellingTitle.ts. Where its two ends are is read
+//   here, and only when something that lays them out has changed. It takes a
+//   browser with scroll timelines, since a place written on each scroll is a
+//   frame behind the page, and a reader who has not asked for less motion. The
+//   two titles fade across in place otherwise.
 
 /** How far through the headline's first line the two titles change over. */
 const HANDOVER = { end: 0.65, start: 0.25 } as const
+
+/** The least of a page's end the two titles still change over in, in pixels. */
+const LEAST_CHANGE = 8
 
 /** The end of the collapse the divider comes in over, in pixels. */
 const RULE_FADE = 8
@@ -39,6 +51,23 @@ const TAKEOVERS = ['keydown', 'pointerdown', 'wheel'] as const
 // reader asked for: Tab brings what it reaches into view by itself.
 const STILL_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift', 'Tab'])
 
+// What a bar whose headline has not gone is handed for it.
+const NOTHING: Record<string, string> = {}
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+
+// What the words of a line are as wide as, and which way they run.
+const FACE = [
+  'direction',
+  'font-family',
+  'font-size',
+  'font-stretch',
+  'font-style',
+  'font-weight',
+  'letter-spacing',
+  'line-height',
+] as const
+
 type FollowedScroll = {
   /** The headline's copy in the row, which is as tall as the row. */
   copyRef: RefObject<HTMLElement | null>
@@ -48,16 +77,18 @@ type FollowedScroll = {
   headRef: RefObject<HTMLElement | null>
   /**
    * Told whether the page is scrolled past where the headline starts to give
-   * way to its copy, at first and again as that may have changed.
+   * way to its copy, and whether it travels there, at first and again as either
+   * may have changed.
    */
-  onPass: (isPast: boolean) => void
+  onPass: (passes: Passes) => void
+  /** Whether the copy shows the headline's own words, so that it may travel. */
+  travels: boolean
 }
 
 /** The bar's own elements, which every measure reads. */
 type Parts = { bar: HTMLElement; copy: HTMLElement; head: HTMLElement }
 
-/** Two offsets of the scroller, in pixels, that a fade runs between. */
-type Span = { from: number; to: number }
+type Passes = { isPast: boolean; travels: boolean }
 
 /** What the bar follows, as offsets of its scroller. */
 type Track = {
@@ -69,6 +100,28 @@ type Track = {
   range: number
   /** The offset at which the bar begins to leave. */
   start: number
+  /** What the headline does on its way to the top bar, where it travels. */
+  travel?: {
+    /** What the bar is handed once the headline has gone. */
+    gone: Record<string, string>
+    /** From the first of its copy to the last of it. */
+    swap: Span
+  }
+}
+
+/**
+ * The span a page that scrolls no further than `limit` changes a headline that
+ * travels for the title over. The headline is whole on its own at any offset
+ * before that, so a page that ends inside the change has all of it by then, or
+ * none of it where that leaves it too little room.
+ */
+function changingBy(limit: number, { from, to }: Span): Span {
+  if (limit <= from || limit >= to) {
+    return { from, to }
+  }
+  return limit - from < LEAST_CHANGE
+    ? { from: limit, to: limit + to - from }
+    : { from, to: limit }
 }
 
 /**
@@ -86,17 +139,65 @@ function endingBy(limit: number, { from, to }: Span): Span {
     : { from: limit - length, to: limit }
 }
 
+/** Where the headline and the title it travels to are, if both can be read. */
+function endsOf({ bar, copy, head }: Parts) {
+  const row = head.parentElement
+  const headline = headlineOf(head)
+  // One that is not drawn is nowhere.
+  if (row === null || headline === null || headline.offsetWidth === 0) {
+    return undefined
+  }
+  const drawn = scaleOf(bar)
+  const slots = Array.from(row.children).filter(
+    (child) => child !== copy && child !== head,
+  )
+  // The top of a slot is the top bar's own, wherever the page is scrolled.
+  const feet = slots.flatMap((slot) => {
+    const { top } = slot.getBoundingClientRect()
+    return Array.from(
+      slot.children,
+      (child) => (child.getBoundingClientRect().bottom - top) / drawn,
+    )
+  })
+  return placesOf({ copy, foot: Math.max(0, ...feet), headline, row }, drawn)
+}
+
+/** What decides how wide the two titles are and where each of them starts. */
+function faceOf({ copy, head }: Parts) {
+  return [headlineOf(head), copy.firstElementChild]
+    .flatMap((line) => {
+      if (line === null) {
+        return []
+      }
+      const style = getComputedStyle(line)
+      return FACE.map((property) => style.getPropertyValue(property))
+    })
+    .join()
+}
+
 function follow(
   parts: Parts,
+  mayTravel: boolean,
   onHold: (holds: boolean) => void,
-  onPass: (isPast: boolean) => void,
+  onPass: (passes: Passes) => void,
 ) {
   const { bar, copy, head } = parts
   const row = head.parentElement ?? bar
   const timelines = CSS.supports('animation-timeline: scroll()')
   const reportsEnd = 'onscrollend' in window
+  const travels = mayTravel && timelines
+  const reduces = travels ? window.matchMedia(REDUCED_MOTION) : undefined
   let scroller = scrollerOf(bar)
-  let track = measure(parts, scroller)
+  // Neither end of the travel moves in the bar as the page scrolls or changes
+  // length, so both are kept for a measure that only answers those.
+  let places: Places | undefined
+  const known = () => places
+  const read = () => {
+    places = reduces?.matches === false ? endsOf(parts) : undefined
+    return places
+  }
+  let face = travels ? faceOf(parts) : ''
+  let track = measure(parts, scroller, read)
   let settling: Animation | undefined
   let still: ReturnType<typeof setTimeout> | undefined
   let touches = 0
@@ -106,6 +207,8 @@ function follow(
   // done anything that scrolls.
   let holds = false
   let asked = false
+  // What the bar has been handed for a headline that has gone.
+  let gone = NOTHING
   // Whether Tab is what is moving focus, rather than a script.
   let tabbing = false
   // Whether a finger is dragging, or has let go of a drag. Only that settles: an
@@ -133,7 +236,25 @@ function follow(
   // By a pixel, since a page may end where the change starts, and rest at a
   // fraction past it.
   const tell = () => {
-    onPass(scroller.scrollTop - track.fades.handover.from >= 1)
+    onPass({
+      isPast: scroller.scrollTop - track.fades.handover.from >= 1,
+      travels: track.travel !== undefined,
+    })
+    // Written as the headline goes and as it comes back, and not in between.
+    const { travel } = track
+    const next =
+      travel !== undefined && scroller.scrollTop >= travel.swap.to - 0.5
+        ? travel.gone
+        : NOTHING
+    if (next !== gone) {
+      for (const name of Object.keys(gone)) {
+        bar.style.removeProperty(name)
+      }
+      for (const [name, value] of Object.entries(next)) {
+        bar.style.setProperty(name, value)
+      }
+      gone = next
+    }
   }
 
   const hold = (next: boolean) => {
@@ -159,20 +280,23 @@ function follow(
     if (!answers) {
       return
     }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia(REDUCED_MOTION).matches) {
       return
     }
     // Read again, since something above the bar may have changed height.
-    track = measure(parts, scroller)
-    const { fades, limit, range, start } = track
+    track = measure(parts, scroller, known)
+    const { fades, limit, range, start, travel } = track
+    const from = scroller.scrollTop
     // A page that cannot scroll the bar away whole rests where it is left,
     // unless both titles are part drawn there. Its one end is the top, which
-    // would keep its last lines out of reach.
+    // would keep its last lines out of reach. Where the headline travels, only
+    // what is under it goes in the handover, and the titles change later.
     const ends =
-      limit < start + range
-        ? fades.handover
-        : { from: start, to: start + range }
-    const from = scroller.scrollTop
+      limit >= start + range
+        ? { from: start, to: start + range }
+        : travel !== undefined && from > travel.swap.from
+          ? travel.swap
+          : fades.handover
     if (from - ends.from < 1 || ends.to - from < 1) {
       return
     }
@@ -217,7 +341,7 @@ function follow(
     seen = scroller.scrollTop
     // The page has grown or shrunk, which says how far the bar can leave.
     if (scroller.scrollHeight - scroller.clientHeight !== track.limit) {
-      track = measure(parts, scroller)
+      track = measure(parts, scroller, known)
     }
     draw()
     tell()
@@ -351,27 +475,51 @@ function follow(
   // own height. What comes after the bar, as the rows of a list, does not.
   const isBefore = (node: Node) =>
     (node.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-  const changes = new MutationObserver((records) => {
+  /** Answers what has changed in the page, and returns whether it matters. */
+  const answers = (records: MutationRecord[]) => {
     // What has left the page is reported as resized to nothing.
     const concerned = records.some(
       ({ addedNodes, target }) =>
         row.contains(target) || Array.from(addedNodes).some(isBefore),
     )
     if (!concerned) {
-      return
+      return false
     }
     // Nothing is told of a focused element that is taken out of the page.
     if (!head.contains(document.activeElement)) {
       hold(false)
     }
     watch()
-    remeasure()
+    return true
+  }
+  const changes = new MutationObserver((records) => {
+    if (answers(records)) {
+      remeasure()
+    }
+  })
+  // A theme, a stylesheet or a direction that comes later may set the words in
+  // another face or from the other side in a box of the same size. Anything
+  // else that styles the page on its way, as a transition does in each frame,
+  // is answered by a look at the face alone.
+  const looks = new MutationObserver(() => {
+    if (faceOf(parts) !== face) {
+      remeasure()
+    }
   })
   const watch = () => {
     sizes.disconnect()
     changes.disconnect()
     changes.observe(row, { childList: true })
-    changes.observe(head, { childList: true, subtree: true })
+    changes.observe(head, {
+      characterData: travels,
+      childList: true,
+      subtree: true,
+    })
+    if (travels) {
+      looks.disconnect()
+      looks.observe(document.head, { childList: true })
+      looks.observe(bar, { attributeFilter: ['class', 'dir'] })
+    }
     for (const element of [bar, ...row.children]) {
       // The border box, since the bar's own padding is part of what is measured.
       sizes.observe(element, { box: 'border-box' })
@@ -383,6 +531,9 @@ function follow(
       node = parent, parent = node.parentElement
     ) {
       changes.observe(parent, { childList: true })
+      if (travels) {
+        looks.observe(parent, { attributeFilter: ['class', 'dir', 'style'] })
+      }
       for (
         let before = node.previousElementSibling;
         before !== null;
@@ -403,9 +554,33 @@ function follow(
       seen = next.scrollTop
       bind()
     }
-    track = measure(parts, scroller)
+    // Reading the ends puts an element in each for as long as it takes, which
+    // is no change to answer. What came before it still is.
+    answers(changes.takeRecords())
+    face = travels ? faceOf(parts) : ''
+    track = measure(parts, scroller, read)
+    changes.takeRecords()
     draw()
     tell()
+  }
+
+  // Asked for once a font is on its way, as Safari never says that it came: it
+  // sends `loading` and no `loadingdone`.
+  let left = false
+  const onLoaded = () => {
+    if (!left) {
+      remeasure()
+    }
+  }
+  const onFont = () => {
+    void document.fonts.ready.then(onLoaded)
+  }
+  if (travels) {
+    reduces?.addEventListener('change', remeasure)
+    document.fonts.addEventListener('loading', onFont)
+    if (document.fonts.status === 'loading') {
+      onFont()
+    }
   }
 
   bind()
@@ -424,6 +599,12 @@ function follow(
     bound.abort()
     sizes.disconnect()
     changes.disconnect()
+    looks.disconnect()
+    left = true
+    reduces?.removeEventListener('change', remeasure)
+    if (travels) {
+      document.fonts.removeEventListener('loading', onFont)
+    }
     cancelAnimationFrame(frame)
     bar.removeEventListener('focusin', onFocus)
     bar.removeEventListener('focusout', onBlur)
@@ -436,6 +617,10 @@ function follow(
       }
     }
   }
+}
+
+function headlineOf(head: HTMLElement) {
+  return head.querySelector<HTMLElement>(':scope > :is(h1, h2, h3, h4, h5, h6)')
 }
 
 /** A length in an element's own pixels, whatever draws it larger. */
@@ -454,7 +639,11 @@ function lengthOf(element: Element, property: string) {
  * `getBoundingClientRect` reads is as drawn, a scroll offset is in the
  * scroller's own pixels and what the bar is handed is in the bar's.
  */
-function measure({ bar, copy, head }: Parts, scroller: Element): Track {
+function measure(
+  { bar, copy, head }: Parts,
+  scroller: Element,
+  placesIn: () => Places | undefined,
+): Track {
   const above = lengthOf(bar, 'padding-top') + lengthOf(bar, 'border-top-width')
   const below =
     lengthOf(bar, 'padding-bottom') + lengthOf(bar, 'border-bottom-width')
@@ -498,8 +687,11 @@ function measure({ bar, copy, head }: Parts, scroller: Element): Track {
   const foot = row.getBoundingClientRect().top + strip * drawn
   const meets = (edge: number) => start + (edge - foot) / scrolled
   const kicker = head.querySelector(':scope > div')?.getBoundingClientRect()
-  const headline = head.querySelector(':scope > :not(div)') ?? head
-  const first = meets(headline.getBoundingClientRect().top)
+  const headline = head.querySelector<HTMLElement>(':scope > :not(div)') ?? head
+  // Where it is laid out, rather than where it has travelled to.
+  const first = meets(
+    laidOut(headline, () => headline.getBoundingClientRect().top),
+  )
   const line = (lengthOf(headline, 'line-height') * drawn) / scrolled
   const end = start + (range * drawn) / scrolled
   const limit = scroller.scrollHeight - scroller.clientHeight
@@ -514,12 +706,51 @@ function measure({ bar, copy, head }: Parts, scroller: Element): Track {
     },
     rule: { from: end - RULE_FADE, to: end },
   }
-  for (const [name, { from, to }] of Object.entries(fades)) {
-    const inBar = scrolled / drawn
+  const places = placesIn()
+  const travel = places && travelBetween(places, { range, strip })
+  /** An offset the headline is counted from, as one of the scroller's. */
+  const offset = (way: number) => start + (way * drawn) / scrolled
+  const spans: Record<string, Span> = { ...fades }
+  let swap: Span | undefined
+  if (travel === undefined) {
+    for (const name of PROPERTIES) {
+      bar.style.removeProperty(name)
+    }
+  } else {
+    const { dock, leave, title } = travel.spans
+    const whole = { from: offset(title.from), to: offset(leave.to) }
+    swap = changingBy(limit, whole)
+    const { from, to } = swap
+    // Each of the two fades keeps its share of the change.
+    const share = (to - from) / (whole.to - whole.from)
+    const within = (way: number) => from + (offset(way) - whole.from) * share
+    spans.dock = { from: offset(dock.from), to: offset(dock.to) }
+    spans.leave = { from: within(leave.from), to: within(leave.to) }
+    spans.title = { from: within(title.from), to: within(title.to) }
+    spans.travel = {
+      from: offset(travel.spans.travel.from),
+      to: offset(travel.spans.travel.to),
+    }
+    for (const name of ['--app-bar-cover', '--app-bar-spill'] as const) {
+      bar.style.removeProperty(name)
+    }
+    for (const [name, value] of Object.entries(travel.properties)) {
+      bar.style.setProperty(name, value)
+    }
+  }
+  const inBar = scrolled / drawn
+  for (const [name, { from, to }] of Object.entries(spans)) {
     bar.style.setProperty(`--app-bar-${name}-from`, `${from * inBar}px`)
     bar.style.setProperty(`--app-bar-${name}-to`, `${to * inBar}px`)
   }
-  return { fades, limit, range: end - start, start }
+  return {
+    fades,
+    limit,
+    range: end - start,
+    start,
+    ...(travel !== undefined &&
+      swap !== undefined && { travel: { gone: travel.gone, swap } }),
+  }
 }
 
 /** How much larger than its own pixels an element is drawn. */
@@ -571,6 +802,7 @@ function useFollowedScroll({
   follows,
   headRef,
   onPass,
+  travels,
 }: FollowedScroll) {
   const [held, setHeld] = useState(false)
   useLayoutEffect(() => {
@@ -580,8 +812,8 @@ function useFollowedScroll({
     if (!follows || copy === null || head === null || bar == null) {
       return undefined
     }
-    return follow({ bar, copy, head }, setHeld, onPass)
-  }, [copyRef, follows, headRef, onPass])
+    return follow({ bar, copy, head }, travels, setHeld, onPass)
+  }, [copyRef, follows, headRef, onPass, travels])
   return held
 }
 

@@ -75,6 +75,11 @@ const LONG_WORD = 'Unterstützungszeilenüberschrift'
 
 const LONG_HEADLINE = 'A headline long enough to need three lines of a phone'
 
+// The same words in the top bar, given as a shorter headline. Its two titles
+// fade across in place, at offsets of their own, where a headline that travels
+// changes only once it is there: see travelling.test.tsx.
+const FADES = { collapsedHeadline: 'Headline' } satisfies AppBarProps
+
 type PageProps = AppBarProps & {
   /** The box the scroller is in. */
   around?: CSSProperties
@@ -100,7 +105,7 @@ async function dragTo(scroller: HTMLElement, offset: number) {
 
 /** Each fade a page draws on its way down, in one order. */
 async function fadesOf() {
-  const page = open({ kicker: 'Kicker' })
+  const page = open({ ...FADES, kicker: 'Kicker' })
   const kicker = page.view.getByText('Kicker')
   const fades: number[][] = []
   for (let offset = 0; offset <= 120; offset += 6) {
@@ -385,7 +390,7 @@ describe('following the scroll', () => {
   it.each(['md', 'lg'] as const)(
     'always shows a title in the %s bar, and one alone outside the handover',
     async (size) => {
-      const page = open({ size })
+      const page = open({ ...FADES, size })
       const from = HEAD_START + LINE[size] * HANDOVER.start
       const to = HEAD_START + LINE[size] * HANDOVER.end
 
@@ -403,7 +408,7 @@ describe('following the scroll', () => {
   )
 
   it('hands over later under a kicker, which fades before it', async () => {
-    const page = open({ kicker: 'Kicker' })
+    const page = open({ ...FADES, kicker: 'Kicker' })
     const kicker = page.view.getByText('Kicker')
 
     expect(opacityOf(kicker)).toBe(1)
@@ -444,7 +449,7 @@ describe('following the scroll', () => {
   it.each(['md', 'lg'] as const)(
     'follows the same way before the %s bar is measured',
     async (size) => {
-      const page = open({ kicker: 'Kicker', size })
+      const page = open({ ...FADES, kicker: 'Kicker', size })
       const offsets = [0, 12, 20, 32, 40, 48, 60, 86, 90, 98, 102, 300]
       const reads = async () => {
         const found = []
@@ -483,7 +488,7 @@ describe('following the scroll', () => {
   })
 
   it('collapses under content over it, and inside a padded scroller', async () => {
-    const page = open({ banner: true, page: PADDED })
+    const page = open({ ...FADES, banner: true, page: PADDED })
     // The banner's height, which the page scrolls before the bar is stuck.
     const start = 50
 
@@ -497,16 +502,16 @@ describe('following the scroll', () => {
 
   // Neither the bar nor a scroller of its own height resizes for it.
   it('follows a banner that comes, goes or grows above it', async () => {
-    const page = open({ banner: true, page: STILL })
+    const page = open({ ...FADES, banner: true, page: STILL })
     await page.at(60)
     expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
 
-    page.view.rerender(<Page page={STILL} />)
+    page.view.rerender(<Page {...FADES} page={STILL} />)
     await frames()
     expect(page.scroller.scrollTop).toBe(60)
     expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
 
-    page.view.rerender(<Page banner page={STILL} />)
+    page.view.rerender(<Page {...FADES} banner page={STILL} />)
     await frames()
     expect(page.read()).toMatchObject({ copy: 0, headline: 1 })
 
@@ -629,7 +634,7 @@ describe('following the scroll', () => {
     ['its scroller zoomed by a part', 1.25, { around: { zoom: 1.25 } }],
     ['its scroller scaled', 1.5, { around: { transform: 'scale(1.5)' } }],
   ])('follows the scroll with %s', async (_, factor, props) => {
-    const page = open(props)
+    const page = open({ ...FADES, ...props })
     const middle = HEAD_START + LINE.md * 0.45
 
     expect((await page.at(middle)).copy).toBeCloseTo(0.5, 1)
@@ -651,7 +656,7 @@ describe('following the scroll', () => {
   })
 
   it('follows the scroll zoomed inside its scroller', async () => {
-    const page = open({ within: { zoom: 2 } })
+    const page = open({ ...FADES, within: { zoom: 2 } })
 
     expect((await page.at(2 * (HEAD_START + LINE.md * 0.45))).copy).toBeCloseTo(
       0.5,
@@ -662,7 +667,7 @@ describe('following the scroll', () => {
 
   it('follows a window whose page is zoomed', async () => {
     styled('html { zoom: 2; }')
-    const page = open({ page: {} })
+    const page = open({ ...FADES, page: {} })
     // Long enough for a second measure, made where the page then is.
     window.scrollTo(0, 2 * (HEAD_START + LINE.md * 0.45))
     await wait(100)
@@ -774,6 +779,7 @@ describe('following the scroll', () => {
     [32, 'copy'],
   ] as const)('ends a page of %ipx with the %s alone', async (room, title) => {
     const page = open({
+      ...FADES,
       body: { blockSize: `${400 - STRIP - RANGE + room}px` },
     })
     const end = await page.at(room)
@@ -785,6 +791,7 @@ describe('following the scroll', () => {
 
   it('answers a page that grows once it is scrolled', async () => {
     const page = open({
+      ...FADES,
       body: { blockSize: `${400 - STRIP - RANGE + 26}px` },
     })
     page.view.getByTestId('content').style.blockSize = '2000px'
@@ -797,7 +804,7 @@ describe('following the scroll', () => {
     ['with padding on the page itself', 'html { padding-top: 40px; }'],
   ])('follows the window, %s', async (_, css) => {
     styled(css)
-    const page = open({ page: {} })
+    const page = open({ ...FADES, page: {} })
     const top = page.bar.getBoundingClientRect().top + window.scrollY
 
     window.scrollTo(0, top)
@@ -1781,6 +1788,7 @@ describe('settling', () => {
 
   it('shows one title where a page too short to collapse on is let go', async () => {
     const page = open({
+      ...FADES,
       body: { blockSize: `${400 - STRIP - RANGE + 40}px` },
     })
     await dragTo(page.scroller, 28)

@@ -37,6 +37,8 @@ type ButtonLabelsState = {
   moves: boolean
   /** Whether there is a label to give up. */
   some: boolean
+  /** Whether the bar's headline travels to the title's place. */
+  travels: boolean
 }
 
 type LabelsRefs = {
@@ -55,6 +57,7 @@ const AT_REST: ButtonLabelsState = {
   isTight: false,
   moves: false,
   some: false,
+  travels: false,
 }
 
 // How far a width read twice may differ, in pixels, by what a browser rounds.
@@ -78,7 +81,8 @@ function createLabels() {
       next.isPast === state.isPast &&
       next.isTight === state.isTight &&
       next.moves === state.moves &&
-      next.some === state.some
+      next.some === state.some &&
+      next.travels === state.travels
     if (isSame) {
       return
     }
@@ -91,8 +95,8 @@ function createLabels() {
     }
   }
 
-  const onPass = (isPast: boolean) => {
-    update({ isPast })
+  const onPass = (passes: Pick<ButtonLabelsState, 'isPast' | 'travels'>) => {
+    update(passes)
   }
 
   const register = (parts: LabelParts) => {
