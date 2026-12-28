@@ -4,9 +4,11 @@
 // scrolled. Both ends are laid out by the bar as ever, and this reads where
 // they are and works out the transform that takes the one onto the other.
 //
-// - **The headline is moved, and the top bar's title only appears over it.**
+// - **The headline is moved, and the top bar's title only takes its place.**
 //   The bar then ends as it always has, whatever the headline: on one line, cut
-//   at its end, in the room between the slots.
+//   at its end, in the room between the slots. Where the two are the same words
+//   in one place, they change in a step: letters drawn twice are heavier, since
+//   their soft edges add up, and letters part drawn are lighter.
 // - **It hangs from the start of its first baseline**, which is the one point
 //   the two ends share whatever their type.
 // - **It has a factor for each axis.** Its height goes by the two type sizes.
@@ -99,23 +101,18 @@ type Travel = {
   /** What the bar's styles draw it from, besides the offsets. */
   properties: Record<string, string>
   /** The offsets it is drawn between. */
-  spans: Record<'dock' | 'leave' | 'title' | 'travel', Span>
+  spans: Record<'dock' | 'swap' | 'travel', Span>
 }
 
-// The least of the scroll left to change titles in once the headline is in the
-// title's place.
+// The least of the scroll left once the headline is in the title's place.
 const SWAP = 8
 
 // How much of the way up the headline takes to shrink and to move aside, at the
 // most. It is quicker where it would reach the slots' controls before that.
 const EARLY = 0.62
 
-// How much of what is left the title comes in over. The headline goes in the
-// rest, so that the ink where the two coincide never thins.
-const ARRIVAL = 0.45
-
 // The length of the change where the two hold other words past the headline's
-// first line. There they cross, as one over the other would show both.
+// first line. A step would be seen there, so they cross.
 const CROSSING = 16
 
 // How far before the end of the room the words that go past it begin to fade.
@@ -372,17 +369,19 @@ function travelBetween(
   if (last < dock + SWAP || isTooWide || (spills && places.isSheer)) {
     return undefined
   }
-  const middle = dock + (last - dock) * ARRIVAL
-  const crossing = { from: dock, to: Math.min(last, dock + CROSSING) }
-
-  const leave = isOther ? crossing : { from: middle, to: last }
+  // The one title gives way to the other as it lands, whose last pixel of way
+  // hides the change.
+  const swap = {
+    from: dock,
+    to: isOther ? Math.min(last, dock + CROSSING) : dock,
+  }
   // From the end of the shrinking it comes up a pixel for each of the scroll.
   const past =
     dock +
     places.to +
     places.deep * scale.block -
     (places.small ?? Number.POSITIVE_INFINITY)
-  const clear = lines > 1 ? leave.to : Math.max(early, Math.min(dock, past))
+  const clear = lines > 1 ? swap.to : Math.max(early, Math.min(dock, past))
 
   const aside = isMirrored ? -shift : shift
   // The patch over the words past the room, in the headline's own pixels.
@@ -422,8 +421,7 @@ function travelBetween(
     },
     spans: {
       dock: { from: dock, to: range },
-      leave,
-      title: isOther ? crossing : { from: dock, to: middle },
+      swap,
       travel: { from: 0, to: early },
     },
   }

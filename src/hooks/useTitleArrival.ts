@@ -10,8 +10,8 @@ type TitleArrival = {
 }
 
 /**
- * Returns whether the top bar's title is drawn whole, for the headline that
- * stands in its place until it is. A title that a button's label was over comes
+ * Returns whether the top bar's title may take its place from the headline that
+ * stands there until then. A title that a button's label was over comes
  * in on a clock of its own — see `labelled` in the app bar — so where the page
  * is scrolled does not say.
  *

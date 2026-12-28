@@ -132,7 +132,7 @@ type Track = {
     gone: Record<string, string>
     /** Where a title or a subtitle is part drawn, or one has yet to come. */
     parts: Span[]
-    /** From the first of its copy to the last of it. */
+    /** Where it gives way to its copy: one offset, or from the first of it. */
     swap: Span
   }
 }
@@ -829,26 +829,19 @@ function measure(
   /** An offset the headline is counted from, as one of the scroller's. */
   const offset = (way: number) => start + (way * drawn) / scrolled
   const way = places && travelBetween(places, { range, strip })
-  const whole = way && {
-    from: offset(way.spans.title.from),
-    to: offset(way.spans.leave.to),
-  }
-  const swap = whole && changingBy(limit, whole)
-  // Each of the two titles' fades keeps its share of the change.
-  const within = (at: number) =>
-    whole === undefined || swap === undefined
-      ? 0
-      : swap.from +
-        ((offset(at) - whole.from) * (swap.to - swap.from)) /
-          (whole.to - whole.from)
+  const swap =
+    way &&
+    changingBy(limit, {
+      from: offset(way.spans.swap.from),
+      to: offset(way.spans.swap.to),
+    })
   const own = subtitleOf(head)
   const under = own?.getBoundingClientRect()
   const subtitles =
-    own && under && way
+    own && under && way && swap
       ? {
           // One of several lines is gone by the end of its fade.
-          clear:
-            places.lines > 1 ? within(way.spans.leave.to) : offset(way.clear),
+          clear: places.lines > 1 ? swap.to : offset(way.clear),
           dock: places.lines > 1 ? 0 : offset(way.spans.dock.from),
           first: meets(under.top),
           line: {
@@ -879,10 +872,9 @@ function measure(
   const spans: Record<string, Span | undefined> = {
     ...fades,
     dock: undefined,
-    leave: undefined,
     small: undefined,
     subtitle: undefined,
-    title: undefined,
+    swap: undefined,
     travel: undefined,
   }
   if (travel === undefined) {
@@ -900,10 +892,9 @@ function measure(
   }
   const parts: Span[] = []
   if (travel !== undefined && swap !== undefined) {
-    const { dock, leave, title } = travel.spans
+    const { dock } = travel.spans
     spans.dock = { from: offset(dock.from), to: offset(dock.to) }
-    spans.leave = { from: within(leave.from), to: within(leave.to) }
-    spans.title = { from: within(title.from), to: within(title.to) }
+    spans.swap = swap
     spans.travel = {
       from: offset(travel.spans.travel.from),
       to: offset(travel.spans.travel.to),
