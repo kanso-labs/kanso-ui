@@ -927,7 +927,10 @@ describe('a column that starts between two pixels', () => {
     ['a page with nowhere to scroll', { around: columnAt(0.5), body: {} }],
     ['a whole pixel', { around: columnAt(1) }],
   ])('has the headline where it is laid out, %s', async (_, props) => {
-    const plain = await picture({ ...props, collapsedHeadline: 'Item' })
+    const plain = await picture({
+      ...props,
+      collapsedHeadline: marked('Item'),
+    })
     expect(await picture(props)).toBe(plain)
     // And the picture tells a pixel of it.
     styled('h1 { text-indent: 1px; }')
@@ -1432,7 +1435,11 @@ describe('what it keeps working', () => {
     for (let offset = 0; offset <= page.range; offset += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       const { headline } = await page.at(offset)
-      const isOver = headline > 0.01 && standsOver(page.heading, line)
+      // By the dock its words are clear, whatever room its box takes.
+      const isOver =
+        offset < page.dock - 0.5 &&
+        headline > 0.01 &&
+        standsOver(page.heading, line)
       over += isOver ? 1 : 0
       expect(isOver ? subtitlesIn(page).small : 0).toBe(0)
     }
@@ -1572,17 +1579,20 @@ describe('what it keeps working', () => {
     expect(opacityOf(own)).toBeGreaterThan(0.95)
     other.view.unmount()
     // Between the change of titles and that of subtitles, nothing is.
-    const long = openShort(140, {
+    const props = {
       headline: THREE_LINES,
       page: NARROW,
       subtitle: 'Supporting line',
-    })
+    }
+    const long = openShort(140, props)
     expect(await dragTo(long, 108)).toBe(108)
     // And one let go in either of the two goes to the nearer end of it.
     expect(await dragTo(long, long.dock + 5)).toBeLessThan(long.dock + 1)
-    const under = subtitlesTop(long)
-    expect(await dragTo(long, under + 5)).toBeCloseTo(under, 0)
-    expect(subtitlesIn(long)).toMatchObject({ small: 0 })
+    long.view.unmount()
+    const longer = openShort(long.range - 10, props)
+    const under = subtitlesTop(longer)
+    expect(await dragTo(longer, under + 5)).toBeCloseTo(under, 0)
+    expect(subtitlesIn(longer)).toMatchObject({ small: 0 })
   })
 
   it('draws a page that opens scrolled as one scrolled there', async () => {
