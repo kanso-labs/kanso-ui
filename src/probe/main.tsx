@@ -201,6 +201,22 @@ N.clipicon = (
     Item name
   </>
 )
+N.kickericon = (
+  <>
+    <svg height={16} width={16} viewBox="0 0 28 28">
+      <rect width="28" height="28" fill="crimson" />
+    </svg>{' '}
+    Kicker of words
+  </>
+)
+N.kickerflex = (
+  <span style={{ alignItems: 'center', display: 'inline-flex', gap: 4 }}>
+    <svg height={16} width={16} viewBox="0 0 28 28">
+      <rect width="28" height="28" fill="crimson" />
+    </svg>
+    Kicker of words
+  </span>
+)
 const n = (v: any) => (typeof v === 'string' && v in N ? N[v] : v)
 const mark = (v: any) => (
   <>

@@ -1213,4 +1213,189 @@ await go('film', async () => {
   }
   await p.browser.close()
 })
+// K. A column that starts part of the way through a pixel, at rest.
+await go('half', async () => {
+  for (const k of [1, 2])
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const p = await openPage(E, {
+        deviceScaleFactor: k,
+        reducedMotion,
+        viewport: { width: 1280, height: 700 },
+      })
+      const cells = []
+      const tally = {}
+      for (const [wn, wide] of [
+        ['.5', 671],
+        ['.25', 671.5],
+        ['.75', 670.5],
+        ['.0', 672],
+      ])
+        for (const [kind, where] of [
+          [
+            'window',
+            { win: 1, around: { inlineSize: wide, marginInline: 'auto' } },
+          ],
+          [
+            'pane',
+            { w: wide, around: { inlineSize: wide, marginInline: 'auto' } },
+          ],
+          ['bar as wide as the window', { win: 1, own: wide }],
+        ])
+          for (const size of ['md', 'lg'])
+            for (const [kn, extra] of [
+              ['bare', {}],
+              ['words', { kicker: 'Kicker of words' }],
+              ['icon and words, subtitle', { kicker: 'kickericon', ...SUB }],
+              [
+                'icon and words in a row, subtitle',
+                { kicker: 'kickerflex', ...SUB },
+              ],
+              [
+                'no leading, words',
+                { kicker: 'Kicker of words', leading: null },
+              ],
+            ])
+              for (const dir of ['ltr', 'rtl']) {
+                if (dir === 'rtl' && (wn !== '.5' || size === 'lg')) continue
+                const { own, ...rest } = where
+                const shots = [],
+                  boxes = []
+                for (const impl of ['old', 'last', 'new']) {
+                  await p.mount({
+                    impl,
+                    dir,
+                    ...rest,
+                    props: {
+                      size,
+                      headline: 'Headline words',
+                      ...(own ? { contentMaxInlineSize: own + 'px' } : {}),
+                      ...extra,
+                    },
+                  })
+                  await p.page.waitForTimeout(40)
+                  shots.push(
+                    await p.page.screenshot({
+                      clip: { x: 0, y: 0, width: 1280, height: 220 },
+                    }),
+                  )
+                  boxes.push(
+                    await p.page.evaluate(() => {
+                      const h = document.querySelector('h1')
+                      return [
+                        h.previousElementSibling,
+                        h,
+                        h.nextElementSibling,
+                      ].map((e) => {
+                        if (!e) return null
+                        const r = document.createRange()
+                        r.selectNodeContents(e)
+                        const b = r.getBoundingClientRect()
+                        return [b.left, b.top, b.right, b.bottom]
+                      })
+                    }),
+                  )
+                }
+                const cmp = (a, b, box) =>
+                  p.page.evaluate(
+                    async ([a, b, [l, t, r, m], k]) => {
+                      const px = async (s) => {
+                        const i = new Image()
+                        i.src = 'data:image/png;base64,' + s
+                        await i.decode()
+                        const c = document.createElement('canvas')
+                        c.width = i.width
+                        c.height = i.height
+                        const x = c.getContext('2d')
+                        x.drawImage(i, 0, 0)
+                        return x.getImageData(0, 0, i.width, i.height)
+                      }
+                      const A = await px(a),
+                        B = await px(b)
+                      let best = [0, 1e12],
+                        zero
+                      for (let dx = -3; dx <= 3; dx++)
+                        for (let dy = -2; dy <= 2; dy++) {
+                          let n = 0
+                          for (
+                            let y = Math.floor(t * k) - 2;
+                            y < m * k + 2;
+                            y++
+                          )
+                            for (
+                              let x = Math.floor(l * k) - 6;
+                              x < r * k + 6;
+                              x++
+                            ) {
+                              const p = (y * A.width + x) * 4,
+                                q = ((y + dy) * A.width + x + dx) * 4
+                              n += Math.abs(A.data[p] - (B.data[q] ?? 0))
+                            }
+                          if (!dx && !dy) zero = n
+                          if (n < best[1]) best = [[dx, dy], n]
+                        }
+                      return zero === 0
+                        ? 'same'
+                        : zero === best[1]
+                          ? 'redrawn in place ' + zero
+                          : `moved ${best[0]} (${zero}>${best[1]})`
+                    },
+                    [a.toString('base64'), b.toString('base64'), box, k],
+                  )
+                const names = ['kicker', 'headline', 'subtitle']
+                const row = []
+                for (const [i, impl] of [
+                  [1, '0.74.0'],
+                  [2, 'now'],
+                ])
+                  for (let j = 0; j < 3; j++)
+                    if (boxes[0][j])
+                      row.push([
+                        impl,
+                        names[j],
+                        await cmp(shots[0], shots[i], boxes[0][j]),
+                      ])
+                const bad = row.filter((r) => r[2] !== 'same')
+                for (const r of row) {
+                  const key = `${r[0]} ${r[1]} ${r[2].split(' ').slice(0, 2).join(' ')}`
+                  tally[key] = (tally[key] ?? 0) + 1
+                }
+                console.log(
+                  'HALF',
+                  E,
+                  k,
+                  reducedMotion,
+                  wn,
+                  kind,
+                  size,
+                  kn,
+                  dir,
+                  'headline starts at',
+                  boxes.map((b) => r1(b[1][0])).join('/'),
+                  bad.length ? J(bad) : 'all same',
+                )
+                if (
+                  wn === '.5' &&
+                  kind === 'window' &&
+                  size === 'md' &&
+                  dir === 'ltr' &&
+                  kn !== 'bare'
+                ) {
+                  const [l, t] = boxes[0][1]
+                  for (const [i, n] of ['0.73.0', '0.74.0', 'now'].entries()) {
+                    const q = await p.ctx.newPage()
+                    await q.setViewportSize({ width: 300, height: 110 })
+                    await q.setContent(
+                      `<body style="margin:0"><div style="width:300px;height:110px;overflow:hidden;position:relative"><img style="position:absolute;width:1280px;left:${-Math.floor(l) + 10}px;top:${-Math.floor(t) + 30}px" src="data:image/png;base64,${shots[i].toString('base64')}">`,
+                    )
+                    await q.waitForTimeout(60)
+                    cells.push([`${n} ${kn}`, await q.screenshot()])
+                    await q.close()
+                  }
+                }
+              }
+      console.log('HALFTALLY', E, k, reducedMotion, J(tally))
+      await p.sheet(`${E}-half-${k}-${reducedMotion}`, cells, 300, 3)
+      await p.browser.close()
+    }
+})
 console.log('END NEXT', E)

@@ -15,17 +15,7 @@ jobs:
       max-parallel: 8
       matrix:
         browser: [chromium, firefox, webkit]
-        group:
-          - 'hand,inkover'
-          - 'plain,hug,film'
-          - 'patch,hairline'
-          - 'turns,block,label'
-          - 'length'
-          - 'lengths,large'
-          - all
-        exclude:
-          - browser: webkit
-            group: all
+        group: [half]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -53,72 +43,5 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: look-${{ matrix.browser }}-${{ strategy.job-index }}
-          path: probe-out/
-          retention-days: 7
-  break:
-    name: Break the code on purpose, part ${{ matrix.part }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 7
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-      - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.9.1
-        with:
-          ignore-scripts: true
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-      - name: Build tokens
-        run: npm run tokens:build
-      - name: Break
-        run: |
-          mkdir -p probe-out
-          bash probe/mutate.sh ${{ matrix.part }} 2>&1 | tee probe-out/log.txt
-      - name: Upload what was found
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: break-${{ matrix.part }}
-          path: probe-out/
-          retention-days: 7
-  again:
-    name: Run the tests again and weigh the bundle
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.9.1
-        with:
-          ignore-scripts: true
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-      - name: Build tokens
-        run: npm run tokens:build
-      - name: Test five times
-        run: |
-          mkdir -p probe-out
-          for i in 1 2 3 4 5; do
-            npx vitest run --project unit src/components/app-bar/travelling.test.tsx src/components/app-bar/following.test.tsx src/components/app-bar/action-label.test.tsx > probe-out/again-$i.txt 2>&1
-            echo "AGAIN $i exit $?"; sed 's/\x1b\[[0-9;]*m//g' probe-out/again-$i.txt | grep -E '^ *(Tests|Test Files|Duration|×|FAIL)' | sort -u
-          done
-      - name: Weigh
-        if: ${{ always() }}
-        env:
-          BASE: b36af2c3
-        run: bash probe/size.sh 2>&1 | tee probe-out/size.txt
-      - name: Upload what was found
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: again
           path: probe-out/
           retention-days: 7
