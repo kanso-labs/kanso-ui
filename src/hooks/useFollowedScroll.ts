@@ -44,9 +44,15 @@ const HANDOVER = { end: 0.65, start: 0.25 } as const
 /** The least of a page's end the two titles still change over in, in pixels. */
 const LEAST_CHANGE = 8
 
-// The least the page's own subtitle or the top bar's is drawn of, where the
-// headline travels: past 30%, since the two change over in different places.
-const LEAST_SEEN = 1 / 3
+// How much of the last line of the page's own subtitle the top bar has yet to
+// cover as its own begins to come in, and as what is left of it begins to fade,
+// where the headline travels. One is drawn of the two at any time, or for a few
+// pixels a little of both, so a reader sees the one hand over to the other.
+const COMES = 0.75
+const FADES = 0.25
+
+/** The least of the scroll the top bar's subtitle comes in over, in pixels. */
+const LEAST_ARRIVAL = 2
 
 /** The end of the collapse the divider comes in over, in pixels. */
 const RULE_FADE = 8
@@ -106,6 +112,14 @@ type Passes = { isPast: boolean; travels: boolean }
 type Track = {
   /** Each fade, by the name its custom properties take. */
   fades: Record<'handover' | 'kicker' | 'rule', Span>
+  /**
+   * Whether the headline stays in its place, though it could travel, since the
+   * page ends where that would leave it without a subtitle. Nothing for one
+   * that could not.
+   */
+  isStuck?: boolean
+  /** Whether that is to change once the page is at either end of the bar. */
+  isWaiting: boolean
   /** The furthest the page scrolls. */
   limit: number
   /** How far the page scrolls from `start` until the row is what is left. */
@@ -116,8 +130,8 @@ type Track = {
   travel?: {
     /** What the bar is handed once the headline has gone. */
     gone: Record<string, string>
-    /** From where a line begins to be part drawn to where the title is whole. */
-    parts: Span
+    /** Where a title or a subtitle is part drawn, or one has yet to come. */
+    parts: Span[]
     /** From the first of its copy to the last of it. */
     swap: Span
   }
@@ -175,7 +189,15 @@ function endsOf({ bar, copy, head }: Parts) {
   })
   const subtitle = subtitleOf(head)
   return placesOf(
-    { bar, copy, foot: Math.max(0, ...feet), headline, row, subtitle },
+    {
+      bar,
+      copy,
+      foot: Math.max(0, ...feet),
+      headline,
+      row,
+      small: copy.children.item(1),
+      subtitle,
+    },
     drawn,
   )
 }
@@ -185,7 +207,7 @@ function endsOf({ bar, copy, head }: Parts) {
  * whether the bar's colour can hide what is too wide.
  */
 function faceOf({ bar, copy, head }: Parts) {
-  return [headlineOf(head), copy.firstElementChild]
+  return [headlineOf(head), ...copy.children]
     .flatMap((line) => {
       if (line === null) {
         return []
@@ -219,7 +241,7 @@ function follow(
     return places
   }
   let face = travels ? faceOf(parts) : ''
-  let track = measure(parts, scroller, read)
+  let track = measure(parts, scroller, read, undefined)
   let settling: Animation | undefined
   let still: ReturnType<typeof setTimeout> | undefined
   let touches = 0
@@ -306,18 +328,18 @@ function follow(
       return
     }
     // Read again, since something above the bar may have changed height.
-    track = measure(parts, scroller, known)
+    track = measure(parts, scroller, known, track)
     const { fades, limit, range, start, travel } = track
     const from = scroller.scrollTop
     // A page that cannot scroll the bar away whole rests where it is left,
-    // unless both titles are part drawn there, or a subtitle is that goes before
-    // the titles change. Its one end is the top, which would keep its last lines
-    // out of reach.
-    const ends =
+    // unless both titles are part drawn there, or the subtitles are. Its one end
+    // is the top, which would keep its last lines out of reach.
+    const ways =
       limit >= start + range
-        ? { from: start, to: start + range }
-        : (travel?.parts ?? fades.handover)
-    if (from - ends.from < 1 || ends.to - from < 1) {
+        ? [{ from: start, to: start + range }]
+        : (travel?.parts ?? [fades.handover])
+    const ends = ways.find((way) => from - way.from >= 1 && way.to - from >= 1)
+    if (ends === undefined) {
       return
     }
     const nearer = from < (ends.from + ends.to) / 2 ? ends.from : ends.to
@@ -360,8 +382,12 @@ function follow(
   const onScroll = () => {
     seen = scroller.scrollTop
     // The page has grown or shrunk, which says how far the bar can leave.
-    if (scroller.scrollHeight - scroller.clientHeight !== track.limit) {
-      track = measure(parts, scroller, known)
+    const { isWaiting, limit, range, start } = track
+    if (
+      scroller.scrollHeight - scroller.clientHeight !== limit ||
+      (isWaiting && isAtEnd(seen, { from: start, to: start + range }))
+    ) {
+      track = measure(parts, scroller, known, track)
     }
     draw()
     tell()
@@ -526,6 +552,12 @@ function follow(
       remeasure()
     }
   }
+  // Those of what the bar holds come here as well.
+  const onTurned = ({ target }: Event) => {
+    if (target === bar) {
+      look()
+    }
+  }
   const looks = new MutationObserver(look)
   const watch = () => {
     sizes.disconnect()
@@ -587,7 +619,7 @@ function follow(
     // is no change to answer. What came before it still is.
     answers(changes.takeRecords())
     face = travels ? faceOf(parts) : ''
-    track = measure(parts, scroller, read)
+    track = measure(parts, scroller, read, track)
     changes.takeRecords()
     draw()
     tell()
@@ -609,6 +641,9 @@ function follow(
     // A stylesheet sets nothing until it has come, which is after its link has.
     // Its event does not bubble.
     document.head.addEventListener('load', look, { capture: true })
+    // The bar's colour is on its way through a transition as it starts.
+    bar.addEventListener('transitionend', onTurned)
+    bar.addEventListener('transitioncancel', onTurned)
     document.fonts.addEventListener('loading', onFont)
     if (document.fonts.status === 'loading') {
       onFont()
@@ -636,6 +671,8 @@ function follow(
     reduces?.removeEventListener('change', remeasure)
     if (travels) {
       document.head.removeEventListener('load', look, { capture: true })
+      bar.removeEventListener('transitionend', onTurned)
+      bar.removeEventListener('transitioncancel', onTurned)
       document.fonts.removeEventListener('loading', onFont)
     }
     cancelAnimationFrame(frame)
@@ -652,8 +689,56 @@ function follow(
   }
 }
 
+/**
+ * Where the page's own subtitle goes and the top bar's comes in, for a headline
+ * that travels, on a page that scrolls no further than `limit`. The one goes
+ * under the foot of the top bar by itself, and the other follows how much of it
+ * is covered, by its last line: `line` is from the first of that to the whole.
+ *
+ * The top bar's never comes in over the headline, which is clear of its place
+ * from `clear`. One of a single line is so just before it stands on the title,
+ * at `dock`, and has its subtitle whole under it there.
+ *
+ * Nothing where such a page would end with neither whole: with its own part
+ * covered, and the headline still in the way of the other.
+ */
+function handOver(
+  limit: number,
+  {
+    clear,
+    dock,
+    first,
+    line,
+  }: Record<'clear' | 'dock' | 'first', number> & {
+    line: Span
+  },
+): Record<'small' | 'subtitle', Span> | undefined {
+  const length = line.to - line.from
+  const from = Math.max(line.to - length * COMES, clear)
+  const ends = from < dock ? dock : line.to
+  const small = { from, to: Math.max(ends, from + LEAST_ARRIVAL) }
+  const subtitle = { from: line.to - length * FADES, to: line.to }
+  if (limit <= first || limit >= small.to) {
+    return { small, subtitle }
+  }
+  return limit < clear + LEAST_ARRIVAL
+    ? undefined
+    : {
+        small: {
+          from: Math.max(clear, from + limit - small.to),
+          to: limit,
+        },
+        subtitle,
+      }
+}
+
 function headlineOf(head: HTMLElement) {
   return head.querySelector<HTMLElement>(':scope > :is(h1, h2, h3, h4, h5, h6)')
+}
+
+/** Whether an offset is at either end of a span, or past it. */
+function isAtEnd(offset: number, { from, to }: Span) {
+  return offset <= from + 0.5 || offset >= to - 0.5
 }
 
 /** A length in an element's own pixels, whatever draws it larger. */
@@ -676,6 +761,7 @@ function measure(
   { bar, copy, head }: Parts,
   scroller: Element,
   placesIn: () => Places | undefined,
+  last: Track | undefined,
 ): Track {
   const above = lengthOf(bar, 'padding-top') + lengthOf(bar, 'border-top-width')
   const below =
@@ -742,30 +828,63 @@ function measure(
   const places = placesIn()
   /** An offset the headline is counted from, as one of the scroller's. */
   const offset = (way: number) => start + (way * drawn) / scrolled
-  const under = subtitleOf(head)?.getBoundingClientRect()
-  const subtitle = under && { from: meets(under.top), to: meets(under.bottom) }
   const way = places && travelBetween(places, { range, strip })
   const whole = way && {
     from: offset(way.spans.title.from),
     to: offset(way.spans.leave.to),
   }
-  // A page that ends with its subtitle under the top bar and too little room
-  // left for the title there would rest without either.
+  const swap = whole && changingBy(limit, whole)
+  // Each of the two titles' fades keeps its share of the change.
+  const within = (at: number) =>
+    whole === undefined || swap === undefined
+      ? 0
+      : swap.from +
+        ((offset(at) - whole.from) * (swap.to - swap.from)) /
+          (whole.to - whole.from)
+  const own = subtitleOf(head)
+  const under = own?.getBoundingClientRect()
+  const subtitles =
+    own && under && way
+      ? {
+          // One of several lines is gone by the end of its fade.
+          clear:
+            places.lines > 1 ? within(way.spans.leave.to) : offset(way.clear),
+          dock: places.lines > 1 ? 0 : offset(way.spans.dock.from),
+          first: meets(under.top),
+          line: {
+            from: meets(
+              under.bottom -
+                Math.min(
+                  under.height,
+                  lengthOf(own, 'line-height') * drawn || under.height,
+                ),
+            ),
+            to: meets(under.bottom),
+          },
+        }
+      : undefined
+  const handing = subtitles && handOver(limit, subtitles)
+  // A page may come to end elsewhere while it rests on the way, as a list does
+  // that is given a row. The headline would jump from the one way of leaving to
+  // the other there, so that waits until the two draw the same.
+  const isEnding = subtitles !== undefined && handing === undefined
   const isStuck =
-    whole !== undefined &&
-    subtitle !== undefined &&
-    limit > subtitle.from &&
-    limit < whole.from + LEAST_CHANGE
-  const travel = isStuck ? undefined : way
+    way === undefined
+      ? undefined
+      : last?.isStuck === undefined ||
+          isAtEnd(scroller.scrollTop, { from: start, to: end })
+        ? isEnding
+        : last.isStuck
+  const travel = isStuck === true ? undefined : way
   const spans: Record<string, Span | undefined> = {
     ...fades,
     dock: undefined,
     leave: undefined,
+    small: undefined,
     subtitle: undefined,
     title: undefined,
     travel: undefined,
   }
-  let swap: Span | undefined
   if (travel === undefined) {
     for (const name of GONE) {
       bar.style.removeProperty(name)
@@ -779,13 +898,9 @@ function measure(
       bar.style.setProperty(name, value)
     }
   }
-  if (travel !== undefined && whole !== undefined) {
+  const parts: Span[] = []
+  if (travel !== undefined && swap !== undefined) {
     const { dock, leave, title } = travel.spans
-    swap = changingBy(limit, whole)
-    const { from, to } = swap
-    // Each of the two fades keeps its share of the change.
-    const share = (to - from) / (whole.to - whole.from)
-    const within = (at: number) => from + (offset(at) - whole.from) * share
     spans.dock = { from: offset(dock.from), to: offset(dock.to) }
     spans.leave = { from: within(leave.from), to: within(leave.to) }
     spans.title = { from: within(title.from), to: within(title.to) }
@@ -793,15 +908,21 @@ function measure(
       from: offset(travel.spans.travel.from),
       to: offset(travel.spans.travel.to),
     }
-    if (subtitle !== undefined) {
-      // Over its own height as the top bar covers it, as the kicker goes, and
-      // no sooner than the one in the top bar is seen.
-      const seen =
-        spans.title.from + (spans.title.to - spans.title.from) * LEAST_SEEN
-      const gone = subtitle.from + (seen - subtitle.from) / (1 - LEAST_SEEN)
-      spans.subtitle = {
-        from: subtitle.from,
-        to: Math.max(subtitle.to, gone),
+    parts.push(swap)
+    if (subtitles !== undefined) {
+      const both = handing ?? handOver(Number.POSITIVE_INFINITY, subtitles)
+      Object.assign(spans, both)
+      const change = {
+        from: subtitles.first,
+        to: Math.max(subtitles.line.to, both?.small.to ?? 0),
+      }
+      if (change.from <= swap.to && change.to >= swap.from) {
+        parts[0] = {
+          from: Math.min(change.from, swap.from),
+          to: Math.max(change.to, swap.to),
+        }
+      } else {
+        parts.push(change)
       }
     }
   }
@@ -820,6 +941,8 @@ function measure(
   }
   return {
     fades,
+    isStuck,
+    isWaiting: isStuck !== undefined && isStuck !== isEnding,
     limit,
     range: end - start,
     start,
@@ -827,10 +950,7 @@ function measure(
       swap !== undefined && {
         travel: {
           gone: travel.gone,
-          parts: {
-            from: Math.min(swap.from, subtitle?.from ?? swap.from),
-            to: swap.to,
-          },
+          parts,
           swap,
         },
       }),

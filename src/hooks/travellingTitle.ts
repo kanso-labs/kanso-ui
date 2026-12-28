@@ -34,6 +34,8 @@ type Ends = {
   foot: number
   headline: HTMLElement
   row: Element
+  /** The line under the title, where there is one. */
+  small: Element | null
   /** The line under the headline, where there is one. */
   subtitle: Element | null
 }
@@ -44,6 +46,8 @@ type Places = {
   below: number
   /** The room the headline is laid out in. */
   box: number
+  /** How far under its first baseline what the headline draws goes. */
+  deep: number
   /** How far down the headline's box its first baseline is. */
   down: number
   /** How far the bar goes, from the headline's start. */
@@ -52,6 +56,8 @@ type Places = {
   foot: number
   /** The first baseline of the headline, from the top of the row. */
   from: number
+  /** How far what is in the headline hangs out of its box. */
+  hangs: { above: number; below: number }
   /** The headline's height. */
   height: number
   /** Whether the text runs right to left. */
@@ -68,6 +74,8 @@ type Places = {
   scale: { block: number; inline: number }
   /** How far the title starts from where the headline does, along the line. */
   shift: number
+  /** Where the words under the title start, from the top of the row. */
+  small: number | undefined
   /** How far above its baseline the headline's face goes, at its own size. */
   tall: number
   /** The baseline of the title, from the top of the row. */
@@ -81,6 +89,11 @@ type Places = {
 type Span = { from: number; to: number }
 
 type Travel = {
+  /**
+   * The offset from which the headline draws nothing over the line under the
+   * title: once it has come up past it, or once its later lines have gone.
+   */
+  clear: number
   /** What it is handed over that once the headline has gone. */
   gone: Record<string, string>
   /** What the bar's styles draw it from, besides the offsets. */
@@ -122,8 +135,10 @@ const PROPERTIES = [
   '--app-bar-fade',
   '--app-bar-fade-at',
   '--app-bar-fade-clip',
+  '--app-bar-fade-foot',
   '--app-bar-fade-paper',
   '--app-bar-fade-shown',
+  '--app-bar-fade-top',
   '--app-bar-hug',
   '--app-bar-origin',
   '--app-bar-raised',
@@ -178,7 +193,7 @@ function lengthOf(element: Element, property: string) {
 
 /**
  * Where the baseline of a line's first line is, and how far its face goes above
- * it, as drawn. An empty box is put in the line to ask: no range says where a
+ * and below it, as drawn. An empty box is put in the line to ask: no range says where a
  * baseline is, and the first of the content may be an icon or a span in a face
  * of its own. It is inline, since a block of any kind may be broken after, and
  * a first word too long for its line would then leave it. The block inside it,
@@ -191,8 +206,8 @@ function lineOf(line: HTMLElement) {
   place.append(stand)
   line.prepend(place)
   try {
-    const { top } = place.getBoundingClientRect()
-    const natural = wordsOf(line)
+    const { height: face, top } = place.getBoundingClientRect()
+    const natural = wordsOf(line).width
     // On one line, in a box as tall as it was: a shorter page may no longer
     // reach the offset it is scrolled to.
     const height = `${lengthOf(line, 'height')}px`
@@ -200,12 +215,12 @@ function lineOf(line: HTMLElement) {
       line,
       { 'min-block-size': height, 'white-space': 'nowrap' },
       () => {
-        const whole = wordsOf(line)
+        const whole = wordsOf(line).width
         stand.style.cssText = 'display: inline-block'
         const tall =
           stand.getBoundingClientRect().bottom -
           place.getBoundingClientRect().top
-        return { baseline: top + tall, natural, tall, whole }
+        return { baseline: top + tall, deep: face - tall, natural, tall, whole }
       },
     )
   } finally {
@@ -225,7 +240,7 @@ function partsOf(line: Element) {
  * bar is drawn.
  */
 function placesOf(
-  { bar, copy, foot, headline, row, subtitle }: Ends,
+  { bar, copy, foot, headline, row, small: line, subtitle }: Ends,
   drawn: number,
 ): Places | undefined {
   const title = copy.firstElementChild
@@ -275,14 +290,26 @@ function placesOf(
             (there.bottom - small.baseline),
         ].every((apart) => Math.abs(apart) <= SAME * drawn)
       })
+    const drawnIn = [
+      wordsOf(headline),
+      ...parts.map((part) => part.getBoundingClientRect()),
+    ]
+    const lowest = Math.max(...drawnIn.map(({ bottom }) => bottom))
+    const highest = Math.min(...drawnIn.map(({ top }) => top))
     const top = row.getBoundingClientRect().top
     return {
       below: (box.bottom - large.baseline) / drawn,
       box: box.width / drawn,
+      deep:
+        Math.max(large.deep, lines > 1 ? 0 : lowest - large.baseline) / drawn,
       down: (large.baseline - box.top) / drawn,
       edge: away(bar.getBoundingClientRect(), 'end') / drawn,
       foot,
       from: (large.baseline - top) / drawn,
+      hangs: {
+        above: Math.max(0, box.top - highest) / drawn,
+        below: Math.max(0, lowest - box.bottom) / drawn,
+      },
       height: box.height / drawn,
       isMirrored,
       isOther: lines > 1 || small.whole > room.width + 0.5 || !isAlike,
@@ -291,6 +318,7 @@ function placesOf(
       room: away(room, 'end') / drawn,
       scale: { block, inline },
       shift: away(titleBox, 'start') / drawn,
+      small: line ? (wordsOf(line).top - room.top) / drawn : undefined,
       tall: large.tall / drawn,
       // The top bar is stuck, so what is in it is counted from its own top,
       // which is the row's while the bar is open.
@@ -329,10 +357,14 @@ function travelBetween(
     (places.under ?? strip + range) - (places.to + below * scale.block)
   const last = lines > 1 ? Math.min(range, crosses) : range
   // How far it goes along the bar once it is small, in words and as a box. The
-  // way there is a straight one, so it goes no further before that.
+  // way there is a straight one, so it goes no further before that. A box of one
+  // line may be made narrower. That is by whole pixels, so that its words stay
+  // on the ones they are drawn on at rest, and never by the last one, which a
+  // width rounded down would break the line for.
   const words = shift + places.width * scale.inline
-  const box = shift + places.box * scale.inline
-  const isTooWide = (lines > 1 ? box : words) > places.edge
+  const spare = Math.max(0, Math.floor(places.box - places.width - 1))
+  const hug = places.box - (lines > 1 ? 0 : spare)
+  const isTooWide = shift + hug * scale.inline > places.edge
   const spills = words > places.room + 0.5
   if (last < dock + SWAP || isTooWide || (spills && places.isSheer)) {
     return undefined
@@ -340,11 +372,21 @@ function travelBetween(
   const middle = dock + (last - dock) * ARRIVAL
   const crossing = { from: dock, to: Math.min(last, dock + CROSSING) }
 
+  const leave = isOther ? crossing : { from: middle, to: last }
+  // From the end of the shrinking it comes up a pixel for each of the scroll.
+  const past =
+    dock +
+    places.to +
+    places.deep * scale.block -
+    (places.small ?? Number.POSITIVE_INFINITY)
+  const clear = lines > 1 ? leave.to : Math.max(early, Math.min(dock, past))
+
   const aside = isMirrored ? -shift : shift
   // The patch over the words past the room, in the headline's own pixels.
   const soft = Math.max(0, Math.min(SOFT, places.room - shift)) / scale.inline
   const fades = Math.max(0, (places.room - shift) / scale.inline - soft)
   return {
+    clear,
     gone: {
       // It stands in the top bar, where nobody sees it.
       '--app-bar-gone-events': 'none',
@@ -363,28 +405,32 @@ function travelBetween(
         '--app-bar-fade': `linear-gradient(to ${isMirrored ? 'left' : 'right'}, transparent, black ${soft}px)`,
         '--app-bar-fade-at': `${fades}px`,
         '--app-bar-fade-clip': 'text',
+        '--app-bar-fade-foot': `${-places.hangs.below}px`,
         // Nothing, for the bar's own colour to be inherited in its place.
         '--app-bar-fade-paper': 'initial',
         '--app-bar-fade-shown': 'visible',
+        '--app-bar-fade-top': `${-places.hangs.above}px`,
       }),
       // Its box is as wide as the page head, which beside a wide slot would
       // scroll the page sideways though its words are short of the edge.
-      ...(box > places.edge && { '--app-bar-hug': 'fit-content' }),
+      ...(shift + places.box * scale.inline > places.edge && {
+        '--app-bar-hug': `${hug}px`,
+      }),
     },
     spans: {
       dock: { from: dock, to: range },
-      leave: isOther ? crossing : { from: middle, to: last },
+      leave,
       title: isOther ? crossing : { from: dock, to: middle },
       travel: { from: 0, to: early },
     },
   }
 }
 
-/** How wide the words of a line are, as drawn. */
+/** The box around the words of a line, as drawn. */
 function wordsOf(line: Element) {
   const words = document.createRange()
   words.selectNodeContents(line)
-  return words.getBoundingClientRect().width
+  return words.getBoundingClientRect()
 }
 
 export type { Places, Span, Travel }

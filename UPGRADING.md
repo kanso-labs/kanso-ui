@@ -1425,11 +1425,25 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   before. A page that stops half way rests on the faded one. In a bar whose own
   colour is half transparent such a headline still fades across in place, since
   a colour one sees through cannot hide the words that do not fit. So does one
-  that would end past the edge of the page beside a very wide slot.
-- **The page's subtitle goes later**: as the top bar covers it, over its own
-  height, where it went with the headline before that. The top bar's comes in
-  with the title, so under a headline of several lines both are drawn for a
-  while.
+  that would end past the edge of the page beside a very wide slot, and one of
+  several lines in type sizes of your own that leave its later lines no time to
+  go.
+- **The heading's box is as wide as its words** beside a very wide slot, where
+  the full width would scroll the page sideways as it moves. An outline or a
+  focus ring on it is then that wide, and `text-align` moves nothing in it.
+  Anywhere else the box is as wide as before.
+- **The page's subtitle goes later**: as the top bar covers it, where it went
+  with the headline before that. The top bar's comes in where it does, once the
+  headline is clear of its place, rather than with the title. Under one line it
+  is there just before the title, and under several lines some way after it.
+- **A short page that ends as one subtitle hands over to the other**, with the
+  page's own part covered and the headline still in the way of the top bar's,
+  has its headline fade across in place. That is about 18px of page length,
+  under a headline of one line with a subtitle. Where the page changes length
+  while it rests on the way, it changes from one to the other at the top of the
+  page or once the bar has gone by.
+- **The top bar's text fades by the line**, where the block around the two lines
+  did. A test that reads the opacity of the block finds it at 1.
 - **In Safari 26.0 to 26.3** the headline may be a frame behind the page. Those
   versions run scroll-driven animations on the main thread, and Safari 26.4 does
   not.

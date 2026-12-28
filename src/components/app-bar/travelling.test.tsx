@@ -54,6 +54,23 @@ const HANGS = {
 const HOLDS = { position: 'relative' } satisfies CSSProperties
 const TINTED = { backgroundColor: 'rgb(200 0 0)' } satisfies CSSProperties
 
+// What is taller than the line it is in, which grows no taller for it.
+const PADDED = {
+  backgroundColor: 'rgb(200 0 0)',
+  paddingBlock: '5px',
+} satisfies CSSProperties
+const TALL = { marginBlock: '-12px', verticalAlign: '-14px' }
+const LOW = { position: 'relative', top: '12px' } satisfies CSSProperties
+const TURNS = {
+  backgroundColor: 'rgb(200 0 0)',
+  transitionDuration: '10s',
+  transitionProperty: 'background-color',
+} satisfies CSSProperties
+const TURNED = {
+  ...TURNS,
+  backgroundColor: 'rgb(200 0 0 / 50%)',
+} satisfies CSSProperties
+
 // What a mark takes: nothing, with its foot on the baseline of its line.
 const MARK = { display: 'inline-block' } satisfies CSSProperties
 
@@ -276,7 +293,7 @@ function open({ headline = 'Headline', ...props }: PageProps = {}) {
     return { end: at('end'), start: at('start') }
   }
   const read = () => ({
-    copy: opacityOf(copy),
+    copy: titleIn(copy),
     foot:
       bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top,
     headline: opacityOf(heading),
@@ -342,6 +359,27 @@ function printed(element: Element) {
   return declarationsHeld(element, 'print')
 }
 
+/** Whether the headline's words are drawn over a line's. */
+function standsOver(heading: Element, line: Element) {
+  const [large, small] = [heading, line].map((element) => {
+    const words = document.createRange()
+    words.selectNodeContents(element)
+    return words
+  })
+  const box = small.getBoundingClientRect()
+  return [...large.getClientRects()].some(
+    (words) =>
+      words.width > 0 &&
+      words.top < box.bottom - 0.5 &&
+      words.bottom > box.top + 0.5,
+  )
+}
+
+/** The offsets from the first to the last of those that hold. */
+function stretch(offsets: number[]) {
+  return offsets.length === 0 ? 0 : offsets.at(-1)! - offsets[0] + 1
+}
+
 /** Adds styles to the page for as long as the test runs. */
 function styled(css: string) {
   const sheet = document.createElement('style')
@@ -350,6 +388,22 @@ function styled(css: string) {
   restore.push(() => {
     sheet.remove()
   })
+}
+
+/** How much of each subtitle is in sight: the page's own, and the top bar's. */
+function subtitlesIn({ copy, heading, scroller }: ReturnType<typeof open>) {
+  const own = heading.nextElementSibling!
+  const { bottom, height } = own.getBoundingClientRect()
+  const under = bottom - scroller.getBoundingClientRect().top - STRIP
+  return {
+    own: opacityOf(own) * Math.min(1, Math.max(0, under / height)),
+    small: opacityOf(copy) * opacityOf(copy.children[1]),
+  }
+}
+
+/** How much of the top bar's title is drawn: its own fade, in its block's. */
+function titleIn(copy: Element) {
+  return opacityOf(copy) * opacityOf(copy.firstElementChild!)
 }
 
 /** Whether the headline is one the bar has somewhere to take to. */
@@ -530,6 +584,23 @@ describe('the way to the top bar', () => {
     ['one line, right to left', { dir: 'rtl', headline: ONE_LONG_LINE }],
     ['one line, lg', { headline: LINE.lg, size: 'lg' }],
     ['three lines', { headline: THREE_LINES }],
+    [
+      'a padded span',
+      { headline: <span style={PADDED}>{ONE_LONG_LINE}</span> },
+    ],
+    [
+      'a tall icon',
+      {
+        headline: (
+          <>
+            Headline of one{' '}
+            <svg height="60" style={TALL} width="120">
+              <rect fill="red" height="60" width="120" />
+            </svg>
+          </>
+        ),
+      },
+    ],
   ])(
     'paints nothing beside the controls or under them, of %s',
     async (_, props) => {
@@ -546,6 +617,12 @@ describe('the way to the top bar', () => {
         opacity: '0',
         visibility: 'visible',
       })
+      // The colour on its way there is drawn nowhere else.
+      for (const part of [page.heading, page.heading.parentElement!]) {
+        const { backgroundClip, backgroundColor } = getComputedStyle(part)
+        expect(backgroundClip).toBe('text')
+        expect(backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      }
       let faded = 0
       for (let offset = 0; offset <= page.range; offset += 4) {
         // oxlint-disable-next-line no-await-in-loop -- inherently sequential
@@ -573,6 +650,48 @@ describe('the way to the top bar', () => {
         ).toBeGreaterThan(150)
       }
       expect(faded).toBeGreaterThan(3)
+    },
+  )
+
+  it('is as tall a patch as a headline of words, and no taller', () => {
+    const page = open({
+      headline: ONE_LONG_LINE,
+      page: NARROW,
+      trailing: THREE,
+    })
+    const { height } = page.heading.getBoundingClientRect()
+    expect(Number.parseFloat(fadeOf(page.heading).height)).toBeCloseTo(
+      height,
+      0,
+    )
+  })
+
+  // Only where its box would pass the edge of the bar, and by whole pixels, so
+  // that its words are on the ones they are on without it.
+  it.each([
+    ['ltr', MORE, false],
+    ['rtl', MORE, false],
+    ['ltr', WIDE, true],
+    ['rtl', WIDE, true],
+  ] as const)(
+    'has a box as wide as the page head, %s',
+    (dir, leading, isNarrower) => {
+      const page = open({ dir, leading, trailing: undefined })
+      const box = page.heading.getBoundingClientRect()
+      const head = page.heading.parentElement!
+      const style = getComputedStyle(head)
+      const room =
+        head.getBoundingClientRect().width -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd)
+      const spare = room - box.width
+      expect(travels(page.bar)).toBe(true)
+      expect(spare > 0.1).toBe(isNarrower)
+      expect(Math.abs(spare - Math.round(spare))).toBeLessThan(0.01)
+      const words = document.createRange()
+      words.selectNodeContents(page.heading)
+      expect(words.getClientRects()[0].top).toBeGreaterThanOrEqual(box.top - 1)
+      expect(box.height).toBe(40)
     },
   )
 
@@ -664,6 +783,20 @@ describe('the way to the top bar', () => {
       expect(least === 0 ? copy + headline : 1).toBeCloseTo(1, 1)
     }
     expect(lowest > 0.99).toBe(least === 1)
+  })
+
+  it('changes over with a part that is moved down by a fixed length', async () => {
+    const page = open({
+      headline: (
+        <>
+          Item <b style={LOW}>one</b>
+        </>
+      ),
+    })
+    const middle = await page.at(page.dock + 5)
+    expect(travels(page.bar)).toBe(true)
+    expect(middle.copy).toBeGreaterThan(0.1)
+    expect(middle.copy + middle.headline).toBeCloseTo(1, 1)
   })
 
   // A slot this tall leaves the title less way to come than the page scrolls,
@@ -880,6 +1013,24 @@ describe('a bar whose titles fade across', () => {
     expect(travels(open({ style: sheer }).bar)).toBe(true)
   })
 
+  it('is one once its colour has turned sheer', async () => {
+    const props = { headline: ONE_LONG_LINE, page: NARROW, trailing: THREE }
+    const page = open({ ...props, style: TURNS })
+    await frames()
+    page.view.rerender(
+      <Page {...props} headline={marked(ONE_LONG_LINE)} style={TURNED} />,
+    )
+    await frames()
+    const turning = page.bar.getAnimations()
+    expect(turning).toHaveLength(1)
+    await act(async () => {
+      turning[0].finish()
+      await turning[0].finished
+    })
+    await frames()
+    await expectFades(page)
+  })
+
   it('is one before anything is measured', async () => {
     const host = document.createElement('div')
     host.innerHTML = renderToString(<Page headline={marked('Headline')} />)
@@ -897,9 +1048,9 @@ describe('a bar whose titles fade across', () => {
       expect(getComputedStyle(heading).transform).toBe('none')
       expect(getComputedStyle(heading).translate).toBe('none')
       expect(getComputedStyle(heading).zIndex).toBe('auto')
-      expect(opacityOf(heading) + opacityOf(copy)).toBeCloseTo(1, 2)
+      expect(opacityOf(heading) + titleIn(copy)).toBeCloseTo(1, 2)
     }
-    expect(opacityOf(copy)).toBe(1)
+    expect(titleIn(copy)).toBe(1)
   })
 
   it('has nowhere to go in a bar that does not follow', () => {
@@ -961,12 +1112,11 @@ describe('what it keeps working', () => {
     })
     // The bar's first frame, before which a change is not drawn moving.
     await frames()
-    const title = page.copy.firstElementChild!
     const trailing = page.view.getByRole('button', {
       name: 'Add item',
     }).parentElement!
     await page.at(500)
-    const going = title.getAnimations()
+    const going = page.copy.getAnimations()
     expect(going.length).toBeGreaterThan(0)
     for (const transition of going) {
       transition.pause()
@@ -978,7 +1128,7 @@ describe('what it keeps working', () => {
       }
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       await frames()
-      expect(opacityOf(title)).toBeLessThan(1)
+      expect(titleIn(page.copy)).toBeLessThan(1)
       expect(page.read().headline).toBe(1)
       // And behind the slot, where that is still wider than its column.
       expect(getComputedStyle(trailing).backgroundColor).toBe(
@@ -992,7 +1142,7 @@ describe('what it keeps working', () => {
       await Promise.resolve()
     })
     await frames()
-    expect(opacityOf(title)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
     expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
     expect(getComputedStyle(trailing).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     expect(await page.at(0)).toMatchObject({ copy: 0, headline: 1 })
@@ -1010,7 +1160,7 @@ describe('what it keeps working', () => {
     })
     await frames()
     await page.at(500)
-    for (const transition of page.copy.firstElementChild!.getAnimations()) {
+    for (const transition of page.copy.getAnimations()) {
       transition.pause()
     }
     expect(page.read().headline).toBe(1)
@@ -1046,56 +1196,110 @@ describe('what it keeps working', () => {
     }
   })
 
+  // The one goes under the foot of the top bar, and the other comes in there.
+  it.each<[string, PageProps]>([
+    ['one line', {}],
+    ['one line, lg', { size: 'lg' }],
+    ['one line and a kicker', { kicker: 'Kicker' }],
+    ['one line, right to left', { dir: 'rtl' }],
+    ['two lines', { headline: TWO_LINES }],
+    ['two lines, lg', { headline: TWO_LINES, size: 'lg' }],
+    ['three lines', { headline: THREE_LINES, page: NARROW }],
+  ])('hands the subtitle over, under %s', async (_, props) => {
+    const page = open({ subtitle: 'Supporting line', ...props })
+    const isLong = props.headline !== undefined
+    const [, line] = page.copy.children
+    const neither: number[] = []
+    const both: number[] = []
+    let whole = 0
+    expect(travels(page.bar)).toBe(true)
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { headline } = await page.at(offset)
+      const { own, small } = subtitlesIn(page)
+      if (Math.max(own, small) < 0.3) {
+        neither.push(offset)
+      }
+      if (Math.min(own, small) > 0.3) {
+        both.push(offset)
+      }
+      expect(
+        small > 0 && headline > 0.01 ? standsOver(page.heading, line) : false,
+      ).toBe(false)
+      whole ||= small > 0.99 ? offset : 0
+    }
+    expect(stretch(neither)).toBeLessThanOrEqual(isLong ? 0 : 4)
+    expect(stretch(both)).toBeLessThanOrEqual(isLong ? 7 : 0)
+    // Whole at the dock under one line, before the titles change over.
+    expect(isLong ? 0 : whole - page.dock).toBeLessThanOrEqual(1)
+    expect(page.read().copy).toBe(1)
+    expect(subtitlesIn(page)).toEqual({ own: 0, small: 1 })
+  })
+
   it.each<[string, PageProps]>([
     ['one line', {}],
     ['one line, lg', { size: 'lg' }],
     ['two lines', { headline: TWO_LINES }],
-    ['three lines', { headline: THREE_LINES, page: NARROW }],
-  ])('has a subtitle at every offset, under %s', async (_, props) => {
-    const page = open({ subtitle: 'Supporting line', ...props })
-    const own = page.heading.nextElementSibling!
-    const isLong = props.headline !== undefined
-    expect(travels(page.bar)).toBe(true)
-    for (let offset = 0; offset <= page.range; offset += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-      const { copy, headline } = await page.at(offset)
-      const top = page.scroller.getBoundingClientRect().top
-      const box = own.getBoundingClientRect()
-      expect(Math.max(copy, opacityOf(own))).toBeGreaterThan(0.3)
-      // Its own stays until the top bar covers it.
-      expect(box.top - top >= STRIP ? opacityOf(own) : 1).toBeGreaterThan(0.99)
-      // And the lines held in the top bar have gone before it is under them.
-      const { bottom } = page.heading.getBoundingClientRect()
-      expect(
-        isLong && headline > 0.01 ? bottom - box.top : 0,
-      ).toBeLessThanOrEqual(0.5)
-    }
-    expect(page.read().copy).toBe(1)
-    expect(opacityOf(own)).toBe(0)
-  })
-
-  it.each([
-    ['one line', 'Headline'],
-    ['two lines', TWO_LINES],
-  ])('ends a short page with a subtitle, under %s', async (_, headline) => {
-    const props = { headline, page: NARROW, subtitle: 'Supporting line' }
+    ['three lines', { headline: THREE_LINES }],
+  ])('ends a short page with a subtitle, under %s', async (_, more) => {
+    const props = { page: NARROW, subtitle: 'Supporting line', ...more }
     const { range, rest, view } = open(props)
     view.unmount()
-    for (let room = 10; room <= range; room += 4) {
+    let stuck = 0
+    for (let room = 10; room <= range; room += 3) {
       const page = open({
         ...props,
         body: { blockSize: `${400 - rest.foot + room}px` },
       })
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-      const { copy } = await page.at(room)
-      const own = page.heading.nextElementSibling!
-      const top =
-        own.getBoundingClientRect().top -
-        page.scroller.getBoundingClientRect().top
-      const isInPlace = opacityOf(own) > 0.99 && top >= STRIP - 0.5
-      expect(copy > 0.99 || isInPlace).toBe(true)
+      const { copy, headline } = await page.at(room)
+      const { own, small } = subtitlesIn(page)
+      expect(Math.max(copy, headline)).toBeGreaterThan(0.99)
+      expect(Math.max(own, small)).toBeGreaterThan(0.97)
+      stuck += travels(page.bar) ? 0 : 3
       page.view.unmount()
     }
+    // What is left of the stretch that keeps the fade: none under several lines.
+    expect(stuck).toBeLessThanOrEqual(more.headline === undefined ? 21 : 0)
+  })
+
+  // The headline would jump, were it to leave in another way from there on.
+  it('leaves as it began to where the page changes length on the way', async () => {
+    const props = { subtitle: 'Supporting line' }
+    const page = openShort(60, props)
+    const { foot } = page.rest
+    const give = async (room: number) => {
+      const content = page.view.getByTestId('content')
+      content.style.blockSize = `${400 - foot + room}px`
+      await frames()
+    }
+    const jump = async () => {
+      const before = (await page.at(30)).large.start
+      return async () => {
+        const after = (await page.at(31)).large.start
+        return Math.hypot(after.x - before.x, after.y - before.y)
+      }
+    }
+    expect(travels(page.bar)).toBe(false)
+    let next = await jump()
+    await give(900)
+    expect(await next()).toBeLessThan(3)
+    expect(travels(page.bar)).toBe(false)
+    await page.at(0)
+    expect(travels(page.bar)).toBe(true)
+    next = await jump()
+    await give(60)
+    expect(await next()).toBeLessThan(3)
+    expect(travels(page.bar)).toBe(true)
+    await page.at(0)
+    expect(travels(page.bar)).toBe(false)
+    // And at the far end, once the page reaches it.
+    await page.at(30)
+    await give(900)
+    await page.at(31)
+    expect(travels(page.bar)).toBe(false)
+    await page.at(300)
+    expect(travels(page.bar)).toBe(true)
   })
 
   // A page that cannot scroll the bar away rests where a finger leaves it,
@@ -1110,6 +1314,14 @@ describe('what it keeps working', () => {
     expect(travels(other.bar)).toBe(true)
     expect(await dragTo(other, 58)).toBeLessThan(52)
     expect(opacityOf(own)).toBeGreaterThan(0.95)
+    other.view.unmount()
+    // Between the change of titles and that of subtitles, nothing is.
+    const long = openShort(140, {
+      headline: THREE_LINES,
+      page: NARROW,
+      subtitle: 'Supporting line',
+    })
+    expect(await dragTo(long, 108)).toBe(108)
   })
 
   it('draws a page that opens scrolled as one scrolled there', async () => {
@@ -1363,6 +1575,6 @@ describe('the measure', () => {
     expect(travels(page.bar)).toBe(false)
     page.scroller.scrollTop = 500
     await frames()
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
   })
 })

@@ -199,7 +199,7 @@ function open(props: PageProps = {}) {
     return {
       bar: bar.getBoundingClientRect().bottom - top,
       content: from(view.getByTestId('content')),
-      copy: opacityOf(copy),
+      copy: titleIn(copy),
       headline: heading === null ? 0 : opacityOf(heading),
       height: scroller.scrollHeight,
       rule: opacityOf(bar, '::after'),
@@ -671,12 +671,12 @@ describe('following the scroll', () => {
     // Long enough for a second measure, made where the page then is.
     window.scrollTo(0, 2 * (HEAD_START + LINE.md * 0.45))
     await wait(100)
-    expect(opacityOf(page.copy)).toBeCloseTo(0.5, 1)
+    expect(titleIn(page.copy)).toBeCloseTo(0.5, 1)
 
     window.scrollTo(0, 900)
     await wait(100)
     expect(page.bar.getBoundingClientRect().bottom / 2).toBeCloseTo(STRIP, 0)
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
   })
 
   it('keeps the room it was given above its row, as for a notch', async () => {
@@ -704,7 +704,7 @@ describe('following the scroll', () => {
     await frames()
 
     expect(collapsed()).toBeCloseTo(STRIP, 0)
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
     expect(page.copy.scrollWidth).toBeLessThanOrEqual(page.copy.clientWidth)
     expect(page.copy.getBoundingClientRect().height).toBeLessThanOrEqual(STRIP)
   })
@@ -809,14 +809,14 @@ describe('following the scroll', () => {
 
     window.scrollTo(0, top)
     await frames()
-    expect(opacityOf(page.copy)).toBe(0)
+    expect(titleIn(page.copy)).toBe(0)
     window.scrollTo(0, top + HEAD_START + LINE.md * 0.45)
     await frames()
-    expect(opacityOf(page.copy)).toBeCloseTo(0.5, 1)
+    expect(titleIn(page.copy)).toBeCloseTo(0.5, 1)
     window.scrollTo(0, 900)
     await frames()
     expect(page.bar.getBoundingClientRect().bottom).toBeCloseTo(STRIP, 0)
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
   })
 
   // The window reports its scroll on the document, not on what scrolls.
@@ -827,7 +827,7 @@ describe('following the scroll', () => {
     const root = document.documentElement
 
     await dragTo(root, top + 45)
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
     await wait(SETTLED)
     expect(window.scrollY).toBeCloseTo(top + RANGE, 0)
   })
@@ -840,7 +840,7 @@ describe('following the scroll', () => {
     const page = open({ page: {} })
     try {
       await dragTo(document.body, 45)
-      expect(opacityOf(page.copy)).toBe(1)
+      expect(titleIn(page.copy)).toBe(1)
       await wait(SETTLED)
       expect(document.body.scrollTop).toBeCloseTo(RANGE, 0)
     } finally {
@@ -858,7 +858,7 @@ describe('following the scroll', () => {
     await frames()
 
     await dragTo(pane, 45)
-    expect(opacityOf(page.copy)).toBe(1)
+    expect(titleIn(page.copy)).toBe(1)
     await wait(SETTLED)
     expect(pane.scrollTop).toBeCloseTo(RANGE, 0)
   })
@@ -919,6 +919,11 @@ function sizeOf(element: Element) {
 }
 
 /** The headline's line in the top bar. */
+/** How much of the top bar's title is drawn: its own fade, in its block's. */
+function titleIn(copy: Element) {
+  return opacityOf(copy) * opacityOf(titleOf(copy))
+}
+
 function titleOf(copy: Element) {
   const title = copy.firstElementChild
   if (title === null) {
