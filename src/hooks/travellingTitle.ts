@@ -18,9 +18,10 @@
 // - **Words that do not fit beside the controls fade as it shrinks**, behind a
 //   patch of the headline's own in the bar's colour, which starts softly at the
 //   end of the room. A bar one sees through has no colour to do that with.
-// - **Nothing is clipped.** Later lines are gone before they would leave the
-//   bar, or reach the subtitle coming up under them. Where there is no time for
-//   that, or the headline would end past the bar's own edge, it does not travel.
+// - **Nothing is clipped on the way.** Later lines are gone before they would
+//   leave the bar, or reach the subtitle coming up under them. Where there is
+//   no time for that, or the headline would end past the bar's own edge, it does
+//   not travel.
 //
 // Lengths are in the bar's own pixels, and an offset is how far the page has
 // scrolled since the bar began to leave.
@@ -120,6 +121,8 @@ const PROPERTIES = [
   '--app-bar-dock',
   '--app-bar-fade',
   '--app-bar-fade-at',
+  '--app-bar-fade-clip',
+  '--app-bar-fade-paper',
   '--app-bar-fade-shown',
   '--app-bar-hug',
   '--app-bar-origin',
@@ -339,7 +342,8 @@ function travelBetween(
 
   const aside = isMirrored ? -shift : shift
   // The patch over the words past the room, in the headline's own pixels.
-  const fades = Math.max(0, (places.room - SOFT - shift) / scale.inline)
+  const soft = Math.max(0, Math.min(SOFT, places.room - shift)) / scale.inline
+  const fades = Math.max(0, (places.room - shift) / scale.inline - soft)
   return {
     gone: {
       // It stands in the top bar, where nobody sees it.
@@ -356,8 +360,11 @@ function travelBetween(
       '--app-bar-raised': '1',
       '--app-bar-travel': `translate(${aside}px, ${dock - way}px) scale(${scale.inline}, ${scale.block})`,
       ...(spills && {
-        '--app-bar-fade': `linear-gradient(to ${isMirrored ? 'left' : 'right'}, transparent, black ${SOFT / scale.inline}px)`,
+        '--app-bar-fade': `linear-gradient(to ${isMirrored ? 'left' : 'right'}, transparent, black ${soft}px)`,
         '--app-bar-fade-at': `${fades}px`,
+        '--app-bar-fade-clip': 'text',
+        // Nothing, for the bar's own colour to be inherited in its place.
+        '--app-bar-fade-paper': 'initial',
         '--app-bar-fade-shown': 'visible',
       }),
       // Its box is as wide as the page head, which beside a wide slot would
