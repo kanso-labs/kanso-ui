@@ -586,19 +586,23 @@ describe('the way to the top bar', () => {
     ['three lines', { headline: THREE_LINES }],
     [
       'a padded span',
-      { headline: <span style={PADDED}>{ONE_LONG_LINE}</span> },
+      {
+        headline: <span style={PADDED}>{ONE_LONG_LINE}</span>,
+        page: PHONE,
+      },
     ],
     [
       'a tall icon',
       {
         headline: (
           <>
-            Headline of one{' '}
+            Headline of{' '}
             <svg height="60" style={TALL} width="120">
               <rect fill="red" height="60" width="120" />
             </svg>
           </>
         ),
+        page: PHONE,
       },
     ],
   ])(
