@@ -56,7 +56,7 @@ type Places = {
   foot: number
   /** The first baseline of the headline, from the top of the row. */
   from: number
-  /** How far what is in the headline hangs out of its box. */
+  /** How far the patch goes past the headline's box, for what hangs out. */
   hangs: { above: number; below: number }
   /** The headline's height. */
   height: number
@@ -296,6 +296,8 @@ function placesOf(
     ]
     const lowest = Math.max(...drawnIn.map(({ bottom }) => bottom))
     const highest = Math.min(...drawnIn.map(({ top }) => top))
+    // And a pixel more, since the two would end part of the way through one.
+    const hang = (out: number) => (out > 0.05 ? out / drawn + 1 : 0)
     const top = row.getBoundingClientRect().top
     return {
       below: (box.bottom - large.baseline) / drawn,
@@ -307,8 +309,8 @@ function placesOf(
       foot,
       from: (large.baseline - top) / drawn,
       hangs: {
-        above: Math.max(0, box.top - highest) / drawn,
-        below: Math.max(0, lowest - box.bottom) / drawn,
+        above: hang(box.top - highest),
+        below: hang(lowest - box.bottom),
       },
       height: box.height / drawn,
       isMirrored,
