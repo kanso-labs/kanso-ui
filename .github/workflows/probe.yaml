@@ -1,0 +1,70 @@
+name: Probe
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: probe-${{ github.ref }}
+
+jobs:
+  probe:
+    name: Probe WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Node
+        uses: kanso-labs/actions/setup-node@v4.9.1
+        with:
+          ignore-scripts: true
+      - name: Install the browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Ask the browser
+        run: |
+          mkdir -p probe-out
+          node scripts/probe-webkit.mjs 2>&1 | tee probe-out/browser.txt
+      - name: Build tokens
+        run: npm run tokens:build
+      - name: Sweep in WebKit
+        continue-on-error: true
+        env: { PROBE_BROWSER: webkit, PROBE_NAME: webkit }
+        run: npx vitest run --project 'unit*' src/components/app-bar/probe.test.tsx 2>&1 | tee probe-out/sweep-webkit.txt
+      - name: Sweep in WebKit at three pixels to one
+        continue-on-error: true
+        env: { PROBE_BROWSER: webkit, PROBE_DSF: 3, PROBE_NAME: webkit-3x }
+        run: npx vitest run --project 'unit*' src/components/app-bar/probe.test.tsx 2>&1 | tee probe-out/sweep-webkit-3x.txt
+      - name: Sweep in Chromium
+        continue-on-error: true
+        env: { PROBE_BROWSER: chromium, PROBE_NAME: chromium }
+        run: npx vitest run --project 'unit*' src/components/app-bar/probe.test.tsx 2>&1 | tee probe-out/sweep-chromium.txt
+      - name: Run the pull request's app bar tests in WebKit
+        continue-on-error: true
+        env: { PROBE_BROWSER: webkit }
+        run: |
+          rm src/components/app-bar/probe.test.tsx
+          npx vitest run --project 'unit*' --reporter=verbose src/components/app-bar 2>&1 | tee probe-out/tests-pr.txt
+      - name: Run main's app bar tests in WebKit
+        continue-on-error: true
+        env: { PROBE_BROWSER: webkit }
+        run: |
+          git fetch --depth=1 origin main
+          git rm -rq --cached src
+          rm -rf src
+          git checkout FETCH_HEAD -- src
+          npm run tokens:build
+          npx vitest run --project 'unit*' --reporter=verbose src/components/app-bar 2>&1 | tee probe-out/tests-main.txt
+      - name: Upload what was found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: probe
+          path: probe-out/
+          retention-days: 14

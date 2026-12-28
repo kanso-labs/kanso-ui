@@ -107,6 +107,7 @@ export default defineConfig(({ command }) => ({
     'process.env.NODE_ENV': JSON.stringify(
       process.env.NODE_ENV ?? 'development',
     ),
+    'process.env.PROBE_NAME': JSON.stringify(process.env.PROBE_NAME ?? ''),
     'process.env.VIRT_ON': 'undefined',
   },
   // Named because nothing reaches it until late in a run. `ThemeScope` is the
@@ -276,10 +277,14 @@ export default defineConfig(({ command }) => ({
             headless: true,
             instances: [
               {
-                browser: 'chromium',
+                browser: process.env.PROBE_BROWSER === 'webkit' ? 'webkit' : 'chromium',
               },
             ],
-            provider: playwright({}),
+            provider: playwright({
+              contextOptions: {
+                deviceScaleFactor: Number(process.env.PROBE_DSF ?? 1),
+              },
+            }),
             // storybookTest sets this for the other project; without it a
             // failure here writes a stray PNG into src/.
             screenshotFailures: false,
