@@ -349,13 +349,18 @@ function ScrollingPage({
 
 const ON_ITS_WAY = 'On its way'
 const THERE = 'In the top bar'
+const AT_REST = [THERE]
+const BOTH = [ON_ITS_WAY, THERE]
 
 // The headline half way to the top bar, and as it comes to rest there, before
 // the title takes over. Sections, for the reason `CollapsedHeadline` gives.
-function OnTheWay(props: AppBarProps) {
+function OnTheWay({
+  places = BOTH,
+  ...props
+}: AppBarProps & { places?: string[] }) {
   return (
     <div {...stylex.props(styles.pane, styles.stack)}>
-      {[ON_ITS_WAY, THERE].map((label) => (
+      {places.map((label) => (
         <section aria-label={label} key={label}>
           <ScrollingPage
             paragraphs={LONG_PAGE}
@@ -778,12 +783,15 @@ const TravellingTooLong: Story = {
 }
 
 // The kicker fades as the top bar covers it, and the subtitle comes in there
-// with the title.
+// with the title. Only as the headline comes to rest: before that the page's own
+// subtitle is part faded, which no page is read at.
 const TravellingWithSupportingLines: Story = {
   play: async ({ canvasElement }) => {
     await restOnTheWay(canvasElement)
   },
-  render: () => <OnTheWay kicker="Kicker" subtitle="Supporting line" />,
+  render: () => (
+    <OnTheWay kicker="Kicker" places={AT_REST} subtitle="Supporting line" />
+  ),
 }
 
 // A label takes the title's place until the page is scrolled. The headline

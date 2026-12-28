@@ -63,6 +63,8 @@ const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 const TWO_LINES = 'A headline that needs two lines'
 const THREE_LINES = 'A headline long enough to need three lines of a phone'
 const ONE_LONG_LINE = 'Headline of one line'
+// As long a line as a phone holds at each size.
+const LINE = { lg: 'Headline one', md: ONE_LONG_LINE } as const
 
 type PageProps = AppBarProps & {
   /** The box the scroller is in. */
@@ -287,7 +289,7 @@ describe('the way to the top bar', () => {
   ] as const)(
     'moves with the page, then stands on the title, %s and %s',
     async (size, dir) => {
-      const page = open({ dir, headline: ONE_LONG_LINE, size })
+      const page = open({ dir, headline: LINE[size], size })
       const { dock, range, rest } = page
       const seen: Record<number, ReturnType<typeof page.read>> = {}
       const apart: number[] = []
@@ -351,7 +353,7 @@ describe('the way to the top bar', () => {
         --kui-typography-t-headline-font: 'Optical Serif';
         --kui-typography-t-section-font: 'Optical Serif';
       }`)
-      const page = open({ headline: ONE_LONG_LINE, size, trailing: undefined })
+      const page = open({ headline: LINE[size], size, trailing: undefined })
       const { large, small } = await page.at(page.dock + 1)
       expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
     },
@@ -953,7 +955,8 @@ describe('the measure', () => {
     page.view.rerender(<Page headline={HIDDEN} />)
     await frames()
     expect(travels(page.bar)).toBe(false)
-    await page.at(500)
+    page.scroller.scrollTop = 500
+    await frames()
     expect(opacityOf(page.copy)).toBe(1)
   })
 })

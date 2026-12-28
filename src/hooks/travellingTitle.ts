@@ -119,7 +119,9 @@ function during<T>(
     for (const name of Object.keys(styles)) {
       element.style.removeProperty(name)
     }
-    if (element.style.length === 0) {
+    // By the attribute, which reading brings up to date: Chromium removes none
+    // that it has still to write, and then writes an empty one.
+    if (element.getAttribute('style') === '') {
       element.removeAttribute('style')
     }
   }
