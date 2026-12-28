@@ -117,6 +117,11 @@ function boxOf(blockSize: number, inlineSize: number) {
   return <svg height={blockSize} style={BLOCK} width={inlineSize} />
 }
 
+/** A column that starts a part of a pixel in, as one in the middle may. */
+function columnAt(part: number) {
+  return { marginInlineStart: `${part}px` } satisfies CSSProperties
+}
+
 /** A link to a stylesheet, whose rules come after it is in the page. */
 async function comesLate(css: string) {
   const link = document.createElement('link')
@@ -268,6 +273,13 @@ function motion() {
     list.matches = reduces
     list.dispatchEvent(new Event('change'))
   }
+}
+
+/** How many animations a headline has. */
+function movesOf(heading: Element) {
+  return getComputedStyle(heading)
+    .animationName.split(', ')
+    .filter((name) => name !== 'none').length
 }
 
 function opacityOf(element: Element) {
@@ -866,6 +878,61 @@ describe('the way to the top bar', () => {
         expect([clipPath, overflow]).toEqual(['none', 'visible'])
       }
     }
+  })
+})
+
+// A browser draws what an animation may move from a whole pixel, before it has
+// moved at all: the headline was a pixel off, or half of one, at rest.
+describe('a column that starts between two pixels', () => {
+  /** What the page looks like at its top, as a picture. */
+  const picture = async (props: PageProps) => {
+    const page = open(props)
+    await frames()
+    const shot = await tab.screenshot({ element: page.scroller, save: false })
+    page.view.unmount()
+    return shot
+  }
+
+  // A bar with a short headline takes none anywhere, and has the same page head.
+  it.each<[string, PageProps]>([
+    ['half a pixel', { around: columnAt(0.5) }],
+    ['a quarter', { around: columnAt(0.25) }],
+    ['lg', { around: columnAt(0.5), size: 'lg' }],
+    ['two lines', { around: columnAt(0.5), headline: TWO_LINES }],
+    ['a kicker', { around: columnAt(0.5), kicker: PARENT, subtitle: 'Line' }],
+    ['right to left', { around: columnAt(0.5), dir: 'rtl' }],
+    ['a page with nowhere to scroll', { around: columnAt(0.5), body: {} }],
+    ['a whole pixel', { around: columnAt(1) }],
+  ])('has the headline where it is laid out, %s', async (_, props) => {
+    const plain = await picture({ ...props, collapsedHeadline: 'Item' })
+    expect(await picture(props)).toBe(plain)
+    // And the picture tells a pixel of it.
+    styled('h1 { text-indent: 1px; }')
+    expect(await picture(props)).not.toBe(plain)
+  })
+
+  it('moves the headline only from where the page scrolls', async () => {
+    const page = open({ around: columnAt(0.5) })
+    const { dock, heading } = page
+    expect(movesOf(heading)).toBe(1)
+    await page.at(1)
+    expect(movesOf(heading)).toBe(3)
+    const { large, small } = await page.at(dock + 1)
+    expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    await page.at(0)
+    expect(movesOf(heading)).toBe(1)
+    page.view.unmount()
+    // One on a whole pixel has all it moves by before a finger is down.
+    expect(movesOf(open().heading)).toBe(3)
+  })
+
+  it('never moves it for less motion', async () => {
+    motion()
+    const page = open({ around: columnAt(0.5) })
+    expect(movesOf(page.heading)).toBe(1)
+    await page.at(30)
+    expect(movesOf(page.heading)).toBe(1)
   })
 })
 
