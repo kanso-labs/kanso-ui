@@ -740,10 +740,13 @@ const labelled = stylex.create({
 // reason `followed` gives: one that comes back has no progress in WebKit.
 const travelling = stylex.create({
   // The bar's own colour on its way to the patch below, which has no other way
-  // to it. Clipped to the words, which are drawn over it, it shows nowhere.
+  // to it. Clipped to the words, which are drawn over it, it shows nowhere. Only
+  // where there is something to cover, since a browser paints words with a
+  // background of their own again as the page scrolls. `root` says none, and
+  // `useFollowedScroll` takes that back.
   head: {
-    backgroundClip: 'text',
-    backgroundColor: 'inherit',
+    backgroundClip: 'var(--app-bar-fade-clip, border-box)',
+    backgroundColor: 'var(--app-bar-fade-paper, inherit)',
   },
   // Over the top bar's paper while it is there, and under the slots.
   headline: {
@@ -785,8 +788,8 @@ const travelling = stylex.create({
       default: null,
       [TIMELINES]: `linear, ${TRAVEL_EASING}, linear`,
     },
-    backgroundClip: 'text',
-    backgroundColor: 'inherit',
+    backgroundClip: 'var(--app-bar-fade-clip, border-box)',
+    backgroundColor: 'var(--app-bar-fade-paper, inherit)',
     clipPath: { default: 'var(--app-bar-gone-clip, none)', [PRINT]: 'none' },
     inlineSize: { default: 'var(--app-bar-hug, auto)', [PRINT]: 'auto' },
     pointerEvents: 'var(--app-bar-gone-events, inherit)',
@@ -794,6 +797,7 @@ const travelling = stylex.create({
     transformOrigin: 'var(--app-bar-origin, 50% 50%)',
     zIndex: 'var(--app-bar-raised, auto)',
   },
+  root: { '--app-bar-fade-paper': 'transparent' },
   // While a label is on its way out of the title's place the slot is wider than
   // its column, and what stands in for the title goes behind that much as well.
   // The slot covers the divider with it, for as long as the label takes.
@@ -1555,6 +1559,7 @@ function AppBar({
                 ? `calc(${spacing.kansoSm} + ${typography.tLabelLineHeight} + ${spacing.kanso2xs})`
                 : spacing.kansoSm,
             ),
+          mayTravel && travelling.root,
           follows && held && followed.heldRoot,
         ),
         props,

@@ -498,6 +498,9 @@ describe('the way to the top bar', () => {
     )
     expect(slots).toHaveLength(2)
     expect(fadeOf(page.heading).visibility).toBe('hidden')
+    expect(getComputedStyle(page.heading).backgroundColor).toBe(
+      'rgba(0, 0, 0, 0)',
+    )
     for (let offset = 0; offset <= page.range; offset += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       await page.at(offset)
@@ -539,6 +542,7 @@ describe('the way to the top bar', () => {
         : room.right - corner.left
       expect(travels(page.bar)).toBe(true)
       expect(fadeOf(page.heading)).toMatchObject({
+        backgroundColor: getComputedStyle(page.bar).backgroundColor,
         opacity: '0',
         visibility: 'visible',
       })
