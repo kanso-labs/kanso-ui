@@ -1207,7 +1207,7 @@ describe('what it keeps working', () => {
 
     expect(printed(heading).get('animation-name')).toBe('none')
     expect(printed(heading).get('clip-path')).toBe('none')
-    expect(printed(heading).get('inline-size')).toBe('auto')
+    expect(printed(heading).get('width')).toBe('auto')
   })
 
   it('is one heading at every offset, and its copy is out of the way', async () => {
