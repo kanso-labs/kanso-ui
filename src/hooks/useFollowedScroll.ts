@@ -113,8 +113,8 @@ type Track = {
   /** Each fade, by the name its custom properties take. */
   fades: Record<'handover' | 'kicker' | 'rule', Span>
   /**
-   * Whether the headline, at rest, starts between two pixels of the screen, as
-   * in a centred column of an odd width.
+   * Whether the headline starts between two pixels along its line, as in a
+   * centred column of an odd width.
    */
   isBetween: boolean
   /**
@@ -295,7 +295,7 @@ function follow(
     // A browser draws what an animation may move from a whole pixel, before it
     // has moved at all. So a headline that starts between two has none until
     // the page scrolls, for its words to stay where they are laid out. One on a
-    // whole pixel keeps them, and is a frame ahead as it leaves.
+    // whole pixel keeps them, which spares it a frame as it leaves.
     const stays =
       isBetween && (travel === undefined || scroller.scrollTop <= start)
     if (stays !== isStill) {
@@ -844,12 +844,6 @@ function measure(
   // Where it is laid out, rather than where it has travelled to.
   const box = laidOut(headline, () => headline.getBoundingClientRect())
   const first = meets(box.top)
-  // And where that is while the page is at its top.
-  const rests =
-    top +
-    scroller.scrollTop * scrolled +
-    box.top -
-    bar.getBoundingClientRect().top
   const line = (lengthOf(headline, 'line-height') * drawn) / scrolled
   const end = start + (range * drawn) / scrolled
   const limit = scroller.scrollHeight - scroller.clientHeight
@@ -979,7 +973,7 @@ function measure(
   }
   return {
     fades,
-    isBetween: isBetweenPixels(box.left) || isBetweenPixels(rests),
+    isBetween: isBetweenPixels(box.left),
     isStuck,
     isWaiting: isStuck !== undefined && isStuck !== isEnding,
     limit,

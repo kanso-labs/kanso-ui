@@ -1378,8 +1378,6 @@ describe('what it keeps working', () => {
       expect(
         small > 0 && headline > 0.01 ? standsOver(page.heading, line) : false,
       ).toBe(false)
-      // Its later lines have gone by then, and not only begun to.
-      expect(isLong && small > 0 ? headline : 0).toBeLessThan(0.01)
       whole ||= small > 0.99 ? offset : 0
     }
     expect(stretch(neither)).toBeLessThanOrEqual(isLong ? 0 : 4)
@@ -1461,10 +1459,15 @@ describe('what it keeps working', () => {
           const page = open({ ...props, body: {} })
           // oxlint-disable-next-line no-await-in-loop -- inherently sequential
           await give(page, room)
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          await page.at(step)
+          const way = travels(page.bar)
           for (let offset = step; offset < room + step; offset += step) {
             // oxlint-disable-next-line no-await-in-loop -- inherently sequential
             await page.at(offset)
           }
+          // It leaves the way it is to end from the first of the scroll.
+          expect(travels(page.bar)).toBe(way)
           expect(page.scroller.scrollTop).toBeCloseTo(room, 0)
           expectWhole(page)
           page.view.unmount()
@@ -1503,6 +1506,28 @@ describe('what it keeps working', () => {
         page.view.unmount()
       }
     })
+  })
+
+  // Its page ends soon after its lines have gone, so the subtitle comes early.
+  it('has two lines gone before the subtitle of a short page', async () => {
+    const props = { headline: TWO_LINES, subtitle: 'Supporting line' }
+    const long = open(props)
+    const first = subtitlesTop(long)
+    long.view.unmount()
+    for (const room of [first + 1, first + 3]) {
+      const page = openShort(room, props)
+      expect(travels(page.bar)).toBe(true)
+      for (let offset = page.dock - 2; offset <= room; offset += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const { headline } = await page.at(offset)
+        const { small } = subtitlesIn(page)
+        expect(small > 0 ? headline : 0).toBeLessThan(0.01)
+      }
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(room)
+      expectWhole(page)
+      page.view.unmount()
+    }
   })
 
   it.each<[string, PageProps]>([

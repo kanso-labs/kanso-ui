@@ -1448,6 +1448,9 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   a subtitle. Where the page changes length while it rests on the way, it
   changes from one to the other at the top of the page, once the bar has gone
   by, or at the end of the page.
+- **At rest the headline is drawn where it was.** In Firefox, on a screen of
+  scale 2, one whose top is between two pixels may be up to one device pixel
+  lower.
 - **The top bar's text fades by the line**, where the block around the two lines
   did. A test that reads the opacity of the block finds it at 1, or at 0 at the
   top of the page in a bar whose button gives up its label.
