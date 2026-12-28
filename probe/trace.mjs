@@ -1,4 +1,5 @@
 import { open, pw, scroll } from './lib.mjs'
+console.log('TREE', process.argv[2])
 const b = await pw.chromium.launch({ channel: 'chromium' })
 console.log(b.version())
 for (const id of ['travelling-too-long-narrow', 'travelling-with-supporting-lines', 'travelling']) {
@@ -51,6 +52,9 @@ for (const id of ['travelling-too-long-narrow', 'travelling-with-supporting-line
   const sums = {}
   for (const e of wheel) if (['Layout', 'Paint', 'PrePaint', 'UpdateLayoutTree', 'RasterTask'].includes(e.name) && e.ph !== 'E') { (sums[e.name] ??= [0, 0])[0] += 1; sums[e.name][1] += (e.dur ?? 0) / 1000 }
   console.log('14 wheel turns', JSON.stringify(sums), 'at', await page.evaluate(() => document.querySelector('header').parentElement.scrollTop))
+  const who = {}
+  for (const e of wheel) if (e.name === 'Paint') { const d = e.args.data ?? {}; const k = `${d.nodeName ?? d.nodeId} ${JSON.stringify(d.clip ?? '')}`; who[k] = (who[k] ?? 0) + 1 }
+  console.log('painted', JSON.stringify(who))
   await ctx.close()
 }
 await b.close()
