@@ -1401,10 +1401,13 @@ It still fades across, as before, where the bar has a `collapsedHeadline` or is
 `align="center"`, for a reader who has asked for less motion, and in a browser
 without scroll-driven animations. A bar held by `collapsed` is unchanged.
 
-- **A test that reads opacities** may need a change. The two titles' no longer
-  add up to one while they change over: the top bar's title is whole before the
-  headline goes. They change over later too, once the headline is in the title's
-  place.
+- **A test that reads opacities** may need a change. The two titles change over
+  later, once the headline is in the title's place, and in a step where they are
+  the same words there: from that offset on the title is whole and the headline
+  is not drawn. Where the title has fewer of the words, as of a headline of
+  several lines, they cross over the next 16px. The two opacities add up to one
+  at every offset, as before; in 0.74.0 they did not, since both titles were
+  whole for a few pixels.
 - **A test that reads where the heading is** finds it transformed: from the
   first pixel of scroll `getBoundingClientRect` gives the box it is drawn in,
   smaller than the one it is laid out in. The heading takes no pointer once it

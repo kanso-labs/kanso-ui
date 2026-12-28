@@ -768,7 +768,9 @@ const labelled = stylex.create({
 // and wherever it hands nothing, each value here is the one the bar has without
 // it, so the page of a server and a reader who asked for less motion see the
 // titles fade across. The three animations are there from the start for the
-// reason `followed` gives: one that comes back has no progress in WebKit.
+// reason `followed` gives: one that comes back has no progress in WebKit. The
+// two that move it are not there at rest where that would move it already, by
+// a part of a pixel — see `tell` in src/hooks/useFollowedScroll.ts.
 const travelling = stylex.create({
   // The bar's own colour on its way to the patch below, which has no other way
   // to it. Clipped to the words, which are drawn over it, it shows nowhere. Only
@@ -815,7 +817,7 @@ const travelling = stylex.create({
     animationName: {
       default: null,
       [PRINT]: 'none',
-      [TIMELINES]: `${fadeOut}, ${travel}, ${dock}`,
+      [TIMELINES]: `${fadeOut}, var(--app-bar-still, ${travel}), var(--app-bar-still, ${dock})`,
     },
     animationTimingFunction: {
       default: null,

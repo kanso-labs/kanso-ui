@@ -785,7 +785,7 @@ describe('the way to the top bar', () => {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       const { copy, headline } = await page.at(offset)
       lowest = Math.min(lowest, Math.max(copy, headline))
-      expect(least === 0 ? copy + headline : 1).toBeCloseTo(1, 1)
+      expect(copy + headline).toBeCloseTo(1, 1)
     }
     expect(lowest > 0.99).toBe(least === 1)
   })
@@ -870,24 +870,32 @@ describe('the way to the top bar', () => {
 })
 
 describe('the change at the title', () => {
-  it.each(['md', 'lg'] as const)(
-    'has the title whole before the headline goes, %s',
-    async (size) => {
-      const page = open({ size })
-      let both = 0
-      for (let offset = 0; offset <= page.range; offset += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-        const { copy, headline } = await page.at(offset)
-        const isOnItsWay = offset < page.dock - 0.5
-        expect(isOnItsWay ? copy : 0).toBe(0)
-        expect(isOnItsWay ? headline : 1).toBe(1)
-        expect(Math.max(copy, headline)).toBeGreaterThan(0.99)
-        both += Math.min(copy, headline) > 0 ? 1 : 0
+  // Drawn over each other for a few pixels, the two had the same words heavier.
+  it.each<[string, PageProps]>([
+    ['md', {}],
+    ['lg', { size: 'lg' }],
+    ['a subtitle', { subtitle: 'Supporting line' }],
+    ['a line as long as it gets', { headline: ONE_LONG_LINE }],
+    ['an icon of its own size', { headline: withIcon(20) }],
+    ['right to left', { dir: 'rtl' }],
+  ])('is a step where the two are the same words, %s', async (_, props) => {
+    const page = open(props)
+    const after: number[] = []
+    for (let offset = 0; offset <= page.range; offset += 0.5) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy, headline } = await page.at(offset)
+      if (copy > 0) {
+        after.push(offset)
       }
-      expect(both).toBeGreaterThan(3)
-      expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
-    },
-  )
+      // Once over it stays so.
+      expect([copy, headline]).toEqual(after.length > 0 ? [1, 0] : [0, 1])
+    }
+    // It is over as soon as the headline has landed.
+    expect(Math.abs(after[0] - page.dock)).toBeLessThanOrEqual(1)
+    const { large, small } = await page.at(after[0])
+    expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
+    expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+  })
 
   it.each([
     ['two lines', TWO_LINES],
@@ -1133,7 +1141,7 @@ describe('what it keeps working', () => {
       }
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       await frames()
-      expect(titleIn(page.copy)).toBeLessThan(1)
+      expect(titleIn(page.copy)).toBe(0)
       expect(page.read().headline).toBe(1)
       // And behind the slot, where that is still wider than its column.
       expect(getComputedStyle(trailing).backgroundColor).toBe(
@@ -1151,6 +1159,48 @@ describe('what it keeps working', () => {
     expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
     expect(getComputedStyle(trailing).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     expect(await page.at(0)).toMatchObject({ copy: 0, headline: 1 })
+  })
+
+  // The title takes its place in one frame, while the subtitle under it, which
+  // stands over nothing, still comes in by itself.
+  it.each([
+    ['one line', ONE_LONG_LINE],
+    ['two lines', TWO_LINES],
+  ])('gives way in one frame once a label has gone, %s', async (_, words) => {
+    const page = open({
+      headline: words,
+      subtitle: 'Supporting line',
+      trailing: (
+        <Button collapsesLabel icon={PLUS}>
+          Add item
+        </Button>
+      ),
+    })
+    await frames()
+    page.scroller.scrollTop = 500
+    const seen: number[][] = []
+    const time = motionDurationMs.medium1 + motionDurationMs.short2
+    await act(async () => {
+      const start = performance.now()
+      while (performance.now() - start < time * 2) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve)
+        })
+        seen.push([
+          titleIn(page.copy),
+          opacityOf(page.heading),
+          subtitlesIn(page).small,
+        ])
+      }
+    })
+    const over = seen.findIndex(([title]) => title > 0)
+    expect(over).toBeGreaterThan(0)
+    for (const [index, [title, headline]] of seen.entries()) {
+      expect([title, headline]).toEqual(index < over ? [0, 1] : [1, 0])
+    }
+    expect(seen.some(([, , small]) => small > 0 && small < 1)).toBe(true)
+    expect(seen.at(-1)![2]).toBe(1)
   })
 
   it('stands in with its first line alone', async () => {
@@ -1235,7 +1285,7 @@ describe('what it keeps working', () => {
     }
     expect(stretch(neither)).toBeLessThanOrEqual(isLong ? 0 : 4)
     expect(stretch(both)).toBeLessThanOrEqual(isLong ? 7 : 0)
-    // Whole at the dock under one line, before the titles change over.
+    // Whole at the dock under one line, where the titles change over.
     expect(isLong ? 0 : whole - page.dock).toBeLessThanOrEqual(1)
     expect(page.read().copy).toBe(1)
     expect(subtitlesIn(page)).toEqual({ own: 0, small: 1 })

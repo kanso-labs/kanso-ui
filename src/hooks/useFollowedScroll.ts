@@ -113,6 +113,11 @@ type Track = {
   /** Each fade, by the name its custom properties take. */
   fades: Record<'handover' | 'kicker' | 'rule', Span>
   /**
+   * Whether the headline, at rest, starts between two pixels of the screen, as
+   * in a centred column of an odd width.
+   */
+  isBetween: boolean
+  /**
    * Whether the headline stays in its place, though it could travel, since the
    * page ends where that would leave it without a subtitle. Nothing for one
    * that could not.
@@ -253,6 +258,8 @@ function follow(
   let asked = false
   // What the bar has been handed for a headline that has gone.
   let gone = NOTHING
+  // Whether the headline's ways to move are off.
+  let isStill = false
   // Whether Tab is what is moving focus, rather than a script.
   let tabbing = false
   // Whether a finger is dragging, or has let go of a drag. Only that settles: an
@@ -284,8 +291,22 @@ function follow(
       isPast: scroller.scrollTop - track.fades.handover.from >= 1,
       travels: track.travel !== undefined,
     })
+    const { isBetween, start, travel } = track
+    // A browser draws what an animation may move from a whole pixel, before it
+    // has moved at all. So a headline that starts between two has none until
+    // the page scrolls, for its words to stay where they are laid out. One on a
+    // whole pixel keeps them, and is a frame ahead as it leaves.
+    const stays =
+      isBetween && (travel === undefined || scroller.scrollTop <= start)
+    if (stays !== isStill) {
+      isStill = stays
+      if (stays) {
+        bar.style.setProperty('--app-bar-still', 'none')
+      } else {
+        bar.style.removeProperty('--app-bar-still')
+      }
+    }
     // Written as the headline goes and as it comes back, and not in between.
-    const { travel } = track
     const next =
       travel !== undefined && scroller.scrollTop >= travel.swap.to - 0.5
         ? travel.gone
@@ -741,6 +762,13 @@ function isAtEnd(offset: number, { from, to }: Span) {
   return offset <= from + 0.5 || offset >= to - 0.5
 }
 
+/** Whether a place in the window is between two pixels, the page's or the screen's. */
+function isBetweenPixels(place: number) {
+  return [place, place * window.devicePixelRatio].some(
+    (at) => Math.abs(at - Math.round(at)) > 0.01,
+  )
+}
+
 /** A length in an element's own pixels, whatever draws it larger. */
 function lengthOf(element: Element, property: string) {
   return (
@@ -808,9 +836,14 @@ function measure(
   const kicker = head.querySelector(':scope > div')?.getBoundingClientRect()
   const headline = head.querySelector<HTMLElement>(':scope > :not(div)') ?? head
   // Where it is laid out, rather than where it has travelled to.
-  const first = meets(
-    laidOut(headline, () => headline.getBoundingClientRect().top),
-  )
+  const box = laidOut(headline, () => headline.getBoundingClientRect())
+  const first = meets(box.top)
+  // And where that is while the page is at its top.
+  const rests =
+    top +
+    scroller.scrollTop * scrolled +
+    box.top -
+    bar.getBoundingClientRect().top
   const line = (lengthOf(headline, 'line-height') * drawn) / scrolled
   const end = start + (range * drawn) / scrolled
   const limit = scroller.scrollHeight - scroller.clientHeight
@@ -932,6 +965,7 @@ function measure(
   }
   return {
     fades,
+    isBetween: isBetweenPixels(box.left) || isBetweenPixels(rests),
     isStuck,
     isWaiting: isStuck !== undefined && isStuck !== isEnding,
     limit,
