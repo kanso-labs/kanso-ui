@@ -960,6 +960,28 @@ describe('a column that starts between two pixels', () => {
     await page.at(30)
     expect(movesOf(page.heading)).toBe(1)
   })
+
+  // A browser that had moved it kept drawing it from a whole pixel.
+  it.each([
+    ['at rest', 0],
+    ['on the way', 30],
+  ])('has it back where it is laid out, less motion %s', async (_, offset) => {
+    const props = { around: columnAt(0.5) }
+    const plain = await picture({ ...props, collapsedHeadline: marked('Item') })
+    const reduce = motion()
+    reduce(false)
+    const page = open(props)
+    await page.at(offset)
+    act(() => {
+      reduce(true)
+    })
+    await frames()
+    expect(movesOf(page.heading)).toBe(1)
+    await page.at(30)
+    await page.at(0)
+    const shot = await tab.screenshot({ element: page.scroller, save: false })
+    expect(shot).toBe(plain)
+  })
 })
 
 describe('the change at the title', () => {
