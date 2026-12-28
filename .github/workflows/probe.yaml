@@ -29,6 +29,16 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Build tokens
         run: mkdir -p probe-out && npm run tokens:build
+      - name: Measure the build
+        continue-on-error: true
+        run: |
+          npm run build > probe-out/build.txt 2>&1; node probe/size.mjs branch 2>&1 | tee probe-out/size.txt
+          git fetch --depth=1 origin main
+          cp -r src /tmp/src && rm -rf src dist
+          git checkout FETCH_HEAD -- src
+          npm run build >> probe-out/build.txt 2>&1; node probe/size.mjs main 2>&1 | tee -a probe-out/size.txt
+          rm -rf src && cp -r /tmp/src src && git reset -q
+          npm run tokens:build
       - name: Break the code on purpose
         continue-on-error: true
         run: python3 probe/mutate.py 2>&1 | tee probe-out/mutations.txt
