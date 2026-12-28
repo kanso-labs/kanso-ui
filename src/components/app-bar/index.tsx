@@ -74,7 +74,8 @@ import { ReasonTooltip } from '../../tooltip'
 // drawn in one place then, so the change is not seen — see
 // src/hooks/travellingTitle.ts. That is Material Design's own collapse as
 // Material Components for Android draws it, except that its two titles blend
-// the whole way.
+// the whole way. Words of it that do not fit beside the actions fade as it
+// shrinks, and its subtitle goes as the top bar covers it.
 //
 // Where it does not travel the two fade across, each in its own place: the
 // headline goes as its first line passes under the top bar and the title comes
@@ -504,10 +505,10 @@ const followed = stylex.create({
   // drawn over rather than taken off: WebKit gives one that comes back no
   // progress until the page scrolls again, which left the bar without a title.
   heldCopy: { opacity: '0 !important' },
-  heldHead: { overflowX: 'visible', overflowY: 'visible' },
   heldLine: { opacity: '1 !important' },
   heldRoot: { insetBlockStart: 0 },
   heldTravel: {
+    '::after': { opacity: '0 !important' },
     clipPath: 'none',
     pointerEvents: 'inherit',
     transform: 'none !important',
@@ -528,7 +529,7 @@ const followed = stylex.create({
     opacity: { default: 'calc(1 - var(--app-bar-kicker, 0))', [PRINT]: 1 },
   },
   leading: { gridArea: '1 / leading / -1 / leading' },
-  // The headline and its subtitle, which leave together.
+  // The headline and its subtitle, which leave together in place.
   line: {
     animationName: {
       default: null,
@@ -641,6 +642,22 @@ const headlineLeaves = stylex.create({
   },
 })
 
+// The page's own subtitle under one, which goes as the top bar covers it.
+const subtitleLeaves = stylex.create({
+  lg: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-subtitle-from, ${LG_FROM}) var(--app-bar-subtitle-to, ${LG_TO})`,
+    },
+  },
+  md: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-subtitle-from, ${MD_FROM}) var(--app-bar-subtitle-to, ${MD_TO})`,
+    },
+  },
+})
+
 const titleArrives = stylex.create({
   lg: {
     animationRange: {
@@ -722,32 +739,43 @@ const labelled = stylex.create({
 // titles fade across. The three animations are there from the start for the
 // reason `followed` gives: one that comes back has no progress in WebKit.
 const travelling = stylex.create({
-  // What a headline wider than the top bar's room goes behind at its end, in
-  // the bar's own colour: the slots draw none, and a title is cut there. Only
-  // where one is, since a half-transparent colour looks denser for it. After
-  // the page head, at its layer, and so over the headline, and under the
-  // divider and the slots.
-  cover: (edge: string) => ({
-    alignSelf: 'start',
-    backgroundColor: 'inherit',
-    boxSizing: 'border-box',
-    display: { default: 'var(--app-bar-cover, none)', [PRINT]: 'none' },
-    gridArea: '1 / trailing / -1 / trailing',
-    insetBlockStart: 'var(--app-bar-inset, 0px)',
-    marginInlineEnd: `calc(-1 * ${edge})`,
-    minBlockSize: 'var(--app-bar-row)',
-    position: 'sticky',
-    zIndex: 1,
-  }),
-  // The page head ends where the bar does, and a headline of several lines in
-  // the top bar is taller than that. It is wider than the page too, where the
-  // slot before it is very wide, and would scroll it sideways.
+  // The bar's own colour on its way to the patch below, which has no other way
+  // to it. Clipped to the words, which are drawn over it, it shows nowhere.
   head: {
-    overflowX: { default: 'var(--app-bar-spill, visible)', [PRINT]: 'visible' },
-    overflowY: { default: 'var(--app-bar-foot, visible)', [PRINT]: 'visible' },
+    backgroundClip: 'text',
+    backgroundColor: 'inherit',
   },
   // Over the top bar's paper while it is there, and under the slots.
   headline: {
+    // A patch over the words that go past the end of the top bar's room, which
+    // comes in as the headline shrinks and is whole before it is beside the
+    // controls. It moves and goes with the headline, so only its opacity is
+    // its own. Out of sight rather than not there while there is nothing to
+    // cover, for the reason the animations are there from the start.
+    '::after': {
+      animationDuration: { default: null, [TIMELINES]: 'auto' },
+      animationFillMode: { default: null, [TIMELINES]: 'both' },
+      animationName: { default: null, [TIMELINES]: fadeIn },
+      animationRange: {
+        default: null,
+        [TIMELINES]:
+          'var(--app-bar-travel-from, 0px) var(--app-bar-travel-to, 1px)',
+      },
+      animationTimeline: { default: null, [TIMELINES]: 'scroll()' },
+      animationTimingFunction: { default: null, [TIMELINES]: 'linear' },
+      backgroundColor: 'inherit',
+      boxSizing: 'border-box',
+      content: '""',
+      display: { default: 'block', [PRINT]: 'none' },
+      insetBlock: 0,
+      insetInlineEnd: 0,
+      insetInlineStart: 'var(--app-bar-fade-at, 0px)',
+      maskImage: 'var(--app-bar-fade, none)',
+      opacity: 0,
+      pointerEvents: 'none',
+      position: 'absolute',
+      visibility: 'var(--app-bar-fade-shown, hidden)',
+    },
     animationName: {
       default: null,
       [PRINT]: 'none',
@@ -757,7 +785,10 @@ const travelling = stylex.create({
       default: null,
       [TIMELINES]: `linear, ${TRAVEL_EASING}, linear`,
     },
+    backgroundClip: 'text',
+    backgroundColor: 'inherit',
     clipPath: { default: 'var(--app-bar-gone-clip, none)', [PRINT]: 'none' },
+    inlineSize: { default: 'var(--app-bar-hug, auto)', [PRINT]: 'auto' },
     pointerEvents: 'var(--app-bar-gone-events, inherit)',
     position: 'relative',
     transformOrigin: 'var(--app-bar-origin, 50% 50%)',
@@ -1288,7 +1319,6 @@ function AppBar({
   const leaving = follows && [
     followed.fade,
     followed.line,
-    change,
     held && followed.heldLine,
   ]
 
@@ -1358,7 +1388,6 @@ function AppBar({
                   styles.text,
                   below && styles.textBelow,
                   mayTravel && travelling.head,
-                  mayTravel && held && followed.heldHead,
                   below &&
                     textStyles.inset(
                       glyphRoom(contentInset, padsForStart),
@@ -1392,6 +1421,7 @@ function AppBar({
                         HEADLINE_TYPE[collapse ? 'sm' : size],
                         oneLine && styles.textOneLine,
                         leaving,
+                        follows && change,
                         mayTravel && [
                           travelling.headline,
                           headlineLeaves[large],
@@ -1408,6 +1438,7 @@ function AppBar({
                       type.subtitle,
                       oneLine && styles.textOneLine,
                       leaving,
+                      follows && (mayTravel ? subtitleLeaves[large] : change),
                     )}
                   >
                     {subtitle}
@@ -1489,13 +1520,6 @@ function AppBar({
             <search role="search" {...stylex.props(styles.search)}>
               {search}
             </search>
-          )}
-          {!mayTravel ? null : (
-            <div
-              {...stylex.props(
-                travelling.cover(edgePadding(contentInset, padsForEnd)),
-              )}
-            />
           )}
           {!hasTrailing ? null : (
             <div

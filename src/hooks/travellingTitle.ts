@@ -15,25 +15,38 @@
 //   at each size: by the type size alone a long line would end some pixels off.
 // - **It is small, and in its column, before it reaches the controls**, and
 //   until its baseline is the title's it moves with the page and no more.
+// - **Words that do not fit beside the controls fade as it shrinks**, behind a
+//   patch of the headline's own in the bar's colour, which starts softly at the
+//   end of the room. A bar one sees through has no colour to do that with.
+// - **Nothing is clipped.** Later lines are gone before they would leave the
+//   bar, or reach the subtitle coming up under them. Where there is no time for
+//   that, or the headline would end past the bar's own edge, it does not travel.
 //
 // Lengths are in the bar's own pixels, and an offset is how far the page has
 // scrolled since the bar began to leave.
 
 /** The bar's own elements that a title travels between and past. */
 type Ends = {
+  bar: Element
   copy: HTMLElement
   /** Where the slots' own content ends below the top of the row. */
   foot: number
   headline: HTMLElement
   row: Element
+  /** The line under the headline, where there is one. */
+  subtitle: Element | null
 }
 
 /** What was read of the two ends, none of which the scroll changes. */
 type Places = {
   /** How far under its baseline the headline's box goes, at its own size. */
   below: number
+  /** The room the headline is laid out in. */
+  box: number
   /** How far down the headline's box its first baseline is. */
   down: number
+  /** How far the bar goes, from the headline's start. */
+  edge: number
   /** The slots' foot, from the top of the row. */
   foot: number
   /** The first baseline of the headline, from the top of the row. */
@@ -42,8 +55,10 @@ type Places = {
   height: number
   /** Whether the text runs right to left. */
   isMirrored: boolean
-  /** Whether the title shows other words than the headline's first line. */
+  /** Whether the title draws anything but the headline's first line, smaller. */
   isOther: boolean
+  /** Whether what is behind the bar shows through its colour. */
+  isSheer: boolean
   /** The lines the headline takes. */
   lines: number
   /** How far the top bar's room goes, from the headline's start. */
@@ -56,6 +71,8 @@ type Places = {
   tall: number
   /** The baseline of the title, from the top of the row. */
   to: number
+  /** What comes under the headline, from the top of the row. */
+  under: number | undefined
   /** The widest of the headline's lines. */
   width: number
 }
@@ -87,21 +104,27 @@ const ARRIVAL = 0.45
 // first line. There they cross, as one over the other would show both.
 const CROSSING = 16
 
-/** What the bar is handed, whatever `travelBetween` returns. */
+// How far before the end of the room the words that go past it begin to fade.
+const SOFT = 24
+
+// How far something in the headline, such as an icon, may be from what the title
+// draws in its place before the two are seen as two. Past what one line height
+// and the other set a box of words apart by.
+const SAME = 3
+
+/** What the bar may be handed once the headline has gone. */
+const GONE = ['--app-bar-gone-clip', '--app-bar-gone-events'] as const
+
+/** What else the bar may be handed, besides the offsets. */
 const PROPERTIES = [
-  '--app-bar-cover',
   '--app-bar-dock',
-  '--app-bar-foot',
-  '--app-bar-gone-clip',
-  '--app-bar-gone-events',
+  '--app-bar-fade',
+  '--app-bar-fade-at',
+  '--app-bar-fade-shown',
+  '--app-bar-hug',
   '--app-bar-origin',
   '--app-bar-raised',
-  '--app-bar-spill',
   '--app-bar-travel',
-  ...['dock', 'leave', 'title', 'travel'].flatMap((name) => [
-    `--app-bar-${name}-from`,
-    `--app-bar-${name}-to`,
-  ]),
 ] as const
 
 /** Adds styles that win over an animation, for as long as `read` takes. */
@@ -127,9 +150,20 @@ function during<T>(
   }
 }
 
+/** Whether what is behind an element shows through its colour. */
+function isSheer(element: Element) {
+  const color = getComputedStyle(element).backgroundColor
+  const [, alpha = '1'] = /^(?:rgba\(.*,|.*\/)\s*([\d.]+)\)$/u.exec(color) ?? []
+  return Number(alpha) < 1
+}
+
 /** Reads a headline as it is laid out, wherever it is drawn. */
 function laidOut<T>(headline: HTMLElement, read: () => T): T {
-  return during(headline, { transform: 'none', translate: 'none' }, read)
+  return during(
+    headline,
+    { 'inline-size': 'auto', transform: 'none', translate: 'none' },
+    read,
+  )
 }
 
 /** A length in an element's own pixels, whatever draws it larger. */
@@ -176,6 +210,11 @@ function lineOf(line: HTMLElement) {
   }
 }
 
+/** What a line holds besides words, each of which has a box of its own. */
+function partsOf(line: Element) {
+  return Array.from(line.querySelectorAll(':not(svg *)'))
+}
+
 /**
  * Reads the two ends of the travel, or nothing where one of them cannot be
  * read. What is read is the same at every scroll offset, and wherever the
@@ -183,7 +222,7 @@ function lineOf(line: HTMLElement) {
  * bar is drawn.
  */
 function placesOf(
-  { copy, foot, headline, row }: Ends,
+  { bar, copy, foot, headline, row, subtitle }: Ends,
   drawn: number,
 ): Places | undefined {
   const title = copy.firstElementChild
@@ -215,14 +254,36 @@ function placesOf(
         lengthOf(headline, 'height') / lengthOf(headline, 'line-height'),
       ) || 1,
     )
+    // Where each part of the headline is once it is small, and where the title
+    // has it. An icon of a fixed size is as large there as here.
+    const parts = partsOf(headline)
+    const copies = partsOf(title)
+    const isAlike =
+      parts.length === copies.length &&
+      parts.every((part, index) => {
+        const here = part.getBoundingClientRect()
+        const there = copies[index].getBoundingClientRect()
+        return [
+          here.width * inline - there.width,
+          here.height * block - there.height,
+          away(here, 'start') * inline -
+            (away(there, 'start') - away(titleBox, 'start')),
+          (here.bottom - large.baseline) * block -
+            (there.bottom - small.baseline),
+        ].every((apart) => Math.abs(apart) <= SAME * drawn)
+      })
+    const top = row.getBoundingClientRect().top
     return {
       below: (box.bottom - large.baseline) / drawn,
+      box: box.width / drawn,
       down: (large.baseline - box.top) / drawn,
+      edge: away(bar.getBoundingClientRect(), 'end') / drawn,
       foot,
-      from: (large.baseline - row.getBoundingClientRect().top) / drawn,
+      from: (large.baseline - top) / drawn,
       height: box.height / drawn,
       isMirrored,
-      isOther: lines > 1 || small.whole > room.width + 0.5,
+      isOther: lines > 1 || small.whole > room.width + 0.5 || !isAlike,
+      isSheer: isSheer(bar),
       lines,
       room: away(room, 'end') / drawn,
       scale: { block, inline },
@@ -231,6 +292,9 @@ function placesOf(
       // The top bar is stuck, so what is in it is counted from its own top,
       // which is the row's while the bar is open.
       to: (small.baseline - room.top) / drawn,
+      under: subtitle
+        ? (subtitle.getBoundingClientRect().top - top) / drawn
+        : undefined,
       width: large.natural / drawn,
     }
   })
@@ -244,7 +308,7 @@ function travelBetween(
   places: Places,
   { range, strip }: { range: number; strip: number },
 ): Travel | undefined {
-  const { below, down, foot, isMirrored, isOther, lines, scale } = places
+  const { below, down, foot, isMirrored, isOther, lines, scale, shift } = places
   const way = places.from - places.to
   // Where the headline is in the title's place, with some scroll left to change
   // over in. A slot much taller than the title leaves less than that, and there
@@ -256,15 +320,26 @@ function travelBetween(
   // Where the headline, at its small size, would reach the slots' controls.
   const reaches = places.from - foot - places.tall * scale.block
   const early = Math.max(1, Math.min(dock * EARLY, reaches))
-  // Where the last of its lines, docked, would cross the foot of the bar.
-  const crosses = strip + range - (places.to + below * scale.block)
-  const last = Math.max(dock + SWAP, Math.min(range, crosses))
+  // Where the last of its lines, docked, would meet what comes up under it: the
+  // subtitle, or the foot of the bar. A headline of one line is in the top bar.
+  const crosses =
+    (places.under ?? strip + range) - (places.to + below * scale.block)
+  const last = lines > 1 ? Math.min(range, crosses) : range
+  // How far it goes along the bar once it is small, in words and as a box. The
+  // way there is a straight one, so it goes no further before that.
+  const words = shift + places.width * scale.inline
+  const box = shift + places.box * scale.inline
+  const isTooWide = (lines > 1 ? box : words) > places.edge
+  const spills = words > places.room + 0.5
+  if (last < dock + SWAP || isTooWide || (spills && places.isSheer)) {
+    return undefined
+  }
   const middle = dock + (last - dock) * ARRIVAL
   const crossing = { from: dock, to: Math.min(last, dock + CROSSING) }
 
-  const aside = isMirrored ? -places.shift : places.shift
-  // What is wider than the top bar's room goes behind the slot at its end.
-  const spills = places.shift + places.width * scale.inline > places.room + 0.5
+  const aside = isMirrored ? -shift : shift
+  // The patch over the words past the room, in the headline's own pixels.
+  const fades = Math.max(0, (places.room - SOFT - shift) / scale.inline)
   return {
     gone: {
       // It stands in the top bar, where nobody sees it.
@@ -277,11 +352,17 @@ function travelBetween(
     },
     properties: {
       '--app-bar-dock': `0px ${range - dock}px`,
-      '--app-bar-foot': 'clip',
       '--app-bar-origin': `${isMirrored ? '100%' : '0%'} ${down}px`,
       '--app-bar-raised': '1',
       '--app-bar-travel': `translate(${aside}px, ${dock - way}px) scale(${scale.inline}, ${scale.block})`,
-      ...(spills && { '--app-bar-cover': 'block', '--app-bar-spill': 'clip' }),
+      ...(spills && {
+        '--app-bar-fade': `linear-gradient(to ${isMirrored ? 'left' : 'right'}, transparent, black ${SOFT / scale.inline}px)`,
+        '--app-bar-fade-at': `${fades}px`,
+        '--app-bar-fade-shown': 'visible',
+      }),
+      // Its box is as wide as the page head, which beside a wide slot would
+      // scroll the page sideways though its words are short of the edge.
+      ...(box > places.edge && { '--app-bar-hug': 'fit-content' }),
     },
     spans: {
       dock: { from: dock, to: range },
@@ -301,4 +382,4 @@ function wordsOf(line: Element) {
 
 export type { Places, Span, Travel }
 
-export { laidOut, placesOf, PROPERTIES, travelBetween }
+export { GONE, isSheer, laidOut, partsOf, placesOf, PROPERTIES, travelBetween }

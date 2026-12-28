@@ -200,6 +200,7 @@ const styles = stylex.create({
   // As wide as a list beside an open screen.
   pane: {
     inlineSize: '360px',
+    maxInlineSize: '100%',
   },
   sample: {
     display: 'flex',
@@ -288,12 +289,25 @@ async function restOnTheWay(canvasElement: HTMLElement) {
     if (bar === null || headline === null || title === null) {
       throw new Error('expected each section to hold a page')
     }
-    const dock = Number.parseFloat(
-      bar.style.getPropertyValue('--app-bar-dock-from'),
-    )
+    const offsetOf = (name: string) =>
+      Number.parseFloat(bar.style.getPropertyValue(`--app-bar-${name}`)) || 0
+    const dock = offsetOf('dock-from')
     const isThere = section.ariaLabel === THERE
+    // The page's own subtitle goes a little later than the headline docks.
+    const there = Math.ceil(Math.max(dock, offsetOf('subtitle-to')))
+    // Where the top bar's foot is half way down the first line.
+    const { bottom, height, top } = headline.getBoundingClientRect()
+    const line = Number.parseFloat(getComputedStyle(headline).lineHeight)
+    const lines = Math.max(1, Math.round(height / line))
+    const crossing =
+      top +
+      (bottom - top) / lines / 2 -
+      bar.getBoundingClientRect().top -
+      COLLAPSED_BLOCK_SIZE
     // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-    await pageOf(bar).at(isThere ? Math.ceil(dock) : dock / 2)
+    await pageOf(bar).at(
+      isThere ? there : section.ariaLabel === CROSSING ? crossing : dock / 2,
+    )
     if (isThere) {
       const side = getComputedStyle(bar).direction === 'rtl' ? 'right' : 'left'
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
@@ -348,9 +362,10 @@ function ScrollingPage({
 }
 
 const ON_ITS_WAY = 'On its way'
+const CROSSING = 'Half under the top bar'
 const THERE = 'In the top bar'
-const AT_REST = [THERE]
 const BOTH = [ON_ITS_WAY, THERE]
+const FROM_CROSSING = [CROSSING, THERE]
 
 // The headline half way to the top bar, and as it comes to rest there, before
 // the title takes over. Sections, for the reason `CollapsedHeadline` gives.
@@ -773,8 +788,8 @@ const TravellingTwoLines: Story = {
   ),
 }
 
-// One line in the page head that is still too long for the top bar goes behind
-// the actions, where the title is cut.
+// One line in the page head that is still too long for the top bar fades where
+// the actions begin, as it shrinks. The title that takes over is cut there.
 const TravellingTooLong: Story = {
   play: async ({ canvasElement }) => {
     await restOnTheWay(canvasElement)
@@ -782,16 +797,30 @@ const TravellingTooLong: Story = {
   render: () => <OnTheWay headline="Headline in full" trailing={ACTIONS} />,
 }
 
-// The kicker fades as the top bar covers it, and the subtitle comes in there
-// with the title. Only as the headline comes to rest: before that the page's own
-// subtitle is part faded, which no page is read at.
-const TravellingWithSupportingLines: Story = {
+// The same in the narrowest window, as the first line comes up into the top
+// bar: its letters are whole over the bar's foot, and thin out at the actions.
+const TravellingTooLongNarrow: Story = {
   play: async ({ canvasElement }) => {
     await restOnTheWay(canvasElement)
   },
   render: () => (
-    <OnTheWay kicker="Kicker" places={AT_REST} subtitle="Supporting line" />
+    <div {...stylex.props(styles.narrow)}>
+      <OnTheWay
+        headline="A headline of more than one line"
+        places={FROM_CROSSING}
+        trailing={ACTIONS}
+      />
+    </div>
   ),
+}
+
+// The kicker and the subtitle fade as the top bar covers them, and the subtitle
+// of the top bar comes in with the title.
+const TravellingWithSupportingLines: Story = {
+  play: async ({ canvasElement }) => {
+    await restOnTheWay(canvasElement)
+  },
+  render: () => <OnTheWay kicker="Kicker" subtitle="Supporting line" />,
 }
 
 // A label takes the title's place until the page is scrolled. The headline
@@ -945,6 +974,7 @@ export {
   TravellingLargeText,
   TravellingRightToLeft,
   TravellingTooLong,
+  TravellingTooLongNarrow,
   TravellingTwoLines,
   TravellingWithAction,
   TravellingWithSupportingLines,
