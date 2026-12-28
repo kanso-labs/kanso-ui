@@ -276,7 +276,7 @@ export default defineConfig(({ command }) => ({
             headless: true,
             instances: [
               {
-                browser: 'chromium',
+                browser: process.env.PROBE_BROWSER === 'webkit' ? 'webkit' : 'chromium',
               },
             ],
             provider: playwright({}),

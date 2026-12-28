@@ -1,0 +1,66 @@
+name: Probe
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: probe-${{ github.ref }}
+
+jobs:
+  probe:
+    name: Probe the app bar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Node
+        uses: kanso-labs/actions/setup-node@v4.9.1
+        with:
+          ignore-scripts: true
+      - name: Install the browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Build tokens
+        run: mkdir -p probe-out && npm run tokens:build
+      - name: Run the app bar tests in Chromium
+        continue-on-error: true
+        run: npx vitest run --reporter=verbose src/components/app-bar src/hooks src/components/styling.test.tsx 2>&1 | tee probe-out/tests-chromium.txt
+      - name: Run the app bar tests in WebKit
+        continue-on-error: true
+        env: { PROBE_BROWSER: webkit }
+        run: npx vitest run --project 'unit*' --reporter=verbose src/components/app-bar 2>&1 | tee probe-out/tests-webkit.txt
+      - name: Take pictures and a trace
+        continue-on-error: true
+        run: |
+          (node scripts/storybook.mjs --ci > probe-out/storybook.txt 2>&1 &)
+          timeout 120 bash -c 'until curl -sf localhost:6006/index.json > /dev/null; do sleep 2; done'
+          node probe/shoot.mjs after 2>&1 | tee probe-out/shoot-after.txt
+          node probe/trace.mjs 2>&1 | tee probe-out/trace.txt
+      - name: Take the pictures of main
+        continue-on-error: true
+        run: |
+          pkill -f 'dispatcher' || true
+          sleep 3
+          cp src/components/app-bar/index.stories.tsx /tmp/stories.tsx
+          git fetch --depth=1 origin main
+          git rm -rq --cached src
+          rm -rf src
+          git checkout FETCH_HEAD -- src
+          cp /tmp/stories.tsx src/components/app-bar/index.stories.tsx
+          (node scripts/storybook.mjs --ci > probe-out/storybook-main.txt 2>&1 &)
+          timeout 120 bash -c 'until curl -sf localhost:6006/index.json > /dev/null; do sleep 2; done'
+          node probe/shoot.mjs before 2>&1 | tee probe-out/shoot-before.txt
+      - name: Upload what was found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: probe
+          path: probe-out/
+          retention-days: 14
