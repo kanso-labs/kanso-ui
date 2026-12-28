@@ -95,6 +95,7 @@ const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
 const TWO_LINES = 'A headline that needs two lines'
 const THREE_LINES = 'A headline long enough to need three lines of a phone'
+const WRAPPED = 'A supporting line that is long enough to need two lines'
 const ONE_LONG_LINE = 'Headline of one line'
 // As long a line as a phone holds at each size.
 const LINE = { lg: 'Headline one', md: ONE_LONG_LINE } as const
@@ -183,6 +184,15 @@ async function expectFades(page: ReturnType<typeof open>) {
   expect(getComputedStyle(page.heading).zIndex).toBe('auto')
 }
 
+/** Expects one title and one subtitle whole, where the page rests. */
+function expectWhole(page: ReturnType<typeof open>) {
+  const { copy, headline } = page.read()
+  const { own, small } = subtitlesIn(page)
+  expect(Math.max(copy, headline)).toBeGreaterThan(0.99)
+  expect(Math.min(copy, headline)).toBeLessThan(0.01)
+  expect(Math.max(own, small)).toBeGreaterThan(0.97)
+}
+
 /** The patch over the words that go past the room. */
 function fadeOf(heading: Element) {
   return getComputedStyle(heading, '::after')
@@ -198,6 +208,13 @@ async function frames() {
       })
     }
   })
+}
+
+/** Has the page scroll no further than `room` from here on. */
+async function give({ rest, view }: ReturnType<typeof open>, room: number) {
+  const content = view.getByTestId('content')
+  content.style.blockSize = `${400 - rest.foot + room}px`
+  await frames()
 }
 
 /** What the bar was handed for the travel, by name. */
@@ -411,6 +428,12 @@ function subtitlesIn({ copy, heading, scroller }: ReturnType<typeof open>) {
     own: opacityOf(own) * Math.min(1, Math.max(0, under / height)),
     small: opacityOf(copy) * opacityOf(copy.children[1]),
   }
+}
+
+/** The offset at which the page's own subtitle meets the top bar. */
+function subtitlesTop({ heading, scroller }: ReturnType<typeof open>) {
+  const { top } = heading.nextElementSibling!.getBoundingClientRect()
+  return top - scroller.getBoundingClientRect().top - STRIP + scroller.scrollTop
 }
 
 /** How much of the top bar's title is drawn: its own fade, in its block's. */
@@ -943,7 +966,7 @@ describe('the change at the title', () => {
     ['lg', { size: 'lg' }],
     ['a subtitle', { subtitle: 'Supporting line' }],
     ['a line as long as it gets', { headline: ONE_LONG_LINE }],
-    ['an icon of its own size', { headline: withIcon(20) }],
+    ['an icon as tall as the words', { headline: <>{PLUS} Item</> }],
     ['right to left', { dir: 'rtl' }],
   ])('is a step where the two are the same words, %s', async (_, props) => {
     const page = open(props)
@@ -1093,7 +1116,10 @@ describe('a bar whose titles fade across', () => {
     expect(travels(open({ style: sheer }).bar)).toBe(true)
   })
 
-  it('is one once its colour has turned sheer', async () => {
+  it.each([
+    ['', 'finish'],
+    [', cut short', 'cancel'],
+  ] as const)('is one once its colour has turned sheer%s', async (_, how) => {
     const props = { headline: ONE_LONG_LINE, page: NARROW, trailing: THREE }
     const page = open({ ...props, style: TURNS })
     await frames()
@@ -1103,10 +1129,10 @@ describe('a bar whose titles fade across', () => {
     await frames()
     const turning = page.bar.getAnimations()
     expect(turning).toHaveLength(1)
-    await act(async () => {
-      turning[0].finish()
-      await turning[0].finished
+    act(() => {
+      turning[0][how]()
     })
+    await frames()
     await frames()
     await expectFades(page)
   })
@@ -1244,23 +1270,24 @@ describe('what it keeps working', () => {
       ),
     })
     await frames()
+    // Inside `act` a render would wait for the end of it.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+    restore.push(() => vi.unstubAllGlobals())
     page.scroller.scrollTop = 500
     const seen: number[][] = []
     const time = motionDurationMs.medium1 + motionDurationMs.short2
-    await act(async () => {
-      const start = performance.now()
-      while (performance.now() - start < time * 2) {
-        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
-        await new Promise((resolve) => {
-          requestAnimationFrame(resolve)
-        })
-        seen.push([
-          titleIn(page.copy),
-          opacityOf(page.heading),
-          subtitlesIn(page).small,
-        ])
-      }
-    })
+    const start = performance.now()
+    while (performance.now() - start < time * 2) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+      seen.push([
+        titleIn(page.copy),
+        opacityOf(page.heading),
+        subtitlesIn(page).small,
+      ])
+    }
     const over = seen.findIndex(([title]) => title > 0)
     expect(over).toBeGreaterThan(0)
     for (const [index, [title, headline]] of seen.entries()) {
@@ -1348,6 +1375,8 @@ describe('what it keeps working', () => {
       expect(
         small > 0 && headline > 0.01 ? standsOver(page.heading, line) : false,
       ).toBe(false)
+      // Its later lines have gone by then, and not only begun to.
+      expect(isLong && small > 0 ? headline : 0).toBeLessThan(0.01)
       whole ||= small > 0.99 ? offset : 0
     }
     expect(stretch(neither)).toBeLessThanOrEqual(isLong ? 0 : 4)
@@ -1356,6 +1385,117 @@ describe('what it keeps working', () => {
     expect(isLong ? 0 : whole - page.dock).toBeLessThanOrEqual(1)
     expect(page.read().copy).toBe(1)
     expect(subtitlesIn(page)).toEqual({ own: 0, small: 1 })
+  })
+
+  // What is left of it in sight says when, in pixels of any size.
+  it.each<[string, number, PageProps]>([
+    ['one line', 1, {}],
+    ['two lines', 1, { page: NARROW, subtitle: WRAPPED }],
+    ['zoomed', 2, { around: { zoom: 2 } }],
+    ['scaled', 1.5, { around: { transform: 'scale(1.5)' } }],
+  ])("hands over by the page's last line, %s", async (_, factor, props) => {
+    const page = open({ subtitle: 'Supporting line', ...props })
+    const own = page.heading.nextElementSibling!
+    const line = Number.parseFloat(getComputedStyle(own).lineHeight) * factor
+    const lines = Math.round(own.getBoundingClientRect().height / line)
+    const range = page.rest.foot / factor - STRIP
+    let between = 0
+    expect(lines).toBe(props.subtitle === undefined ? 1 : 2)
+    for (let offset = 0; offset <= range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+      const foot = page.scroller.getBoundingClientRect().top + STRIP * factor
+      const left = (own.getBoundingClientRect().bottom - foot) / line
+      const share = Math.min(1, Math.max(0, left))
+      const { small } = subtitlesIn(page)
+      expect(Math.abs(opacityOf(own) - Math.min(1, share * 4))).toBeLessThan(
+        0.1,
+      )
+      expect(small > 0 ? share : 0).toBeLessThan(0.8)
+      between += share > 0 && share < 0.25 ? 1 : 0
+    }
+    expect(between).toBeGreaterThan(2)
+    expect(subtitlesIn(page).small).toBe(1)
+  })
+
+  it('has no subtitle under a part of the headline that hangs low', async () => {
+    const page = open({
+      headline: (
+        <>
+          Item <b style={LOW}>one</b>
+        </>
+      ),
+      subtitle: 'Supporting line',
+    })
+    const [, line] = page.copy.children
+    let over = 0
+    for (let offset = 0; offset <= page.range; offset += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { headline } = await page.at(offset)
+      const isOver = headline > 0.01 && standsOver(page.heading, line)
+      over += isOver ? 1 : 0
+      expect(isOver ? subtitlesIn(page).small : 0).toBe(0)
+    }
+    expect(travels(page.bar)).toBe(true)
+    expect(over).toBeGreaterThan(0)
+  })
+
+  // The bar comes first over an empty page, or a list is filtered. Nothing is
+  // told of that until the page scrolls, and by then it is on its way.
+  describe.each([
+    ['md', 48, 74],
+    ['lg', 60, 83],
+  ] as const)('on a page that has its length late, %s', (size, from, to) => {
+    const props = { size, subtitle: 'Supporting line' }
+
+    it('comes to its end in one, or by steps', async () => {
+      for (let room = from; room <= to; room += 1) {
+        for (const step of room % 2 === 0 ? [room, 7] : [room]) {
+          const page = open({ ...props, body: {} })
+          // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+          await give(page, room)
+          for (let offset = step; offset < room + step; offset += step) {
+            // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+            await page.at(offset)
+          }
+          expect(page.scroller.scrollTop).toBeCloseTo(room, 0)
+          expectWhole(page)
+          page.view.unmount()
+        }
+      }
+    })
+
+    it('is made shorter while it rests further down', async () => {
+      for (let room = from; room <= to; room += 2) {
+        const page = open(props)
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await page.at(300)
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await give(page, room)
+        expect(page.scroller.scrollTop).toBeCloseTo(room, 0)
+        expectWhole(page)
+        page.view.unmount()
+      }
+    })
+
+    it('is made shorter while it rests on the way, and read on', async () => {
+      for (let room = from; room <= to; room += 2) {
+        const page = open(props)
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const before = (await page.at(30)).large.start
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await give(page, room)
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        const after = (await page.at(31)).large.start
+        expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(
+          3,
+        )
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await page.at(room)
+        expectWhole(page)
+        page.view.unmount()
+      }
+    })
   })
 
   it.each<[string, PageProps]>([
@@ -1389,12 +1529,6 @@ describe('what it keeps working', () => {
   it('leaves as it began to where the page changes length on the way', async () => {
     const props = { subtitle: 'Supporting line' }
     const page = openShort(60, props)
-    const { foot } = page.rest
-    const give = async (room: number) => {
-      const content = page.view.getByTestId('content')
-      content.style.blockSize = `${400 - foot + room}px`
-      await frames()
-    }
     const jump = async () => {
       const before = (await page.at(30)).large.start
       return async () => {
@@ -1404,20 +1538,20 @@ describe('what it keeps working', () => {
     }
     expect(travels(page.bar)).toBe(false)
     let next = await jump()
-    await give(900)
+    await give(page, 900)
     expect(await next()).toBeLessThan(3)
     expect(travels(page.bar)).toBe(false)
     await page.at(0)
     expect(travels(page.bar)).toBe(true)
     next = await jump()
-    await give(60)
+    await give(page, 60)
     expect(await next()).toBeLessThan(3)
     expect(travels(page.bar)).toBe(true)
     await page.at(0)
     expect(travels(page.bar)).toBe(false)
     // And at the far end, once the page reaches it.
     await page.at(30)
-    await give(900)
+    await give(page, 900)
     await page.at(31)
     expect(travels(page.bar)).toBe(false)
     await page.at(300)
@@ -1444,6 +1578,11 @@ describe('what it keeps working', () => {
       subtitle: 'Supporting line',
     })
     expect(await dragTo(long, 108)).toBe(108)
+    // And one let go in either of the two goes to the nearer end of it.
+    expect(await dragTo(long, long.dock + 5)).toBeLessThan(long.dock + 1)
+    const under = subtitlesTop(long)
+    expect(await dragTo(long, under + 5)).toBeCloseTo(under, 0)
+    expect(subtitlesIn(long)).toMatchObject({ small: 0 })
   })
 
   it('draws a page that opens scrolled as one scrolled there', async () => {
@@ -1592,13 +1731,19 @@ describe('the measure', () => {
       writes.push(...records)
     })
     changes.observe(page.scroller, { attributes: true, subtree: true })
-    for (let offset = 0; offset < page.range - 1; offset += 3) {
+    for (let offset = 0; offset < page.dock - 1; offset += 3) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await page.at(offset)
+    }
+    expect(writes).toHaveLength(0)
+    // Once it has gone the headline takes no pointer, which is written once.
+    for (let offset = page.dock + 1; offset < page.range; offset += 3) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       await page.at(offset)
     }
     changes.disconnect()
+    expect(writes).toHaveLength(1)
     expect(reads).not.toHaveBeenCalled()
-    expect(writes).toHaveLength(0)
   })
 
   it.each<[string, (page: ReturnType<typeof open>) => void]>([
@@ -1658,6 +1803,20 @@ describe('the measure', () => {
       '3px',
     )
     expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  // Its face is its own, and says how soon it is clear of the headline.
+  it('is made again for a subtitle in another face', async () => {
+    const page = open({ subtitle: 'Supporting line' })
+    await frames()
+    const before = page.bar.style.getPropertyValue('--app-bar-small-from')
+    act(() => {
+      styled('[inert] > :nth-child(2) { font-size: 19px !important; }')
+    })
+    await frames()
+    expect(page.bar.style.getPropertyValue('--app-bar-small-from')).not.toBe(
+      before,
+    )
   })
 
   it('is made again for an icon that has grown', async () => {

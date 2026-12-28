@@ -1438,15 +1438,19 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
 - **The page's subtitle goes later**: as the top bar covers it, where it went
   with the headline before that. The top bar's comes in where it does, once the
   headline is clear of its place, rather than with the title. Under one line it
-  is there just before the title, and under several lines some way after it.
+  is there with the title, and under several lines some way after it. Beside a
+  slot taller than the top bar the two hand over later, with neither in sight
+  for some 15px.
 - **A short page that ends as one subtitle hands over to the other**, with the
   page's own part covered and the headline still in the way of the top bar's,
-  has its headline fade across in place. That is about 18px of page length,
-  under a headline of one line with a subtitle. Where the page changes length
-  while it rests on the way, it changes from one to the other at the top of the
-  page or once the bar has gone by.
+  has its headline fade across in place. That is 18px of page length at `md` and
+  15px at `lg`, up to 30px beside a tall slot, under a headline of one line with
+  a subtitle. Where the page changes length while it rests on the way, it
+  changes from one to the other at the top of the page, once the bar has gone
+  by, or at the end of the page.
 - **The top bar's text fades by the line**, where the block around the two lines
-  did. A test that reads the opacity of the block finds it at 1.
+  did. A test that reads the opacity of the block finds it at 1, or at 0 at the
+  top of the page in a bar whose button gives up its label.
 - **In Safari 26.0 to 26.3** the headline may be a frame behind the page. Those
   versions run scroll-driven animations on the main thread, and Safari 26.4 does
   not.

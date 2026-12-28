@@ -123,7 +123,7 @@ type Track = {
    * that could not.
    */
   isStuck?: boolean
-  /** Whether that is to change once the page is at either end of the bar. */
+  /** Whether that is to change once the page is at an end, its own or the bar's. */
   isWaiting: boolean
   /** The furthest the page scrolls. */
   limit: number
@@ -401,14 +401,17 @@ function follow(
   }
 
   const onScroll = () => {
+    const before = seen
     seen = scroller.scrollTop
     // The page has grown or shrunk, which says how far the bar can leave.
     const { isWaiting, limit, range, start } = track
     if (
       scroller.scrollHeight - scroller.clientHeight !== limit ||
-      (isWaiting && isAtEnd(seen, { from: start, to: start + range }))
+      (isWaiting &&
+        (seen >= limit - 1 ||
+          isAtEnd(seen, { from: start, to: start + range })))
     ) {
-      track = measure(parts, scroller, known, track)
+      track = measure(parts, scroller, known, track, before)
     }
     draw()
     tell()
@@ -784,12 +787,15 @@ function lengthOf(element: Element, property: string) {
  * Three scales meet here, and `zoom` or a transform sets them apart: what
  * `getBoundingClientRect` reads is as drawn, a scroll offset is in the
  * scroller's own pixels and what the bar is handed is in the bar's.
+ *
+ * `before` is where the page stood before the scroll this answers, if any.
  */
 function measure(
   { bar, copy, head }: Parts,
   scroller: Element,
   placesIn: () => Places | undefined,
   last: Track | undefined,
+  before: number = scroller.scrollTop,
 ): Track {
   const above = lengthOf(bar, 'padding-top') + lengthOf(bar, 'border-top-width')
   const below =
@@ -892,13 +898,21 @@ function measure(
   const handing = subtitles && handOver(limit, subtitles)
   // A page may come to end elsewhere while it rests on the way, as a list does
   // that is given a row. The headline would jump from the one way of leaving to
-  // the other there, so that waits until the two draw the same.
+  // the other there, so that waits until the two draw the same: at either end
+  // of the bar. That is where the reader was before this scroll as well, since
+  // the length of a page is only looked at as it scrolls: one that has its
+  // content after the bar would be on its way by then, and one made shorter is
+  // brought to its new end by the browser. And it waits no longer than the end
+  // of the page, where the headline is all but in the title's place.
   const isEnding = subtitles !== undefined && handing === undefined
+  const now = scroller.scrollTop
+  const mayTurn =
+    [before, now].some((at) => isAtEnd(at, { from: start, to: end })) ||
+    (isEnding && now >= limit - 1)
   const isStuck =
     way === undefined
       ? undefined
-      : last?.isStuck === undefined ||
-          isAtEnd(scroller.scrollTop, { from: start, to: end })
+      : last?.isStuck === undefined || mayTurn
         ? isEnding
         : last.isStuck
   const travel = isStuck === true ? undefined : way
