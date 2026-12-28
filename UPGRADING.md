@@ -1440,7 +1440,7 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   headline is clear of its place, rather than with the title. Under one line it
   is there with the title, and under several lines some way after it. Beside a
   slot taller than the top bar the two hand over later, with neither in sight
-  for some 15px.
+  for up to 19px.
 - **A short page that ends as one subtitle hands over to the other**, with the
   page's own part covered and the headline still in the way of the top bar's,
   has its headline fade across in place. That is 18px of page length at `md` and
