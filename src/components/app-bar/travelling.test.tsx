@@ -91,6 +91,9 @@ const THREE = (
     <IconButton aria-label="Edit" />
   </>
 )
+// Around a page a picture is taken of. The pointer rests where the last test
+// left it, another file's included, and a button under it is drawn hovered.
+const UNTOUCHED = { pointerEvents: 'none' } satisfies CSSProperties
 const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
 const TWO_LINES = 'A headline that needs two lines'
@@ -120,7 +123,10 @@ function boxOf(blockSize: number, inlineSize: number) {
 
 /** A column that starts a part of a pixel in, as one in the middle may. */
 function columnAt(part: number) {
-  return { marginInlineStart: `${part}px` } satisfies CSSProperties
+  return {
+    ...UNTOUCHED,
+    marginInlineStart: `${part}px`,
+  } satisfies CSSProperties
 }
 
 /** A link to a stylesheet, whose rules come after it is in the page. */
@@ -643,7 +649,12 @@ describe('the way to the top bar', () => {
   ])(
     'paints nothing beside the controls or under them, of %s',
     async (_, props) => {
-      const page = open({ page: NARROW, trailing: THREE, ...props })
+      const page = open({
+        around: UNTOUCHED,
+        page: NARROW,
+        trailing: THREE,
+        ...props,
+      })
       const isMirrored = props.dir === 'rtl'
       const corner = page.scroller.getBoundingClientRect()
       const room = page.copy.getBoundingClientRect()
