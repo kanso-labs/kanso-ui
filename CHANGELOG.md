@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.74.0](https://github.com/kanso-labs/kanso-ui/compare/v0.73.0...v0.74.0) (2026-12-28)
+
+
+### Features
+
+* **app-bar:** the headline travels into the bar as the page scrolls ([#2704](https://github.com/kanso-labs/kanso-ui/issues/2704)) ([2caa809](https://github.com/kanso-labs/kanso-ui/commit/2caa809b5107bc36214ded99f203aa3922921ca6))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.9 ([#2699](https://github.com/kanso-labs/kanso-ui/issues/2699)) ([28a8662](https://github.com/kanso-labs/kanso-ui/commit/28a866228dc4735ac979722651819cded93d359f))
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.108 ([#2700](https://github.com/kanso-labs/kanso-ui/issues/2700)) ([6b4c576](https://github.com/kanso-labs/kanso-ui/commit/6b4c57611e48003cf833d685f43daab8abab1ad5))
+* update storybook to v11.1.1 ([#2702](https://github.com/kanso-labs/kanso-ui/issues/2702)) ([d7ccf1e](https://github.com/kanso-labs/kanso-ui/commit/d7ccf1e57c1a3f23e8de2b2d71ac083be458b9ba))
+
 ## [0.73.0](https://github.com/kanso-labs/kanso-ui/compare/v0.72.1...v0.73.0) (2026-12-27)
 
 
