@@ -96,6 +96,12 @@ const THREE = (
 const UNTOUCHED = { pointerEvents: 'none' } satisfies CSSProperties
 const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
+// What a page has a block of a size of its own in.
+const AROUND = {
+  boxSizing: 'border-box',
+  inlineSize: '390px',
+} satisfies CSSProperties
+
 // A bar in the middle of what scrolls, and as wide whatever that is.
 const MIDDLE = `[data-testid="scroller"] > header {
   inline-size: 340px;
@@ -490,6 +496,14 @@ function titleIn(copy: Element) {
 /** Whether the headline is one the bar has somewhere to take to. */
 function travels(bar: HTMLElement) {
   return bar.style.getPropertyValue('--app-bar-travel') !== ''
+}
+
+/** Sets one style of an element, and returns what takes it away. */
+function turned(element: HTMLElement, property: string, value = '15px') {
+  element.style.setProperty(property, value)
+  return () => {
+    element.style.removeProperty(property)
+  }
 }
 
 /** A headline with an icon as wide as asked for. */
@@ -1084,6 +1098,123 @@ describe('a column that starts between two pixels', () => {
       expect(movesOf(page.heading)).toBe(4 - moves)
     },
   )
+
+  // What is around it is a block of a page that scrolls, and a bar in the middle
+  // of that. None of these resizes the bar, nor what scrolls it.
+  it.each<[string, PageProps, (page: ReturnType<typeof open>) => () => void]>([
+    [
+      'a panel after it',
+      { around: { ...AROUND, display: 'flex' }, page: { flex: 1 } },
+      ({ scroller }) => {
+        const panel = document.createElement('div')
+        panel.style.inlineSize = '15px'
+        scroller.after(panel)
+        return () => {
+          panel.remove()
+        }
+      },
+    ],
+    [
+      'a margin of what it is in',
+      { around: AROUND, page: {} },
+      ({ scroller }) => turned(scroller, 'margin-inline-end'),
+    ],
+    [
+      'a padding of what it is in',
+      { around: AROUND, page: {} },
+      ({ scroller }) => turned(scroller, 'padding-inline-end'),
+    ],
+    [
+      "the page's scrollbar beside a pane",
+      {
+        around: AROUND,
+        page: { ...PHONE, inlineSize: '360px', marginInline: 'auto' },
+      },
+      ({ scroller }) =>
+        turned(scroller.parentElement!, 'border-inline-end', '15px solid'),
+    ],
+  ])('has it where it is laid out after %s', async (_, props, change) => {
+    styled(MIDDLE)
+    const page = open({ before: { inlineSize: 0 }, ...props })
+    await frames()
+    expect(movesOf(page.heading)).toBe(3)
+    const back = change(page)
+    await frames()
+    await frames()
+    expect(movesOf(page.heading)).toBe(1)
+    back()
+    await frames()
+    await frames()
+    expect(movesOf(page.heading)).toBe(3)
+  })
+
+  // The frame is for Firefox, which has a page made too short to scroll back at
+  // its top only by then. That there is one shows in Chromium too.
+  it('waits a frame to answer what moves it', async () => {
+    styled(MIDDLE)
+    const { heading, scroller } = open({
+      before: { inlineSize: 0 },
+      page: scrollable(0),
+    })
+    await frames()
+    Object.assign(scroller.style, scrollable(15))
+    const seen: number[] = []
+    for (let frame = 0; frame < 3; frame += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+      seen.push(movesOf(heading))
+    }
+    // The first is before the change is laid out, and the second a frame after.
+    expect(seen).toEqual([3, 3, 1])
+  })
+
+  it('minds what it has been moved into, and no longer what it was in', async () => {
+    styled(MIDDLE)
+    const { bar, heading, scroller } = open({
+      around: AROUND,
+      before: { inlineSize: 0 },
+      page: {},
+    })
+    await frames()
+    const old = scroller.parentElement!
+    const next = document.createElement('div')
+    next.style.inlineSize = '390px'
+    old.after(next)
+    next.append(scroller)
+    try {
+      await frames()
+      await frames()
+      const reads = vi.spyOn(bar, 'getBoundingClientRect')
+      old.style.inlineSize = '375px'
+      await frames()
+      await frames()
+      expect(reads).not.toHaveBeenCalled()
+      next.style.inlineSize = '375px'
+      await frames()
+      await frames()
+      expect(movesOf(heading)).toBe(1)
+    } finally {
+      old.append(scroller)
+      next.remove()
+    }
+  })
+
+  it('watches what it is in for a headline that travels alone', () => {
+    const observe = vi.spyOn(ResizeObserver.prototype, 'observe')
+    const around = (props: PageProps) => {
+      observe.mockClear()
+      const { bar, view } = open(props)
+      const watched = observe.mock.calls
+        .map(([element]) => element)
+        .filter((element) => element !== bar && element.contains(bar))
+      view.unmount()
+      return new Set(watched)
+    }
+    expect(around({})).toContain(document.documentElement)
+    expect(around({ collapsedHeadline: 'Item' }).size).toBe(0)
+  })
 
   it('minds the scrollbar of what has come to scroll it', async () => {
     styled(MIDDLE)
@@ -2091,13 +2222,28 @@ describe('the measure', () => {
     const page = open()
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
     page.scroller.style.blockSize = '420px'
     await frames()
     await frames()
+    expect(asks).not.toHaveBeenCalled()
     expect(reads).not.toHaveBeenCalled()
     page.scroller.style.inlineSize = '380px'
     await frames()
     expect(reads).toHaveBeenCalled()
+  })
+
+  it('is not made as what the bar is in is wider beside it', async () => {
+    styled('[data-testid="scroller"] > header { inline-size: 340px; }')
+    const page = open({ before: { inlineSize: 0 } })
+    await frames()
+    const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    page.scroller.style.inlineSize = '380px'
+    await frames()
+    await frames()
+    expect(asks).toHaveBeenCalledTimes(1)
+    expect(reads).not.toHaveBeenCalled()
   })
 
   it.each<[string, (page: ReturnType<typeof open>) => void]>([

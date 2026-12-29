@@ -137,6 +137,8 @@ type Track = {
   isStuck?: boolean
   /** Whether that is to change once the page is at an end, its own or the bar's. */
   isWaiting: boolean
+  /** Where the bar is in the window, across. */
+  left: number
   /** The furthest the page scrolls. */
   limit: number
   /** How far the page scrolls from `start` until the row is what is left. */
@@ -528,28 +530,48 @@ function follow(
     heights.set(entry.target, height)
     return isSlot(entry) && height === last
   }
-  // How wide what scrolls was as the bar was last measured, inside a scrollbar.
-  // One that comes or goes moves a column in the middle by half its width, and
-  // resizes neither the bar nor the scroller. A page that only grows is as wide.
-  let width = scroller.clientWidth
+  // What the bar is in, up to the page's root, and how wide each of them was. A
+  // scrollbar that comes or goes, a panel that opens after a column, a margin or
+  // a padding moves a column in the middle, and resizes neither the bar nor what
+  // comes before it. It narrows or widens what the column is in, which a page
+  // that only grows does not.
+  const isAround = ({ target }: ResizeObserverEntry) =>
+    target !== bar && target.contains(bar)
+  const widths = new WeakMap<Element, number>()
+  const isAsWide = ({ contentRect, target }: ResizeObserverEntry) => {
+    const last = widths.get(target)
+    widths.set(target, contentRect.width)
+    return contentRect.width === last
+  }
+  // Asked once one of them is wider or narrower, which may move nothing: the
+  // bar's place is all that is read then.
+  let move = 0
+  const onMoved = () => {
+    if (bar.getBoundingClientRect().left !== track.left) {
+      remeasure()
+    }
+  }
   const sizes = new ResizeObserver((all) => {
     const entries = all.filter((entry) =>
-      entry.target === scroller
-        ? scroller.clientWidth !== width
-        : !isAsTall(entry),
+      isAround(entry) ? !isAsWide(entry) : !isAsTall(entry),
     )
     if (entries.length === 0) {
       return
     }
+    // A move waits a frame. In Firefox a page made too short to scroll is only
+    // then back at its top for what runs on its scroll: measured before that, the
+    // headline rests as it was drawn further down, all but gone. Safari has also
+    // reported a loop for a scrollbar that is answered at once.
+    if (entries.every(isAround)) {
+      cancelAnimationFrame(move)
+      move = requestAnimationFrame(onMoved)
+      return
+    }
     cancelAnimationFrame(frame)
     // A slot that has grown makes the whole row grow, which a browser reports
-    // as a loop when it happens in answer to a resize, so that waits a frame.
-    // Safari reports one for a scrollbar as well, whatever is measured then.
-    // Nothing else waits, or the bar would be painted once where it was.
-    if (
-      entries.some(isSlot) ||
-      entries.every(({ target }) => target === scroller)
-    ) {
+    // as a loop when it happens in answer to a resize, so that waits as well.
+    // Nothing else does, or the bar would be painted once where it was.
+    if (entries.some(isSlot)) {
       frame = requestAnimationFrame(remeasure)
     } else {
       remeasure()
@@ -562,10 +584,14 @@ function follow(
     (node.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
   /** Answers what has changed in the page, and returns whether it matters. */
   const answers = (records: MutationRecord[]) => {
-    // What has left the page is reported as resized to nothing.
+    // What has left the page is reported as resized to nothing. The bar itself
+    // leaves where it is only for another place in the page, or for good.
     const concerned = records.some(
-      ({ addedNodes, target }) =>
-        row.contains(target) || Array.from(addedNodes).some(isBefore),
+      ({ addedNodes, removedNodes, target }) =>
+        row.contains(target) ||
+        Array.from(addedNodes).some(isBefore) ||
+        (bar.isConnected &&
+          Array.from(removedNodes).some((node) => node.contains(bar))),
     )
     if (!concerned) {
       return false
@@ -618,7 +644,6 @@ function follow(
     }
     // An icon in the headline may grow and leave each of those as large.
     if (travels) {
-      sizes.observe(scroller)
       for (const line of [headlineOf(head), copy.firstElementChild]) {
         for (const part of line === null ? [] : partsOf(line)) {
           sizes.observe(part, { box: 'border-box' })
@@ -633,6 +658,7 @@ function follow(
     ) {
       changes.observe(parent, { childList: true })
       if (travels) {
+        sizes.observe(parent)
         looks.observe(parent, { attributeFilter: ['class', 'dir', 'style'] })
       }
       for (
@@ -651,15 +677,10 @@ function follow(
     const next = scrollerOf(bar)
     if (next !== scroller) {
       stop()
-      if (travels) {
-        sizes.unobserve(scroller)
-        sizes.observe(next)
-      }
       scroller = next
       seen = next.scrollTop
       bind()
     }
-    width = scroller.clientWidth
     // Reading the ends puts an element in each for as long as it takes, which
     // is no change to answer. What came before it still is.
     answers(changes.takeRecords())
@@ -721,6 +742,7 @@ function follow(
       document.fonts.removeEventListener('loading', onFont)
     }
     cancelAnimationFrame(frame)
+    cancelAnimationFrame(move)
     bar.removeEventListener('focusin', onFocus)
     bar.removeEventListener('focusout', onBlur)
     window.removeEventListener('keydown', onKey, { capture: true })
@@ -862,7 +884,7 @@ function measure(
   const { insetBlockStart, position } = bar.style
   bar.style.position = 'relative'
   bar.style.insetBlockStart = 'auto'
-  const top = bar.getBoundingClientRect().top
+  const { left, top } = bar.getBoundingClientRect()
   bar.style.position = position
   bar.style.insetBlockStart = insetBlockStart
   // A sticky element keeps clear of its scroller's padding, except the
@@ -1016,6 +1038,7 @@ function measure(
     isBetween: isBetweenPixels(box.left),
     isStuck,
     isWaiting: isStuck !== undefined && isStuck !== isEnding,
+    left,
     limit,
     range: end - start,
     start,
