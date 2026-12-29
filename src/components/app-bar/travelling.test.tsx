@@ -272,6 +272,23 @@ function handed(bar: HTMLElement) {
   )
 }
 
+/**
+ * Moves an element by script, there and back. It stands still between the two
+ * for longer than the bar is waited for in one place.
+ */
+function holds(element: Element) {
+  element.classList.add('on')
+  return element.animate(
+    [
+      { transform: 'none' },
+      { offset: 0.05, transform: 'translateY(20px)' },
+      { offset: 0.95, transform: 'translateY(20px)' },
+      { transform: 'none' },
+    ],
+    1200,
+  )
+}
+
 /** Has a clock that is ten times as fast for what waits on it. */
 function hurried() {
   const next = window.requestAnimationFrame.bind(window)
@@ -2463,6 +2480,12 @@ describe('the measure', () => {
       `${HOLDER} { transition: 300ms steps(3); } .on ${HOLDER} { transform: scale(0.95); }`,
     ],
     [
+      'a transform of its own that stands still on its way',
+      { around: AROUND, page: {} },
+      `${HOLDER} > header { transition: transform 300ms steps(3); }
+       .on ${HOLDER} > header { transform: scale(0.95); }`,
+    ],
+    [
       'a transform that leaves it between two pixels',
       { around: AROUND, page: {} },
       `${HOLDER} { transition: transform 300ms; } .on ${HOLDER} { transform: translateX(20.5px); }`,
@@ -2811,6 +2834,148 @@ describe('the measure', () => {
       expect(count()).toBe(1)
     },
   )
+
+  // Neither moves on by itself, so nothing has to stand for half a second.
+  it.each(['paused', 'scroll(root)'])(
+    'is made at once in an animation that is %s',
+    async (stands) => {
+      styled(MIDDLE)
+      styled(`
+        @keyframes sways { to { transform: translateY(20px); } }
+        ${HOLDER} { animation: sways 1s linear infinite; }
+        ${HOLDER} { animation-${stands === 'paused' ? 'play-state' : 'timeline'}: ${stands}; }
+      `)
+      const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+      await frames()
+      await frames()
+      expect(page.scroller.getAnimations()).toHaveLength(1)
+      const count = measured(page.bar)
+      ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+      await wait(250)
+      expect(count()).toBe(1)
+    },
+  )
+
+  // Each is still on its way when the bar has long been let be.
+  it.each([
+    ['a transition', 'transition: transform 9s'],
+    ['an animation', 'animation: sways 9s'],
+  ])('is made once %s is cut short', async (_, way) => {
+    styled(`
+      @keyframes sways { from { transform: none; } }
+      .on { ${way}; transform: translateY(20px); }
+    `)
+    hurried()
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    page.scroller.classList.add('on')
+    await wait(500)
+    expect(count()).toBe(0)
+    // Nothing around the bar has another class or style of its own.
+    ruled('.on { animation: none !important; transition: none !important; }')
+    await wait(200)
+    expect(page.scroller.getAnimations()).toHaveLength(0)
+    expect(count()).toBe(1)
+  })
+
+  it('is made after more than a second of a movement by script', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const first = handed(page.bar)
+    page.scroller.classList.add('on')
+    page.scroller.animate(
+      { transform: 'translateY(20px)' },
+      { duration: 1200, fill: 'forwards' },
+    )
+    await wait(1100)
+    expect(count()).toBe(0)
+    await wait(500)
+    expect(count()).toBe(1)
+    expect(handed(page.bar)).not.toEqual(first)
+  })
+
+  it.each([
+    ['ends', () => {}],
+    [
+      'is cut short',
+      (movement: Animation) => {
+        movement.cancel()
+      },
+    ],
+  ])(
+    'is made again once a movement by script that stood still %s',
+    async (_, change) => {
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      const count = measured(page.bar)
+      const first = handed(page.bar)
+      const movement = holds(page.scroller)
+      await wait(900)
+      expect(count()).toBe(1)
+      expect(handed(page.bar)).not.toEqual(first)
+      change(movement)
+      await wait(600)
+      expect(count()).toBe(2)
+      expect(handed(page.bar)).toEqual(first)
+    },
+  )
+
+  it('is not made of a bar that has gone, whatever ends around it', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const movement = holds(page.scroller)
+    await wait(900)
+    expect(count()).toBe(1)
+    page.view.unmount()
+    // Back in the page, though no longer a bar that follows it.
+    document.body.append(page.bar)
+    restore.push(() => {
+      page.bar.remove()
+    })
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    movement.cancel()
+    await frames()
+    expect(asks).not.toHaveBeenCalled()
+    for (const type of [
+      'animationcancel',
+      'animationend',
+      'transitioncancel',
+      'transitionend',
+    ]) {
+      document.body.dispatchEvent(new Event(type, { bubbles: true }))
+      // oxlint-disable-next-line no-await-in-loop -- each is heard by itself
+      await frames()
+      expect(asks).not.toHaveBeenCalled()
+    }
+  })
+
+  // Each reads part of it while the bar is elsewhere, so that where it was before
+  // is no longer where those numbers are from.
+  it.each<[string, (page: ReturnType<typeof open>) => Promise<unknown>]>([
+    [
+      'a scroll of a longer page',
+      async (page) => {
+        page.view.getByTestId('content').style.blockSize = '2100px'
+        await page.at(10)
+      },
+    ],
+    ['a finger that has let go', async (page) => dragTo(page, 20)],
+  ])('is made again after %s, back in its place', async (_, reads) => {
+    const page = open()
+    await frames()
+    await frames()
+    const back = ruled(`${HOLDER} { transform: translateX(20px); }`)
+    await reads(page)
+    back()
+    const count = measured(page.bar)
+    page.scroller.classList.add('on')
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
+  })
 
   it('is made in what only fades meanwhile', async () => {
     styled(MIDDLE)

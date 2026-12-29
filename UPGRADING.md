@@ -1475,15 +1475,16 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   again a frame after a scrollbar of what scrolls it has come or gone. The
   releases after 0.74.4 look at where the bar is once anything it is in is wider
   or narrower, has another `class` or `style`, or is at the end of a transition
-  or an animation, and measure it once it has stood in one place for two frames,
-  with nothing still moving it, or for half a second whatever is on its way.
-  Until then it keeps the state it had. A change of width is answered within two
-  seconds, wherever the bar is by then. Anything else that moves it for longer
-  leaves it as it was until a transition or an animation of what it is in ends,
-  or a style written by script is left alone. A column that moves while all of
-  that stays as it was keeps its state until the bar is measured again, and so
-  does one in a shadow root for anything outside that root but the width of the
-  page.
+  or an animation. They measure it once it has stood in one place for two frames
+  with no animation around it that may move it, or for half a second whatever
+  runs there, and once more as that ends. Until then it keeps the state it had.
+  A change of width is answered within two seconds, wherever the bar is by then,
+  so under an animation that never ends it comes that much later than in 0.74.4.
+  Anything else that moves it for longer leaves it as it was until a transition
+  or an animation of what it is in ends, or a style written by script is left
+  alone. A column that moves while all of that stays as it was keeps its state
+  until the bar is measured again, and so does one in a shadow root for anything
+  outside that root but the width of the page.
 - **`scrollbar-gutter: stable`** on what scrolls keeps the room of its scrollbar
   free in Chromium and Firefox, so the column does not move at all there. In
   WebKit a scrollbar styled with `::-webkit-scrollbar` still took its room as it

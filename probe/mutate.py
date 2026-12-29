@@ -1,15 +1,27 @@
 import subprocess, re
 F='src/hooks/useFollowedScroll.ts'
-M=[('no place trusted however long',F,"now - since >= STANDS_FOR","now < 0"),
+M=[('the ends still heard after unmount',F,"        home.removeEventListener(type, onEnded, { capture: true })\n",""),
+('a transition cut short not heard',F,"  'transitioncancel',\n",""),
+('an animation cut short not heard',F,"  'animationcancel',\n",""),
+('the place kept after a settle',F,"known, track)\n    place = undefined\n","known, track)\n"),
+('the place kept after a scroll',F,"track, before)\n      place = undefined\n","track, before)\n"),
+('a paused one taken for movement',F,"            playState === 'running' &&\n",""),
+('one on the scroll taken for movement',F,"            timeline === document.timeline &&\n",""),
+('one of the bar itself not looked at',F,"let node: Element | null = bar;","let node: Element | null = bar.parentElement;"),
+('let be after 0.7s',F,"MOVES_FOR = 2000","MOVES_FOR = 700"),
+('the end of a movement by script not heard',F,"        hear(finished, listener)\n",""),
+('its being cut short not heard',F,"finished.then(onEnd, onEnd)","finished.then(onEnd, () => {})"),
+('its end heard after unmount',F,"    listener.onEnd = undefined\n",""),
+('no place trusted however long',F,"now - since >= STANDS_FOR","now < 0"),
 ('a width not owed',F,"        isOwed = true\n",""),
 ('anything owed',F,"(isAtRest || isOwed)","(isAtRest || now > 0)"),
 ('a width waits with the rest',F,"        isGivenUp = false\n        ask(at)","        ask(at)"),
 ('the wait put off for ever',F,"Math.min(STILL, waits + MOVES_FOR - now)","STILL"),
 ('measured as it is asked',F,"    if (!isAtRest && now - began < MOVES_FOR) {","    if (now < 0) {"),
-('two alike frames are enough',F,"!isCarried(bar))","isMoved)"),
+('two alike frames are enough',F,"carriersOf(bar).length === 0)","isMoved)"),
 ('what fades counts as moving',F,"!MOVES_NOTHING.test(name)","name.length > 0"),
-('the ends not heard',F,"        home.addEventListener(type, onEnded, { capture: true })\n",""),
-('the ends not heard in a shadow root',F,"[bar.getRootNode(), document]","[document]"),
+('the ends not heard',F,"      home.addEventListener(type, onEnded, { capture: true })\n",""),
+('the ends not heard in a shadow root',F,"const home = bar.getRootNode()","const home = document"),
 ('the page not watched from a shadow root',F,"      sizes.observe(page)\n",""),
 ('the page taken for another',F,"(target === page || target.contains(bar))","target.contains(bar)"),
 ('the wait not cancelled at unmount',F,"    cancelAnimationFrame(move)\n",""),
@@ -35,7 +47,7 @@ for name,p,a,b in M:
     s=open(p).read()
     if s.count(a)!=1: print('MUTATION',name,'NOT APPLIED',s.count(a),flush=True); continue
     open(p,'w').write(s.replace(a,b))
-    r=subprocess.run(['npx','vitest','run','--maxWorkers=4','--project','unit*','-t','a column that starts between|the measure','src/components/app-bar/travelling.test.tsx'],capture_output=True,text=True)
+    r=subprocess.run(['npx','vitest','run','--project','unit*','--maxWorkers=4','-t','a column that starts between|the measure','src/components/app-bar/travelling.test.tsx'],capture_output=True,text=True)
     open(p,'w').write(s); out=re.sub(r'\x1b\[[0-9;]*m','',r.stdout+r.stderr)
     print('MUTATION',name,'->',re.findall(r' Tests .*(?:passed|failed).*',out)[-1:] or out[-300:],flush=True)
     for l in sorted(set(re.findall(r'FAIL.*',out)))[:8]: print('     ',l[:220],flush=True)
