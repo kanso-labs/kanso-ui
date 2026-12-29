@@ -1463,7 +1463,10 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   is free. Where that first frame is already past the end of the shrinking, as
   after a jump, the headline is a few frames late on the next way up as well,
   and after a jump past the change of titles the title stands one frame longer.
-  A column on a whole pixel has none of this.
+  A way back up with no jump before it has none of that. A column on a whole
+  pixel has none of this at all, unless the page or the window changed size on
+  the way, or reduced motion went off there: a way back up is then late for as
+  long as the main thread is busy, as it was in 0.74.0.
 - **A column that moves by a fraction of a pixel** while neither the bar nor the
   window changes size keeps the state it had until the bar is measured again.
 - **The top bar's text fades by the line**, where the block around the two lines
