@@ -1364,10 +1364,14 @@ describe('a column that starts between two pixels', () => {
     [
       'the end of a transition',
       'transition: transform 200ms 100ms;',
+      // By a rule, so that nothing but its end tells of it.
       (column) => {
-        column.style.transform = 'translateX(20.5px)'
+        const sheet = document.createElement('style')
+        sheet.textContent = '#column { transform: translateX(20.5px); }'
+        column.id = 'column'
+        column.after(sheet)
         return () => {
-          column.style.transform = ''
+          sheet.remove()
         }
       },
     ],
@@ -2866,25 +2870,26 @@ describe('the measure', () => {
     },
   )
 
-  // Each is still on its way when the bar has long been let be.
+  // Rules begin each and cut it short. Nothing around the bar has another class or
+  // style of its own, so no look has found it before.
   it.each([
     ['a transition', 'transition: transform 9s'],
     ['an animation', 'animation: sways 9s'],
   ])('is made once %s is cut short', async (_, way) => {
-    styled(`
-      @keyframes sways { from { transform: none; } }
-      .on { ${way}; transform: translateY(20px); }
-    `)
-    hurried()
     const page = open({ around: AROUND, page: {} })
     await frames()
     const count = measured(page.bar)
-    page.scroller.classList.add('on')
-    await wait(500)
+    ruled(`
+      @keyframes sways { from { transform: none; } }
+      ${HOLDER} { ${way}; transform: translateY(20px); }
+    `)
+    await wait(300)
+    expect(page.scroller.getAnimations()).toHaveLength(1)
     expect(count()).toBe(0)
-    // Nothing around the bar has another class or style of its own.
-    ruled('.on { animation: none !important; transition: none !important; }')
-    await wait(200)
+    ruled(`
+      ${HOLDER} { animation: none !important; transition: none !important; }
+    `)
+    await wait(300)
     expect(page.scroller.getAnimations()).toHaveLength(0)
     expect(count()).toBe(1)
   })
