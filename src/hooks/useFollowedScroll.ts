@@ -543,10 +543,11 @@ function follow(
     widths.set(target, contentRect.width)
     return contentRect.width === last
   }
-  // Asked once one of them is wider or narrower, which may move nothing: the
-  // bar's place is all that is read then.
+  // Asked once one of them is wider or narrower, or styled another way, which may
+  // move nothing: the bar's place is all that is read then.
   let move = 0
   const onMoved = () => {
+    move = 0
     if (bar.getBoundingClientRect().left !== track.left) {
       remeasure()
     }
@@ -623,7 +624,22 @@ function follow(
       look()
     }
   }
-  const looks = new MutationObserver(look)
+  // What the bar is in may move it and stay as wide, as a column that comes to
+  // stand in the middle does. Asked once that is laid out, a frame later. The
+  // bar's own style is what it is handed here.
+  const looks = new MutationObserver((records) => {
+    look()
+    const mayMove = records.some(
+      ({ attributeName, target }) =>
+        attributeName !== null &&
+        !(target === bar && attributeName === 'style'),
+    )
+    if (mayMove && move === 0) {
+      move = requestAnimationFrame(() => {
+        move = requestAnimationFrame(onMoved)
+      })
+    }
+  })
   const watch = () => {
     sizes.disconnect()
     changes.disconnect()

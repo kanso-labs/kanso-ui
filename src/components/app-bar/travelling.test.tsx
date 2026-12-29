@@ -1133,6 +1133,11 @@ describe('a column that starts between two pixels', () => {
       ({ scroller }) =>
         turned(scroller.parentElement!, 'border-inline-end', '15px solid'),
     ],
+    [
+      'it comes to stand in the middle',
+      { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
+      ({ scroller }) => turned(scroller, 'margin-inline', 'auto'),
+    ],
   ])('has it where it is laid out after %s', async (_, props, change) => {
     styled(MIDDLE)
     const page = open({ before: { inlineSize: 0 }, ...props })
@@ -1150,14 +1155,18 @@ describe('a column that starts between two pixels', () => {
 
   // The frame is for Firefox, which has a page made too short to scroll back at
   // its top only by then. That there is one shows in Chromium too.
-  it('waits a frame to answer what moves it', async () => {
+  it.each<[string, PageProps, CSSProperties]>([
+    ['what it is in is narrower', { page: scrollable(0) }, scrollable(15)],
+    [
+      'it comes to stand in the middle',
+      { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
+      { marginInline: 'auto' },
+    ],
+  ])('waits a frame before it is measured, as %s', async (_, props, change) => {
     styled(MIDDLE)
-    const { heading, scroller } = open({
-      before: { inlineSize: 0 },
-      page: scrollable(0),
-    })
+    const { heading, scroller } = open({ before: { inlineSize: 0 }, ...props })
     await frames()
-    Object.assign(scroller.style, scrollable(15))
+    Object.assign(scroller.style, change)
     const seen: number[] = []
     for (let frame = 0; frame < 3; frame += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
@@ -1181,7 +1190,8 @@ describe('a column that starts between two pixels', () => {
     const old = scroller.parentElement!
     const next = document.createElement('div')
     next.style.inlineSize = '390px'
-    old.after(next)
+    // Before it, since what comes before a bar is watched for its size.
+    old.before(next)
     next.append(scroller)
     try {
       await frames()
@@ -1213,7 +1223,7 @@ describe('a column that starts between two pixels', () => {
       return new Set(watched)
     }
     expect(around({})).toContain(document.documentElement)
-    expect(around({ collapsedHeadline: 'Item' }).size).toBe(0)
+    expect(around({ collapsedHeadline: marked('Item') }).size).toBe(0)
   })
 
   it('minds the scrollbar of what has come to scroll it', async () => {
@@ -2198,6 +2208,7 @@ describe('the measure', () => {
     const page = open()
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
     const writes: MutationRecord[] = []
     const changes = new MutationObserver((records) => {
       writes.push(...records)
@@ -2215,15 +2226,16 @@ describe('the measure', () => {
     }
     changes.disconnect()
     expect(writes).toHaveLength(1)
+    expect(asks).not.toHaveBeenCalled()
     expect(reads).not.toHaveBeenCalled()
   })
 
   it('is not made as what scrolls is only taller', async () => {
-    const page = open()
+    const page = open({ around: AROUND, page: {} })
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
     const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
-    page.scroller.style.blockSize = '420px'
+    page.view.getByTestId('content').style.blockSize = '2100px'
     await frames()
     await frames()
     expect(asks).not.toHaveBeenCalled()

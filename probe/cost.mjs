@@ -20,6 +20,7 @@ for (const k of ['plain', 'fade']) for (const lay of ['window', 'pane']) for (co
   await phase('back to the top', () => each(1, "(document.querySelector('[data-page]') ?? document.scrollingElement).scrollTop = 0"))
   await phase('a margin once', () => each(1, "document.querySelector('[data-hold]').style.marginInlineEnd = '15px'"))
   await phase('30 frames of a slide', () => each(30, "document.querySelector('[data-hold]').style.marginInlineEnd = 15 + i + 'px'"))
+  await phase('30 styles around it', () => each(30, "document.querySelector('[data-hold]').style.setProperty('--x', i)"))
   await phase('a scrollbar goes', () => each(1, "document.querySelector('[data-body]').style.height = '20px'"))
   await phase('10 sizes of the window', async () => { for (let i = 1; i <= 10; i++) { await p.setViewportSize({ height: 440, width: 540 + i * 3 }); await frames(p, 2) } })
   await phase('nothing', () => frames(p, 60)); await ctx.close() }

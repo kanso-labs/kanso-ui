@@ -7,7 +7,7 @@ const { PNG } = createRequire(import.meta.url)('pngjs')
 const [tree, name] = process.argv.slice(2); const b = await pw[name].launch(name === 'chromium' ? { args: ['--enable-lcd-text'], headless: false } : { headless: false }); const H = {}; const old = existsSync('/tmp/offs.json') ? JSON.parse(readFileSync('/tmp/offs.json')) : null
 let n = 0
 for (const dpr of [1, 1.5, 2]) { const ctx = await b.newContext({ deviceScaleFactor: dpr, viewport: { height: 440, width: 540 } }); const p = await load(ctx, { k: 'plain', key: 0, lay: 'pane' })
-  for (const [k, size, w] of [['one', 'md', 379], ['two', 'lg', 380], ['fade', 'md', 379.5], ['action', 'md', 380]]) { await put(p, { k, key: ++n, lay: 'pane', size, w }); const id = `${dpr}-${k}`; H[id] = []
+  for (const [k, size, w] of [['one', 'md', 379], ['two', 'lg', 380], ['fade', 'md', 379.5], ['action', 'md', 380]]) { await put(p, { k, key: ++n, lay: 'pane', size, w }); await p.waitForTimeout(700); const id = `${dpr}-${k}`; H[id] = []
     for (const o of [...Array(100).keys(), ...[...Array(100).keys()].reverse()]) { await go(p, o); H[id].push(createHash('sha1').update(await p.screenshot({ clip: { height: 190, width: 540, x: 0, y: 0 } })).digest('hex').slice(0, 10)) }
     if (old) { const d = H[id].flatMap((h, i) => (h === old[id][i] ? [] : [i])); console.log('OFFS', name, id, 'differ', d.length, 'of', H[id].length, d.slice(0, 8).join(' ')) } }
   await p.close(); if (name === 'chromium') { const q = await load(ctx, { k: 'action', key: 0, lay: 'pane', w: 380 }); await q.evaluate(() => { for (const s of document.querySelectorAll('style')) if (s.textContent.startsWith('*{transition:none')) s.remove() }); const L = []

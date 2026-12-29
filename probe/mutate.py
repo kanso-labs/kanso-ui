@@ -8,6 +8,9 @@ M=[('nothing around the bar watched',F,"        sizes.observe(parent)\n",""),
 ('width not kept',F,"    widths.set(target, contentRect.width)\n",""),
 ('place not compared',F,"bar.getBoundingClientRect().left !== track.left","true"),
 ('a bar that is moved not minded',F,"node.contains(bar)","false"),
+('styles around it not minded',F,"if (mayMove && move === 0)","if (mayMove && move === 1)"),
+('styled answered at once',F,"      move = requestAnimationFrame(() => {\n        move = requestAnimationFrame(onMoved)\n      })","      move = requestAnimationFrame(onMoved)"),
+('its own style minded',F,"!(target === bar && attributeName === 'style')","target !== null"),
 ('the last ones not let go',F,"    sizes.disconnect()\n    changes.disconnect()\n    changes.observe(row","    changes.disconnect()\n    changes.observe(row")]
 for name,p,a,b in M:
     s=open(p).read()
