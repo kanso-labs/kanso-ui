@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.74.1](https://github.com/kanso-labs/kanso-ui/compare/v0.74.0...v0.74.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-bar:** change titles in a step and hand the subtitle over under the bar ([#2708](https://github.com/kanso-labs/kanso-ui/issues/2708)) ([c948c86](https://github.com/kanso-labs/kanso-ui/commit/c948c860fb9a92804d543873244d5ebefbd1de15))
+
+
+### Dependencies
+
+* update storybook to v11.1.2 ([#2710](https://github.com/kanso-labs/kanso-ui/issues/2710)) ([26ab730](https://github.com/kanso-labs/kanso-ui/commit/26ab730f06c2f2ce833dca6ab2adc416a92b273e))
+
 ## [0.74.0](https://github.com/kanso-labs/kanso-ui/compare/v0.73.0...v0.74.0) (2026-12-28)
 
 
