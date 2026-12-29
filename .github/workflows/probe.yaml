@@ -15,62 +15,9 @@ jobs:
       max-parallel: 18
       matrix:
         include:
-          - {browser: chromium, group: 'ways:1', name: ways-1}
-          - {browser: chromium, group: 'ways:1.5', name: ways-1_5}
-          - {browser: chromium, group: 'ways:2', name: ways-2}
-          - {browser: chromium, group: 'styles', name: styles}
-          - {browser: chromium, group: 'tree', name: tree}
-          - {browser: chromium, group: 'bars:1', name: bars-1}
-          - {browser: chromium, group: 'bars:1.5', name: bars-1_5}
-          - {browser: chromium, group: 'work', name: work}
-          - {browser: chromium, group: 'never:a', name: never-a}
-          - {browser: chromium, group: 'never:b', name: never-b}
-          - {browser: chromium, group: 'close:window', name: close-window}
-          - {browser: chromium, group: 'close:pane', name: close-pane}
-          - {browser: chromium, group: 'short', name: short}
-          - {browser: firefox, group: 'ways:1', name: ways-1}
-          - {browser: firefox, group: 'ways:1.5', name: ways-1_5}
-          - {browser: firefox, group: 'ways:2', name: ways-2}
-          - {browser: firefox, group: 'styles', name: styles}
-          - {browser: firefox, group: 'tree', name: tree}
-          - {browser: firefox, group: 'bars:1', name: bars-1}
-          - {browser: firefox, group: 'bars:1.5', name: bars-1_5}
-          - {browser: firefox, group: 'work', name: work}
-          - {browser: firefox, group: 'never:a', name: never-a}
-          - {browser: firefox, group: 'never:b', name: never-b}
-          - {browser: firefox, group: 'close:window', name: close-window}
-          - {browser: firefox, group: 'close:pane', name: close-pane}
-          - {browser: firefox, group: 'short', name: short}
-          - {browser: firefox, group: 'ident', name: ident}
-          - {browser: webkit, group: 'ways:1', name: ways-1}
-          - {browser: webkit, group: 'ways:1.5', name: ways-1_5}
-          - {browser: webkit, group: 'ways:2', name: ways-2}
-          - {browser: webkit, group: 'styles', name: styles}
-          - {browser: webkit, group: 'tree', name: tree}
-          - {browser: webkit, group: 'bars:1', name: bars-1}
-          - {browser: webkit, group: 'bars:1.5', name: bars-1_5}
-          - {browser: webkit, group: 'work', name: work}
-          - {browser: webkit, group: 'never:a', name: never-a}
-          - {browser: webkit, group: 'never:b', name: never-b}
-          - {browser: webkit, group: 'close:window', name: close-window}
-          - {browser: webkit, group: 'close:pane', name: close-pane}
-          - {browser: webkit, group: 'short', name: short}
-          - {browser: webkit, group: 'ident', name: ident}
-          - {browser: chromium, group: 'ident', name: ident}
-          - {browser: chromium, group: 'trace', name: trace}
-          - {browser: chromium, group: 'label', name: label}
-          - {browser: chromium, group: 'rest', name: rest}
-          - {browser: chromium, group: 'heavy', name: heavy}
-          - {browser: chromium, group: 'mut:1', name: mut-1}
-          - {browser: chromium, group: 'mut:2', name: mut-2}
-          - {browser: chromium, group: 'mut:3', name: mut-3}
-          - {browser: chromium, group: 'mut:4', name: mut-4}
-          - {browser: chromium, group: 'mut:5', name: mut-5}
-          - {browser: chromium, group: 'mut:6', name: mut-6}
-          - {browser: chromium, group: 'mut:7', name: mut-7}
-          - {browser: chromium, group: 'mut:8', name: mut-8}
-          - {browser: chromium, group: 'mut:9', name: mut-9}
-          - {browser: firefox, group: 'heavy', name: heavy}
+          - {browser: webkit, group: 'close:pane', from: '0', name: close-pane-0}
+          - {browser: webkit, group: 'close:pane', from: '40', name: close-pane-40}
+          - {browser: webkit, group: 'close:pane', from: '300', name: close-pane-300}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -85,6 +32,7 @@ jobs:
       - name: Look
         env:
           B: ${{ matrix.browser }}
+          F: ${{ matrix.from }}
           G: ${{ matrix.group }}
         run: |
           mkdir -p probe-out
@@ -103,7 +51,7 @@ jobs:
             tree) x node probe/seen.mjs "$B" 2>&1 | tee probe-out/log.txt; x node probe/bars.mjs "$B" "$G" 2>&1 | tee -a probe-out/log.txt;;
             never:a) x env ONLY='nothing|beside|in the page|before|opacity|box-shadow|background|transform' node probe/bars.mjs "$B" never 2>&1 | tee probe-out/log.txt;;
             never:b) x env ONLY='property|mask|radius|clip|text-shadow|outline' node probe/bars.mjs "$B" never 2>&1 | tee probe-out/log.txt;;
-            close:*) x env ALL=1 WHERE="${G#close:}" node probe/bars.mjs "$B" close 2>&1 | tee probe-out/log.txt;;
+            close:*) x env ALL=1 FROM="$F" WHERE="${G#close:}" node probe/bars.mjs "$B" close 2>&1 | tee probe-out/log.txt;;
             *) x node probe/bars.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
           esac
       - name: Upload what was found
