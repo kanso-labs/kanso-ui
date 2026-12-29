@@ -528,16 +528,28 @@ function follow(
     heights.set(entry.target, height)
     return isSlot(entry) && height === last
   }
+  // How wide what scrolls was as the bar was last measured, inside a scrollbar.
+  // One that comes or goes moves a column in the middle by half its width, and
+  // resizes neither the bar nor the scroller. A page that only grows is as wide.
+  let width = scroller.clientWidth
   const sizes = new ResizeObserver((all) => {
-    const entries = all.filter((entry) => !isAsTall(entry))
+    const entries = all.filter((entry) =>
+      entry.target === scroller
+        ? scroller.clientWidth !== width
+        : !isAsTall(entry),
+    )
     if (entries.length === 0) {
       return
     }
     cancelAnimationFrame(frame)
     // A slot that has grown makes the whole row grow, which a browser reports
     // as a loop when it happens in answer to a resize, so that waits a frame.
-    // Nothing else does, or the bar would be painted once where it was.
-    if (entries.some(isSlot)) {
+    // Safari reports one for a scrollbar as well, whatever is measured then.
+    // Nothing else waits, or the bar would be painted once where it was.
+    if (
+      entries.some(isSlot) ||
+      entries.every(({ target }) => target === scroller)
+    ) {
       frame = requestAnimationFrame(remeasure)
     } else {
       remeasure()
@@ -606,6 +618,7 @@ function follow(
     }
     // An icon in the headline may grow and leave each of those as large.
     if (travels) {
+      sizes.observe(scroller)
       for (const line of [headlineOf(head), copy.firstElementChild]) {
         for (const part of line === null ? [] : partsOf(line)) {
           sizes.observe(part, { box: 'border-box' })
@@ -638,10 +651,15 @@ function follow(
     const next = scrollerOf(bar)
     if (next !== scroller) {
       stop()
+      if (travels) {
+        sizes.unobserve(scroller)
+        sizes.observe(next)
+      }
       scroller = next
       seen = next.scrollTop
       bind()
     }
+    width = scroller.clientWidth
     // Reading the ends puts an element in each for as long as it takes, which
     // is no change to answer. What came before it still is.
     answers(changes.takeRecords())
