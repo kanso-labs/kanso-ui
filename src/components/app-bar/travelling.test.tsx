@@ -322,6 +322,14 @@ function marked(words: ReactNode) {
   )
 }
 
+/** Counts how often the bar is measured whole from here on. */
+function measured(bar: HTMLElement) {
+  const { style } = bar
+  const writes = vi.spyOn(style, 'removeProperty')
+  return () =>
+    writes.mock.calls.filter(([name]) => name === '--app-bar-slots').length
+}
+
 /** Answers the query for reduced motion as `reduces` says at the time. */
 function motion() {
   const matchMedia = window.matchMedia.bind(window)
@@ -530,6 +538,14 @@ function withoutTimelines() {
 }
 
 const faces: FontFace[] = []
+async function wait(ms: number) {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms)
+    })
+  })
+}
+
 const restore: (() => void)[] = []
 
 beforeAll(async () => {
@@ -2325,6 +2341,155 @@ describe('the measure', () => {
     expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
     expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
     expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  // What moves the bar over 300ms: a transform of what it is in, which resizes
+  // nothing, and a margin and a panel, which take of the room it is in.
+  const SLOWLY = 'transition: 300ms ease-in-out;'
+  it.each<[string, PageProps, string]>([
+    [
+      'a transform in the window',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform around a pane',
+      {},
+      `:has(> ${HOLDER}) { ${SLOWLY} } .on:has(> ${HOLDER}) { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform along the page',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { transform: translateY(20px); }`,
+    ],
+    [
+      'a transform that waits first',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} transition-delay: 100ms; } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a margin',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { margin-inline-end: 40px; }`,
+    ],
+    [
+      'a panel after it',
+      { around: { ...AROUND, display: 'flex' }, page: { flex: 1 } },
+      `:has(> ${HOLDER})::after { content: ''; inline-size: 0; ${SLOWLY} }
+       .on:has(> ${HOLDER})::after { inline-size: 40px; }`,
+    ],
+  ])('is made once, after the end of %s', async (_, props, css) => {
+    styled(MIDDLE)
+    styled(css)
+    const page = open({ before: { inlineSize: 0 }, ...props })
+    const around = page.scroller.parentElement!
+    const over = async () =>
+      act(async () => {
+        await new Promise((resolve) => {
+          around.addEventListener('transitionend', resolve, { once: true })
+        })
+      })
+    await frames()
+    const first = handed(page.bar)
+    const count = measured(page.bar)
+
+    around.classList.add('on')
+    await over()
+    expect(count()).toBe(0)
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
+    const there = handed(page.bar)
+    window.dispatchEvent(new Event('resize'))
+    expect(handed(page.bar)).toEqual(there)
+
+    around.classList.remove('on')
+    await over()
+    expect(count()).toBe(2)
+    expect(handed(page.bar)).toEqual(there)
+    await frames()
+    await frames()
+    expect(count()).toBe(3)
+    expect(handed(page.bar)).toEqual(first)
+  })
+
+  it('is made once, after a style written in every frame', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const first = handed(page.bar)
+    const { style } = page.scroller
+    for (let left = 20; left >= 0; left -= 1) {
+      style.transform = left === 0 ? '' : `translate(${left}px, ${left}px)`
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise(requestAnimationFrame)
+    }
+    expect(count()).toBe(0)
+    style.transform = 'translate(0, 20px)'
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
+    expect(handed(page.bar)).not.toEqual(first)
+  })
+
+  // The one stands still in the middle of its way, and the other as it turns.
+  it.each([
+    '33%, 66% { transform: translateX(20px); }',
+    'to { transform: translateX(20px); }',
+  ])(
+    'is not made of a bar that never rests, nor waited for: %s',
+    async (way) => {
+      styled(`
+      @keyframes sways { ${way} }
+      .on { animation: sways 700ms ease-in-out infinite alternate; }
+    `)
+      // A clock that is ten times as fast for what waits on it.
+      const next = window.requestAnimationFrame.bind(window)
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((answer) =>
+        next((now) => {
+          answer(now * 10)
+        }),
+      )
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      const count = measured(page.bar)
+      const first = handed(page.bar)
+      const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+      page.scroller.classList.add('on')
+      await wait(400)
+      expect(asks).toHaveBeenCalled()
+      asks.mockClear()
+      await wait(200)
+      expect(asks).not.toHaveBeenCalled()
+      expect(count()).toBe(0)
+      expect(handed(page.bar)).toEqual(first)
+
+      // Once it does, it is where it was, or wherever else it is left.
+      page.scroller.classList.replace('on', 'off')
+      styled('.off { transform: translateY(20px); }')
+      await wait(200)
+      expect(count()).toBe(1)
+      expect(handed(page.bar)).not.toEqual(first)
+    },
+  )
+
+  it('is made in what only fades meanwhile', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes fades { to { opacity: 0.5; } }
+      ${HOLDER} { animation: fades 700ms infinite alternate; }
+    `)
+    const page = open({
+      around: AROUND,
+      before: { inlineSize: 0 },
+      page: {},
+    })
+    await frames()
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
   })
 
   it('is made again once a stylesheet has come', async () => {
