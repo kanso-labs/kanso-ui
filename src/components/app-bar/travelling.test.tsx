@@ -2482,7 +2482,7 @@ describe('the measure', () => {
     [
       'a transform of its own that stands still on its way',
       { around: AROUND, page: {} },
-      `${HOLDER} > header { transition: transform 300ms steps(3); }
+      `${HOLDER} > header { transition: transform 300ms steps(3) !important; }
        .on ${HOLDER} > header { transform: scale(0.95); }`,
     ],
     [
@@ -2842,7 +2842,7 @@ describe('the measure', () => {
       styled(MIDDLE)
       styled(`
         @keyframes sways { to { transform: translateY(20px); } }
-        ${HOLDER} { animation: sways 1s linear infinite; }
+        ${HOLDER} { animation: sways 1s linear; }
         ${HOLDER} { animation-${stands === 'paused' ? 'play-state' : 'timeline'}: ${stands}; }
       `)
       const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
