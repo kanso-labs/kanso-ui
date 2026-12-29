@@ -273,12 +273,11 @@ function handed(bar: HTMLElement) {
 }
 
 /**
- * Moves an element by script, there and back. It stands still between the two
- * for longer than the bar is waited for in one place.
+ * Moves an element by script, there and back, and has the bar in it asked for on
+ * the way. It stands still between the two for longer than that is waited for.
  */
-function holds(element: Element) {
-  element.classList.add('on')
-  return element.animate(
+async function holds(element: Element) {
+  const movement = element.animate(
     [
       { transform: 'none' },
       { offset: 0.05, transform: 'translateY(20px)' },
@@ -287,6 +286,9 @@ function holds(element: Element) {
     ],
     1200,
   )
+  await wait(200)
+  element.classList.add('on')
+  return movement
 }
 
 /** Has a clock that is ten times as fast for what waits on it. */
@@ -2482,7 +2484,7 @@ describe('the measure', () => {
     [
       'a transform of its own that stands still on its way',
       { around: AROUND, page: {} },
-      `${HOLDER} > header { transition: transform 300ms steps(3) !important; }
+      `${HOLDER} > header { transition: transform 300ms steps(3, start) !important; }
        .on ${HOLDER} > header { transform: scale(0.95); }`,
     ],
     [
@@ -2884,12 +2886,13 @@ describe('the measure', () => {
     await frames()
     const count = measured(page.bar)
     const first = handed(page.bar)
-    page.scroller.classList.add('on')
     page.scroller.animate(
       { transform: 'translateY(20px)' },
-      { duration: 1200, fill: 'forwards' },
+      { duration: 1400, fill: 'forwards' },
     )
-    await wait(1100)
+    await wait(200)
+    page.scroller.classList.add('on')
+    await wait(1000)
     expect(count()).toBe(0)
     await wait(500)
     expect(count()).toBe(1)
@@ -2911,8 +2914,8 @@ describe('the measure', () => {
       await frames()
       const count = measured(page.bar)
       const first = handed(page.bar)
-      const movement = holds(page.scroller)
-      await wait(900)
+      const movement = await holds(page.scroller)
+      await wait(750)
       expect(count()).toBe(1)
       expect(handed(page.bar)).not.toEqual(first)
       change(movement)
@@ -2926,8 +2929,8 @@ describe('the measure', () => {
     const page = open({ around: AROUND, page: {} })
     await frames()
     const count = measured(page.bar)
-    const movement = holds(page.scroller)
-    await wait(900)
+    const movement = await holds(page.scroller)
+    await wait(750)
     expect(count()).toBe(1)
     page.view.unmount()
     // Back in the page, though no longer a bar that follows it.

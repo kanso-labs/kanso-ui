@@ -41,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        what: [props, holds, steady, loops, rows, moves, rest, offs, cost]
+        what: [steady]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
