@@ -96,8 +96,19 @@ const THREE = (
 const UNTOUCHED = { pointerEvents: 'none' } satisfies CSSProperties
 const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
-// A bar in the middle of what scrolls, and as wide whatever that is.
-const MIDDLE = `[data-testid="scroller"] > header {
+// What takes the room a scrollbar does.
+const SCROLLBAR = 'border-inline-end: 15px solid;'
+
+// What a page has a block of a size of its own in.
+const AROUND = {
+  boxSizing: 'border-box',
+  inlineSize: '390px',
+} satisfies CSSProperties
+
+// What scrolls the bar, or is around it alone.
+const HOLDER = '[data-testid="scroller"]'
+// A bar in the middle of that, and as wide whatever it is.
+const MIDDLE = `${HOLDER} > header {
   inline-size: 340px;
   margin-inline: auto;
 }`
@@ -425,6 +436,17 @@ function printed(element: Element) {
   return declarationsHeld(element, 'print')
 }
 
+/**
+ * Adds a rule to the page, and returns what takes it out. No element is given a
+ * style for it, so what it moves is all there is to see.
+ */
+function ruled(rule: string) {
+  const sheet = styled(rule)
+  return () => {
+    sheet.remove()
+  }
+}
+
 /** What scrolls, with this much of its width taken as a scrollbar takes it. */
 function scrollable(scrollbar: number) {
   return {
@@ -463,6 +485,7 @@ function styled(css: string) {
   restore.push(() => {
     sheet.remove()
   })
+  return sheet
 }
 
 /** How much of each subtitle is in sight: the page's own, and the top bar's. */
@@ -1071,19 +1094,161 @@ describe('a column that starts between two pixels', () => {
       const page = open({ ...props, page: scrollable(from) })
       await frames()
       expect(movesOf(page.heading)).toBe(4 - moves)
-      Object.assign(page.scroller.style, scrollable(to))
+      const back = ruled(
+        `${HOLDER} { border-inline-end: ${to}px solid transparent !important; }`,
+      )
       await frames()
       await frames()
       expect(movesOf(page.heading)).toBe(moves)
       const shot = await tab.screenshot({ element: page.scroller, save: false })
       expect(shot).toBe(plain)
       // And back, which is as wide as it was at first.
-      Object.assign(page.scroller.style, scrollable(from))
+      back()
       await frames()
       await frames()
       expect(movesOf(page.heading)).toBe(4 - moves)
     },
   )
+
+  // What is around it is a block of a page that scrolls, and a bar in the middle
+  // of that. None of these resizes the bar, nor what scrolls it.
+  it.each<[string, PageProps, (page: ReturnType<typeof open>) => () => void]>([
+    [
+      'a panel after it',
+      { around: { ...AROUND, display: 'flex' }, page: { flex: 1 } },
+      ({ scroller }) => {
+        const panel = document.createElement('div')
+        panel.style.inlineSize = '15px'
+        scroller.after(panel)
+        return () => {
+          panel.remove()
+        }
+      },
+    ],
+    [
+      'a margin of what it is in',
+      { around: AROUND, page: {} },
+      () => ruled(`${HOLDER} { margin-inline-end: 15px; }`),
+    ],
+    [
+      'a padding of what it is in',
+      { around: AROUND, page: {} },
+      () => ruled(`${HOLDER} { padding-inline-end: 15px; }`),
+    ],
+    [
+      "the page's scrollbar beside a pane",
+      {
+        around: AROUND,
+        page: { ...PHONE, inlineSize: '360px', marginInline: 'auto' },
+      },
+      () => ruled(`:has(> ${HOLDER}) { ${SCROLLBAR} }`),
+    ],
+    [
+      'it comes to stand in the middle',
+      { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
+      ({ scroller }) => {
+        scroller.style.marginInline = 'auto'
+        return () => {
+          scroller.style.marginInline = ''
+        }
+      },
+    ],
+  ])('has it where it is laid out after %s', async (_, props, change) => {
+    styled(MIDDLE)
+    const page = open({ before: { inlineSize: 0 }, ...props })
+    await frames()
+    expect(movesOf(page.heading)).toBe(3)
+    const back = change(page)
+    await frames()
+    await frames()
+    expect(movesOf(page.heading)).toBe(1)
+    back()
+    await frames()
+    await frames()
+    expect(movesOf(page.heading)).toBe(3)
+  })
+
+  // The frame is for Firefox, which has a page made too short to scroll back at
+  // its top only by then. That there is one shows in Chromium too.
+  it.each<[string, PageProps, (scroller: HTMLElement) => void]>([
+    [
+      'what it is in is narrower',
+      { around: AROUND, page: {} },
+      () => ruled(`${HOLDER} { margin-inline-end: 15px; }`),
+    ],
+    [
+      'it comes to stand in the middle',
+      { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
+      (scroller) => {
+        scroller.style.marginInline = 'auto'
+      },
+    ],
+  ])('waits a frame before it is measured, as %s', async (_, props, change) => {
+    styled(MIDDLE)
+    const { heading, scroller } = open({ before: { inlineSize: 0 }, ...props })
+    await frames()
+    change(scroller)
+    const seen: number[] = []
+    for (let frame = 0; frame < 3; frame += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+      seen.push(movesOf(heading))
+    }
+    // The first is before the change is laid out, and the second a frame after.
+    expect(seen).toEqual([3, 3, 1])
+  })
+
+  it('minds what it has been moved into, and no longer what it was in', async () => {
+    styled(MIDDLE)
+    const { bar, heading, scroller } = open({
+      around: AROUND,
+      before: { inlineSize: 0 },
+      page: {},
+    })
+    // Before it, since what comes before a bar is watched for its size.
+    const old = scroller.parentElement!
+    const next = document.createElement('div')
+    next.style.inlineSize = '390px'
+    old.before(next)
+    old.id = 'old'
+    next.id = 'next'
+    try {
+      await frames()
+      await frames()
+      next.append(scroller)
+      await frames()
+      await frames()
+      const reads = vi.spyOn(bar, 'getBoundingClientRect')
+      ruled('#old { max-inline-size: 375px; }')
+      await frames()
+      await frames()
+      expect(reads).not.toHaveBeenCalled()
+      ruled('#next { max-inline-size: 375px; }')
+      await frames()
+      await frames()
+      expect(movesOf(heading)).toBe(1)
+    } finally {
+      old.append(scroller)
+      next.remove()
+    }
+  })
+
+  it('watches what it is in for a headline that travels alone', () => {
+    const observe = vi.spyOn(ResizeObserver.prototype, 'observe')
+    const around = (props: PageProps) => {
+      observe.mockClear()
+      const { bar, view } = open(props)
+      const watched = observe.mock.calls
+        .map(([element]) => element)
+        .filter((element) => element !== bar && element.contains(bar))
+      view.unmount()
+      return new Set(watched)
+    }
+    expect(around({})).toContain(document.documentElement)
+    expect(around({ collapsedHeadline: marked('Item') }).size).toBe(0)
+  })
 
   it('minds the scrollbar of what has come to scroll it', async () => {
     styled(MIDDLE)
@@ -1097,7 +1262,7 @@ describe('a column that starts between two pixels', () => {
     })
     await frames()
     expect(movesOf(heading)).toBe(3)
-    Object.assign(scroller.style, scrollable(15))
+    ruled(`${HOLDER} { border-inline-end: 15px solid !important; }`)
     await frames()
     await frames()
     expect(movesOf(heading)).toBe(1)
@@ -2088,16 +2253,31 @@ describe('the measure', () => {
   })
 
   it('is not made as what scrolls is only taller', async () => {
-    const page = open()
+    const page = open({ around: AROUND, page: {} })
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
-    page.scroller.style.blockSize = '420px'
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    page.view.getByTestId('content').style.blockSize = '2100px'
     await frames()
     await frames()
+    expect(asks).not.toHaveBeenCalled()
     expect(reads).not.toHaveBeenCalled()
     page.scroller.style.inlineSize = '380px'
     await frames()
     expect(reads).toHaveBeenCalled()
+  })
+
+  it('is not made as what the bar is in is wider beside it', async () => {
+    styled('[data-testid="scroller"] > header { inline-size: 340px; }')
+    const page = open({ before: { inlineSize: 0 } })
+    await frames()
+    const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    ruled(`${HOLDER} { inline-size: 380px !important; }`)
+    await frames()
+    await frames()
+    expect(asks).toHaveBeenCalledTimes(1)
+    expect(reads).not.toHaveBeenCalled()
   })
 
   it.each<[string, (page: ReturnType<typeof open>) => void]>([

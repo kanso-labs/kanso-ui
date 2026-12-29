@@ -1467,15 +1467,19 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   pixel has none of this at all, unless the page or the window changed size on
   the way, or reduced motion went off there: a way back up is then late for as
   long as the main thread is busy, as it was in 0.74.0.
-- **A column that moves by a fraction of a pixel** while neither the bar nor the
-  window changes size keeps the state it had until the bar is measured again.
-- **A scrollbar that takes room moves a column in the middle (after 0.74.3)** by
-  half its width as it comes or goes, as where a page opens short and its
-  content arrives. The headline could then rest half a pixel to the side in
-  Chromium and Firefox, until the page was scrolled or the window resized. The
-  bar is now measured again a frame after the scrollbar has changed. The column
-  still moves by that half: `scrollbar-gutter: stable` on what scrolls keeps the
-  room free, and nothing moves.
+- **A column in the middle moves by half of what the page beside it gains or
+  loses**: a scrollbar that takes room, a panel after the column that opens or
+  closes, a margin or a padding of what holds it. From 0.74.0 to 0.74.3 the
+  headline could then rest half a pixel to the side in Chromium and Firefox,
+  until the page was scrolled or the window resized. 0.74.4 measures the bar
+  again a frame after a scrollbar of what scrolls it has come or gone, and the
+  releases after 0.74.4 a frame after anything the bar is in is wider or
+  narrower, or has another `class` or `style`. A column that moves while all of
+  that stays as it was keeps its state until the bar is measured again.
+- **`scrollbar-gutter: stable`** on what scrolls keeps the room of its scrollbar
+  free in Chromium and Firefox, so the column does not move at all there. In
+  WebKit a scrollbar styled with `::-webkit-scrollbar` still took its room as it
+  came, and moved the column.
 - **The top bar's text fades by the line**, where the block around the two lines
   did. A test that reads the opacity of the block finds it at 1, or at 0 at the
   top of the page in a bar whose button gives up its label.
