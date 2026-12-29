@@ -683,8 +683,10 @@ function follow(
   // A transition that waits before it starts, or is longer than that, is still
   // over at its end. Each of these bubbles, from what is around the bar as from
   // anything else in the page. None of them leaves a shadow root, and what such a
-  // root is in is not looked at, so they are heard at the bar's own root alone.
-  const home = bar.getRootNode()
+  // root is in is not looked at, so they are heard at that root alone. A bar that
+  // is made before it is put in the page is in neither yet, and comes to the page.
+  const root = bar.getRootNode()
+  const home = root instanceof ShadowRoot ? root : document
   const onEnded = ({ target }: Event) => {
     if (target instanceof Element && target.contains(bar)) {
       askAgain()

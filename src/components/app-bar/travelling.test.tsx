@@ -470,6 +470,24 @@ function openInShadow(css = '') {
   }
 }
 
+/** A bar that is made in an element of its own, which is then put in the page. */
+function openLoose(css: string) {
+  const own = document.createElement('div')
+  const view = render(
+    <AppBar headline="Headline" leading={BACK} pinned size="md" />,
+    { baseElement: own, container: own },
+  )
+  const column = document.createElement('div')
+  column.id = 'column'
+  column.style.cssText = `inline-size: 340px; ${css}`
+  column.append(own)
+  document.body.append(column)
+  restore.push(() => {
+    column.remove()
+  })
+  return view.getByRole('heading')
+}
+
 /** A page that scrolls no further than `room`. */
 function openShort(room: number, props: PageProps = {}) {
   const { rest, view } = open(props)
@@ -1389,6 +1407,19 @@ describe('a column that starts between two pixels', () => {
     expect(movesOf(heading)).toBe(1)
     back()
     await settled()
+    expect(movesOf(heading)).toBe(3)
+  })
+
+  // By a rule, so that nothing but its end tells of it.
+  it('minds the end of a transition, made before it is in the page', async () => {
+    const heading = openLoose('transition: transform 200ms 100ms;')
+    await wait(300)
+    expect(movesOf(heading)).toBe(3)
+    const back = ruled('#column { transform: translateX(20.5px); }')
+    await wait(500)
+    expect(movesOf(heading)).toBe(1)
+    back()
+    await wait(500)
     expect(movesOf(heading)).toBe(3)
   })
 
@@ -2745,15 +2776,15 @@ describe('the measure', () => {
     },
   )
 
-  // The last is one the bar does not know to move nothing.
+  // At once in all but the last, which the bar does not know to move nothing.
   it.each([
-    'mask-position: 10px 10px',
-    'border-radius: 10px',
-    'clip-path: inset(1px)',
-    'text-shadow: 0 0 4px red',
-    'outline-offset: 4px',
-    'perspective-origin: 10px 10px',
-  ])('is made for a width while %s is on its way for ever', async (to) => {
+    ['mask-position: 10px 10px', 250],
+    ['border-radius: 10px', 250],
+    ['clip-path: inset(1px)', 250],
+    ['text-shadow: 0 0 4px red', 250],
+    ['outline-offset: 4px', 250],
+    ['perspective-origin: 10px 10px', 1000],
+  ])('is made for a width while %s is on its way for ever', async (to, ms) => {
     styled(MIDDLE)
     styled(`
       @keyframes shines { to { ${to}; } }
@@ -2764,7 +2795,7 @@ describe('the measure', () => {
     await frames()
     const count = measured(page.bar)
     ruled(`${HOLDER} { margin-inline-end: 15px; }`)
-    await wait(1000)
+    await wait(ms)
     expect(count()).toBe(1)
     expect(movesOf(page.heading)).toBe(1)
   })
@@ -2782,6 +2813,10 @@ describe('the measure', () => {
     const count = measured(page.bar)
     ruled(`${HOLDER} { margin-inline-end: 15px; }`)
     await wait(400)
+    expect(count()).toBe(1)
+    // That is all the width asked for. What comes after it waits for the end.
+    page.scroller.classList.add('on')
+    await wait(600)
     expect(count()).toBe(1)
     expect(movesOf(page.heading)).toBe(1)
   })
@@ -2848,6 +2883,32 @@ describe('the measure', () => {
       expect(count()).toBe(1)
     },
   )
+
+  // The look before it found the bar in the place it is then moved from.
+  it('waits for a pause of its own, whatever stood before', async () => {
+    styled(MIDDLE)
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    page.scroller.classList.add('on')
+    await wait(700)
+    expect(count()).toBe(0)
+    page.scroller.animate(
+      [
+        { transform: 'none' },
+        { offset: 0.05, transform: 'translateY(20px)' },
+        { offset: 0.95, transform: 'translateY(20px)' },
+        { transform: 'none' },
+      ],
+      2000,
+    )
+    await wait(300)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await wait(200)
+    expect(count()).toBe(0)
+    await wait(600)
+    expect(count()).toBe(1)
+  })
 
   // Neither moves on by itself, so nothing has to stand for half a second.
   it.each(['paused', 'scroll(root)'])(
