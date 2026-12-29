@@ -103,6 +103,9 @@ const ONE_LONG_LINE = 'Headline of one line'
 // As long a line as a phone holds at each size.
 const LINE = { lg: 'Headline one', md: ONE_LONG_LINE } as const
 
+// What a keyframe says besides the properties it sets.
+const OF_A_FRAME = new Set(['composite', 'computedOffset', 'easing', 'offset'])
+
 type PageProps = AppBarProps & {
   /** The box the scroller is in. */
   around?: CSSProperties
@@ -121,6 +124,12 @@ type Point = { x: number; y: number }
 /** A slot of a size of its own. */
 function boxOf(blockSize: number, inlineSize: number) {
   return <svg height={blockSize} style={BLOCK} width={inlineSize} />
+}
+
+/** The properties an animation sets, in any of its keyframes. */
+function changedBy(effect: KeyframeEffect) {
+  const names = effect.getKeyframes().flatMap((frame) => Object.keys(frame))
+  return [...new Set(names)].filter((name) => !OF_A_FRAME.has(name))
 }
 
 /** A column that starts a part of a pixel in, as one in the middle may. */
@@ -207,7 +216,7 @@ function fadeIn(element: Element) {
     .getAnimations()
     .map(({ effect }) => effect)
     .find(
-      (effect) =>
+      (effect): effect is KeyframeEffect =>
         effect instanceof KeyframeEffect &&
         effect.getKeyframes().some((frame) => 'opacity' in frame),
     )
@@ -982,24 +991,30 @@ describe('a column that starts between two pixels', () => {
 
   // The headline's own starts over in Chromium as the page leaves the top, and
   // both do only where both change.
-  it('has the fades of both titles start over together', async () => {
-    const lengthsAt = async (page: ReturnType<typeof open>, offset: number) => {
-      await page.at(offset)
-      return [page.heading, page.copy.firstElementChild!].map((title) =>
-        String(fadeIn(title)?.getComputedTiming().duration),
-      )
-    }
-    const page = open({ around: columnAt(0.5) })
-    const top = await lengthsAt(page, 0)
-    const past = await lengthsAt(page, page.dock + 20)
-    expect(top[0]).toBe(top[1])
-    expect(past[0]).toBe(past[1])
-    expect(past[0]).not.toBe(top[0])
-    expect(await lengthsAt(page, 0)).toEqual(top)
-    page.view.unmount()
-    const whole = open()
-    expect(await lengthsAt(whole, 0)).toEqual(await lengthsAt(whole, 5))
-  })
+  it.each(['md', 'lg'] as const)(
+    'has the fades of both titles start over together, %s',
+    async (size) => {
+      const lengthsAt = async (
+        page: ReturnType<typeof open>,
+        offset: number,
+      ) => {
+        await page.at(offset)
+        return [page.heading, page.copy.firstElementChild!].map((title) =>
+          String(fadeIn(title)?.getComputedTiming().duration),
+        )
+      }
+      const page = open({ around: columnAt(0.5), size })
+      const top = await lengthsAt(page, 0)
+      const past = await lengthsAt(page, page.dock + 20)
+      expect(top[0]).toBe(top[1])
+      expect(past[0]).toBe(past[1])
+      expect(past[0]).not.toBe(top[0])
+      expect(await lengthsAt(page, 0)).toEqual(top)
+      page.view.unmount()
+      const whole = open({ size })
+      expect(await lengthsAt(whole, 0)).toEqual(await lengthsAt(whole, 5))
+    },
+  )
 
   it('moves it only from where the bar is, below something else', async () => {
     const { at, heading } = open({
@@ -1105,10 +1120,17 @@ describe('the change at the title', () => {
     const start = props.before === undefined ? 0 : 60
     // Known once the page has been drawn with its ranges.
     await page.at(start)
-    const lengths = [page.heading, page.copy.firstElementChild!].map((title) =>
-      Number.parseFloat(String(fadeIn(title)?.getComputedTiming().duration)),
-    )
-    expect(Math.min(...lengths)).toBeGreaterThan(0)
+    const { clientHeight, scrollHeight } = page.scroller
+    for (const title of [page.heading, page.copy.firstElementChild!]) {
+      const fade = fadeIn(title)!
+      // The whole way to the landing, which is a share of all the page scrolls.
+      const share = Number.parseFloat(String(fade.getComputedTiming().duration))
+      const length = (share / 100) * (scrollHeight - clientHeight)
+      expect(Math.abs(length - page.dock)).toBeLessThan(1)
+      // And nothing but opacity in it, since a fade with a property Chromium
+      // cannot composite is one it runs on the main thread, all of it.
+      expect(changedBy(fade)).toEqual(['opacity'])
+    }
     for (const [share, shown] of [
       [0.5, 'headline'],
       [0.95, 'headline'],
@@ -1390,6 +1412,29 @@ describe('what it keeps working', () => {
     expect(page.read()).toMatchObject({ copy: 1, headline: 0 })
     expect(getComputedStyle(trailing).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     expect(await page.at(0)).toMatchObject({ copy: 0, headline: 1 })
+  })
+
+  // By what asks for the layer, since a page cannot read which one a browser
+  // paints it in, and how it smooths letters depends on the machine.
+  it('has a title that waits in a layer of its own, and no other', async () => {
+    const labelled = open({
+      trailing: (
+        <Button collapsesLabel icon={PLUS}>
+          Add item
+        </Button>
+      ),
+    })
+    const layer = () => getComputedStyle(labelled.copy).willChange
+    await frames()
+    expect(layer()).toBe('opacity')
+    await labelled.at(500)
+    expect(layer()).toBe('auto')
+    await labelled.at(0)
+    expect(layer()).toBe('opacity')
+    labelled.view.unmount()
+    const { copy } = open()
+    await frames()
+    expect(getComputedStyle(copy).willChange).toBe('auto')
   })
 
   // The title takes its place in one frame, while the subtitle under it, which

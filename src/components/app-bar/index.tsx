@@ -768,7 +768,10 @@ const labelled = stylex.create({
   },
   trailing: { gridArea: '1 / 2 / 2 / trailing' },
   trailingFollowed: { gridArea: '1 / 2 / -1 / trailing' },
-  waits: { opacity: 0 },
+  // In a layer of its own. Out of sight in one with the button's fill it would
+  // leave the label over nothing opaque, and Chromium then smooths the label's
+  // letters in grey rather than per subpixel.
+  waits: { opacity: 0, willChange: 'opacity' },
 })
 
 // A headline that travels to the top bar. Every part of it waits on what
