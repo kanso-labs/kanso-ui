@@ -29,6 +29,7 @@ jobs:
           path: probe-out/
   look:
     name: Look
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

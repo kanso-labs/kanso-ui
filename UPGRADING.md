@@ -1473,9 +1473,11 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   headline could then rest half a pixel to the side in Chromium and Firefox,
   until the page was scrolled or the window resized. 0.74.4 measures the bar
   again a frame after a scrollbar of what scrolls it has come or gone, and the
-  releases after 0.74.4 a frame after anything the bar is in is wider or
-  narrower, or has another `class` or `style`. A column that moves while all of
-  that stays as it was keeps its state until the bar is measured again.
+  releases after 0.74.4 a frame after it has come to rest, once anything the bar
+  is in is wider or narrower, has another `class` or `style`, or is at the end
+  of a transition or an animation. What moves it for more than two seconds
+  leaves the bar as it was until one of those ends. A column that moves while
+  all of that stays as it was keeps its state until the bar is measured again.
 - **`scrollbar-gutter: stable`** on what scrolls keeps the room of its scrollbar
   free in Chromium and Firefox, so the column does not move at all there. In
   WebKit a scrollbar styled with `::-webkit-scrollbar` still took its room as it

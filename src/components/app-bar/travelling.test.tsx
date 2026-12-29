@@ -272,6 +272,16 @@ function handed(bar: HTMLElement) {
   )
 }
 
+/** Has a clock that is ten times as fast for what waits on it. */
+function hurried() {
+  const next = window.requestAnimationFrame.bind(window)
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((answer) =>
+    next((now) => {
+      answer(now * 10)
+    }),
+  )
+}
+
 /** How far from the bar's colour each column of its top bar is painted. */
 async function inked(page: ReturnType<typeof open>, rows: number) {
   const shot = await tab.screenshot({
@@ -2366,6 +2376,18 @@ describe('the measure', () => {
       `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { transform: translateY(20px); }`,
     ],
     [
+      'a transform that leaves its corner where it is',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} transform-origin: 0 0; }
+       ${HOLDER} > header { margin-inline-start: 0; }
+       .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform that stands still on its way',
+      { around: AROUND, page: {} },
+      `${HOLDER} { transition: 300ms steps(3); } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
       'a transform that waits first',
       { around: AROUND, page: {} },
       `${HOLDER} { ${SLOWLY} transition-delay: 100ms; } .on ${HOLDER} { transform: scale(0.95); }`,
@@ -2438,24 +2460,34 @@ describe('the measure', () => {
     expect(handed(page.bar)).not.toEqual(first)
   })
 
-  // The one stands still in the middle of its way, and the other as it turns.
+  it('is made once a style written in every frame is over, however late', async () => {
+    hurried()
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    for (let left = 40; left > 0; left -= 1) {
+      page.scroller.style.transform = `translate(${left}px, 20px)`
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise(requestAnimationFrame)
+    }
+    expect(count()).toBe(0)
+    expect(asks.mock.calls.length).toBeLessThan(20)
+    await wait(300)
+    expect(count()).toBe(1)
+  })
+
   it.each([
-    '33%, 66% { transform: translateX(20px); }',
-    'to { transform: translateX(20px); }',
+    ['still on its way', '33%, 66% { transform: translateX(20px); }'],
+    ['as it turns', 'to { transform: translateX(20px); }'],
   ])(
-    'is not made of a bar that never rests, nor waited for: %s',
-    async (way) => {
+    'is not made of a bar that never rests, nor waited for, %s',
+    async (_, way) => {
       styled(`
-      @keyframes sways { ${way} }
-      .on { animation: sways 700ms ease-in-out infinite alternate; }
-    `)
-      // A clock that is ten times as fast for what waits on it.
-      const next = window.requestAnimationFrame.bind(window)
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((answer) =>
-        next((now) => {
-          answer(now * 10)
-        }),
-      )
+        @keyframes sways { ${way} }
+        .on { animation: sways 140ms ease-in-out infinite alternate; }
+      `)
+      hurried()
       const page = open({ around: AROUND, page: {} })
       await frames()
       const count = measured(page.bar)

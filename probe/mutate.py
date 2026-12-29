@@ -25,5 +25,5 @@ for name,p,a,b in M:
     open(p,'w').write(s.replace(a,b))
     r=subprocess.run(['npx','vitest','run','--maxWorkers=4','--project','unit*','-t','a column that starts between|the measure','src/components/app-bar/travelling.test.tsx'],capture_output=True,text=True)
     open(p,'w').write(s); out=re.sub(r'\x1b\[[0-9;]*m','',r.stdout+r.stderr)
-    print('MUTATION',name,'->',re.findall(r' Tests .*',out)[-1:] or out[-300:],flush=True)
+    print('MUTATION',name,'->',re.findall(r' Tests .*(?:passed|failed).*',out)[-1:] or out[-300:],flush=True)
     for l in sorted(set(re.findall(r'FAIL.*',out)))[:8]: print('     ',l[:220],flush=True)
