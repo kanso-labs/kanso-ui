@@ -15,22 +15,15 @@ jobs:
       max-parallel: 18
       matrix:
         include:
-          - {browser: chromium, group: 'real:1', name: real-1}
-          - {browser: chromium, group: 'real:1.5', name: real-1_5}
-          - {browser: chromium, group: 'real:2', name: real-2}
-          - {browser: chromium, group: 'again', name: again}
-          - {browser: chromium, group: 'err', name: err}
-          - {browser: chromium, group: 'pane', name: pane}
-          - {browser: firefox, group: 'real:1', name: real-1}
-          - {browser: firefox, group: 'real:1.5', name: real-1_5}
-          - {browser: firefox, group: 'again', name: again}
-          - {browser: firefox, group: 'err', name: err}
-          - {browser: firefox, group: 'pane', name: pane}
-          - {browser: firefox, group: 'stuck', name: stuck}
-          - {browser: webkit, group: 'real:1', name: real-1}
-          - {browser: webkit, group: 'again', name: again}
-          - {browser: webkit, group: 'err', name: err}
-          - {browser: webkit, group: 'pane', name: pane}
+          - {browser: firefox, group: 'left:lg', name: left-lg}
+          - {browser: firefox, group: 'left:md', name: left-md}
+          - {browser: firefox, group: 'left:deep', name: left-deep}
+          - {browser: chromium, group: 'left:lg', name: left-lg}
+          - {browser: chromium, group: 'left:md', name: left-md}
+          - {browser: webkit, group: 'left:lg', name: left-lg}
+          - {browser: webkit, group: 'left:md', name: left-md}
+          - {browser: chromium, group: 'mut:4', name: mut-4}
+          - {browser: chromium, group: 'rest', name: rest}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -52,10 +45,11 @@ jobs:
           timeout 120 bash -c 'until curl -sf localhost:5199/probe.html > /dev/null; do sleep 1; done'
           node probe/warm.mjs "$B" 2>&1 | tee probe-out/warm.txt
           case $G in
-            stuck) sudo apt-get install -y xvfb > /dev/null; HEADED=1 xvfb-run -a -s "-screen 0 1400x900x24" node probe/ff2.mjs "$B" 24 2>&1 | tee probe-out/log.txt;;
-            err) sudo apt-get install -y xvfb > /dev/null; node probe/err.mjs "$B" 2>&1 | tee probe-out/log.txt; echo WINDOW | tee -a probe-out/log.txt; HEADED=1 xvfb-run -a -s "-screen 0 1400x900x24" node probe/err.mjs "$B" 2>&1 | tee -a probe-out/log.txt;;
-            pane) sudo apt-get install -y xvfb > /dev/null; ONLY="a pane of" xvfb-run -a -s "-screen 0 1400x900x24" node probe/bars.mjs "$B" ways:1 2>&1 | tee probe-out/log.txt; STEADY=anc xvfb-run -a -s "-screen 0 1400x900x24" node probe/bars.mjs "$B" work 2>&1 | grep STEADY | tee -a probe-out/log.txt;;
-            *) sudo apt-get install -y xvfb > /dev/null; xvfb-run -a -s "-screen 0 1400x1000x24" node probe/bars.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
+            mut:*) bash probe/mutate.sh "${G#mut:}" 2>&1 | tee probe-out/log.txt;;
+            rest) sudo apt-get install -y ffmpeg xvfb > /dev/null; xvfb-run -a -s "-screen 0 1400x900x24" node probe/layer.mjs "$B" rest 2>&1 | tee probe-out/log.txt;;
+            left:lg) sudo apt-get install -y xvfb > /dev/null; HEADED=1 xvfb-run -a -s "-screen 0 1400x900x24" node probe/ff3.mjs "$B" 24 prev,new,nowait,skip,two lg 2>&1 | tee probe-out/log.txt;;
+            left:md) sudo apt-get install -y xvfb > /dev/null; TWO=1 HEADED=1 xvfb-run -a -s "-screen 0 1400x900x24" node probe/ff3.mjs "$B" 24 prev,new,nowait,skip,two md 2>&1 | tee probe-out/log.txt;;
+            left:deep) sudo apt-get install -y xvfb > /dev/null; FROM=500 HEADED=1 xvfb-run -a -s "-screen 0 1400x900x24" node probe/ff3.mjs "$B" 24 prev,new,nowait,skip,two lg 2>&1 | tee probe-out/log.txt;;
           esac
       - name: Upload what was found
         if: ${{ always() }}

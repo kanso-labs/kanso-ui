@@ -8,6 +8,8 @@ import { flushSync } from 'react-dom'
 import New from '../components/app-bar'
 import Old from '../components/app-bar-main'
 import Last from '../components/app-bar-last'
+import Skip from '../components/app-bar-skip'
+import Two from '../components/app-bar-two'
 import Anc from '../components/app-bar-anc'
 import Nowait from '../components/app-bar-nowait'
 import Prev from '../components/app-bar-prev'
@@ -266,7 +268,7 @@ function P({
   scroller = {},
 }: any) {
   const Bar: any =
-    impl === 'new' ? New : impl === 'nowait' ? Nowait : impl === 'anc' ? Anc : impl === 'plain' ? Plain : impl === 'last' ? Last : impl === 'prev' ? Prev : Old
+    impl === 'new' ? New : impl === 'nowait' ? Nowait : impl === 'anc' ? Anc : impl === 'skip' ? Skip : impl === 'two' ? Two : impl === 'plain' ? Plain : impl === 'last' ? Last : impl === 'prev' ? Prev : Old
   const p: any = {
     leading: N.back,
     pinned: true,

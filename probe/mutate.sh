@@ -46,12 +46,7 @@ run anynext $H "      if (travels) {
       sizes.observe(next)"
 run twoframes $H "      frame = requestAnimationFrame(remeasure)" "      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(remeasure) })";;
 4)
-run comes45 $H 'const COMES = 0.75' 'const COMES = 0.45'
-run comes60 $H 'const COMES = 0.75' 'const COMES = 0.6'
-run comes90 $H 'const COMES = 0.75' 'const COMES = 0.9'
-run comes1 $H 'const COMES = 0.75' 'const COMES = 1'
-run offmove $X "  to: { transform: 'var(--app-bar-travel, none)' }," "  to: { transform: 'var(--app-bar-travel, none)', outlineOffset: '1px' },"
-run offdock $X "  to: { translate: 'var(--app-bar-dock, none)' }," "  to: { translate: 'var(--app-bar-dock, none)', letterSpacing: '0' },"
+run offdock $X "  to: { translate: 'var(--app-bar-dock, none)' }," "  to: { translate: 'var(--app-bar-dock, none)', outlineOffset: '1px' },"
 ;;
 5)
 for i in 1 2 3 4 5; do for f in travelling following action-label; do t whole-$i $f; done; done;;
