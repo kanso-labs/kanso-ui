@@ -96,6 +96,12 @@ const THREE = (
 const UNTOUCHED = { pointerEvents: 'none' } satisfies CSSProperties
 const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
+// A bar in the middle of what scrolls, and as wide whatever that is.
+const MIDDLE = `[data-testid="scroller"] > header {
+  inline-size: 340px;
+  margin-inline: auto;
+}`
+
 const TWO_LINES = 'A headline that needs two lines'
 const THREE_LINES = 'A headline long enough to need three lines of a phone'
 const WRAPPED = 'A supporting line that is long enough to need two lines'
@@ -417,6 +423,15 @@ function Page({
 /** What the page's print styles set on the element. */
 function printed(element: Element) {
   return declarationsHeld(element, 'print')
+}
+
+/** What scrolls, with this much of its width taken as a scrollbar takes it. */
+function scrollable(scrollbar: number) {
+  return {
+    ...PHONE,
+    borderInlineEnd: `${scrollbar}px solid transparent`,
+    boxSizing: 'border-box',
+  } satisfies CSSProperties
 }
 
 /** Whether the headline's words are drawn over a line's. */
@@ -1033,6 +1048,61 @@ describe('a column that starts between two pixels', () => {
     }
   })
 
+  // A scrollbar takes its room from inside what scrolls, as a border does, and
+  // resizes neither that nor a bar in the middle of it. What stands before the
+  // bar is as wide as it was too, since the bar is measured for that. A browser
+  // under test may hide its own scrollbar.
+  it.each([
+    ['comes', 0, 15, 1],
+    ['goes', 15, 0, 3],
+  ])(
+    'has it where it is laid out once a scrollbar %s',
+    async (_, from, to, moves) => {
+      styled(MIDDLE)
+      const props = {
+        around: UNTOUCHED,
+        before: { inlineSize: 0 },
+        page: scrollable(to),
+      }
+      const plain = await picture({
+        ...props,
+        collapsedHeadline: marked('Item'),
+      })
+      const page = open({ ...props, page: scrollable(from) })
+      await frames()
+      expect(movesOf(page.heading)).toBe(4 - moves)
+      Object.assign(page.scroller.style, scrollable(to))
+      await frames()
+      await frames()
+      expect(movesOf(page.heading)).toBe(moves)
+      const shot = await tab.screenshot({ element: page.scroller, save: false })
+      expect(shot).toBe(plain)
+      // And back, which is as wide as it was at first.
+      Object.assign(page.scroller.style, scrollable(from))
+      await frames()
+      await frames()
+      expect(movesOf(page.heading)).toBe(4 - moves)
+    },
+  )
+
+  it('minds the scrollbar of what has come to scroll it', async () => {
+    styled(MIDDLE)
+    const { heading, scroller } = open({
+      before: { inlineSize: 0 },
+      page: { ...scrollable(0), overflowY: 'visible' },
+    })
+    scroller.style.overflowY = 'auto'
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    await frames()
+    expect(movesOf(heading)).toBe(3)
+    Object.assign(scroller.style, scrollable(15))
+    await frames()
+    await frames()
+    expect(movesOf(heading)).toBe(1)
+  })
+
   // On a screen of one and a half, every other pixel of the page is between two.
   it("goes by the screen's pixels as well as the page's", () => {
     vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1.5)
@@ -1131,6 +1201,15 @@ describe('the change at the title', () => {
       // cannot composite is one it runs on the main thread, all of it.
       expect(changedBy(fade)).toEqual(['opacity'])
     }
+    // Nor anything it cannot in what moves the headline.
+    const moves = page.heading
+      .getAnimations()
+      .map(({ effect }) => effect)
+      .filter((effect) => effect instanceof KeyframeEffect)
+      .filter((effect) => effect !== fadeIn(page.heading))
+    expect(new Set(moves.flatMap(changedBy))).toEqual(
+      new Set(['transform', 'translate']),
+    )
     for (const [share, shown] of [
       [0.5, 'headline'],
       [0.95, 'headline'],
@@ -1600,6 +1679,30 @@ describe('what it keeps working', () => {
     expect(subtitlesIn(page).small).toBe(1)
   })
 
+  // Its lines are gone well before the subtitle is under the top bar, so nothing
+  // but how much of that is covered says when the other comes.
+  it.each(['md', 'lg'] as const)(
+    'has the subtitle come in from a quarter covered, under two lines, %s',
+    async (size) => {
+      const page = open({
+        headline: TWO_LINES,
+        size,
+        subtitle: 'Supporting line',
+      })
+      const { height } =
+        page.heading.nextElementSibling!.getBoundingClientRect()
+      let offset = Math.floor(subtitlesTop(page))
+      while (subtitlesIn(page).small === 0 && offset < page.range) {
+        offset += 1
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await page.at(offset)
+      }
+      const covered = (offset - subtitlesTop(page)) / height
+      expect(covered).toBeGreaterThan(0.2)
+      expect(covered).toBeLessThan(0.35)
+    },
+  )
+
   it('has no subtitle under a part of the headline that hangs low', async () => {
     const page = open({
       headline: (
@@ -1982,6 +2085,19 @@ describe('the measure', () => {
     changes.disconnect()
     expect(writes).toHaveLength(1)
     expect(reads).not.toHaveBeenCalled()
+  })
+
+  it('is not made as what scrolls is only taller', async () => {
+    const page = open()
+    await frames()
+    const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
+    page.scroller.style.blockSize = '420px'
+    await frames()
+    await frames()
+    expect(reads).not.toHaveBeenCalled()
+    page.scroller.style.inlineSize = '380px'
+    await frames()
+    expect(reads).toHaveBeenCalled()
   })
 
   it.each<[string, (page: ReturnType<typeof open>) => void]>([
