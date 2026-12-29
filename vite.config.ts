@@ -289,6 +289,32 @@ export default defineConfig(({ command }) => ({
           setupFiles: [path.join(import.meta.dirname, 'vitest.setup.ts')],
         },
       },
+      // The specs of what Firefox answers in a way of its own, which run in the
+      // project above as well. `npm run test:coverage` names the other two
+      // projects, since the v8 provider reads Chromium alone and stops a run
+      // that holds another browser.
+      {
+        extends: true,
+        optimizeDeps: {
+          include: ['@testing-library/dom', '@testing-library/react'],
+        },
+        test: {
+          browser: {
+            enabled: true,
+            headless: true,
+            instances: [
+              {
+                browser: 'firefox',
+              },
+            ],
+            provider: playwright({}),
+            screenshotFailures: false,
+          },
+          include: ['src/**/*.firefox.test.{ts,tsx}'],
+          name: 'firefox',
+          setupFiles: [path.join(import.meta.dirname, 'vitest.setup.ts')],
+        },
+      },
     ],
     // `default` stays in the list so the run still reads the same in a
     // terminal — a `junit` reporter on its own replaces that output rather

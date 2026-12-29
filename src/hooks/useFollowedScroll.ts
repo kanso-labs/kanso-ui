@@ -241,6 +241,7 @@ function follow(
   mayTravel: boolean,
   onHold: (holds: boolean) => void,
   onPass: (passes: Passes) => void,
+  onRest: (rests: boolean) => void,
 ) {
   const { bar, copy, head } = parts
   const row = head.parentElement ?? bar
@@ -268,6 +269,9 @@ function follow(
   // done anything that scrolls.
   let holds = false
   let asked = false
+  // Whether the page has been scrolled, and whether it now has nowhere to scroll.
+  let hasScrolled = seen > 0
+  let rests = false
   // What the bar has been handed for a headline that has gone.
   let gone = NOTHING
   // And for one that is not to move, or not yet.
@@ -299,6 +303,7 @@ function follow(
   // By a pixel, since a page may end where the change starts, and rest at a
   // fraction past it.
   const tell = () => {
+    rest(hasScrolled && track.limit < 1)
     onPass({
       isPast: scroller.scrollTop - track.fades.handover.from >= 1,
       travels: track.travel !== undefined,
@@ -329,6 +334,18 @@ function follow(
     if (holds !== next) {
       holds = next
       onHold(next)
+    }
+  }
+
+  // A page made too short to scroll is back at its top, on a timeline with no
+  // progress to give. The specification has what runs on one do nothing there,
+  // and Firefox, and Chromium at times, leave it as it was further down: a
+  // headline all but gone, on a page that nothing can scroll any more. The
+  // browser scrolls such a page itself, so this is told as it reports that.
+  const rest = (next: boolean) => {
+    if (rests !== next) {
+      rests = next
+      onRest(next)
     }
   }
 
@@ -406,6 +423,7 @@ function follow(
   const onScroll = () => {
     const before = seen
     seen = scroller.scrollTop
+    hasScrolled = true
     // The page has grown or shrunk, which says how far the bar can leave.
     const { isWaiting, limit, range, start } = track
     if (
@@ -657,6 +675,7 @@ function follow(
       }
       scroller = next
       seen = next.scrollTop
+      hasScrolled ||= seen > 0
       bind()
     }
     width = scroller.clientWidth
@@ -708,6 +727,7 @@ function follow(
   return () => {
     stop()
     hold(false)
+    rest(false)
     bound.abort()
     sizes.disconnect()
     changes.disconnect()
@@ -1076,7 +1096,8 @@ function subtitleOf(head: HTMLElement) {
 
 /**
  * Has the bar around `headRef` follow what scrolls it — see the header — and
- * returns whether focus is holding its page head open.
+ * returns whether focus is holding its page head open, and whether the page has
+ * been left with nowhere to scroll.
  */
 function useFollowedScroll({
   copyRef,
@@ -1086,6 +1107,7 @@ function useFollowedScroll({
   travels,
 }: FollowedScroll) {
   const [held, setHeld] = useState(false)
+  const [rests, setRests] = useState(false)
   useLayoutEffect(() => {
     const copy = copyRef.current
     const head = headRef.current
@@ -1093,9 +1115,9 @@ function useFollowedScroll({
     if (!follows || copy === null || head === null || bar == null) {
       return undefined
     }
-    return follow({ bar, copy, head }, travels, setHeld, onPass)
+    return follow({ bar, copy, head }, travels, setHeld, onPass, setRests)
   }, [copyRef, follows, headRef, onPass, travels])
-  return held
+  return { held, rests }
 }
 
 export { HANDOVER, RULE_FADE, useFollowedScroll }

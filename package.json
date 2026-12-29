@@ -66,10 +66,11 @@
     "format:check": "oxfmt --check",
     "lint": "npm run tokens:build && oxlint --type-aware . && npm run format:check",
     "package:check": "publint && attw --pack --profile esm-only && node scripts/check-package.mjs && node scripts/api-report.mjs",
-    "prepare": "husky && playwright install --with-deps chromium",
+    "prepare": "husky && playwright install --with-deps chromium firefox",
     "storybook": "node scripts/storybook.mjs",
     "test": "npm run tokens:build && vitest run",
-    "test:coverage": "npm run tokens:build && vitest run --coverage",
+    "test:coverage": "npm run tokens:build && vitest run --coverage --project storybook --project unit",
+    "test:firefox": "npm run tokens:build && vitest run --project firefox --outputFile.junit=.vitest/test-results-firefox.junit.xml",
     "tokens:build": "node scripts/build-tokens.mjs"
   },
   "dependencies": {

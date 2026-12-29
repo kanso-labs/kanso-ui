@@ -546,6 +546,9 @@ const followed = stylex.create({
     },
     opacity: { default: 'calc(1 - var(--app-bar-handover, 0))', [PRINT]: 1 },
   },
+  // The divider of a page with nowhere to scroll, whose page head is drawn as a
+  // held one is — see `rest` in src/hooks/useFollowedScroll.ts.
+  restingRoot: { '::after': { opacity: '0 !important' } },
   // The divider, a box of its own rather than the background `ruled` draws,
   // so it can fade. A border under forced colours, which drops the fill. At
   // the layer of the top bar's paper, which it comes after and so is drawn on.
@@ -1316,13 +1319,15 @@ function AppBar({
       rowRef,
       startRef,
     })
-  const held = useFollowedScroll({
+  const { held, rests } = useFollowedScroll({
     copyRef,
     follows,
     headRef: textRef,
     onPass,
     travels: mayTravel,
   })
+  // Whether the page head is drawn whole, whatever its fades say.
+  const isWhole = held || rests
   // Whether the buttons are their icons alone: a bar held open for the keyboard
   // shows whole, their labels included.
   const isCollapsed =
@@ -1369,14 +1374,14 @@ function AppBar({
   const leaving = follows && [
     followed.fade,
     followed.line,
-    held && followed.heldLine,
+    isWhole && followed.heldLine,
   ]
 
   // And how the lines of the top bar's copy come in.
   const arriving = [
     followed.fade,
     followed.copyLine,
-    held && followed.heldCopyLine,
+    isWhole && followed.heldCopyLine,
   ]
 
   return useRender({
@@ -1461,7 +1466,7 @@ function AppBar({
                       type.kicker,
                       follows && followed.fade,
                       follows && followed.kicker,
-                      follows && held && followed.heldLine,
+                      follows && isWhole && followed.heldLine,
                     )}
                   >
                     {kicker}
@@ -1483,7 +1488,7 @@ function AppBar({
                           travelling.headline,
                           headlineLeaves[large],
                           standsIn && travelling.stays,
-                          held && followed.heldTravel,
+                          isWhole && followed.heldTravel,
                         ],
                       ),
                       headline,
@@ -1615,6 +1620,7 @@ function AppBar({
             ),
           mayTravel && travelling.root,
           follows && held && followed.heldRoot,
+          follows && rests && followed.restingRoot,
         ),
         props,
       ),
