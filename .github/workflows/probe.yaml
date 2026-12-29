@@ -24,15 +24,32 @@ jobs:
           - {browser: chromium, group: 'short', name: short}
           - {browser: chromium, group: 'loops:window', name: loops-window}
           - {browser: chromium, group: 'loops:pane', name: loops-pane}
+          - {browser: chromium, group: 'third-root:window', name: third-root-window}
+          - {browser: chromium, group: 'several', name: several}
+          - {browser: chromium, group: 'left', name: left}
+          - {browser: chromium, group: 'many', name: many}
+          - {browser: chromium, group: 'cost4', name: cost4}
+          - {browser: chromium, group: 'scroll4', name: scroll4}
+          - {browser: chromium, group: 'grown', name: grown}
+          - {browser: chromium, group: 'back4:1', name: back4-1}
+          - {browser: chromium, group: 'back4:1.5', name: back4-1_5}
+          - {browser: chromium, group: 'back4:2', name: back4-2}
+          - {browser: chromium, group: 'close:window', name: close-window}
+          - {browser: chromium, group: 'close:pane', name: close-pane}
           - {browser: chromium, group: 'third-hold:window', name: third-hold-window}
           - {browser: chromium, group: 'third-hold:pane', name: third-hold-pane}
           - {browser: chromium, group: 'third-promise:window', name: third-promise-window}
           - {browser: chromium, group: 'third-promise:pane', name: third-promise-pane}
           - {browser: chromium, group: 'third-late:window', name: third-late-window}
           - {browser: chromium, group: 'third-late:pane', name: third-late-pane}
-          - {browser: chromium, group: 'third-root:window', name: third-root-window}
-          - {browser: chromium, group: 'close:window', name: close-window}
-          - {browser: chromium, group: 'close:pane', name: close-pane}
+          - {browser: chromium, group: 'third-listen:window', name: third-listen-window}
+          - {browser: chromium, group: 'third-listen:pane', name: third-listen-pane}
+          - {browser: chromium, group: 'back5:379:1', name: back5-379-1}
+          - {browser: chromium, group: 'back5:379:1.5', name: back5-379-1_5}
+          - {browser: chromium, group: 'back5:379:2', name: back5-379-2}
+          - {browser: chromium, group: 'back5:380:1', name: back5-380-1}
+          - {browser: chromium, group: 'back5:380:1.5', name: back5-380-1_5}
+          - {browser: chromium, group: 'back5:380:2', name: back5-380-2}
           - {browser: firefox, group: 'ident', name: ident}
           - {browser: firefox, group: 'ways:1', name: ways-1}
           - {browser: firefox, group: 'ways:1.5', name: ways-1_5}
@@ -42,15 +59,32 @@ jobs:
           - {browser: firefox, group: 'short', name: short}
           - {browser: firefox, group: 'loops:window', name: loops-window}
           - {browser: firefox, group: 'loops:pane', name: loops-pane}
+          - {browser: firefox, group: 'third-root:window', name: third-root-window}
+          - {browser: firefox, group: 'several', name: several}
+          - {browser: firefox, group: 'left', name: left}
+          - {browser: firefox, group: 'many', name: many}
+          - {browser: firefox, group: 'cost4', name: cost4}
+          - {browser: firefox, group: 'scroll4', name: scroll4}
+          - {browser: firefox, group: 'grown', name: grown}
+          - {browser: firefox, group: 'back4:1', name: back4-1}
+          - {browser: firefox, group: 'back4:1.5', name: back4-1_5}
+          - {browser: firefox, group: 'back4:2', name: back4-2}
+          - {browser: firefox, group: 'close:window', name: close-window}
+          - {browser: firefox, group: 'close:pane', name: close-pane}
           - {browser: firefox, group: 'third-hold:window', name: third-hold-window}
           - {browser: firefox, group: 'third-hold:pane', name: third-hold-pane}
           - {browser: firefox, group: 'third-promise:window', name: third-promise-window}
           - {browser: firefox, group: 'third-promise:pane', name: third-promise-pane}
           - {browser: firefox, group: 'third-late:window', name: third-late-window}
           - {browser: firefox, group: 'third-late:pane', name: third-late-pane}
-          - {browser: firefox, group: 'third-root:window', name: third-root-window}
-          - {browser: firefox, group: 'close:window', name: close-window}
-          - {browser: firefox, group: 'close:pane', name: close-pane}
+          - {browser: firefox, group: 'third-listen:window', name: third-listen-window}
+          - {browser: firefox, group: 'third-listen:pane', name: third-listen-pane}
+          - {browser: firefox, group: 'back5:379:1', name: back5-379-1}
+          - {browser: firefox, group: 'back5:379:1.5', name: back5-379-1_5}
+          - {browser: firefox, group: 'back5:379:2', name: back5-379-2}
+          - {browser: firefox, group: 'back5:380:1', name: back5-380-1}
+          - {browser: firefox, group: 'back5:380:1.5', name: back5-380-1_5}
+          - {browser: firefox, group: 'back5:380:2', name: back5-380-2}
           - {browser: webkit, group: 'ident', name: ident}
           - {browser: webkit, group: 'ways:1', name: ways-1}
           - {browser: webkit, group: 'ways:1.5', name: ways-1_5}
@@ -60,15 +94,32 @@ jobs:
           - {browser: webkit, group: 'short', name: short}
           - {browser: webkit, group: 'loops:window', name: loops-window}
           - {browser: webkit, group: 'loops:pane', name: loops-pane}
+          - {browser: webkit, group: 'third-root:window', name: third-root-window}
+          - {browser: webkit, group: 'several', name: several}
+          - {browser: webkit, group: 'left', name: left}
+          - {browser: webkit, group: 'many', name: many}
+          - {browser: webkit, group: 'cost4', name: cost4}
+          - {browser: webkit, group: 'scroll4', name: scroll4}
+          - {browser: webkit, group: 'grown', name: grown}
+          - {browser: webkit, group: 'back4:1', name: back4-1}
+          - {browser: webkit, group: 'back4:1.5', name: back4-1_5}
+          - {browser: webkit, group: 'back4:2', name: back4-2}
+          - {browser: webkit, group: 'close:window', name: close-window}
+          - {browser: webkit, group: 'close:pane', name: close-pane}
           - {browser: webkit, group: 'third-hold:window', name: third-hold-window}
           - {browser: webkit, group: 'third-hold:pane', name: third-hold-pane}
           - {browser: webkit, group: 'third-promise:window', name: third-promise-window}
           - {browser: webkit, group: 'third-promise:pane', name: third-promise-pane}
           - {browser: webkit, group: 'third-late:window', name: third-late-window}
           - {browser: webkit, group: 'third-late:pane', name: third-late-pane}
-          - {browser: webkit, group: 'third-root:window', name: third-root-window}
-          - {browser: webkit, group: 'close:window', name: close-window}
-          - {browser: webkit, group: 'close:pane', name: close-pane}
+          - {browser: webkit, group: 'third-listen:window', name: third-listen-window}
+          - {browser: webkit, group: 'third-listen:pane', name: third-listen-pane}
+          - {browser: webkit, group: 'back5:379:1', name: back5-379-1}
+          - {browser: webkit, group: 'back5:379:1.5', name: back5-379-1_5}
+          - {browser: webkit, group: 'back5:379:2', name: back5-379-2}
+          - {browser: webkit, group: 'back5:380:1', name: back5-380-1}
+          - {browser: webkit, group: 'back5:380:1.5', name: back5-380-1_5}
+          - {browser: webkit, group: 'back5:380:2', name: back5-380-2}
           - {browser: chromium, group: 'trace', name: trace}
           - {browser: chromium, group: 'label', name: label}
           - {browser: chromium, group: 'rest', name: rest}
@@ -83,6 +134,8 @@ jobs:
           - {browser: chromium, group: 'mut:8', name: mut-8}
           - {browser: chromium, group: 'mut:9', name: mut-9}
           - {browser: chromium, group: 'mut:10', name: mut-10}
+          - {browser: chromium, group: 'mut:11', name: mut-11}
+          - {browser: chromium, group: 'mut:12', name: mut-12}
           - {browser: chromium, group: 'mut:whole', name: mut-whole}
     steps:
       - name: Check out repository
@@ -117,6 +170,7 @@ jobs:
             never:a) x env ONLY='nothing|beside|in the page|before|opacity|box-shadow|background|transform' node probe/bars.mjs "$B" never 2>&1 | tee probe-out/log.txt;;
             never:b) x env ONLY='property|mask|radius|clip|text-shadow|outline' node probe/bars.mjs "$B" never 2>&1 | tee probe-out/log.txt;;
             third-*|loops:*) x env WHERE="${G#*:}" node probe/bars.mjs "$B" "${G%%:*}" 2>&1 | tee probe-out/log.txt;;
+            back5:*) x env WID="$(echo $G | cut -d: -f2)" node probe/bars.mjs "$B" "back5:${G##*:}" 2>&1 | tee probe-out/log.txt;;
             close:*) x env WHERE="${G#close:}" node probe/bars.mjs "$B" close 2>&1 | tee probe-out/log.txt;;
             *) x node probe/bars.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
           esac

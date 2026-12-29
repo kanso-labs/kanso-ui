@@ -1,0 +1,7 @@
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+const [d,a,b]=process.argv.slice(2); const u=f=>'data:image/png;base64,'+fs.readFileSync(d+'/'+f).toString('base64')
+const B=await chromium.launch(),p=await B.newPage({viewport:{width:1000,height:1200}})
+const r=await p.evaluate(async([x,y])=>{const L=async s=>{const i=new Image();i.src=s;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,c.width,c.height)};const A=await L(x),C=await L(y);let l=1e9,t=1e9,R=0,o=0,mx=0;for(let i=0;i<A.data.length;i++){const e=Math.abs(A.data[i]-C.data[i]);if(e){const q=i>>2,X=q%A.width,Y=q/A.width|0;l=Math.min(l,X);R=Math.max(R,X);t=Math.min(t,Y);o=Math.max(o,Y);mx=Math.max(mx,e)}}
+document.body.style.margin=0;for(const s of [x,y]){const e=document.createElement('div');e.style.cssText=`width:${(R-l+9)*3}px;height:${(o-t+9)*3}px;overflow:hidden;position:relative;border-bottom:3px solid red`;const i=document.createElement('img');i.src=s;i.style.cssText=`position:absolute;image-rendering:pixelated;width:${A.width*3}px;left:${-(l-4)*3}px;top:${-(t-4)*3}px`;e.append(i);document.body.append(e);await i.decode()}
+return {l,t,R,o,mx,w:A.width}},[u(a),u(b)]);console.log(r);await p.screenshot({path:d+'/cmp.png',clip:{x:0,y:0,width:Math.min(1000,(r.R-r.l+9)*3),height:(r.o-r.t+9)*6+6}});await B.close()

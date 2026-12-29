@@ -1477,14 +1477,26 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   or narrower, has another `class` or `style`, or is at the end of a transition
   or an animation. They measure it once it has stood in one place for two frames
   with no animation around it that may move it, or for half a second whatever
-  runs there, and once more as that ends. Until then it keeps the state it had.
-  A change of width is answered within two seconds, wherever the bar is by then,
+  runs there, and again as a transition or an animation of what it is in ends,
+  is cancelled or gives way to another. Until then it keeps the state it had. A
+  change of width is answered within two seconds, wherever the bar is by then,
   so under an animation that never ends it comes that much later than in 0.74.4.
   Anything else that moves it for longer leaves it as it was until a transition
   or an animation of what it is in ends, or a style written by script is left
   alone. A column that moves while all of that stays as it was keeps its state
   until the bar is measured again, and so does one in a shadow root for anything
   outside that root but the width of the page.
+- **A column that is brought back with nothing to tell of it** is right at rest
+  in 0.74.4 and not in the releases after it. 0.74.4 answers a scrollbar and
+  nothing else that moves the column, so it is wrong while the column is away
+  and right once it is back. The releases after it measure the bar where it was
+  taken, are right there, and keep those numbers if it comes back with no end of
+  a transition or an animation, no change of width and no `class`, `style` or
+  `dir` written around it: an attribute of your own that is taken away, a rule
+  of the page that goes, or an animation that is paused and set back by its
+  `currentTime`. The headline then gives way to the title too early or too late
+  until the bar is measured again. Write a `class` as you bring it back, or move
+  it by a transition.
 - **`scrollbar-gutter: stable`** on what scrolls keeps the room of its scrollbar
   free in Chromium and Firefox, so the column does not move at all there. In
   WebKit a scrollbar styled with `::-webkit-scrollbar` still took its room as it

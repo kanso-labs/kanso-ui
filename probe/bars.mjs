@@ -793,6 +793,26 @@ const THIRD = {
   },
 }
 const TIMES = `window.timeline = () => { const T = []; let last = ''; const t0 = performance.now(); let on = true; const see = () => { if (!on) return; const { v, n } = vals(), s = JSON.stringify(v); if (s !== last) { last = s; T.push([Math.round(performance.now() - t0), v, n]) } requestAnimationFrame(see) }; see(); window.fullAt = []; return () => { on = false; return { T, fulls: fullAt.map((x) => Math.round(x - t0)), t: Math.round(performance.now() - t0) } } }`
+THIRD.listen = Object.fromEntries(['small', 'half'].flatMap((m) => Object.entries(TRIG).flatMap(([tn, [s, t]]) => { const T = `'${TO[m]}'`, quick = `[{ transform: 'none' }, { transform: ${T}, offset: 0.12 }, { transform: ${T}, offset: 0.88 }, { transform: 'none' }]`, kept = `const a = ${AR}.animate([{ transform: 'none' }, { transform: ${T} }], { duration: 300, fill: 'both' });`, back = `${AR}.animate([{ transform: ${T} }, { transform: 'none' }], { duration: 300, fill: 'both' })`; return Object.entries({
+    'played again ten times, 300ms each': `const a = ${AR}.animate(${quick}, 300); let n = 0; a.onfinish = () => { if (n++ < 10) a.play() }; ${t}; await sleep(4300)`,
+    'played again three times, with a hold': `${H1(m)} let n = 0; a.onfinish = () => { if (n++ < 2) a.play() }; ${t}; await sleep(5700)`,
+    'played again by its promise, five times': `${H1(m)} a.updatePlaybackRate(2); ${t}; for (let i = 0; i < 5; i++) { await a.finished; if (i < 4) a.play() } await sleep(800)`,
+    'replaced by one that is kept': `${kept} ${t}; await sleep(900); ${back}; await sleep(1000)`,
+    'replaced three times over': `${kept} ${t}; await sleep(900); ${back}; await sleep(600); ${AR}.animate([{ transform: 'none' }, { transform: ${T} }], { duration: 300, fill: 'both' }); await sleep(900); ${back}; await sleep(1000)`,
+    'replaced, and the other taken away': `${kept} ${t}; await sleep(900); const b = ${AR}.animate([{ transform: ${T} }, { transform: 'scale(0.9)' }], { duration: 300, fill: 'both' }); await sleep(700); b.cancel(); await sleep(700)`,
+    'replaced as a look waits': `${kept} await sleep(500); ${t}; await sleep(10); ${back}; await sleep(1000)`,
+    'persisted, and back by one that is kept (unheard)': `${kept} a.persist(); ${t}; await sleep(900); ${back}; await sleep(1000)`,
+    'cancelled at 100ms, a look waits': `${H1(m)} ${t}; await sleep(100); a.cancel(); await sleep(700)`,
+    'cancelled as the timer waits': `const a = ${AR}.animate([{ transform: ${T} }, { transform: 'translateX(90px)' }], 9000); ${t}; await sleep(2100); ${AR}.classList.add('q2'); await sleep(50); a.cancel(); await sleep(900)`,
+    'cancelled in the frame it is measured': `${kept} await sleep(500); ${t}; await nextf(2); a.cancel(); await sleep(900)`,
+    'over, and one that waits 800ms begun then': `${H1(m)} ${t}; await a.finished; ${AR}.animate([{ transform: ${T} }, { transform: 'none' }], { duration: 300, delay: 800, fill: 'backwards' }); await sleep(2000)`,
+    'written to the style, and that taken away': `${kept} ${t}; await sleep(900); a.commitStyles(); a.cancel(); await sleep(400); ${AR}.style.transform = ''; await sleep(700)`,
+    'made shorter in the hold': `${H1(m)} ${t}; await sleep(1100); a.effect.updateTiming({ duration: 1150 }); await sleep(700)`,
+    'given other keyframes (unheard)': `${kept} ${t}; await sleep(900); a.effect.setKeyframes({ transform: ['none', 'none'] }); await sleep(700)`,
+    'a loop that is cancelled': `const a = ${AR}.animate([{ transform: ${T} }, { transform: ${T} }], { duration: 700, iterations: Infinity }); ${t}; await sleep(1500); a.cancel(); await sleep(700)`,
+    'body first, then the wrapper': `const a = document.body.animate(${quick}, 1600); ${t}; await a.finished; const b = ${AR}.animate(${quick}, 1600); await sleep(2300)`,
+    'the bar itself': `const a = document.querySelector('header').animate(${quick}, 1600); ${t}; await a.finished; a.play(); await sleep(2300)`,
+  }).map(([n, b]) => [`${n} ${m}, ${tn}`, [s, b]]) })))
 const third = async (which, name, cases) => {
   const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.css('sheet3', SHEET3); await p.page.evaluate(TIMES)
   const S = {}
@@ -830,6 +850,12 @@ const third = async (which, name, cases) => {
 for (const k of Object.keys(THIRD)) await go('third-' + k, () => third(k, k, THIRD[k]))
 // Under a loop: when it is answered, and what it has once the loop has ended.
 Object.assign(LOOPS, { 'perspective-origin': { loop: 'persp' }, 'mask on body': { loop: 'maskb' }, 'radius on body': { loop: 'radiusb' }, 'clip on body': { loop: 'clipb' }, 'text-shadow on body': { loop: 'textb' }, 'outline on body': { loop: 'outb' }, 'plain property on body': { loop: 'plainb' } })
+const REPLAY = (k, o) => `if (!i) { const el = document.getElementById('around'), a = el.animate(${k}, ${o}); a.onfinish = () => { if (!window.stop) a.play() } }`
+Object.assign(LOOPS, {
+  'a transform replayed by script': { js: REPLAY("[{ transform: 'none' }, { transform: 'translateX(3px)' }, { transform: 'none' }]", 700), every: 100 },
+  'a transform that holds, replayed by script': { js: REPLAY("[{ transform: 'none' }, { transform: 'translateX(3px)', offset: 0.1 }, { transform: 'translateX(3px)', offset: 0.9 }, { transform: 'none' }]", 1500), every: 100 },
+  'opacity replayed by script': { js: REPLAY("{ opacity: [1, 0.9, 1] }", 200), every: 100 },
+})
 await go('loops', async () => {
   const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.css('sheet3', "@keyframes persp { to { perspective-origin: 10px 10px } } html[data-loop=persp] #around { animation: persp 2s infinite alternate } html[data-loop=maskb] body { mask-image: linear-gradient(#000, #000); animation: maskmove 2s infinite alternate } html[data-loop=radiusb] body { animation: radius 2s infinite alternate } html[data-loop=clipb] body { animation: clip 2s infinite alternate } html[data-loop=textb] body { animation: textshade 2s infinite alternate } html[data-loop=outb] body { animation: outline 2s infinite alternate } html[data-loop=plainb] body { animation: plainvar 2s infinite alternate }"); await p.page.evaluate(TIMES)
   for (const [ln, L] of Object.entries(LOOPS).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n)))
@@ -850,7 +876,6 @@ await go('loops', async () => {
     }
   await clean(p); await p.browser.close()
 })
-console.log('END BARS', E, G, K)
 await go('many', async () => {
   const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
   for (const N of [1, 20, 200, 1000]) for (const impl of ['prev', 'calm', 'new']) {
@@ -894,3 +919,143 @@ await go('left', async () => {
   }
   await p.browser.close()
 })
+
+// What the listeners leave, with several bars.
+const SPY = () => { const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener; window.L = []; window.gone = 0; window.spent = 0; window.looks = 0
+  EventTarget.prototype.addEventListener = function (t, f, o) { const isA = this instanceof Animation, isD = this === document && /^(animation|transition)(end|cancel)$/.test(t); if (isA || isD) L.push({ on: isA ? 'animation' : 'document', t, f, s: o?.signal }); const z = performance.now(); const r = add.call(this, t, f, o); if (isA) window.spent += performance.now() - z; return r }
+  EventTarget.prototype.removeEventListener = function (t, f, o) { if (this === document) { const i = L.findIndex((x) => x.on === 'document' && x.t === t && x.f === f); if (i >= 0) L.splice(i, 1) } return rem.call(this, t, f, o) }
+  window.live = () => { const c = { animation: 0, document: 0 }; for (const x of L) if (!x.s?.aborted) c[x.on]++; return c }
+  const g = Element.prototype.getAnimations, k = KeyframeEffect.prototype.getKeyframes; window.G = { calls: 0, ms: 0, keys: 0 }
+  Element.prototype.getAnimations = function (...a) { const z = performance.now(), r = g.apply(this, a); G.calls++; G.ms += performance.now() - z; return r }
+  KeyframeEffect.prototype.getKeyframes = function () { const z = performance.now(), r = k.call(this); G.keys++; G.ms += performance.now() - z; return r }
+  const b = Element.prototype.getBoundingClientRect; window.R = {}
+  Element.prototype.getBoundingClientRect = function () { if (!this.isConnected) window.gone++; const n = this.localName + (this.id ? '#' + this.id : ''); R[n] = (R[n] ?? 0) + 1; return b.call(this) } }
+await go('several', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.page.evaluate(SPY)
+  const spec = (impl) => ({ impl, body: 2000, col: mid(380), win: 1, props: { ...FULL, size: 'md' } })
+  for (const impl of ['prev', 'calm', 'new']) for (const [n, at] of [['before the measure', 200], ['in the hold', 1000], ['given up', 2300]]) {
+    await clean(p); await p.mount(spec(impl)); await p.page.evaluate((s) => { L.length = 0; mountBeside(s) }, spec(impl)); await wait(p, 200)
+    const r = await p.page.evaluate(async ([at, up]) => {
+      const T = 'scale(0.95)', a = document.body.animate(up ? [{ transform: 'none' }, { transform: T }, { transform: 'none' }] : [{ transform: 'none' }, { transform: T, offset: 0.1 }, { transform: T, offset: 0.9 }, { transform: 'none' }], up ? 3600 : 2600)
+      const both = live(); document.body.classList.add('q'); await sleep(at); const heard = live(); gone = 0; errs.length = 0
+      detached.root.unmount(); const one = live(); await a.finished; await sleep(800); const reads = gone; return { both, heard, one, reads, v: vals(), errs: [...errs] }
+    }, [at, n === 'given up'])
+    const fresh = await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2(); return vals() }), last = await p.page.evaluate(() => { unmount(); document.getElementById('outer').remove(); return live() })
+    console.log('SEVERAL', E, n, impl, 'the other bar', off(r.v, fresh).slice(0, 90), J({ both: r.both, heard: r.heard, one: r.one, last, reads: r.reads, errs: r.errs }))
+  }
+  // Mounted and gone 20 times under a loop.
+  for (const impl of ['prev', 'calm', 'new']) { await clean(p); await p.page.evaluate(() => { L.length = 0; window.lp = document.body.animate({ transform: ['none', 'translateX(2px)'] }, { duration: 900, iterations: Infinity }) }); for (let i = 0; i < 20; i++) { await p.mount(spec(impl)); await p.page.evaluate(async () => { document.body.classList.toggle('q'); await sleep(120); }) } const r = await p.page.evaluate(async () => { unmount(); gone = 0; const l = { ...live(), added: L.length }; lp.cancel(); await sleep(400); return { l, gone } }); console.log('SEVERAL', E, 'twenty times', impl, J(r)) }
+  await p.browser.close()
+})
+await go('cost4', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.page.evaluate(SPY)
+  const cdp = E === 'chromium' ? await p.page.context().newCDPSession(p.page) : undefined; await cdp?.send('Performance.enable')
+  const mets = async () => cdp ? Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])) : {}
+  const spec = (impl) => ({ impl, body: 2000, col: mid(380), win: 1, props: { ...FULL, size: 'md' } })
+  const FR = "const fs = []; let q = performance.now(); const t0 = q;"
+  const CASES = {
+    'a class': `const e = document.getElementById('around'); e.classList.toggle('q'); ${FR} for (let i = 0; i < 30; i++) { await nextf(); const n = performance.now(); fs.push(n - q); q = n }`,
+    'a style each frame, 3s': `const e = document.getElementById('around'); ${FR} for (let i = 0; q - t0 < 3000; i++) { e.style.setProperty('--x', i); await nextf(); const n = performance.now(); fs.push(n - q); q = n }`,
+    'a margin': `const e = document.getElementById('around'); e.style.marginInlineStart = '9px'; ${FR} for (let i = 0; i < 60; i++) { await nextf(); const n = performance.now(); fs.push(n - q); q = n }`,
+    'elsewhere, 200 that end': `const h = document.createElement('div'); document.body.append(h); for (let i = 0; i < 200; i++) { const d = document.createElement('i'); h.append(d); if (i % 2) d.animate({ opacity: [0, 1] }, 100 + i * 8); else { d.style.cssText = 'opacity:0;transition:opacity ' + (100 + i * 8) + 'ms'; d.offsetTop; d.style.opacity = 1 } } ${FR} while (q - t0 < 2200) { await nextf(); const n = performance.now(); fs.push(n - q); q = n } h.remove()`,
+  }
+  for (const thr of cdp ? [1, 4] : [1]) for (const [ln, lk] of [['none', 0], ['200 opacity', { opacity: [1, 0.99] }], ['200 perspective-origin', { perspectiveOrigin: ['0px 0px', '9px 9px'] }], ['200 transform', { transform: ['none', 'translateX(1px)'] }], ['200 kept', 'kept']]) for (const [n, body] of Object.entries(CASES)) for (const impl of ['prev', 'calm', 'new', 'calm', 'new']) {
+    await clean(p); await p.mount(spec(impl)); await p.page.evaluate((k) => { let e = document.getElementById('around'); const all = []; for (let i = 0; k && i < 200; i++) { all.push(k === 'kept' ? e.animate({ opacity: [1, 0.99] }, { duration: 1e7, delay: -i, fill: 'both' }) : e.animate(k, { duration: 3000 + i, iterations: Infinity, direction: 'alternate' })); e = i % 2 ? document.getElementById('around') : document.body } window.all200 = all }, lk); await wait(p, 300)
+    if (thr > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: thr })
+    const a = await mets(); const r = await p.page.evaluate(async (body) => { G = { calls: 0, ms: 0, keys: 0 }; spent = 0; L.length = 0; count(true); const fs = await new Function('return (async () => {' + body + '; return fs })()')(); const c = count(false); fs.sort((x, y) => x - y); return { get: G.calls, keys: G.keys, ms: +(G.ms + spent).toFixed(2), added: L.filter((x) => x.on === 'animation').length, ask: c.ask, full: c.full, long: Math.round(fs.at(-1)), p95: Math.round(fs[Math.floor(fs.length * 0.95)]), frames: fs.length } }, body); const b = await mets()
+    if (thr > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await p.page.evaluate(() => { for (const x of all200) x.cancel() })
+    console.log('COST4', E, 'x' + thr, ln, '/', n, impl, J(r), cdp ? `script ${((b.ScriptDuration - a.ScriptDuration) * 1e3).toFixed(1)}ms layouts ${b.LayoutCount - a.LayoutCount} recalc ${b.RecalcStyleCount - a.RecalcStyleCount}` : '')
+  }
+  await p.browser.close()
+})
+// What a scroll past the change of titles reads, and of what.
+await go('scroll4', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.page.evaluate(SPY)
+  const cdp = E === 'chromium' ? await p.page.context().newCDPSession(p.page) : undefined; await cdp?.send('Performance.enable')
+  const mets = async () => cdp ? Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])) : {}
+  for (const [where, s] of [['window', { win: 1 }], ['pane', { w: 520, h: 600 }]]) for (const grown of [0, 40, 700, 'before the first scroll']) for (const [st, step] of [['2px', 2], ['5px', 5]]) for (const impl of ['prev', 'calm', 'new']) {
+    await clean(p); await p.mount({ impl, body: 2000, col: mid(380), ...s, props: { ...FULL, size: 'md' } }); await wait(p, 300)
+    if (grown) { await p.page.evaluate((g) => { document.getElementById('content').style.blockSize = 2000 + (+g || 900) + 'px' }, grown); if (grown !== 'before the first scroll') await wait(p, 300) }
+    const a = await mets(); const r = await p.page.evaluate(async (step) => { R = {}; count(true); const s = document.getElementById('scroller') ?? document.scrollingElement, at = []; let was = 0; for (let i = 1; i <= 60; i++) { s.scrollTop = i * step; await nextf(); const n = Object.values(R).reduce((x, y) => x + y, 0); if (n > was) at.push([i * step, n - was]); was = n } const c = count(false); return { all: was, at, R, full: c.full, ask: c.ask, style: c.style, cw: c.cw } }, step); const b = await mets()
+    console.log('SCROLL4', E, where, 'grown', grown, st, impl, J(r), cdp ? `layouts ${b.LayoutCount - a.LayoutCount} recalc ${b.RecalcStyleCount - a.RecalcStyleCount} script ${((b.ScriptDuration - a.ScriptDuration) * 1e3).toFixed(1)}ms` : '')
+  }
+  await p.browser.close()
+})
+// The page grows, is scrolled past the change of titles and back. Is it as a page that did not grow, and as measured afresh?
+await go('back4', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  const clip = { x: 0, y: 0, width: 500, height: 200 }, shot = () => p.page.screenshot({ clip }), S = {}
+  for (const [where, s] of [['window', { win: 1 }], ['pane', { w: 520, h: 600 }]]) for (const w of [379, 379.5, 380, 340.25]) for (const size of ['md', 'lg']) for (const [how, stops] of Object.entries({ 'by steps': Array.from({ length: 35 }, (_, i) => (i + 1) * 4), 'at once': [140], 'to 140 by steps, back at once': Array.from({ length: 35 }, (_, i) => (i + 1) * 4), 'half way, 60': [60], 'twice': [140, 0, 140] })) for (const grown of [0, 40]) {
+    const out = [], ref = {}
+    for (const impl of ['prev', 'calm', 'new']) {
+      await clean(p); await p.mount({ impl, body: 2000, col: mid(w), ...s, props: { ...FULL, size } }); await wait(p, 250)
+      const at = [0, 24, 60], before = []; const first = await p.page.evaluate(() => vals())
+      if (grown) { await height(p, 2000 + grown); await wait(p, 200) }
+      await p.page.evaluate(() => count(true))
+      for (const o of stops) { await p.at(o); await frames(p) }
+      const up = how.includes('back at once') || how === 'at once' ? [0] : stops.toReversed().map((o) => Math.max(0, o - 4)).concat(0)
+      for (const o of up) { await p.at(o); await frames(p) } await wait(p, 300)
+      const now = await p.page.evaluate(() => vals()), full = (await p.page.evaluate(() => count(false))).full, m = []
+      m.push(await shot()); for (const o of [24, 60]) { await p.at(o); await wait(p, 60); m.push(await shot()) } await p.at(0); await wait(p, 100)
+      await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2() }); await wait(p, 100); const fresh = await p.page.evaluate(() => vals()), f = [await shot()]; for (const o of [24, 60]) { await p.at(o); await wait(p, 60); f.push(await shot()) }
+      const px = await pics(p, m, f), st = off(now, fresh), bad = !st.endsWith('as fresh') || now.n !== fresh.n
+      out.push(`${impl} full ${full} ${st} px ${J(px)}`); const q = ((S[`${how} grown ${grown}`] ??= { rows: 0 })[impl] ??= [0, 0]); if (bad) q[0]++; if (px.some(Boolean)) q[1]++
+    }
+    S[`${how} grown ${grown}`].rows++; console.log('BACK4', E, where, w, size, how, 'grown', grown, '|', out.join(' | '))
+  }
+  for (const [n, q] of Object.entries(S)) console.log('BACK4SUM', E, n, J(q))
+  await p.browser.close()
+})
+// The way back after the page has grown, against the page that did not grow.
+const CENTRE = async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const k = i.width / 500, a = [119, 34, 230, 24].map((n) => Math.round(n * k)), d = g.getImageData(...a).data; let sum = 0, at = 0; for (let j = 0; j < d.length; j += 4) { const v = 255 - d[j + 1]; sum += v; at += v * ((j / 4) % a[2]) } return (at / sum / k).toFixed(3) }
+await go('back5', async () => {
+  const fs = await import('node:fs')
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  const clip = { x: 0, y: 0, width: 500, height: 200 }
+  for (const [where, s] of [['window', { win: 1 }], ['pane', { w: 520, h: 600 }]]) for (const w of (process.env.WID ?? '379,379.5,380,340.25').split(',').map(Number)) for (const size of ['md', 'lg']) {
+    const base = {}, out = []
+    for (const grown of [0, 40]) for (const impl of ['prev', 'calm', 'new']) {
+      await clean(p); await p.mount({ impl, body: 2000, col: mid(w), ...s, props: { ...FULL, size } }); await wait(p, 250)
+      if (grown) { await height(p, 2000 + grown); await wait(p, 200) }
+      const m = {}; for (let o = 0; o <= 160; o += 4) { await p.at(o); await frames(p); if (o % 16 === 0) m[o] = await p.page.screenshot({ clip }) }
+      for (let o = 156; o >= 0; o -= 4) { await p.at(o); await frames(p); if (o % 8 === 0) m[-o || 'top'] = await p.page.screenshot({ clip }); if (o === 64) m.v = await p.page.evaluate(() => ({ full: 0, v: vals(), t: [...document.querySelectorAll('header h1, header h1 *, header p')].map((e) => { const c = getComputedStyle(e); return [e.localName, c.opacity, c.transform, c.willChange, c.translate, e.getAnimations().length] }) })) }
+      // Once more, stopped on the way back for a second and a half, and then down again from the top.
+      for (const o of [160, 100, 64]) { await p.at(o); await frames(p) } await wait(p, 1500); m.held = await p.page.screenshot({ clip }); m.shift = await p.page.evaluate(CENTRE, 'data:image/png;base64,' + m.held.toString('base64'))
+      await p.at(0); await frames(p); await p.at(64); await wait(p, 300); m.again = await p.page.screenshot({ clip })
+      if (!base.m) base.m = m; const d = []; for (const k of Object.keys(m)) if (k !== 'v' && k !== 'shift' && !m[k].equals(base.m[k])) d.push([k, (await p.diff(m[k], base.m[k])).n]); out.push(`${impl} ${d.length} differ ${J(d.slice(0, 3))} last ${J(d.slice(-3))} centre ${m.shift}${J(m.v) === J(base.m.v) ? '' : ' STYLE ' + J(m.v).slice(0, 700)}`)
+      if (process.env.SAVE && w === 380 && size === 'md' && where === 'window') fs.writeFileSync(`${process.env.SAVE}/${grown}-${impl}.png`, m[-64])
+      if (impl === 'new') out.push(grown ? '' : '\n  GROWN')
+    }
+    console.log('BACK5', E, where, w, size, out.join(' | '))
+  }
+  await p.browser.close()
+})
+// Scrolled past the change of titles after the page has grown: what is drawn, and how long the frames are.
+await go('grown', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  const cdp = E === 'chromium' ? await p.page.context().newCDPSession(p.page) : undefined
+  for (const [where, s] of [['window', { win: 1 }], ['pane', { w: 520, h: 600 }]]) for (const w of [379, 380]) for (const grown of [0, 40]) {
+    const pics4 = {}
+    for (const impl of ['prev', 'new']) {
+      await clean(p); await p.mount({ impl, body: 2000, col: mid(w), ...s, props: { ...FULL, size: 'md' } }); await wait(p, 300)
+      if (grown) { await height(p, 2000 + grown); await wait(p, 200) }
+      const m = []; await p.page.evaluate(() => count(true)); for (let o = 0; o <= 140; o += 4) { await p.at(o); await frames(p); if (o % 8 === 0 || (o > 90 && o < 130)) m.push([o, await p.page.screenshot({ clip: { x: 0, y: 0, width: 500, height: 200 } })]) }
+      const full = (await p.page.evaluate(() => count(false))).full; for (let o = 140; o >= 0; o -= 4) { await p.at(o); await frames(p); if (o % 8 === 0) m.push([-o, await p.page.screenshot({ clip: { x: 0, y: 0, width: 500, height: 200 } })]) }
+      pics4[impl] = { m, full }
+    }
+    const d = []; for (let i = 0; i < pics4.prev.m.length; i++) { const [a, b] = [pics4.prev.m[i], pics4.new.m[i]]; if (!a[1].equals(b[1])) d.push([a[0], (await p.diff(a[1], b[1])).n]) }
+    console.log('GROWN', E, where, w, 'grown', grown, 'pictures', pics4.prev.m.length, 'differ', J(d), 'full', pics4.prev.full, pics4.new.full)
+  }
+  for (const rows of [0, 2000]) for (const thr of cdp ? [1, 4] : [1]) for (const grown of [0, 40]) for (const impl of ['prev', 'calm', 'new', 'prev', 'calm', 'new']) {
+    await clean(p); await p.mount({ impl, body: 2000, col: mid(380), win: 1, props: { ...FULL, size: 'md' } })
+    await p.page.evaluate((n) => { const c = document.getElementById('content'); if (n) { c.style.blockSize = 'auto'; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.innerHTML = '<b>Item</b> <span>Supporting line ' + i + '</span>'; c.append(d) } } }, rows); await wait(p, 400); await p.at(0); await wait(p, 200)
+    if (grown) await p.page.evaluate(() => { const d = document.createElement('div'); d.style.blockSize = '40px'; document.getElementById('content').append(d); if (!document.getElementById('content').children.length) 0; document.getElementById('content').style.paddingBlockEnd = '40px' }); await wait(p, 300)
+    if (thr > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: thr })
+    const r = await p.page.evaluate(async () => { count(true); const s = document.scrollingElement, fs = []; let q = performance.now(); for (let i = 1; i <= 80; i++) { s.scrollTop = i * 2; await nextf(); const n = performance.now(); fs.push([i * 2, Math.round(n - q)]); q = n } const c = count(false); const t = fs.toSorted((a, b) => b[1] - a[1]); return { full: c.full, longest: t.slice(0, 4), over20: fs.filter((x) => x[1] > 20).length } })
+    if (thr > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    console.log('GROWNCOST', E, 'rows', rows, 'x' + thr, 'grown', grown, impl, J(r))
+  }
+  await p.browser.close()
+})
+console.log('END BARS', E, G, K)

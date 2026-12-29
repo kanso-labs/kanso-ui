@@ -351,6 +351,14 @@ function P({
   flushSync(() => r.render(<P {...spec} />))
   ;(window as any).detached = { held, root: r }
 }
+;(window as any).mountBeside = (spec: any) => {
+  const held = document.createElement('div')
+  held.id = 'outer'
+  document.body.append(held)
+  const r = createRoot(held)
+  flushSync(() => r.render(<P {...spec} />))
+  ;(window as any).detached = { held, root: r }
+}
 ;(window as any).unmount = () => flushSync(() => root.render(null))
 ;(window as any).update = (spec: any) =>
   flushSync(() => root.render(<P {...spec} />))

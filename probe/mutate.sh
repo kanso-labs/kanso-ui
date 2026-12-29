@@ -13,7 +13,7 @@ P
 then T "$1"; fi; cp /tmp/backup "$2"; }
 case $1 in
 1)
-run ends-on-document $H 'const home = bar.getRootNode()' 'const home = document'
+run ends-on-document $H 'root instanceof ShadowRoot ? root : document' 'document'
 run page-not-told-apart $H '(target === page || target.contains(bar))' 'target.contains(bar)'
 run page-not-watched $H '      sizes.observe(page)
 ' ''
@@ -43,13 +43,12 @@ run nothing-is-harmless $H '/^(?:background.*|border.*radius|boxShadow|clipPath|
 3)
 run all-is-harmless $H '/^(?:background.*|border.*radius|boxShadow|clipPath|.*color|composite|computedOffset|easing|.*filter|offset|opacity|outline.*|textShadow|visibility|(?:webkit)?mask.*)$/iu' '/^/u'
 run old-harmless-list $H '/^(?:background.*|border.*radius|boxShadow|clipPath|.*color|composite|computedOffset|easing|.*filter|offset|opacity|outline.*|textShadow|visibility|(?:webkit)?mask.*)$/iu' '/^(?:background.*|boxShadow|.*color|composite|computedOffset|easing|.*filter|offset|opacity|visibility)$/iu'
-run paused-carries $H '            playState === '\''running'\'' &&
+run paused-carries $H '    playState === '\''running'\'' &&
 ' ''
-run any-timeline-carries $H '            timeline === document.timeline &&
-' ''
+run any-timeline-carries $H 'if (animation.timeline === document.timeline) {' 'if (animation) {'
 run bar-itself-not-looked-at $H '    let node: Element | null = bar;' '    let node: Element | null = bar.parentElement;'
-run never-carried $H 'carriersOf(bar).length === 0)' 'true)'
-run carried-though-unmoved $H '      (!isMoved || now' '      (now';;
+run never-carried $H '!animationsAround(bar).some(mayCarry))' 'true)'
+run carried-though-unmoved $H '      (!isMoved ||' '      (false ||';;
 4)
 run gives-up-at-once $H 'const MOVES_FOR = 2000' 'const MOVES_FOR = 0'
 run gives-up-soon $H 'const MOVES_FOR = 2000' 'const MOVES_FOR = 700'
@@ -76,11 +75,11 @@ run owed-not-looked-at $H '(isAtRest || isOwed)' 'isAtRest'
 run given-up-not-kept $H '    isGivenUp = !isAtRest
 ' ''
 run always-whole $H '    const answers = isMoved && (' '    const answers = ('
-run finished-not-heard $H '        hear(finished, listener)
-' ''
-run finished-heard-each-time $H 'if (!heard.has(finished)) {' 'if (true) {'
-run cut-short-not-heard $H 'void finished.then(onEnd, onEnd)' 'void finished.then(onEnd, () => {})'
-run finished-heard-after-unmount $H '    listener.onEnd = undefined
+run not-heard $H '    hear()
+    if (answers)' '    if (answers)'
+run heard-each-time $H 'if (!heard.has(animation)) {' 'if (animation) {'
+run no-cancel $H "['cancel', 'finish', 'remove']" "['finish', 'remove']"
+run heard-after-unmount $H '    hearing.abort()
 ' '';;
 7)
 run width-waits-for-quiet $H '        waits = 0
@@ -107,11 +106,11 @@ run given-up-for-ever $H '    isGivenUp = false
 run quiet-not-put-off $H '      clearTimeout(quiet)
       quiet = setTimeout' '      quiet = setTimeout'
 run quiet-left-at-end $H '    clearTimeout(quiet)
-    listener' '    listener'
+    hearing' '    hearing'
 run move-left-at-end $H '    cancelAnimationFrame(move)
     clearTimeout(quiet)
-    listener' '    clearTimeout(quiet)
-    listener'
+    hearing' '    clearTimeout(quiet)
+    hearing'
 run ask-while-moving $H '} else if (move === 0) {' '} else {'
 run place-in-frame-not-given $H '        ask(at)' '        ask()'
 run place-always-asked $H '        !isSamePlace(place, at, 1)' '        true'
@@ -130,6 +129,29 @@ run tall-not-compared $H '    Math.abs(one.tall - other.tall) <= 0.01 &&
 run down-not-compared $H 'Math.abs(one.down - other.down) <= down' '(down > -1)';;
 10)
 run gone-bar-minded $H '        (bar.isConnected &&' '        (true &&';;
+11)
+run no-finish $H "['cancel', 'finish', 'remove']" "['cancel', 'remove']"
+run no-remove $H "['cancel', 'finish', 'remove']" "['cancel', 'finish']"
+run heard-only-as-measured $H '    hear()
+    if (answers) {
+' '    if (answers) {
+      hear()
+'
+run heard-as-it-is-written $H '    hear()
+    if (answers) {
+      remeasure()
+    }' '    if (answers) {
+      remeasure()
+    }
+    hear()'
+run heard-once $H '{ signal: hearing.signal }' '{ once: true, signal: hearing.signal }'
+run heard-while-it-runs $H 'if (!heard.has(animation)) {' "if (!heard.has(animation) && animation.playState === 'running') {"
+run heard-not-over $H 'if (!heard.has(animation)) {' "if (!heard.has(animation) && animation.playState !== 'finished') {";;
+12)
+run heard-if-it-moves $H 'if (!heard.has(animation)) {' 'if (!heard.has(animation) && mayCarry(animation)) {'
+run heard-at-own-root $H 'root instanceof ShadowRoot ? root : document' 'root'
+run ask-not-askagain $H 'addEventListener(type, askAgain,' 'addEventListener(type, () => ask(),'
+run ends-not-at-all $H 'home.addEventListener(type, onEnded' 'home.addEventListener(type + 1, onEnded';;
 whole)
 for i in 1 2 3 4 5; do for f in travelling following action-label; do t whole-$i $f; done; done;;
 esac
