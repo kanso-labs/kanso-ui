@@ -15,18 +15,8 @@ jobs:
       max-parallel: 14
       matrix:
         include:
-          - {browser: chromium, group: rest}
           - {browser: chromium, group: film}
-          - {browser: chromium, group: trace}
-          - {browser: chromium, group: ident}
-          - {browser: firefox, group: ident}
-          - {browser: webkit, group: ident}
-          - {browser: chromium, group: clock}
-          - {browser: firefox, group: clock}
-          - {browser: webkit, group: clock}
-          - {browser: chromium, group: label}
-          - {browser: firefox, group: label}
-          - {browser: webkit, group: label}
+          - {browser: chromium, group: rest}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -57,35 +47,5 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: look-${{ matrix.browser }}-${{ matrix.group }}
-          path: probe-out/
-          retention-days: 7
-  break:
-    name: Break the code on purpose, part ${{ matrix.part }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-      - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.9.1
-        with:
-          ignore-scripts: true
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-      - name: Build tokens
-        run: npm run tokens:build
-      - name: Break
-        run: |
-          mkdir -p probe-out
-          bash probe/mutate.sh ${{ matrix.part }} 2>&1 | tee probe-out/log.txt
-      - name: Upload what was found
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: break-${{ matrix.part }}
           path: probe-out/
           retention-days: 7

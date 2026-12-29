@@ -92,6 +92,7 @@ await go('rest', async () => {
             base[impl] = top
             const d = base.last ? await p.diff(base.last.all, top.all) : {}
             console.log('REST', how, scheme, w, bn, impl, 'off-line', J(top.n), 'bar against 0.74.0', d.n, d.max, J(d.box ?? null), 'will', top.will, 'layers', top.layers.length)
+            if (impl === 'last' && scheme === 'light' && how !== 'window') console.log('LAYERS', how, w, bn, impl, 'top', J(top.layers))
             if (impl === 'prev' || impl === 'new') {
               await p.at(200); await p.page.waitForTimeout(700)
               const down = [await p.page.evaluate(() => getComputedStyle(document.querySelector('header [inert]')).willChange), await layers()]
@@ -200,11 +201,11 @@ await go('film', async () => {
   const W = 460, H = 130
   const grab = (a) => ['-loglevel', 'error', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', '60', ...a]
   const cells = []
-  for (const [name, s, w] of [['whole', LAB.bare, 400], ['half', LAB.bare, 401], ['half kicker', LAB.kicker, 401], ['half rtl', LAB.rtl, 401], ['half lg', LAB.lg, 401]])
+  for (const [name, s, w] of [['whole subtitle', LAB.subtitle, 400], ['half subtitle', LAB.subtitle, 401], ['whole', LAB.bare, 400], ['half', LAB.bare, 401], ['half kicker', LAB.kicker, 401], ['half rtl', LAB.rtl, 401], ['half lg', LAB.lg, 401]])
     for (const impl of ['last', 'prev', 'new']) {
       const p = await openPage(E, { viewport: null }, { headless: false, args: ['--window-size=520,800', '--window-position=20,20', '--enable-lcd-text'] })
       await p.mount({ impl, win: 1, ...s, around: { inlineSize: w, marginInline: 'auto' } })
-      await p.css('paint', '#content{background:#fff!important}header h1{color:#f00!important}header [inert]>*{color:#00f!important}')
+      await p.css('paint', '#content{background:#fff!important}header h1{color:#f00!important}header [inert]>*{color:#00f!important}header button,header a{background:#ddd!important;color:#000!important}header button *,header a *{color:#000!important}')
       await p.page.bringToFront()
       await p.page.evaluate(() => { const d = document.createElement('div'); d.id = 'mark'; d.style.cssText = 'position:fixed;inset:0;background:#f0f;z-index:99999'; document.body.append(d) })
       await p.page.waitForTimeout(400)
