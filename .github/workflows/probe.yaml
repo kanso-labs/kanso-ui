@@ -14,15 +14,14 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        browser: [chromium, firefox, webkit]
-        group: ['ident1', 'ident1.5', 'ident2', 'step', 'length', 'lengths', 'label', 'still', 'large']
         include:
-          - {browser: chromium, group: gestwhole}
           - {browser: chromium, group: gesthalf}
-          - {browser: chromium, group: gestmore}
-          - {browser: chromium, group: trace2}
+          - {browser: chromium, group: labelrest}
           - {browser: chromium, group: finger}
           - {browser: chromium, group: weight}
+          - {browser: chromium, group: identadd}
+          - {browser: firefox, group: identadd}
+          - {browser: webkit, group: identadd}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -44,7 +43,7 @@ jobs:
           timeout 120 bash -c 'until curl -sf localhost:5199/probe.html > /dev/null; do sleep 1; done'
           node probe/warm.mjs "$B" 2>&1 | tee probe-out/warm.txt
           case $G in
-            gest*) sudo apt-get install -y ffmpeg xvfb > /dev/null; xvfb-run -a -s "-screen 0 600x900x24" node probe/comp.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
+            gest*|labelrest) sudo apt-get install -y ffmpeg xvfb > /dev/null; xvfb-run -a -s "-screen 0 600x900x24" node probe/comp.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
             ident*|trace2) node probe/comp.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt;;
             *) node probe/step.mjs "$B" "$G" 2>&1 | tee probe-out/log.txt; node probe/next.mjs "$B" "$G" 2>&1 | tee -a probe-out/log.txt;;
           esac
@@ -53,65 +52,5 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: look-${{ matrix.browser }}-${{ matrix.group }}
-          path: probe-out/
-          retention-days: 7
-  break:
-    name: Break the code on purpose, part ${{ matrix.part }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 14
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-      - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.9.1
-        with:
-          ignore-scripts: true
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-      - name: Build tokens
-        run: npm run tokens:build
-      - name: Break
-        run: |
-          mkdir -p probe-out
-          bash probe/mutate.sh ${{ matrix.part }} 2>&1 | tee probe-out/log.txt
-      - name: Upload what was found
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: break-${{ matrix.part }}
-          path: probe-out/
-          retention-days: 7
-  again:
-    name: Run the tests again
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-      - name: Set up Node
-        uses: kanso-labs/actions/setup-node@v4.9.1
-        with:
-          ignore-scripts: true
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-      - name: Build tokens
-        run: npm run tokens:build
-      - name: Test five times
-        run: |
-          mkdir -p probe-out
-          for i in 1 2 3 4 5; do
-            npx vitest run --project unit src/components/app-bar/travelling.test.tsx src/components/app-bar/following.test.tsx src/components/app-bar/action-label.test.tsx > probe-out/again-$i.txt 2>&1
-            echo "AGAIN $i exit $?" | tee -a probe-out/log.txt; sed 's/\x1b\[[0-9;]*m//g' probe-out/again-$i.txt | grep -E '^ *(Tests|Test Files|×|FAIL)' | sort -u | tee -a probe-out/log.txt
-          done
-      - name: Upload what was found
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: again
           path: probe-out/
           retention-days: 7

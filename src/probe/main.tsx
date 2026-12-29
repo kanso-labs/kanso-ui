@@ -52,6 +52,19 @@ const N: Record<string, any> = {
       Add item
     </Button>
   ),
+  addTwo: (
+    <>
+      <Button collapsesLabel href="#a" icon={<D />} variant="accent">
+        Add item
+      </Button>
+      <IconButton aria-label="A">
+        <D />
+      </IconButton>
+      <IconButton aria-label="B">
+        <D />
+      </IconButton>
+    </>
+  ),
   wide: <div style={{ inlineSize: 200, blockSize: 40, background: '#8a8' }} />,
   wide130: (
     <div style={{ inlineSize: 130, blockSize: 40, background: '#8a8' }} />

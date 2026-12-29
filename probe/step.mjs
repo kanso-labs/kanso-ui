@@ -1,5 +1,6 @@
 /* oxlint-disable */
 import { J, L1, openPage, OUT, part, r1, T2, T3 } from './lib.mjs'
+const landing = (v) => Math.max(parseFloat(v['--app-bar-swap-from']) || 0, parseFloat(v['--app-bar-dock-from']) || 0)
 const E = process.argv[2]
 const only = process.argv[3]?.split(',')
 const go = (n, f) => (!only || only.includes(n) ? part(n, f) : undefined)
@@ -130,7 +131,7 @@ await go('step', async () => {
             return { ...out, first, rest: [x.o, x.op, x.cop, x.small] }
           },
           [
-            f1(v, 'swap-from') || f1(v, 'dock-from') || 40,
+            landing(v) || 40,
             f1(v, 'rule-to') || 130,
           ],
         )
@@ -195,7 +196,7 @@ await go('weight', async () => {
         for (const impl of ['last', 'prev', 'new']) {
           await p.mount({ impl, ...s })
           const v = await p.vars()
-          const from = f1(v, 'swap-from') || f1(v, 'title-from'),
+          const from = landing(v),
             to = f1(v, 'swap-to') || f1(v, 'leave-to')
           // The title alone, at rest, and where its first line is.
           await p.at(400)
@@ -992,7 +993,7 @@ await go('finger', async () => {
     for (const off of [-2, -1, -0.5, 0, 0.5, 1, 2]) {
       await place(t, 'new', spec)
       const v = await t.vars()
-      const swap = f1(v, 'swap-from')
+      const swap = landing(v)
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
         touchPoints: [{ x: 200, y: 300 }],

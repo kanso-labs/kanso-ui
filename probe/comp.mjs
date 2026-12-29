@@ -215,11 +215,15 @@ const tableOf = async (p) => {
     p.table.push(boxes(await (async () => { await p.page.waitForTimeout(25); return one(p.box) })(), 0))
   }
 }
-const gesture = async (p, { from, to, block, jump, speed = 500 }) => {
+const gesture = async (p, { from, to, block, jump, via, speed = 500 }) => {
   await p.at(from === undefined ? 0 : from)
   await p.page.waitForTimeout(350)
   if (jump !== undefined) { await p.at(jump); await p.page.waitForTimeout(350) }
-  const at = jump ?? from ?? 0
+  if (via !== undefined) {
+    await p.cdp.send('Input.synthesizeScrollGesture', { x: 240, y: 500, yDistance: (jump ?? from ?? 0) - via, speed, gestureSourceType: 'mouse', preventFling: true })
+    await p.page.waitForTimeout(500)
+    await p.page.evaluate(() => scrollY) }
+  const at = via ?? jump ?? from ?? 0
   await p.page.evaluate((ms) => {
     window.long = null
     if (!ms) return
@@ -298,7 +302,7 @@ await go('gesthalf', async () => {
     await tableOf(p)
     await p.at(0)
     console.log('GESTPAGE half', impl, 'animations at rest', await p.page.evaluate(() => document.querySelector('header h1').getAnimations().length), 'headline left', await p.page.evaluate(() => document.querySelector('header h1').getBoundingClientRect().left))
-    await report('half ' + impl, p, { top: { from: 0, to: 180 }, topslow: { from: 0, to: 60, speed: 150, blocks: [0] }, upmid: { from: 0, jump: 45, to: 0 }, uppast: { from: 0, jump: 140, to: 0 }, uppastslow: { from: 0, jump: 90, to: 40, speed: 150, blocks: [0, 400] }, up: { from: 140, to: 0, blocks: [400] } }, 4, cells)
+    await report('half ' + impl, p, { top: { from: 0, to: 180 }, topslow: { from: 0, to: 60, speed: 150, blocks: [0] }, upmid: { from: 0, jump: 45, to: 0 }, uppast: { from: 0, jump: 140, to: 0 }, uppastslow: { from: 0, jump: 90, to: 40, speed: 150, blocks: [0, 400] }, up: { from: 140, to: 0, blocks: [400] }, upmid2: { from: 0, jump: 45, via: 140, to: 0, blocks: [0, 400] }, upread: { from: 0, via: 140, to: 0, blocks: [0, 400] } }, 4, cells)
     await p.browser.close()
   }
   await sheet('gest-half', cells)
@@ -354,6 +358,125 @@ await go('gestmore', async () => {
           out.push(`${r.sum} (${r.moved} offsets, long ${J(r.long)})`)
         }
         console.log('GEST', name, impl, from, '>', to, '->', out.join(' ; '))
+        await p.browser.close()
+      }
+})
+// The bar beside a button that gives up its label, with nothing on a clock.
+await go('identadd', async () => {
+  for (const k of [1, 1.5, 2]) {
+    const p = await openPage(E, { deviceScaleFactor: k })
+    await p.css('clock', '*,*::before,*::after{transition:none!important}')
+    for (const [name, s] of Object.entries({ add: { props: { trailing: 'add', ...SUB } }, addHalf: { ...col(0.5), props: { trailing: 'add', headline: L1, ...SUB } }, addOwn: { props: { trailing: 'add', headline: '1,234.56', collapsedHeadline: '1,234', ...SUB } } })) {
+      const got = []
+      for (const impl of ['prev', 'new']) {
+        await place(p, impl, s)
+        const m = []
+        for (const o of [...Array(96).keys(), ...[...Array(96).keys()].reverse()]) {
+          await p.at(o)
+          await p.page.evaluate(() => frames2())
+          m.push([o, await p.page.screenshot({ clip: { x: 0, y: 0, width: 420, height: 230 } })])
+        }
+        got.push(m)
+      }
+      const bad = []
+      for (let i = 0; i < got[0].length; i++) if (!got[0][i][1].equals(got[1][i][1])) { const d = await p.diff(got[0][i][1], got[1][i][1]); if (d.n) bad.push([got[0][i][0], d.n, d.max, d.box]) }
+      console.log('IDENTADD', E, k, name, got[0].length, bad.length ? `DIFFER ${bad.length} ${J(bad.slice(0, 6))}` : 'identical')
+    }
+    await p.browser.close()
+  }
+})
+
+
+// The label at rest: how its edges are smoothed, and what layer it is in. The bar is the one it was
+// seen on: in a pane of its own, the label first in the slot with two icon buttons after it.
+await go('labelrest', async () => {
+  for (const [how, launch] of [['headless', { args: ['--enable-lcd-text'] }], ['window', { headless: false, args: ['--enable-lcd-text'] }]])
+    for (const scheme of how === 'window' ? ['light'] : ['light', 'dark'])
+      for (const w of [1280, 390]) {
+        const p = await openPage(E, { viewport: { width: w, height: 700 } }, launch)
+        await p.css('scheme', `:root{color-scheme:${scheme}}`)
+        const cdp = await p.ctx.newCDPSession(p.page)
+        await cdp.send('DOM.enable'); await cdp.send('LayerTree.enable')
+        const bars = {
+          'kicker': { headline: 'Headline of the page', kicker: 'Kicker', leading: null, trailing: 'addTwo' },
+          'subtitle': { headline: 'Headline of the page', trailing: 'addTwo', ...SUB },
+          'no kicker, no subtitle': { headline: 'Headline of the page', trailing: 'addTwo' },
+          'label alone': { headline: 'Headline of the page', trailing: 'add' },
+          'own headline': { headline: 'Headline of the page', collapsedHeadline: 'Headline', kicker: 'Kicker', trailing: 'addTwo' },
+        }
+        for (const [bn, props] of Object.entries(bars)) {
+          const look = async (impl, extra, reduce) => {
+            let L
+            const f = (e) => (L = e.layers ?? L)
+            cdp.on('LayerTree.layerTreeDidChange', f)
+            await p.page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' })
+            await p.css('try', extra ?? '')
+            await p.mount({ impl, w: w - 20, h: 600, props })
+            await p.page.waitForTimeout(600)
+            cdp.off('LayerTree.layerTreeDidChange', f)
+            const b = await p.page.evaluate(() => {
+              const q = [...document.querySelectorAll('header button, header a')].find((e) => e.textContent.includes('Add item')).getBoundingClientRect()
+              return { x: Math.floor(q.left), y: Math.floor(q.top), width: Math.ceil(q.width) + 1, height: Math.ceil(q.height) }
+            })
+            const shot = await p.page.screenshot({ clip: b })
+            // Pixels whose colour is off the line between the ground and the ink: only smoothing per subpixel makes them.
+            const lcd = await p.page.evaluate(async (s) => {
+              const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode()
+              const c = document.createElement('canvas'); c.width = i.width; c.height = i.height
+              const x = c.getContext('2d'); x.drawImage(i, 0, 0)
+              const d = x.getImageData(0, 0, i.width, i.height).data
+              const at = (q) => [d[q], d[q + 1], d[q + 2]]
+              const n = new Map()
+              const x0 = 44, x1 = i.width - 12
+              const px = []
+              for (let y = 8; y < i.height - 8; y++) for (let a = x0; a < x1; a++) px.push(at((y * i.width + a) * 4))
+              for (const q of px) n.set(q.join(), (n.get(q.join()) ?? 0) + 1)
+              const B = [...n].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number)
+              const dist = (a, b) => Math.hypot(...a.map((v, j) => v - b[j]))
+              const T = px.reduce((a, q) => (dist(q, B) > dist(a, B) ? q : a), B)
+              const u = T.map((v, j) => v - B[j]), l = Math.hypot(...u) || 1
+              let off = 0
+              for (const q of px) { const v = q.map((e, j) => e - B[j]), t = v.reduce((a, e, j) => a + (e * u[j]) / l, 0); if (Math.hypot(...v.map((e, j) => e - (t * u[j]) / l)) > 8) off++ }
+              return off
+            }, shot.toString('base64'))
+            const layers = []
+            for (const l of L ?? []) {
+              if (!l.drawsContent) continue
+              let r = []
+              try { r = (await cdp.send('LayerTree.compositingReasons', { layerId: l.layerId })).compositingReasonIds } catch {}
+              let node = ''
+              try { const d = await cdp.send('DOM.describeNode', { backendNodeId: l.backendNodeId }); node = d.node.nodeName + (d.node.pseudoType ?? '') } catch {}
+              layers.push(`${node} ${Math.round(l.width)}x${Math.round(l.height)}@${Math.round(l.offsetX)},${Math.round(l.offsetY)} ${r.join('+')}`)
+            }
+            return { shot, lcd, layers }
+          }
+          const tag = `${E} ${how} ${scheme} ${w} "${bn}"`
+          const base = await look('old')
+          console.log('LABELREST', tag, '0.73.0 off-line pixels', base.lcd, J(base.layers))
+          for (const impl of ['last', 'prev', 'new']) {
+            const r = await look(impl)
+            const d = await p.diff(base.shot, r.shot)
+            console.log('LABELREST', tag, impl, 'off-line pixels', r.lcd, 'differ from 0.73.0', d.n, d.max, J(r.layers))
+          }
+          const q = await look('new', '', true)
+          console.log('LABELREST', tag, 'new, less motion', 'off-line pixels', q.lcd, q.layers.length, 'layers')
+          if (how === 'headless' && scheme === 'light' && w === 1280)
+            for (const impl of ['prev', 'new'])
+              for (const [what, css] of Object.entries({
+                'as it is': '',
+                'headline not animated': 'header h1{animation:none!important}',
+                'patch not animated': 'header h1::after{animation:none!important}', 'patch not there': 'header h1::after{display:none!important}',
+                'title lines not animated': 'header [inert]>*{animation:none!important}', 'block not animated': 'header [inert]{animation:none!important}',
+                'top bar text gone': 'header [inert]{display:none!important}',
+                'subtitle not animated': 'header p{animation:none!important}',
+                'neither headline nor patch': 'header h1,header h1::after{animation:none!important}',
+                'nothing in the bar animated': 'header *,header *::before,header *::after{animation:none!important}',
+                'slot on its own ground': 'header button{will-change:auto}',
+              })) {
+                const r = await look(impl, css)
+                console.log('LABELTRY', `"${bn}"`, impl, what, 'off-line pixels', r.lcd, r.layers.length, 'layers')
+              }
+        }
         await p.browser.close()
       }
 })
