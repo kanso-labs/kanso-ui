@@ -10,7 +10,7 @@ export const r1 = (x) => (x == null ? x : Math.round(x * 100) / 100)
 export const J = JSON.stringify
 // Scrollbars that take room, in each browser. FFBAR is Firefox's width, 15 unless said.
 export const BARS = {
-  chromium: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+  chromium: process.env.NOBARS ? {} : { ignoreDefaultArgs: ['--hide-scrollbars'] },
   firefox: { firefoxUserPrefs: { 'ui.useOverlayScrollbars': 0, 'widget.gtk.overlay-scrollbars.enabled': false, 'widget.non-native-theme.scrollbar.size.override': +(process.env.FFBAR ?? 15) } },
   webkit: {},
 }
