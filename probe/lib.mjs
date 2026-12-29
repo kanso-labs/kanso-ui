@@ -25,7 +25,7 @@ export async function openPage(engine = 'chromium', opts = {}, launch = {}, init
   await page.addInitScript(() => { window.errs = []; addEventListener('error', (e) => errs.push(String(e.message).slice(0, 90))) })
   if (init) await page.addInitScript(init)
   page.on('pageerror', (e) => process.env.QUIET || console.log('PAGEERROR', e.message.slice(0, 300)))
-  await page.goto('http://localhost:5199/probe.html')
+  for (let i = 0; ; i++) try { await page.goto('http://localhost:5199/probe.html', { timeout: 60000 }); break } catch (e) { if (i > 4) throw e }
   await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
   await page.evaluate(() => {
     window.frames2 = () =>

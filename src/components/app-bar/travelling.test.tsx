@@ -272,6 +272,25 @@ function handed(bar: HTMLElement) {
   )
 }
 
+/**
+ * Moves an element by script, there and back, and has the bar in it asked for on
+ * the way. It stands still between the two for longer than that is waited for.
+ */
+async function holds(element: Element) {
+  const movement = element.animate(
+    [
+      { transform: 'none' },
+      { offset: 0.05, transform: 'translateY(20px)' },
+      { offset: 0.95, transform: 'translateY(20px)' },
+      { transform: 'none' },
+    ],
+    1200,
+  )
+  await wait(200)
+  element.classList.add('on')
+  return movement
+}
+
 /** Has a clock that is ten times as fast for what waits on it. */
 function hurried() {
   const next = window.requestAnimationFrame.bind(window)
@@ -2463,6 +2482,12 @@ describe('the measure', () => {
       `${HOLDER} { transition: 300ms steps(3); } .on ${HOLDER} { transform: scale(0.95); }`,
     ],
     [
+      'a transform of its own that stands still on its way',
+      { around: AROUND, page: {} },
+      `${HOLDER} > header { transition: transform 300ms steps(3, start) !important; }
+       .on ${HOLDER} > header { transform: scale(0.95); }`,
+    ],
+    [
       'a transform that leaves it between two pixels',
       { around: AROUND, page: {} },
       `${HOLDER} { transition: transform 300ms; } .on ${HOLDER} { transform: translateX(20.5px); }`,
@@ -2707,6 +2732,253 @@ describe('the measure', () => {
       expect(handed(page.bar)).not.toEqual(first)
     },
   )
+
+  // The last is one the bar does not know to move nothing.
+  it.each([
+    'mask-position: 10px 10px',
+    'border-radius: 10px',
+    'clip-path: inset(1px)',
+    'text-shadow: 0 0 4px red',
+    'outline-offset: 4px',
+    'perspective-origin: 10px 10px',
+  ])('is made for a width while %s is on its way for ever', async (to) => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes shines { to { ${to}; } }
+      ${HOLDER} { animation: shines 700ms infinite alternate; }
+    `)
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    await frames()
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await wait(1000)
+    expect(count()).toBe(1)
+    expect(movesOf(page.heading)).toBe(1)
+  })
+
+  it('is made for a width while the bar is moved for ever', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes sways { to { transform: translateY(20px); } }
+      ${HOLDER} { animation: sways 140ms ease-in-out infinite alternate; }
+    `)
+    hurried()
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    // Until it is let be.
+    await wait(400)
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await wait(400)
+    expect(count()).toBe(1)
+    expect(movesOf(page.heading)).toBe(1)
+  })
+
+  it('is made for widths that change for ever, and seldom', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes slides { to { margin-inline-end: 41px; } }
+      ${HOLDER} { animation: slides 170ms linear infinite alternate; }
+    `)
+    hurried()
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    // Five times as long as it is waited for.
+    await wait(1000)
+    expect(count()).toBeGreaterThan(0)
+    expect(count()).toBeLessThan(7)
+  })
+
+  // What asks in every frame, after the bar has been let be.
+  it.each<[string, number, (page: ReturnType<typeof open>) => void]>([
+    [
+      'a width',
+      300,
+      () => {
+        ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+      },
+    ],
+    // As long as it may be put off.
+    [
+      'a style',
+      2400,
+      ({ scroller }) => {
+        scroller.style.translate = '0 20px'
+      },
+    ],
+  ])(
+    'is made for %s while something else is written in every frame',
+    async (_, ms, change) => {
+      styled(MIDDLE)
+      hurried()
+      const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+      const { style } = page.scroller
+      const write = async (frame: number) => {
+        style.setProperty('--frame', `${frame}`)
+        await new Promise(requestAnimationFrame)
+      }
+      await frames()
+      const count = measured(page.bar)
+      for (let frame = 40; frame > 0; frame -= 1) {
+        style.transform = `translate(${frame}px, 20px)`
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await write(frame)
+      }
+      style.transform = ''
+      expect(count()).toBe(0)
+      change(page)
+      const until = performance.now() + ms
+      for (let frame = 0; performance.now() < until; frame += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await write(frame)
+      }
+      expect(count()).toBe(1)
+    },
+  )
+
+  // Neither moves on by itself, so nothing has to stand for half a second.
+  it.each(['paused', 'scroll(root)'])(
+    'is made at once in an animation that is %s',
+    async (stands) => {
+      styled(MIDDLE)
+      styled(`
+        @keyframes sways { to { transform: translateY(20px); } }
+        ${HOLDER} { animation: sways 1s linear; }
+        ${HOLDER} { animation-${stands === 'paused' ? 'play-state' : 'timeline'}: ${stands}; }
+      `)
+      const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+      await frames()
+      await frames()
+      expect(page.scroller.getAnimations()).toHaveLength(1)
+      const count = measured(page.bar)
+      ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+      await wait(250)
+      expect(count()).toBe(1)
+    },
+  )
+
+  // Each is still on its way when the bar has long been let be.
+  it.each([
+    ['a transition', 'transition: transform 9s'],
+    ['an animation', 'animation: sways 9s'],
+  ])('is made once %s is cut short', async (_, way) => {
+    styled(`
+      @keyframes sways { from { transform: none; } }
+      .on { ${way}; transform: translateY(20px); }
+    `)
+    hurried()
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    page.scroller.classList.add('on')
+    await wait(500)
+    expect(count()).toBe(0)
+    // Nothing around the bar has another class or style of its own.
+    ruled('.on { animation: none !important; transition: none !important; }')
+    await wait(200)
+    expect(page.scroller.getAnimations()).toHaveLength(0)
+    expect(count()).toBe(1)
+  })
+
+  it('is made after more than a second of a movement by script', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const first = handed(page.bar)
+    page.scroller.animate(
+      { transform: 'translateY(20px)' },
+      { duration: 1400, fill: 'forwards' },
+    )
+    await wait(200)
+    page.scroller.classList.add('on')
+    await wait(1000)
+    expect(count()).toBe(0)
+    await wait(500)
+    expect(count()).toBe(1)
+    expect(handed(page.bar)).not.toEqual(first)
+  })
+
+  it.each([
+    ['ends', () => {}],
+    [
+      'is cut short',
+      (movement: Animation) => {
+        movement.cancel()
+      },
+    ],
+  ])(
+    'is made again once a movement by script that stood still %s',
+    async (_, change) => {
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      const count = measured(page.bar)
+      const first = handed(page.bar)
+      const movement = await holds(page.scroller)
+      await wait(750)
+      expect(count()).toBe(1)
+      expect(handed(page.bar)).not.toEqual(first)
+      change(movement)
+      await wait(600)
+      expect(count()).toBe(2)
+      expect(handed(page.bar)).toEqual(first)
+    },
+  )
+
+  it('is not made of a bar that has gone, whatever ends around it', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const movement = await holds(page.scroller)
+    await wait(750)
+    expect(count()).toBe(1)
+    page.view.unmount()
+    // Back in the page, though no longer a bar that follows it.
+    document.body.append(page.bar)
+    restore.push(() => {
+      page.bar.remove()
+    })
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    movement.cancel()
+    await frames()
+    expect(asks).not.toHaveBeenCalled()
+    for (const type of [
+      'animationcancel',
+      'animationend',
+      'transitioncancel',
+      'transitionend',
+    ]) {
+      document.body.dispatchEvent(new Event(type, { bubbles: true }))
+      // oxlint-disable-next-line no-await-in-loop -- each is heard by itself
+      await frames()
+      expect(asks).not.toHaveBeenCalled()
+    }
+  })
+
+  // Each reads part of it while the bar is elsewhere, so that where it was before
+  // is no longer where those numbers are from.
+  it.each<[string, (page: ReturnType<typeof open>) => Promise<unknown>]>([
+    [
+      'a scroll of a longer page',
+      async (page) => {
+        page.view.getByTestId('content').style.blockSize = '2100px'
+        await page.at(10)
+      },
+    ],
+    ['a finger that has let go', async (page) => dragTo(page, 20)],
+  ])('is made again after %s, back in its place', async (_, reads) => {
+    const page = open()
+    await frames()
+    await frames()
+    const back = ruled(`${HOLDER} { transform: translateX(20px); }`)
+    await reads(page)
+    back()
+    const count = measured(page.bar)
+    page.scroller.classList.add('on')
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
+  })
 
   it('is made in what only fades meanwhile', async () => {
     styled(MIDDLE)

@@ -163,7 +163,7 @@ const COUNT = () => {
   const d = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')
   Object.defineProperty(Element.prototype, 'clientWidth', { ...d, get() { if (C.on) C.cw++; return d.get.call(this) } })
   const g = Element.prototype.getBoundingClientRect
-  Element.prototype.getBoundingClientRect = function () { if (C.on) { C.rect++; if (this.localName === 'header') this.style.position === 'relative' ? C.full++ : C.ask++ } return g.call(this) }
+  Element.prototype.getBoundingClientRect = function () { if (C.on) { C.rect++; if (this.localName === 'header') this.style.position === 'relative' ? (C.full++, (window.fullAt ??= []).push(performance.now())) : C.ask++ } return g.call(this) }
   const s = window.getComputedStyle
   window.getComputedStyle = (...a) => { if (C.on) C.style++; return s(...a) }
   window.count = (on) => { const o = { ...C, observed: [...C.observed] }; Object.assign(C, { cb: 0, scb: 0, observed: [], cw: 0, rect: 0, style: 0, full: 0, ask: 0, on }); return o }
@@ -713,6 +713,135 @@ await go('close', async () => {
           if (process.env.ALL) console.log('CLOSE', E, where, w, 'from', from, name, '\n   ' + out.join('\n   '))
         }
   for (const [n, q] of Object.entries(S)) console.log('CLOSESUM', E, n, '|', Object.entries(q).map(([i, x]) => `${i}: numbers ${x.numbers} pixels ${x.pixels} of ${x.rows} full ${x.full.join('-')} asked ${x.ask.join('-')}`).join(' | '))
+  await clean(p); await p.browser.close()
+})
+
+// The third look: what stands still on its way, what is told of the end, and changes that come late.
+const SHEET3 = `
+@keyframes hold-small { 0%, 100% { transform: none } 12%, 88% { transform: scale(0.95) } }
+@keyframes hold-half { 0%, 100% { transform: none } 12%, 88% { transform: translateX(20.5px) } }
+@keyframes hold-down { 0%, 100% { transform: none } 12%, 88% { transform: translateY(30px) } }
+@keyframes long-small { from { transform: scale(0.95) } } @keyframes long-half { from { transform: translateX(20.5px) } } @keyframes long-down { from { transform: translateY(30px) } }
+@keyframes step-small { from { transform: none } to { transform: scale(0.9) } }
+@keyframes step-half { from { transform: none } to { transform: translateX(41px) } }
+@keyframes step-down { from { transform: none } to { transform: translateY(60px) } }
+${['small', 'half', 'down'].map((m) => `#around.c-hold-${m} { animation: hold-${m} 1600ms linear } #around.c-step-${m} { animation: step-${m} 700ms steps(2) 2 alternate } #around.c-delay-${m} { animation: hold-${m} 900ms linear 700ms } #around.c-long-${m} { animation: long-${m} 3000ms linear }`).join('\n')}
+#around.moves { transition: transform 300ms } #around.small { transform: scale(0.95) } #around.byhalf { transform: translateX(20.5px) }
+#outer { transition: transform 3000ms linear } #outer.half { transform: translateX(20.5px) } #outer.small { transform: scale(0.95) }
+html.rule #around { transform: scale(0.95) }
+`
+const TO = { small: 'scale(0.95)', half: 'translateX(20.5px)', down: 'translateY(30px)' }
+const KF = {
+  hold: (m) => `[{ transform: 'none' }, { transform: '${TO[m]}', offset: 0.12 }, { transform: '${TO[m]}', offset: 0.88 }, { transform: 'none' }], { duration: 1600 }`,
+  step: (m) => `[{ transform: 'none' }, { transform: '${{ small: 'scale(0.9)', half: 'translateX(41px)', down: 'translateY(60px)' }[m]}' }], { duration: 700, easing: 'steps(2)', iterations: 2, direction: 'alternate' }`,
+  delay: (m) => `[{ transform: 'none' }, { transform: '${TO[m]}', offset: 0.12 }, { transform: '${TO[m]}', offset: 0.88 }, { transform: 'none' }], { duration: 900, delay: 700 }`,
+  long: (m) => `[{ transform: '${TO[m]}' }, { transform: 'none' }], { duration: 3000 }`,
+}
+const BAR = "document.getElementById('content').style.blockSize = '2000px'"
+const TRIG = { 'a class': [{ body: 2000 }, `${AR}.classList.add('q')`], 'a scrollbar': [{ body: 300 }, BAR] }
+const LONGS = 3400
+const byScript = (ms, to = 'none', every = '') => `{ const t0 = performance.now(); let t; while ((t = performance.now() - t0) < ${ms}) { ${AR}.style.transform = 'translateX(' + (3 + t / 50) + 'px)'; ${every} await nextf(1) } ${AR}.style.transform = '${to}' }`
+const ruled = "const st = document.createElement('style'); document.body.append(st); st.sheet.insertRule('#around { transform: none }'); const rl = st.sheet.cssRules[0];"
+const H1 = (m, extra = '') => `const a = ${AR}.animate(${KF.hold(m)}); ${extra}`
+const THIRD = {
+  hold: Object.fromEntries(['small', 'half', 'down'].flatMap((m) => ['hold', 'step', 'delay', 'long'].flatMap((k) => Object.entries(TRIG).flatMap(([tn, [s, t]]) => [
+    [`css ${k} ${m}, ${tn}`, [s, `${AR}.classList.add('c-${k}-${m}'); ${t}; await sleep(${LONGS})`]],
+    [`animate ${k} ${m}, ${tn}`, [s, `${AR}.animate(${KF[k](m)}); ${t}; await sleep(${LONGS})`]],
+  ])))),
+  promise: Object.fromEntries(['small', 'half'].flatMap((m) => Object.entries(TRIG).flatMap(([tn, [s, t]]) => Object.entries({
+    'cut short in the hold': `${H1(m)} ${t}; await sleep(1100); a.cancel(); await sleep(400)`,
+    'turned back in the hold': `${H1(m)} ${t}; await sleep(1100); a.reverse(); await sleep(1300)`,
+    'paused after the measure, played on': `${H1(m)} ${t}; await sleep(1000); a.pause(); await sleep(600); a.play(); await sleep(900)`,
+    'paused before the measure, played on': `${H1(m)} ${t}; await sleep(300); a.pause(); await sleep(900); a.play(); await sleep(1700)`,
+    'finished and played again': `${H1(m)} ${t}; await sleep(1100); a.finish(); a.play(); await sleep(2100)`,
+    'finished, then a slow one played again': `const a = ${AR}.animate([{ transform: '${TO[m]}' }, { transform: '${TO[m]}', offset: 0.3 }, { transform: 'none' }], { duration: 3600 }); ${t}; await sleep(1000); a.finish(); a.play(); await sleep(4100)`,
+    'given another rate': `${H1(m)} ${t}; await sleep(1000); a.updatePlaybackRate(0.4); await sleep(2200)`,
+    'given another rate, and back to front': `${H1(m)} ${t}; await sleep(1000); a.updatePlaybackRate(-1); await sleep(1400)`,
+    'a second that lasts, begun at the end of the first': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}', offset: 0.1 }, { transform: '${TO[m]}' }], 1200); ${t}; await a.finished; ${AR}.animate([{ transform: '${TO[m]}' }, { transform: 'none' }], 3000); await sleep(3500)`,
+    'cut short, and a second that lasts': `${H1(m)} ${t}; await sleep(1100); a.cancel(); ${AR}.animate([{ transform: '${TO[m]}' }, { transform: 'none' }], 3000); await sleep(3500)`,
+    'scrubbed for 3s': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], 1000); a.pause(); ${t}; { const t0 = performance.now(); let u; while ((u = performance.now() - t0) < 3000) { a.currentTime = u < 2600 ? u / 2.7 : 960 * (3000 - u) / 400; await nextf(1) } a.currentTime = 0 } await sleep(400)`,
+    'scrubbed, held, and let go': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], 1000); a.pause(); ${t}; a.currentTime = 999; await sleep(700); { const t0 = performance.now(); let u; while ((u = performance.now() - t0) < 300) { a.currentTime = 999 - 3.3 * u; await nextf(1) } a.currentTime = 0 } await sleep(500)`,
+    'filled, then turned back': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], { duration: 300, fill: 'both' }); ${t}; await sleep(900); a.reverse(); await sleep(900)`,
+    'filled, then taken away': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], { duration: 300, fill: 'both' }); ${t}; await sleep(900); a.cancel(); await sleep(700)`,
+    'filled, then back by a second': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], { duration: 300, fill: 'both' }); ${t}; await sleep(900); const b = ${AR}.animate([{ transform: '${TO[m]}' }, { transform: 'none' }], 300); a.cancel(); await sleep(900)`,
+    'moved by a rule of the page, and back': `${ruled} rl.style.transform = '${TO[m]}'; ${t}; await sleep(700); rl.style.transform = 'none'; await sleep(700); st.remove()`,
+  }).map(([n, b]) => [`${n} ${m}, ${tn}`, [s, b]])))),
+  late: {
+    ...Object.fromEntries([0, 500, 1500, 2500, 2950].flatMap((n) => [['a scrollbar', { body: 300 }, BAR], ['a panel', PAN('after', 0), `${PA}.style.inlineSize = '61px'`]].map(([tn, s, t]) => [`3s by script, ${tn} at ${n}`, [s, `setTimeout(() => { ${t} }, ${n}); ${byScript(3000)} await sleep(700)`]]))),
+    '5s by script, a scrollbar at 500': [{ body: 300 }, `setTimeout(() => { ${BAR} }, 500); ${byScript(5000)} await sleep(700)`],
+    '3s by script to half a pixel, a scrollbar at 500': [{ body: 300 }, `setTimeout(() => { ${BAR} }, 500); ${byScript(3000, 'translateX(20.5px)')} await sleep(700)`],
+    '3s by a rule of the page, a scrollbar at 0': [{ body: 300 }, `${ruled} ${BAR}; { const t0 = performance.now(); let t; while ((t = performance.now() - t0) < 3000) { rl.style.transform = 'translateX(' + (3 + t / 50) + 'px) scale(0.96)'; await nextf(1) } rl.style.transform = 'none' } await sleep(700); st.remove()`],
+    '3s by css, a scrollbar at 1000': [{ body: 300 }, `${AR}.classList.add('c-long-small'); await sleep(1000); ${BAR}; await sleep(2700)`],
+    '3s by css, a scrollbar at 2800': [{ body: 300 }, `${AR}.classList.add('c-long-small'); await sleep(2800); ${BAR}; await sleep(900)`],
+    '3s by animate, a scrollbar at 1000': [{ body: 300 }, `${AR}.animate(${KF.long('small')}); await sleep(1000); ${BAR}; await sleep(2700)`],
+    '3s by animate, a scrollbar at 2800': [{ body: 300 }, `${AR}.animate(${KF.long('small')}); await sleep(2800); ${BAR}; await sleep(900)`],
+    ...Object.fromEntries([1900, 1950, 1980, 2000, 2020].flatMap((n) => ['linear', 'ease'].map((e) => [`a transition of ${n}ms ${e}`, [{}, `${AR}.style.transition = 'transform ${n}ms ${e}'; await frames2(); ${AR}.classList.add('small'); await sleep(${n + 700})`]]))),
+    'a transition of 300ms, the page busy for 2.2s in it': [{}, `${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('small'); await sleep(100); { const q = performance.now(); while (performance.now() - q < 2200); } await sleep(700)`],
+    ...Object.fromEntries([0, 100, 500, 3000].flatMap((n) => [['a scrollbar', { body: 300 }, BAR], ['a panel', PAN('after', 0), `${PA}.style.inlineSize = '61px'`], ['a class that moves it', {}, `${AR}.classList.add('byhalf')`], ['a class that makes it smaller', {}, `${AR}.classList.add('small')`]].map(([tn, s, t]) => [`3s by script, a writer each 50ms, ${tn} ${n} later`, [s, `${byScript(3000, '')} let i = 0; const tick = () => { if (window.stop) return; ${AR}.style.setProperty('--x', i++); setTimeout(tick, 50) }; window.stop = false; tick(); await sleep(${n}); ${t}; await sleep(${tn.startsWith('a class') ? 2600 : 500})`]]))),
+    '3s by script and a writer, both going on, a scrollbar': [{ body: 300 }, `setTimeout(() => { ${BAR} }, 2600); ${byScript(6000, '')} await sleep(700)`],
+  },
+  root: {
+    ...Object.fromEntries(['small', 'half'].map((m) => [`attached after it is made, 3s around it, ${m}`, ['detached', `document.getElementById('outer').className = '${m}'; await sleep(3700)`]])),
+    ...Object.fromEntries(['small', 'half'].map((m) => [`attached after it is made, 3s around it, ${m}, a scrollbar`, ['detached300', `document.getElementById('outer').className = '${m}'; ${BAR}; await sleep(3700)`]])),
+    ...Object.fromEntries(['small', 'half'].map((m) => [`attached after it is made, 3s around it and back, ${m}, a scrollbar`, ['detached300', `const o = document.getElementById('outer'); o.className = '${m}'; ${BAR}; await sleep(2300); o.className = ''; await sleep(3700)`]])),
+  },
+}
+const TIMES = `window.timeline = () => { const T = []; let last = ''; const t0 = performance.now(); let on = true; const see = () => { if (!on) return; const { v, n } = vals(), s = JSON.stringify(v); if (s !== last) { last = s; T.push([Math.round(performance.now() - t0), v, n]) } requestAnimationFrame(see) }; see(); window.fullAt = []; return () => { on = false; return { T, fulls: fullAt.map((x) => Math.round(x - t0)), t: Math.round(performance.now() - t0) } } }`
+const third = async (which, name, cases) => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.css('sheet3', SHEET3); await p.page.evaluate(TIMES)
+  const S = {}
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
+    for (const w of (process.env.WID ?? '379,380').split(',').map(Number))
+      for (const [name, [s, body]] of Object.entries(cases).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n))) {
+        const det = typeof s === 'string'
+        if (det && where === 'pane') continue
+        // A pane has its scrollbar from its own content, as the window has.
+        const out = [], tally = {}
+        for (const impl of ['prev', 'calm', 'new']) {
+          await clean(p); await p.page.evaluate(() => { window.detached?.root.unmount(); document.getElementById('outer')?.remove(); window.detached = undefined })
+          const spec = { impl, body: 2000, col: mid(w), ...(where === 'window' ? { win: 1 } : { w: 520, h: 600 }), ...(det ? { body: s === 'detached300' ? 300 : 2000 } : s), props: { ...FULL, size: 'md' } }
+          if (det) await p.page.evaluate((spec) => { unmount(); mountDetached(spec); const o = document.createElement('div'); o.id = 'outer'; document.body.append(o); o.append(detached.held) }, spec)
+          else await p.mount(spec)
+          await wait(p, 250); await p.page.evaluate(() => count(true))
+          const r = await p.page.evaluate(async (body) => { const end = timeline(); await new Function('return (async () => {' + body + '})()')(); await sleep(300); return { ...end(), ...vals() } }, body)
+          const c = await p.page.evaluate(() => count(false)); await p.page.evaluate(() => { window.stop = true }); await wait(p, 40)
+          const at = await shots(p); await p.at(0)
+          await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2() }); const fresh = await p.page.evaluate(() => vals())
+          const px = await pics(p, at, await shots(p)), o = off(r, fresh), bad = !o.endsWith('as fresh') || r.n !== fresh.n
+          // How long, and by how much, its numbers were not those of the end.
+          let ms = 0, most = 0
+          for (const [i, [t, v]] of r.T.entries()) { const to = r.T[i + 1]?.[0] ?? r.t; if (Object.keys({ ...v, ...fresh.v }).some((k) => !same(v[k], fresh.v[k]))) { ms += to - t; most = Math.max(most, Math.abs(parseFloat(v['-handover-from'] ?? v['handover-from'] ?? 0) - parseFloat(fresh.v['-handover-from'] ?? fresh.v['handover-from'] ?? 0)) || 0) } }
+          tally[impl] = bad ? 'OFF' : px.some(Boolean) ? 'px' : 'ok'
+          out.push(`${impl}: ${o} px ${J(px)} measured at ${J(r.fulls.slice(0, 12))} of ${r.t} asked ${c.ask}; otherwise than at the end ${ms}ms by ${most.toFixed(1)}px`)
+        }
+        console.log(`THIRD ${E} ${which} ${where} ${w} | ${name} | ${Object.entries(tally).map((x) => x.join(' ')).join(' ')}\n   ` + out.join('\n   '))
+        const q = (S[name.replace(/ (small|half|down)(?=,|$)/, '')] ??= { prev: [0, 0], calm: [0, 0], new: [0, 0], rows: 0 }); q.rows++
+        for (const i of ['prev', 'calm', 'new']) { if (tally[i] === 'OFF') q[i][0]++; if (tally[i] === 'px') q[i][1]++ }
+      }
+  for (const [n, q] of Object.entries(S)) console.log(`THIRDSUM ${E} ${which} ${n} | of ${q.rows}: prev ${q.prev} calm ${q.calm} new ${q.new}`)
+  await clean(p); await p.browser.close()
+}
+for (const k of Object.keys(THIRD)) await go('third-' + k, () => third(k, k, THIRD[k]))
+// Under a loop: when it is answered, and what it has once the loop has ended.
+Object.assign(LOOPS, { 'perspective-origin': { loop: 'persp' }, 'mask on body': { loop: 'maskb' }, 'radius on body': { loop: 'radiusb' }, 'clip on body': { loop: 'clipb' }, 'text-shadow on body': { loop: 'textb' }, 'outline on body': { loop: 'outb' }, 'plain property on body': { loop: 'plainb' } })
+await go('loops', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p); await p.css('sheet3', "@keyframes persp { to { perspective-origin: 10px 10px } } html[data-loop=persp] #around { animation: persp 2s infinite alternate } html[data-loop=maskb] body { mask-image: linear-gradient(#000, #000); animation: maskmove 2s infinite alternate } html[data-loop=radiusb] body { animation: radius 2s infinite alternate } html[data-loop=clipb] body { animation: clip 2s infinite alternate } html[data-loop=textb] body { animation: textshade 2s infinite alternate } html[data-loop=outb] body { animation: outline 2s infinite alternate } html[data-loop=plainb] body { animation: plainvar 2s infinite alternate }"); await p.page.evaluate(TIMES)
+  for (const [ln, L] of Object.entries(LOOPS).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n)))
+    for (const [cn, [s, body]] of Object.entries(CHANGES)) for (const where of (process.env.WHERE ?? 'window,pane').split(',')) for (const w of [379, 380]) {
+      const out = []
+      for (const impl of ['prev', 'calm', 'new']) {
+        await clean(p); await p.page.evaluate((L) => { if (L.loop) document.documentElement.dataset.loop = L.loop; if (L.spin) { const e = document.createElement('div'); e.className = 'spinner'; document.body.append(e) } }, L)
+        await p.mount({ impl, body: 2000, col: mid(w), before: L.before ?? 0, ...(where === 'window' ? { win: 1 } : { w: 520, h: 600 }), ...s, props: { ...FULL, size: 'md' } }); await wait(p, 120)
+        await p.page.evaluate((L) => { if (!L.js) return; window.stop = false; const f = new Function('i', L.js); let i = 0; const go = () => { if (window.stop) return; f(i++); L.every ? setTimeout(go, L.every) : requestAnimationFrame(go) }; go() }, L)
+        await wait(p, 400); await p.page.evaluate(() => count(true))
+        const r = await p.page.evaluate(async (body) => { const end = timeline(); new Function(body)(); await sleep(2900); return { ...end(), ...vals() } }, body); const c = await p.page.evaluate(() => count(false))
+        await p.page.evaluate(() => { window.stop = true; delete document.documentElement.dataset.loop; document.getElementById('around').style.transform = '' }); await wait(p, 400)
+        const e = await p.page.evaluate(() => vals()), at = await shots(p); await p.at(0)
+        await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2() }); const fresh = await p.page.evaluate(() => vals()), px = await pics(p, at, await shots(p)), good = (x) => off(x, fresh).endsWith('as fresh') && x.n === fresh.n ? 'ok' : 'OFF'
+        out.push(`${impl} runs ${good(r)} ended ${good(e)} px ${J(px)} answered ${J(r.fulls)} asked ${c.ask}`)
+      }
+      console.log('LOOP', E, ln, '/', cn, where, w, '|', out.join(' | '))
+    }
   await clean(p); await p.browser.close()
 })
 console.log('END BARS', E, G, K)
