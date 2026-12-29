@@ -1,4 +1,4 @@
-import subprocess, re
+import subprocess, re, sys
 F='src/hooks/useFollowedScroll.ts'
 M=[('the ends still heard after unmount',F,"        home.removeEventListener(type, onEnded, { capture: true })\n",""),
 ('a transition cut short not heard',F,"  'transitioncancel',\n",""),
@@ -43,7 +43,7 @@ M=[('the ends still heard after unmount',F,"        home.removeEventListener(typ
 ('styles around it not minded',F,"if (mayMove)","if (mayMove && move < 0)"),
 ('its own style minded',F,"!(target === bar && attributeName === 'style')","target !== null"),
 ('the last ones not let go',F,"    sizes.disconnect()\n    changes.disconnect()\n    changes.observe(row","    changes.disconnect()\n    changes.observe(row")]
-for name,p,a,b in M:
+for name,p,a,b in M[int(sys.argv[1])::5]:
     s=open(p).read()
     if s.count(a)!=1: print('MUTATION',name,'NOT APPLIED',s.count(a),flush=True); continue
     open(p,'w').write(s.replace(a,b))

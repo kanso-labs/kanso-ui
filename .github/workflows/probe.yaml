@@ -13,6 +13,10 @@ jobs:
     name: Run the tests
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: kanso-labs/actions/setup-node@v4.9.1
@@ -20,18 +24,21 @@ jobs:
           ignore-scripts: true
       - run: npx playwright install --with-deps chromium
       - run: mkdir -p probe-out && npm run tokens:build
-      - run: |
+      - if: ${{ matrix.part == 0 }}
+        run: |
           git fetch -q --depth=1 origin 999f7ab07ab417c9c03fc6b56465f6963efd65be
           cp src/hooks/useFollowedScroll.ts /tmp/now.ts && git show FETCH_HEAD:src/hooks/useFollowedScroll.ts > src/hooks/useFollowedScroll.ts
           npx vitest run --maxWorkers=4 --project 'unit*' src/components/app-bar/travelling.test.tsx 2>&1 | tee probe-out/tests-on-last.txt || true
           cp /tmp/now.ts src/hooks/useFollowedScroll.ts && git diff --exit-code src/hooks
-      - run: rm src/components/app-bar/rest.stories.tsx && npx vitest run --maxWorkers=4 src/components/app-bar src/hooks 2>&1 | tee probe-out/tests.txt
+      - run: rm src/components/app-bar/rest.stories.tsx
+      - if: ${{ matrix.part == 0 }}
+        run: npx vitest run --maxWorkers=4 src/components/app-bar src/hooks 2>&1 | tee probe-out/tests.txt
       - if: ${{ !cancelled() }}
-        run: python3 probe/mutate.py | tee probe-out/mutations.txt
+        run: python3 probe/mutate.py ${{ matrix.part }} | tee probe-out/mutations.txt
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: tests
+          name: tests-${{ matrix.part }}
           path: probe-out/
   look:
     name: Look
