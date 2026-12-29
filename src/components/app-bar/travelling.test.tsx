@@ -106,6 +106,8 @@ const LINE = { lg: 'Headline one', md: ONE_LONG_LINE } as const
 type PageProps = AppBarProps & {
   /** The box the scroller is in. */
   around?: CSSProperties
+  /** The box of what comes before the bar. */
+  before?: CSSProperties
   /** The content's height. */
   body?: CSSProperties
   dir?: 'ltr' | 'rtl'
@@ -197,6 +199,18 @@ function expectWhole(page: ReturnType<typeof open>) {
   expect(Math.max(copy, headline)).toBeGreaterThan(0.99)
   expect(Math.min(copy, headline)).toBeLessThan(0.01)
   expect(Math.max(own, small)).toBeGreaterThan(0.97)
+}
+
+/** What fades an element as the page scrolls. */
+function fadeIn(element: Element) {
+  return element
+    .getAnimations()
+    .map(({ effect }) => effect)
+    .find(
+      (effect) =>
+        effect instanceof KeyframeEffect &&
+        effect.getKeyframes().some((frame) => 'opacity' in frame),
+    )
 }
 
 /** The patch over the words that go past the room. */
@@ -369,6 +383,7 @@ function openShort(room: number, props: PageProps = {}) {
 
 function Page({
   around,
+  before,
   body = LONG,
   dir,
   opensAt = 0,
@@ -382,6 +397,7 @@ function Page({
   return (
     <div dir={dir} style={around}>
       <div data-testid="scroller" ref={scroller} style={page}>
+        <div style={before} />
         <AppBar leading={BACK} pinned size="md" trailing={MORE} {...props} />
         <div data-testid="content" style={body} />
       </div>
@@ -964,6 +980,58 @@ describe('a column that starts between two pixels', () => {
     expect(movesOf(open().heading)).toBe(3)
   })
 
+  // The headline's own starts over in Chromium as the page leaves the top, and
+  // both do only where both change.
+  it('has the fades of both titles start over together', async () => {
+    const lengthsAt = async (page: ReturnType<typeof open>, offset: number) => {
+      await page.at(offset)
+      return [page.heading, page.copy.firstElementChild!].map((title) =>
+        String(fadeIn(title)?.getComputedTiming().duration),
+      )
+    }
+    const page = open({ around: columnAt(0.5) })
+    const top = await lengthsAt(page, 0)
+    const past = await lengthsAt(page, page.dock + 20)
+    expect(top[0]).toBe(top[1])
+    expect(past[0]).toBe(past[1])
+    expect(past[0]).not.toBe(top[0])
+    expect(await lengthsAt(page, 0)).toEqual(top)
+    page.view.unmount()
+    const whole = open()
+    expect(await lengthsAt(whole, 0)).toEqual(await lengthsAt(whole, 5))
+  })
+
+  it('moves it only from where the bar is, below something else', async () => {
+    const { at, heading } = open({
+      around: columnAt(0.5),
+      before: { blockSize: 60 },
+    })
+    for (const [offset, moves] of [
+      [40, 1],
+      [60, 1],
+      [61, 3],
+      [40, 1],
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await at(offset)
+      expect(movesOf(heading)).toBe(moves)
+    }
+  })
+
+  // On a screen of one and a half, every other pixel of the page is between two.
+  it("goes by the screen's pixels as well as the page's", () => {
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1.5)
+    const moves = [0, 1].map((part) => {
+      const { heading, view } = open({ around: columnAt(part) })
+      const isOnOne = heading.getBoundingClientRect().left % 2 === 0
+      const count = movesOf(heading)
+      view.unmount()
+      return [isOnOne, count]
+    })
+    expect(moves).toContainEqual([true, 3])
+    expect(moves).toContainEqual([false, 1])
+  })
+
   it('never moves it for less motion', async () => {
     motion()
     const page = open({ around: columnAt(0.5) })
@@ -1021,6 +1089,38 @@ describe('the change at the title', () => {
     const { large, small } = await page.at(after[0])
     expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
     expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
+  })
+
+  // Chromium runs an animation of no length on the main thread, so the titles
+  // would change a frame after the scroll that calls for it. Which thread one is
+  // on is told to a trace of the whole browser alone, which other files share.
+  // So this holds what decides it: each fade has a length, over which its title
+  // stays as it is.
+  it.each<[string, PageProps]>([
+    ['md', {}],
+    ['lg', { size: 'lg' }],
+    ['below something else', { before: { blockSize: 60 } }],
+  ])('is a step the compositor can run, %s', async (_, props) => {
+    const page = open(props)
+    const start = props.before === undefined ? 0 : 60
+    // Known once the page has been drawn with its ranges.
+    await page.at(start)
+    const lengths = [page.heading, page.copy.firstElementChild!].map((title) =>
+      Number.parseFloat(String(fadeIn(title)?.getComputedTiming().duration)),
+    )
+    expect(Math.min(...lengths)).toBeGreaterThan(0)
+    for (const [share, shown] of [
+      [0.5, 'headline'],
+      [0.95, 'headline'],
+      [1.02, 'copy'],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      const { copy, headline } = await page.at(start + page.dock * share)
+      expect({ copy, headline }).toEqual({
+        copy: shown === 'copy' ? 1 : 0,
+        headline: shown === 'copy' ? 0 : 1,
+      })
+    }
   })
 
   it.each([
@@ -1099,6 +1199,8 @@ describe('the change at the title', () => {
     expect(isHit()).toBe(true)
     await page.at(page.dock - 5)
     expect(isHit()).toBe(true)
+    await page.at(Math.ceil(page.dock) + 1)
+    expect(isHit()).toBe(false)
     await page.at(page.range + 50)
     expect(isHit()).toBe(false)
     await page.at(0)
@@ -1424,6 +1526,7 @@ describe('what it keeps working', () => {
   // What is left of it in sight says when, in pixels of any size.
   it.each<[string, number, PageProps]>([
     ['one line', 1, {}],
+    ['one line, lg', 1, { size: 'lg' }],
     ['two lines', 1, { page: NARROW, subtitle: WRAPPED }],
     ['zoomed', 2, { around: { zoom: 2 } }],
     ['scaled', 1.5, { around: { transform: 'scale(1.5)' } }],
@@ -1629,6 +1732,20 @@ describe('what it keeps working', () => {
     expect(travels(page.bar)).toBe(false)
     await page.at(300)
     expect(travels(page.bar)).toBe(true)
+  })
+
+  // The end of a page is a place to change over only for one that ends there
+  // without a subtitle. This one ends sooner, with the page's own whole.
+  it('stays as it began at the end of a page made shorter still', async () => {
+    const page = openShort(60, { subtitle: 'Supporting line' })
+    expect(travels(page.bar)).toBe(false)
+    await page.at(30)
+    await give(page, 44)
+    const before = (await page.at(43)).large.start
+    const after = (await page.at(44)).large.start
+    expect(page.scroller.scrollTop).toBe(44)
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(3)
+    expect(travels(page.bar)).toBe(false)
   })
 
   // A page that cannot scroll the bar away rests where a finger leaves it,

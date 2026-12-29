@@ -1449,8 +1449,23 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   changes from one to the other at the top of the page, once the bar has gone
   by, or at the end of the page.
 - **At rest the headline is drawn where it was.** In Firefox, on a screen of
-  scale 2, one whose top is between two pixels may be up to one device pixel
-  lower.
+  scale 1.5 or 2, one whose top is between two pixels may be up to one device
+  pixel lower.
+- **In Chromium the titles change with the scroll again (after 0.74.1).** In
+  0.74.1 that change ran on the main thread and came one frame late: scrolling
+  up, the title stood one frame longer. While the main thread was busy it did
+  not come at all. It runs on the compositor now, as the rest of the travel
+  does.
+- **In a column that starts between two pixels**, as a centred one of an odd
+  width, the headline starts to move one frame late in Chromium, each time a
+  scroll starts from the top. It is drawn there without its travel, at its full
+  size. While the main thread is busy as the scroll starts, that lasts until it
+  is free. Where that first frame is already past the end of the shrinking, as
+  after a jump, the headline is a few frames late on the next way up as well,
+  and after a jump past the change of titles the title stands one frame longer.
+  A column on a whole pixel has none of this.
+- **A column that moves by a fraction of a pixel** while neither the bar nor the
+  window changes size keeps the state it had until the bar is measured again.
 - **The top bar's text fades by the line**, where the block around the two lines
   did. A test that reads the opacity of the block finds it at 1, or at 0 at the
   top of the page in a bar whose button gives up its label.

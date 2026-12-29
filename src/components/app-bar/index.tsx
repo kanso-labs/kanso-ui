@@ -635,17 +635,23 @@ const handover = stylex.create({
 const HEADLINE_MOVES =
   'var(--app-bar-travel-from, 0px) var(--app-bar-travel-to, 1px), var(--app-bar-dock-from, 0px) var(--app-bar-dock-to, 1px)'
 
+// How the two titles change over there: in a step where they are the same words,
+// and across each other otherwise. The step comes at the end of a range that
+// starts where the page does, since Chromium runs an animation of no length on
+// the main thread, where it is late.
+const SWAP_PACE = 'var(--app-bar-swap-pace, linear)'
+
 const headlineLeaves = stylex.create({
   lg: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-swap-from, ${LG_FROM}) var(--app-bar-swap-to, ${LG_TO}), ${HEADLINE_MOVES}`,
+      [TIMELINES]: `calc(var(--app-bar-swap-from, ${LG_FROM}) - var(--app-bar-swap-early, 0px)) var(--app-bar-swap-to, ${LG_TO}), ${HEADLINE_MOVES}`,
     },
   },
   md: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-swap-from, ${MD_FROM}) var(--app-bar-swap-to, ${MD_TO}), ${HEADLINE_MOVES}`,
+      [TIMELINES]: `calc(var(--app-bar-swap-from, ${MD_FROM}) - var(--app-bar-swap-early, 0px)) var(--app-bar-swap-to, ${MD_TO}), ${HEADLINE_MOVES}`,
     },
   },
 })
@@ -687,14 +693,16 @@ const titleArrives = stylex.create({
   lg: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-swap-from, ${LG_FROM}) var(--app-bar-swap-to, ${LG_TO})`,
+      [TIMELINES]: `calc(var(--app-bar-swap-from, ${LG_FROM}) - var(--app-bar-swap-early, 0px)) var(--app-bar-swap-to, ${LG_TO})`,
     },
+    animationTimingFunction: { default: null, [TIMELINES]: SWAP_PACE },
   },
   md: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-swap-from, ${MD_FROM}) var(--app-bar-swap-to, ${MD_TO})`,
+      [TIMELINES]: `calc(var(--app-bar-swap-from, ${MD_FROM}) - var(--app-bar-swap-early, 0px)) var(--app-bar-swap-to, ${MD_TO})`,
     },
+    animationTimingFunction: { default: null, [TIMELINES]: SWAP_PACE },
   },
 })
 
@@ -821,7 +829,7 @@ const travelling = stylex.create({
     },
     animationTimingFunction: {
       default: null,
-      [TIMELINES]: `linear, ${TRAVEL_EASING}, linear`,
+      [TIMELINES]: `${SWAP_PACE}, ${TRAVEL_EASING}, linear`,
     },
     backgroundClip: 'var(--app-bar-fade-clip, border-box)',
     backgroundColor: 'var(--app-bar-fade-paper, inherit)',
