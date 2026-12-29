@@ -1,7 +1,7 @@
 /* oxlint-disable */
 // A window on a screen, filmed at 60 frames a second: what is shown while the
 // main thread is at work, and as a page starts to scroll.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import { J, L1, openPage, OUT, r1, T2 } from './lib.mjs'
 const SUB = { subtitle: 'Supporting line' }
@@ -109,31 +109,44 @@ for (const [name, w, props] of [
     ['down', 0, 20],
     ['up', 130, -20],
   ])
-    for (const ms of [0, 60, 400]) {
+    for (const ms of [0, 400]) {
       const cells = []
       for (const impl of ['last', 'new']) {
         const p = await openPage(
           'chromium',
-          { viewport: { width: w, height: 600 } },
-          { headless: false, args: ['--window-position=0,0'] },
+          { viewport: null },
+          { headless: false, args: ['--window-position=0,0', '--window-size=500,800', '--hide-scrollbars'] },
         )
         await p.mount({
           impl,
           win: 1,
-          around: { inlineSize: 400, marginInline: 'auto' },
+          around: { inlineSize: w, marginInline: 'auto' },
           props,
         })
         await p.css('red', RED)
         await p.at(from)
         await p.page.mouse.move(200, 400)
         await p.page.waitForTimeout(500)
-        const box = await p.page.evaluate(() => ({
-          x: screenX + (outerWidth - innerWidth) / 2,
-          y: screenY + outerHeight - innerHeight,
-          w: innerWidth,
-          k: devicePixelRatio,
-          start: getComputedStyle(document.querySelector('h1')).animationName,
-        }))
+        await p.page.bringToFront()
+        await p.page.evaluate(() => {
+          const d = document.createElement('div')
+          d.id = 'mark'
+          d.style.cssText = 'position:fixed;inset:0;background:#f0f;z-index:99999'
+          document.body.append(d)
+        })
+        await p.page.waitForTimeout(400)
+        const shot = execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '600x900', '-i', process.env.DISPLAY, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 })
+        let x0 = 1e9, y0 = 1e9
+        for (let q = 0; q < 600 * 900; q++)
+          if (shot[q * 3] > 240 && shot[q * 3 + 1] < 15 && shot[q * 3 + 2] > 240) { x0 = Math.min(x0, q % 600); y0 = Math.min(y0, Math.floor(q / 600)) }
+        const box = await p.page.evaluate(() => {
+          document.getElementById('mark').remove()
+          return { w: 480, inner: innerWidth, left: document.querySelector('h1').getBoundingClientRect().left, k: devicePixelRatio, start: getComputedStyle(document.querySelector('h1')).animationName }
+        })
+        box.x = x0
+        box.y = y0
+        if (x0 > 600) { console.log('NOPAGE', p.ctx.pages().length); execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '600x900', '-i', process.env.DISPLAY, '-frames:v', '1', OUT + 'nopage.png']); process.exit(1) }
+        await p.page.waitForTimeout(300)
         const cdp = await p.ctx.newCDPSession(p.page)
         const got = await film(box, 1900, async () => {
           if (ms)
