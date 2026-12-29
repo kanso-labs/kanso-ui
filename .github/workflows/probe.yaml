@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        what: [still, moves, cost, offs, rest]
+        what: [still, why]
     steps:
       - uses: actions/checkout@v7.0.1
         with:

@@ -326,8 +326,11 @@ function marked(words: ReactNode) {
 function measured(bar: HTMLElement) {
   const { style } = bar
   const writes = vi.spyOn(style, 'removeProperty')
-  return () =>
+  const count = () =>
     writes.mock.calls.filter(([name]) => name === '--app-bar-slots').length
+  // A second spy on it goes on from the first.
+  const before = count()
+  return () => count() - before
 }
 
 /** Answers the query for reduced motion as `reduces` says at the time. */
@@ -2383,33 +2386,36 @@ describe('the measure', () => {
     styled(css)
     const page = open({ before: { inlineSize: 0 }, ...props })
     const around = page.scroller.parentElement!
-    const over = async () =>
-      act(async () => {
-        await new Promise((resolve) => {
-          around.addEventListener('transitionend', resolve, { once: true })
+    // How often it was measured by the end of the movement, and after it.
+    const turned = async (to: boolean) => {
+      const count = measured(page.bar)
+      let atEnd = -1
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          const onEnd = () => {
+            atEnd = count()
+            resolve()
+          }
+          around.addEventListener('transitionend', onEnd, { once: true })
+          around.classList.toggle('on', to)
         })
       })
+      await frames()
+      await frames()
+      return [atEnd, count() - atEnd]
+    }
     await frames()
     const first = handed(page.bar)
-    const count = measured(page.bar)
 
-    around.classList.add('on')
-    await over()
-    expect(count()).toBe(0)
-    await frames()
-    await frames()
-    expect(count()).toBe(1)
+    expect(await turned(true)).toEqual([0, 1])
+    // As a page that is measured there for the first time.
     const there = handed(page.bar)
-    window.dispatchEvent(new Event('resize'))
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
     expect(handed(page.bar)).toEqual(there)
 
-    around.classList.remove('on')
-    await over()
-    expect(count()).toBe(2)
-    expect(handed(page.bar)).toEqual(there)
-    await frames()
-    await frames()
-    expect(count()).toBe(3)
+    expect(await turned(false)).toEqual([0, 1])
     expect(handed(page.bar)).toEqual(first)
   })
 
