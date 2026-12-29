@@ -205,7 +205,7 @@ await go('film', async () => {
     for (const impl of ['last', 'prev', 'new']) {
       const p = await openPage(E, { viewport: null }, { headless: false, args: ['--window-size=520,800', '--window-position=20,20', '--enable-lcd-text'] })
       await p.mount({ impl, win: 1, ...s, around: { inlineSize: w, marginInline: 'auto' } })
-      await p.css('paint', '#content{background:#fff!important}header h1{color:#f00!important}header [inert]>*{color:#00f!important}header button,header a{background:#ddd!important;color:#000!important}header button *,header a *{color:#000!important}')
+      await p.css('paint', '#content{background:#fff!important}header h1{color:#f00!important}header [inert]>*{color:#00f!important}header button,header a{background:#ddd!important;color:#ddd!important}header button *,header a *{color:#ddd!important}')
       await p.page.bringToFront()
       await p.page.evaluate(() => { const d = document.createElement('div'); d.id = 'mark'; d.style.cssText = 'position:fixed;inset:0;background:#f0f;z-index:99999'; document.body.append(d) })
       await p.page.waitForTimeout(400)
@@ -216,7 +216,7 @@ await go('film', async () => {
       if (x > 600) throw new Error('no page on the screen')
       for (const [from, to] of [[0, 120], [120, 0]]) {
         const res = []
-        for (let rep = 0; rep < 3; rep++) {
+        for (let rep = 0; rep < (to ? 8 : 3); rep++) {
           await p.at(from); await p.page.waitForTimeout(800)
           const f = spawn('ffmpeg', grab(['-video_size', `${W}x${H}`, '-i', `${process.env.DISPLAY}+${x},${y}`, '-t', '1.4', '-pix_fmt', 'rgb24', '-f', 'rawvideo', OUT + 'f.rgb']), { stdio: 'inherit' })
           const over = new Promise((r) => f.on('exit', r))
@@ -239,7 +239,7 @@ await go('film', async () => {
           const ups = rows.filter((q, i) => i && q[0] < rows[i - 1][0] - 5).length
           const full = seen.at(-1)
           const mid = seen.filter((q) => full && q[0] < full[0] * 0.95).map((q) => q[1])
-          res.push(`title in ${seen.length}f of ${rows.length}, ink goes down in ${ups}f, its middle ${full ? r1(full[1]) : '-'} in the end and ${J([...new Set(mid)].slice(0, 8))} on the way, box ${full ? full.slice(3).join('-') : ''}, frames with neither ${rows.filter((q) => q[0] <= 20 && !q[2]).length}, both ${rows.filter((q) => q[0] > 20 && q[2]).length}`)
+          res.push(`title in ${seen.length}f of ${rows.length}, ink goes down in ${ups}f, its middle ${full ? r1(full[1]) : '-'} in the end and ${J([...new Set(mid)].slice(0, 8))} on the way, box ${full ? full.slice(3).join('-') : ''}, frames with neither ${rows.filter((q) => q[0] <= 20 && !q[2]).length} at ${J(rows.map((q, i) => (q[0] <= 20 && !q[2] ? i : -1)).filter((i) => i >= 0).slice(0, 4))} title from ${rows.findIndex((q) => q[0] > 20)}, both ${rows.filter((q) => q[0] > 20 && q[2]).length}`)
         }
         console.log('FILM', name, impl, from, '>', to, res.join(' ;; '))
       }

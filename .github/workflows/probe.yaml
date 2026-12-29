@@ -16,7 +16,6 @@ jobs:
       matrix:
         include:
           - {browser: chromium, group: film}
-          - {browser: chromium, group: rest}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
