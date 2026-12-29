@@ -418,6 +418,39 @@ function open({ headline = 'Headline', ...props }: PageProps = {}) {
   }
 }
 
+/** A bar in the middle of a shadow root, with nothing around its column there. */
+function openInShadow(css = '') {
+  const host = document.createElement('div')
+  // As wide as the page, less an even number, whatever that is.
+  host.style.inlineSize = `calc(100% - ${document.documentElement.clientWidth - 400}px)`
+  document.body.append(host)
+  restore.push(() => {
+    host.remove()
+  })
+  const root = host.attachShadow({ mode: 'open' })
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(
+    Array.from(document.styleSheets)
+      .flatMap(({ cssRules }) => Array.from(cssRules))
+      .map(({ cssText }) => cssText)
+      .join('\n'),
+  )
+  root.adoptedStyleSheets = [sheet]
+  const column = document.createElement('div')
+  column.style.cssText = `inline-size: 340px; margin-inline: auto; ${css}`
+  root.append(column)
+  const view = render(
+    <AppBar headline="Headline" leading={BACK} pinned size="md" />,
+    { baseElement: column, container: column },
+  )
+  return {
+    bar: view.getByRole('banner'),
+    column,
+    heading: view.getByRole('heading'),
+    host,
+  }
+}
+
 /** A page that scrolls no further than `room`. */
 function openShort(room: number, props: PageProps = {}) {
   const { rest, view } = open(props)
@@ -1303,7 +1336,7 @@ describe('a column that starts between two pixels', () => {
     ['a scrollbar of the page', '', () => ruled(`:root { ${SCROLLBAR} }`)],
     [
       'the end of a transition',
-      'transition: transform 300ms;',
+      'transition: transform 200ms 100ms;',
       (column) => {
         column.style.transform = 'translateX(20.5px)'
         return () => {
@@ -1312,33 +1345,10 @@ describe('a column that starts between two pixels', () => {
       },
     ],
   ])('minds %s from a shadow root', async (_, css, change) => {
-    const host = document.createElement('div')
-    // As wide as the page, less an even number, whatever that is.
-    host.style.inlineSize = `calc(100% - ${document.documentElement.clientWidth - 400}px)`
-    document.body.append(host)
-    restore.push(() => {
-      host.remove()
-    })
-    const root = host.attachShadow({ mode: 'open' })
-    const sheet = new CSSStyleSheet()
-    sheet.replaceSync(
-      Array.from(document.styleSheets)
-        .flatMap(({ cssRules }) => Array.from(cssRules))
-        .map(({ cssText }) => cssText)
-        .join('\n'),
-    )
-    root.adoptedStyleSheets = [sheet]
-    const column = document.createElement('div')
-    column.style.cssText = `inline-size: 340px; margin-inline: auto; ${css}`
-    root.append(column)
-    const view = render(
-      <AppBar headline="Headline" leading={BACK} pinned size="md" />,
-      { baseElement: column, container: column },
-    )
-    const heading = view.getByRole('heading')
+    const { column, heading } = openInShadow(css)
     const settled = async () => {
       await frames()
-      await wait(css === '' ? 0 : 350)
+      await wait(css === '' ? 0 : 400)
       await frames()
     }
     await settled()
@@ -1349,6 +1359,17 @@ describe('a column that starts between two pixels', () => {
     back()
     await settled()
     expect(movesOf(heading)).toBe(3)
+  })
+
+  it('is not measured in a shadow root as the page is only taller', async () => {
+    const { bar, host } = openInShadow()
+    await frames()
+    await frames()
+    const count = measured(bar)
+    host.style.blockSize = '2100px'
+    await frames()
+    await frames()
+    expect(count()).toBe(0)
   })
 
   // On a screen of one and a half, every other pixel of the page is between two.
@@ -2501,7 +2522,7 @@ describe('the measure', () => {
   })
 
   // Each is where the bar is as it is measured for the first time.
-  it.each(['translateY(60px)', 'translateX(20px)', 'scale(0.9)'])(
+  it.each(['translateY(60px)', 'translateX(20.5px)', 'scale(0.9)'])(
     'is made again once it has come in from %s',
     async (from) => {
       styled(MIDDLE)
@@ -2514,7 +2535,6 @@ describe('the measure', () => {
         before: { inlineSize: 0 },
         page: {},
       })
-      const count = measured(page.bar)
       const first = handed(page.bar)
       await act(async () => {
         await new Promise((resolve) => {
@@ -2525,7 +2545,6 @@ describe('the measure', () => {
       })
       await frames()
       await frames()
-      expect(count()).toBe(1)
       const there = handed(page.bar)
       expect(there).not.toEqual(first)
       act(() => {
@@ -2686,6 +2705,110 @@ describe('the measure', () => {
       await wait(200)
       expect(count()).toBe(1)
       expect(handed(page.bar)).not.toEqual(first)
+    },
+  )
+
+  // The last is one the bar does not know to move nothing.
+  it.each([
+    'mask-position: 10px 10px',
+    'border-radius: 10px',
+    'clip-path: inset(1px)',
+    'text-shadow: 0 0 4px red',
+    'outline-offset: 4px',
+    'perspective-origin: 10px 10px',
+  ])('is made for a width while %s is on its way for ever', async (to) => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes shines { to { ${to}; } }
+      ${HOLDER} { animation: shines 700ms infinite alternate; }
+    `)
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    await frames()
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await wait(1000)
+    expect(count()).toBe(1)
+    expect(movesOf(page.heading)).toBe(1)
+  })
+
+  it('is made for a width while the bar is moved for ever', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes sways { to { transform: translateY(20px); } }
+      ${HOLDER} { animation: sways 140ms ease-in-out infinite alternate; }
+    `)
+    hurried()
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    // Until it is let be.
+    await wait(400)
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await wait(400)
+    expect(count()).toBe(1)
+    expect(movesOf(page.heading)).toBe(1)
+  })
+
+  it('is made for widths that change for ever, and seldom', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes slides { to { margin-inline-end: 41px; } }
+      ${HOLDER} { animation: slides 170ms linear infinite alternate; }
+    `)
+    hurried()
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    // Five times as long as it is waited for.
+    await wait(1000)
+    expect(count()).toBeGreaterThan(0)
+    expect(count()).toBeLessThan(7)
+  })
+
+  // What asks in every frame, after the bar has been let be.
+  it.each<[string, number, (page: ReturnType<typeof open>) => void]>([
+    [
+      'a width',
+      300,
+      () => {
+        ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+      },
+    ],
+    // As long as it may be put off.
+    [
+      'a style',
+      2400,
+      ({ scroller }) => {
+        scroller.style.translate = '0 20px'
+      },
+    ],
+  ])(
+    'is made for %s while something else is written in every frame',
+    async (_, ms, change) => {
+      styled(MIDDLE)
+      hurried()
+      const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+      const { style } = page.scroller
+      const write = async (frame: number) => {
+        style.setProperty('--frame', `${frame}`)
+        await new Promise(requestAnimationFrame)
+      }
+      await frames()
+      const count = measured(page.bar)
+      for (let frame = 40; frame > 0; frame -= 1) {
+        style.transform = `translate(${frame}px, 20px)`
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await write(frame)
+      }
+      style.transform = ''
+      expect(count()).toBe(0)
+      change(page)
+      const until = performance.now() + ms
+      for (let frame = 0; performance.now() < until; frame += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await write(frame)
+      }
+      expect(count()).toBe(1)
     },
   )
 

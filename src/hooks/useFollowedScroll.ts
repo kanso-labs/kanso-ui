@@ -93,12 +93,16 @@ const ENDS = [
 ] as const
 
 // What a keyframe says besides the properties it sets, and those that leave the
-// element where it is.
+// element where it is. One that is not here only has the bar waited for longer.
 const MOVES_NOTHING =
-  /^(?:background.*|boxShadow|.*color|composite|computedOffset|easing|.*filter|offset|opacity|visibility)$/iu
+  /^(?:background.*|border.*radius|boxShadow|clipPath|.*color|composite|computedOffset|easing|.*filter|offset|opacity|outline.*|textShadow|visibility|(?:webkit)?mask.*)$/iu
 
 /** How long the bar is waited for while something moves it, in ms. */
 const MOVES_FOR = 2000
+
+// How long it has to stay in one place, in ms, to be at rest whatever runs around
+// it: past a step of a transition, and the turn of an animation that floats it.
+const STANDS_FOR = 500
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
@@ -572,50 +576,64 @@ function follow(
   // in a row have it the same: measured on its way, as in a panel that slides or
   // under a transform that goes, it would keep numbers of a page that is no more.
   let move = 0
-  // Where it was in the last of those frames, and when the first of them was.
+  // Where it has stood since when, and when the first of those frames was.
   let last: Place | undefined
+  let since = 0
   let began = 0
-  // What never comes to rest is let go, with the bar as it was. It is asked for
-  // again at the end of an animation, or once nothing else has asked for a while,
-  // so a page that moves it for ever has it read for no longer than that.
+  // Whether one of them is wider or narrower than the bar was last measured in.
+  // That is answered within the time the bar is waited for, on its way or not: no
+  // more may come of it, and the headline is not to rest beside its pixels.
+  let isOwed = false
+  // What never comes to rest is let go otherwise, with the bar as it was. It is
+  // asked for again at the next width, at the end of an animation, or once nothing
+  // else has asked for a while. Something may ask in every frame, so that has an
+  // end too, and a page that moves the bar for ever has it read half the time.
   let isGivenUp = false
   let quiet: ReturnType<typeof setTimeout> | undefined
+  let waits = 0
   const onMoving = (now: number) => {
     const next = placeOf(bar, scroller)
     const isStill = last !== undefined && isSamePlace(last, next)
     const isMoved = place === undefined || !isSamePlace(place, next, 1)
     move = 0
-    last = undefined
+    began ||= now
+    if (!isStill || since === 0) {
+      since = now
+    }
     // Two frames are alike at the turn of an animation too, and near its end.
-    if (isStill && !(isMoved && isCarried(bar))) {
-      began = 0
-      if (isMoved) {
-        remeasure()
-      }
+    const isAtRest =
+      isStill && (!isMoved || now - since >= STANDS_FOR || !isCarried(bar))
+    if (!isAtRest && now - began < MOVES_FOR) {
+      last = isStill ? last : next
+      move = requestAnimationFrame(onMoving)
       return
     }
-    began ||= now
-    if (now - began < MOVES_FOR) {
-      last = next
-      move = requestAnimationFrame(onMoving)
-    } else {
-      began = 0
-      isGivenUp = true
-    }
-  }
-  const ask = (from?: Place) => {
-    if (isGivenUp) {
-      clearTimeout(quiet)
-      quiet = setTimeout(askAgain, STILL)
-    } else if (move === 0) {
-      last = from
-      move = requestAnimationFrame(onMoving)
+    const answers = isMoved && (isAtRest || isOwed)
+    isGivenUp = !isAtRest
+    isOwed = false
+    last = undefined
+    since = 0
+    began = 0
+    if (answers) {
+      remeasure()
     }
   }
   const askAgain = () => {
     clearTimeout(quiet)
+    waits = 0
     isGivenUp = false
     ask()
+  }
+  const ask = (from?: Place) => {
+    if (isGivenUp) {
+      const now = performance.now()
+      waits ||= now
+      clearTimeout(quiet)
+      quiet = setTimeout(askAgain, Math.min(STILL, waits + MOVES_FOR - now))
+    } else if (move === 0) {
+      last = from
+      move = requestAnimationFrame(onMoving)
+    }
   }
   // A transition that waits before it starts, or is longer than that, is still
   // over at its end. Each of these bubbles, from what is around the bar as from
@@ -639,12 +657,16 @@ function follow(
     // reported a loop for a scrollbar that is answered at once.
     if (entries.every(isAround)) {
       // Read here, where the page is laid out. One that has not moved is done.
-      const at = isGivenUp || move !== 0 ? undefined : placeOf(bar, scroller)
+      const at = move === 0 ? placeOf(bar, scroller) : undefined
       if (
         at === undefined ||
         place === undefined ||
         !isSamePlace(place, at, 1)
       ) {
+        isOwed = true
+        clearTimeout(quiet)
+        waits = 0
+        isGivenUp = false
         ask(at)
       }
       return
