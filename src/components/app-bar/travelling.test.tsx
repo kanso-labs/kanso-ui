@@ -272,6 +272,16 @@ function handed(bar: HTMLElement) {
   )
 }
 
+/** Has a clock that is ten times as fast for what waits on it. */
+function hurried() {
+  const next = window.requestAnimationFrame.bind(window)
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((answer) =>
+    next((now) => {
+      answer(now * 10)
+    }),
+  )
+}
+
 /** How far from the bar's colour each column of its top bar is painted. */
 async function inked(page: ReturnType<typeof open>, rows: number) {
   const shot = await tab.screenshot({
@@ -320,6 +330,17 @@ function marked(words: ReactNode) {
       <i data-mark="end" style={MARK} />
     </>
   )
+}
+
+/** Counts how often the bar is measured whole from here on. */
+function measured(bar: HTMLElement) {
+  const { style } = bar
+  const writes = vi.spyOn(style, 'removeProperty')
+  const count = () =>
+    writes.mock.calls.filter(([name]) => name === '--app-bar-slots').length
+  // A second spy on it goes on from the first.
+  const before = count()
+  return () => count() - before
 }
 
 /** Answers the query for reduced motion as `reduces` says at the time. */
@@ -394,6 +415,39 @@ function open({ headline = 'Headline', ...props }: PageProps = {}) {
     rest,
     scroller,
     view,
+  }
+}
+
+/** A bar in the middle of a shadow root, with nothing around its column there. */
+function openInShadow(css = '') {
+  const host = document.createElement('div')
+  // As wide as the page, less an even number, whatever that is.
+  host.style.inlineSize = `calc(100% - ${document.documentElement.clientWidth - 400}px)`
+  document.body.append(host)
+  restore.push(() => {
+    host.remove()
+  })
+  const root = host.attachShadow({ mode: 'open' })
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(
+    Array.from(document.styleSheets)
+      .flatMap(({ cssRules }) => Array.from(cssRules))
+      .map(({ cssText }) => cssText)
+      .join('\n'),
+  )
+  root.adoptedStyleSheets = [sheet]
+  const column = document.createElement('div')
+  column.style.cssText = `inline-size: 340px; margin-inline: auto; ${css}`
+  root.append(column)
+  const view = render(
+    <AppBar headline="Headline" leading={BACK} pinned size="md" />,
+    { baseElement: column, container: column },
+  )
+  return {
+    bar: view.getByRole('banner'),
+    column,
+    heading: view.getByRole('heading'),
+    host,
   }
 }
 
@@ -530,6 +584,14 @@ function withoutTimelines() {
 }
 
 const faces: FontFace[] = []
+async function wait(ms: number) {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms)
+    })
+  })
+}
+
 const restore: (() => void)[] = []
 
 beforeAll(async () => {
@@ -1266,6 +1328,48 @@ describe('a column that starts between two pixels', () => {
     await frames()
     await frames()
     expect(movesOf(heading)).toBe(1)
+  })
+
+  // Nothing in a shadow root is in the page's own tree, and the column has
+  // nothing around it here that a scrollbar of the page would narrow.
+  it.each<[string, string, (column: HTMLElement) => () => void]>([
+    ['a scrollbar of the page', '', () => ruled(`:root { ${SCROLLBAR} }`)],
+    [
+      'the end of a transition',
+      'transition: transform 200ms 100ms;',
+      (column) => {
+        column.style.transform = 'translateX(20.5px)'
+        return () => {
+          column.style.transform = ''
+        }
+      },
+    ],
+  ])('minds %s from a shadow root', async (_, css, change) => {
+    const { column, heading } = openInShadow(css)
+    const settled = async () => {
+      await frames()
+      await wait(css === '' ? 0 : 400)
+      await frames()
+    }
+    await settled()
+    expect(movesOf(heading)).toBe(3)
+    const back = change(column)
+    await settled()
+    expect(movesOf(heading)).toBe(1)
+    back()
+    await settled()
+    expect(movesOf(heading)).toBe(3)
+  })
+
+  it('is not measured in a shadow root as the page is only taller', async () => {
+    const { bar, host } = openInShadow()
+    await frames()
+    await frames()
+    const count = measured(bar)
+    host.style.blockSize = '2100px'
+    await frames()
+    await frames()
+    expect(count()).toBe(0)
   })
 
   // On a screen of one and a half, every other pixel of the page is between two.
@@ -2325,6 +2429,302 @@ describe('the measure', () => {
     expect(Math.abs(large.start.y - small.start.y)).toBeLessThan(0.5)
     expect(Math.abs(large.start.x - small.start.x)).toBeLessThan(0.5)
     expect(Math.abs(large.end.x - small.end.x)).toBeLessThan(0.75)
+  })
+
+  // What moves the bar over 300ms: a transform of what it is in, which resizes
+  // nothing, and a margin and a panel, which take of the room it is in.
+  const SLOWLY = 'transition: 300ms ease-in-out;'
+  it.each<[string, PageProps, string]>([
+    [
+      'a transform in the window',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform around a pane',
+      {},
+      `:has(> ${HOLDER}) { ${SLOWLY} } .on:has(> ${HOLDER}) { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform along the page',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { transform: translateY(20px); }`,
+    ],
+    [
+      'a transform that leaves its corner where it is',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} transform-origin: 0 0; }
+       ${HOLDER} > header { margin-inline-start: 0; }
+       .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform that stands still on its way',
+      { around: AROUND, page: {} },
+      `${HOLDER} { transition: 300ms steps(3); } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a transform that leaves it between two pixels',
+      { around: AROUND, page: {} },
+      `${HOLDER} { transition: transform 300ms; } .on ${HOLDER} { transform: translateX(20.5px); }`,
+    ],
+    [
+      'a transform that waits first',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} transition-delay: 100ms; } .on ${HOLDER} { transform: scale(0.95); }`,
+    ],
+    [
+      'a margin',
+      { around: AROUND, page: {} },
+      `${HOLDER} { ${SLOWLY} } .on ${HOLDER} { margin-inline-end: 40px; }`,
+    ],
+    [
+      'a panel after it',
+      { around: { ...AROUND, display: 'flex' }, page: { flex: 1 } },
+      `:has(> ${HOLDER})::after { content: ''; inline-size: 0; ${SLOWLY} }
+       .on:has(> ${HOLDER})::after { inline-size: 40px; }`,
+    ],
+  ])('is made once, after the end of %s', async (_, props, css) => {
+    styled(MIDDLE)
+    styled(css)
+    const page = open({ before: { inlineSize: 0 }, ...props })
+    const around = page.scroller.parentElement!
+    // How often it was measured by the end of the movement, and after it.
+    const turned = async (to: boolean) => {
+      const count = measured(page.bar)
+      let atEnd = -1
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          const onEnd = () => {
+            atEnd = count()
+            resolve()
+          }
+          around.addEventListener('transitionend', onEnd, { once: true })
+          around.classList.toggle('on', to)
+        })
+      })
+      await frames()
+      await frames()
+      return [atEnd, count() - atEnd]
+    }
+    await frames()
+    const first = handed(page.bar)
+
+    expect(await turned(true)).toEqual([0, 1])
+    // As a page that is measured there for the first time.
+    const there = handed(page.bar)
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(handed(page.bar)).toEqual(there)
+
+    expect(await turned(false)).toEqual([0, 1])
+    expect(handed(page.bar)).toEqual(first)
+  })
+
+  // Each is where the bar is as it is measured for the first time.
+  it.each(['translateY(60px)', 'translateX(20.5px)', 'scale(0.9)'])(
+    'is made again once it has come in from %s',
+    async (from) => {
+      styled(MIDDLE)
+      styled(`
+        @keyframes comes { from { transform: ${from}; } }
+        ${HOLDER} { animation: comes 300ms ease-out; }
+      `)
+      const page = open({
+        around: AROUND,
+        before: { inlineSize: 0 },
+        page: {},
+      })
+      const first = handed(page.bar)
+      await act(async () => {
+        await new Promise((resolve) => {
+          page.scroller.addEventListener('animationend', resolve, {
+            once: true,
+          })
+        })
+      })
+      await frames()
+      await frames()
+      const there = handed(page.bar)
+      expect(there).not.toEqual(first)
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(handed(page.bar)).toEqual(there)
+    },
+  )
+
+  it('is not made of a movement that turns back on its way', async () => {
+    styled(MIDDLE)
+    styled(`
+      ${HOLDER} { transition: transform 300ms; }
+      .on ${HOLDER} { transform: scale(0.95); }
+    `)
+    const page = open({ around: AROUND, before: { inlineSize: 0 }, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const first = handed(page.bar)
+    const around = page.scroller.parentElement!
+    around.classList.add('on')
+    await wait(100)
+    around.classList.remove('on')
+    await wait(400)
+    expect(page.scroller.getAnimations()).toHaveLength(0)
+    expect(count()).toBe(0)
+    expect(handed(page.bar)).toEqual(first)
+  })
+
+  it('has its place read once a frame, however much changes in it', async () => {
+    const { bar, scroller } = open({ around: AROUND, page: {} })
+    await frames()
+    await frames()
+    const asks = vi.spyOn(bar, 'getBoundingClientRect')
+    for (const name of ['one', 'two', 'three']) {
+      scroller.className = name
+      // oxlint-disable-next-line no-await-in-loop -- each is reported by itself
+      await Promise.resolve()
+    }
+    await frames()
+    await frames()
+    // Two frames that are alike.
+    expect(asks).toHaveBeenCalledTimes(2)
+  })
+
+  it('is not made of a bar that has gone while its place was asked for', async () => {
+    const { bar, scroller, view } = open({ around: AROUND, page: {} })
+    await frames()
+    await frames()
+    const asks = vi.spyOn(bar, 'getBoundingClientRect')
+    scroller.style.translate = '20px'
+    // It is reported before anything is drawn.
+    await Promise.resolve()
+    view.unmount()
+    await frames()
+    await frames()
+    expect(asks).not.toHaveBeenCalled()
+  })
+
+  it('is not made of a bar that has gone while it was let be', async () => {
+    styled(`
+      @keyframes sways { to { transform: translateX(20px); } }
+      .on { animation: sways 140ms infinite alternate; }
+    `)
+    hurried()
+    const { bar, scroller, view } = open({ around: AROUND, page: {} })
+    await frames()
+    scroller.classList.add('on')
+    await wait(400)
+    const asks = vi.spyOn(bar, 'getBoundingClientRect')
+    scroller.classList.add('again')
+    await Promise.resolve()
+    view.unmount()
+    await wait(200)
+    expect(asks).not.toHaveBeenCalled()
+  })
+
+  it('is not made as the bar is taken out of the page', async () => {
+    const { bar, scroller } = open({ around: AROUND, page: {} })
+    const around = scroller.parentElement!
+    await frames()
+    await frames()
+    const count = measured(bar)
+    scroller.remove()
+    try {
+      // Before it is reported as resized to nothing.
+      await Promise.resolve()
+      expect(count()).toBe(0)
+    } finally {
+      around.append(scroller)
+    }
+  })
+
+  it('is made once, after a style written in every frame', async () => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const first = handed(page.bar)
+    const { style } = page.scroller
+    for (let left = 20; left >= 0; left -= 1) {
+      style.transform = left === 0 ? '' : `translate(${left}px, ${left}px)`
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise(requestAnimationFrame)
+    }
+    expect(count()).toBe(0)
+    style.transform = 'translate(0, 20px)'
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
+    expect(handed(page.bar)).not.toEqual(first)
+  })
+
+  it('is made once a style written in every frame is over, however late', async () => {
+    hurried()
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const count = measured(page.bar)
+    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    for (let left = 40; left > 0; left -= 1) {
+      page.scroller.style.transform = `translate(${left}px, 20px)`
+      // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+      await new Promise(requestAnimationFrame)
+    }
+    expect(count()).toBe(0)
+    expect(asks.mock.calls.length).toBeLessThan(20)
+    await wait(300)
+    expect(count()).toBe(1)
+  })
+
+  it.each([
+    ['still on its way', '33%, 66% { transform: translateX(20px); }'],
+    ['as it turns', 'to { transform: translateX(20px); }'],
+  ])(
+    'is not made of a bar that never rests, nor waited for, %s',
+    async (_, way) => {
+      styled(`
+        @keyframes sways { ${way} }
+        .on { animation: sways 140ms ease-in-out infinite alternate; }
+      `)
+      hurried()
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      const count = measured(page.bar)
+      const first = handed(page.bar)
+      const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
+      page.scroller.classList.add('on')
+      await wait(400)
+      expect(asks).toHaveBeenCalled()
+      asks.mockClear()
+      await wait(200)
+      expect(asks).not.toHaveBeenCalled()
+      expect(count()).toBe(0)
+      expect(handed(page.bar)).toEqual(first)
+
+      // Once it does, it is where it was, or wherever else it is left.
+      page.scroller.classList.replace('on', 'off')
+      styled('.off { transform: translateY(20px); }')
+      await wait(200)
+      expect(count()).toBe(1)
+      expect(handed(page.bar)).not.toEqual(first)
+    },
+  )
+
+  it('is made in what only fades meanwhile', async () => {
+    styled(MIDDLE)
+    styled(`
+      @keyframes fades { to { opacity: 0.5; } }
+      ${HOLDER} { animation: fades 700ms infinite alternate; }
+    `)
+    const page = open({
+      around: AROUND,
+      before: { inlineSize: 0 },
+      page: {},
+    })
+    await frames()
+    const count = measured(page.bar)
+    ruled(`${HOLDER} { margin-inline-end: 15px; }`)
+    await frames()
+    await frames()
+    expect(count()).toBe(1)
   })
 
   it('is made again once a stylesheet has come', async () => {

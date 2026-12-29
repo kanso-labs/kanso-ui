@@ -38,7 +38,7 @@ await go('bars', async () => {
   const cols = [[379], [379.5], [380], [340.25], [379, 'rtl'], [380, 'rtl']]
   const sum = {}
   let pics = 0
-  for (const where of ['window', 'pane'])
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
     for (const size of ['md', 'lg'])
       for (const [w, dir] of cols)
         for (const [ev, [from, steps]] of Object.entries(EVENTS)) {
@@ -107,7 +107,7 @@ await go('ways', async () => {
   const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD)
   const sum = {}
   const sets = [...Object.entries(BOTH).flatMap(([n, w]) => [['window', n, w], ['pane', n, w]]), ...Object.entries(PANE).map(([n, w]) => ['pane', n, w])]
-  for (const [where, name, [s, how]] of sets.filter(([, n]) => !process.env.ONLY || n.includes(process.env.ONLY)))
+  for (const [where, name, [s, how]] of sets.filter(([, n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n)))
     for (const [w, dir, size] of [[379, , 'md'], [379.5, , 'md'], [380, , 'md'], [340.25, , 'md'], [379, 'rtl', 'md'], [380, 'rtl', 'md'], [379, , 'lg'], [380, , 'lg']]) {
       const out = []
       for (const impl of (process.env.IMPLS ?? 'prev,new,calm').split(',')) {
@@ -282,7 +282,7 @@ await go('short', async () => {
   await p.css('clock', '*,*::before,*::after{transition:none!important}')
   const state = () => p.page.evaluate(() => { const q = rd(); return [q.o, Math.round(q.op * 100), Math.round(q.cop * 100), q.small == null ? null : Math.round(q.small * 100), document.querySelector('header h1').getAnimations().length] })
   let rows = 0, frameDiff = 0, endDiff = 0, farDiff = 0, worse = 0
-  for (const where of ['window', 'pane'])
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
     for (const size of ['md', 'lg'])
       for (const [pn, props] of [['one', { headline: HL }], ['subtitle', { headline: HL, subtitle: 'Supporting line' }], ['two', { headline: T2, subtitle: 'Supporting line' }]])
         for (const from of [20, 45, 70, 130, 400]) {
@@ -339,7 +339,7 @@ await go('real', async () => {
   const p = await open()
   console.log('REAL', E, K, J(await p.page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, document.documentElement.clientWidth])))
   const vw = await p.page.evaluate(() => innerWidth)
-  for (const where of ['window', 'pane'])
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
     for (const [ln, lay] of Object.entries(LAYS))
       for (const sz of ['md', 'lg'])
         for (const [w0, dir] of [[379], [379.5], [380], [380, 'rtl']])
@@ -375,7 +375,7 @@ await go('again', async () => {
   const p = await openPage(E, { viewport: { width: W, height: H } }, HEAD)
   await p.css('clock', '*,*::before,*::after{transition:none!important}')
   let rows = 0, off = 0, offFresh = 0, offPrevFresh = 0
-  for (const where of ['window', 'pane'])
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
     for (const size of ['md', 'lg'])
       for (const [pn, props] of [['subtitle', { headline: HL, subtitle: 'Supporting line' }], ['two', { headline: T2, subtitle: 'Supporting line' }], ['one', { headline: HL }]])
         for (const from of [0, 5, 40, 90, 300])
@@ -412,7 +412,8 @@ const SHEET = `
 #around.smalltop { transform: scale(0.95); transform-origin: 50% 0 }
 #around.up { transform: translate(41px, 60px) }
 #around.dim { opacity: 0.5 } #around.fades { transition: opacity 300ms }
-#around.enters { animation: enters 300ms } @keyframes enters { from { transform: translateX(40.5px) scale(0.96) } }
+#around.enters { animation: enters 300ms } @keyframes in-x { from { transform: translateX(60px) } } @keyframes in-y { from { transform: translateY(60px) } } @keyframes in-s { from { transform: scale(0.9) } } @keyframes bobs { to { transform: translateY(4px) } }
+@keyframes enters { from { transform: translateX(40.5px) scale(0.96) } }
 :root.dark { color-scheme: dark; --x: 1 }
 #panel.wide { inline-size: 61px !important } #panel { transition: inline-size 300ms }`
 const step = (body, n = 18) => `for (let i = 1; i <= ${n}; i++) { const t = i / ${n}; ${body}; ${RAF} }`
@@ -436,6 +437,13 @@ const STY = {
   'styled at every render': [{}, step(`${A}.style.setProperty('--x', i); ${A}.className = 'r' + i`, 60)],
   'a panel slides, inline': [PAN('after', 0), step(`document.getElementById('panel').style.transition = 'none'; document.getElementById('panel').style.inlineSize = 61 * t + 'px'`)],
   'a panel slides, a class': [PAN('after', 0), `document.getElementById('panel').classList.add('wide')`],
+  'enters by keyframes as it mounts, across': [{ around: { animation: 'in-x 900ms' } }, 'await sleep(700)'],
+  'enters by keyframes as it mounts, up': [{ around: { animation: 'in-y 900ms' } }, 'await sleep(700)'],
+  'enters by keyframes as it mounts, smaller': [{ around: { animation: 'in-s 900ms' } }, 'await sleep(700)'],
+  'enters by Element.animate, across': [{}, `${A}.animate({ transform: ['translateX(60.5px)', 'none'] }, 300)`],
+  'made smaller and back by Element.animate': [{}, `await ${A}.animate({ transform: ['none', 'scale(0.95)', 'none'] }, 450).finished`],
+  'pushed by a rule of the page': [{}, `const s = document.createElement('style'); s.textContent = '#around { transform: translateX(20.5px) }'; document.body.append(s); await sleep(200); s.remove()`],
+  'a class while a transform loops, 3s': [{ around: { animation: 'bobs 900ms infinite alternate' } }, `${A}.className = 'q'; await sleep(3000)`],
   'nothing': [{}, ''],
 }
 const HEAVY = +(process.env.ROWS ?? 0), BUSY = +(process.env.BUSY ?? 0), THR = +(process.env.THR ?? 1)
@@ -450,10 +458,10 @@ await go('styles', async () => {
   const vars = () => p.page.evaluate(() => { const b = document.querySelector('header'); return Object.fromEntries([...b.style].filter((n) => n.startsWith('--app-bar')).map((n) => [n, b.style.getPropertyValue(n)])) })
   const offs = [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 96, 120, 80, 56, 32, 16, 0]
   const read = async () => { const m = []; for (const o of offs) { await p.at(o); m.push(await p.page.screenshot({ clip: { x: 0, y: 0, width: 520, height: 230 } })) } return m }
-  for (const where of ['window', 'pane'])
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
     for (const w of HEAVY || BUSY ? [379] : [379, 380])
       for (const from of HEAVY || BUSY ? [0] : [0, 40])
-        for (const [name, [s, body]] of Object.entries(STY).filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY))) {
+        for (const [name, [s, body]] of Object.entries(STY).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n))) {
           const got = {}
           for (const impl of ['prev', 'new', 'calm']) {
             const spec = { impl, body: 2000, col: mid(w), ...(where === 'window' ? { win: 1 } : { w: 520, h: 600 }), ...s, props: { ...FULL, size: 'md' } }
@@ -563,5 +571,148 @@ await go('tree', async () => {
         console.log('SHADOW', E, direct ? 'straight in the root' : 'a block around it', how, w, impl, J(now.n), 'fresh', J(fresh.n), 'differ', d.n, d.max)
       }
   await p.browser.close()
+})
+// What never comes to rest, what is written for ever, and changes that come close together.
+const LOOPSHEET = `
+@property --angle { syntax: '<angle>'; inherits: true; initial-value: 0deg }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes pulse { to { opacity: 0.6 } }
+@keyframes bob { to { transform: translateY(4px) } }
+@keyframes sway { to { transform: translateX(3px) } }
+@keyframes angle { to { --angle: 360deg } }
+@keyframes plainvar { to { --turn: 1 } }
+@keyframes maskmove { from { mask-position: 0 0 } to { mask-position: 0 0.01px } }
+@keyframes radius { to { border-radius: 12px } }
+@keyframes clip { from { clip-path: inset(0) } to { clip-path: inset(0 0 0 0.001px) } }
+@keyframes textshade { to { text-shadow: 0 0 1px #0000 } }
+@keyframes outline { to { outline-offset: 2px } }
+@keyframes shade { to { box-shadow: 0 0 9px #0003 } }
+@keyframes slide { to { background-position: 90px 0 } }
+@keyframes three { from { transform: translateX(60px) } }
+.spinner { position: absolute; inset: 200px auto auto 4px; width: 20px; height: 20px; border: 3px solid #88f; border-top-color: #0000; border-radius: 50%; animation: spin 700ms linear infinite }
+html[data-loop=pulse] #around { animation: pulse 700ms infinite alternate }
+html[data-loop=bob] #around { animation: bob 900ms infinite alternate ease-in-out }
+html[data-loop=sway] #around { animation: sway 900ms infinite alternate ease-in-out }
+html[data-loop=angle] #around { animation: angle 2s infinite linear }
+html[data-loop=plainvar] #around { animation: plainvar 2s infinite }
+html[data-loop=mask] #around { mask-image: linear-gradient(#000, #000); animation: maskmove 2s infinite linear }
+html[data-loop=radius] #around { animation: radius 2s infinite alternate }
+html[data-loop=clip] #around { animation: clip 2s infinite alternate }
+html[data-loop=textshade] #around { animation: textshade 2s infinite alternate }
+html[data-loop=outline] #around { animation: outline 2s infinite alternate }
+html[data-loop=shade] #around { animation: shade 2s infinite alternate }
+html[data-loop=slide] #around { background-image: linear-gradient(90deg, #fff, #fefefe); animation: slide 2s infinite linear }
+html[data-loop=anglebody] body { animation: angle 2s infinite linear }
+html[data-loop=shimmer] #content { animation: slide 1s infinite linear }
+html[data-loop=before] #col > div:first-child { animation: sway 700ms infinite alternate }
+#around.moves { transition: transform 300ms } #around.slow { transition: transform 3000ms linear }
+#around.away { transform: translateX(41px) } #around.byhalf { transform: translateX(20.5px) } #around.small { transform: scale(0.95) }
+`
+const LOOPS = {
+  'nothing': {}, 'a spinner beside the bar': { spin: 1 }, 'a shimmer in the page': { loop: 'shimmer' }, 'a mover before the bar': { loop: 'before', before: 30 },
+  'opacity': { loop: 'pulse' }, 'box-shadow': { loop: 'shade' }, 'background-position': { loop: 'slide' },
+  'transform along the page': { loop: 'bob' }, 'transform across': { loop: 'sway' },
+  'a registered property': { loop: 'angle' }, 'a registered property on body': { loop: 'anglebody' }, 'a plain property': { loop: 'plainvar' }, 'mask-position': { loop: 'mask' }, 'border-radius': { loop: 'radius' }, 'clip-path': { loop: 'clip' }, 'text-shadow': { loop: 'textshade' }, 'outline-offset': { loop: 'outline' },
+  'a property written each frame': { js: "document.getElementById('around').style.setProperty('--x', i)" }, 'a property written on html each 50ms': { js: "document.documentElement.style.setProperty('--x', i)", every: 50 },
+  'a transform written each frame': { js: "document.getElementById('around').style.transform = 'translateX(' + 2 * Math.sin(i / 9) + 'px)'" },
+}
+const CHANGES = {
+  'panel opens': [PAN('after', 0), "document.getElementById('panel').style.inlineSize = '61px'"],
+  'scrollbar comes': [{ body: 300 }, "document.getElementById('content').style.blockSize = '2000px'"],
+}
+const prep = async (p) => {
+  await p.css('sheet', LOOPSHEET)
+  await p.page.evaluate(() => {
+    window.sleep = (n) => new Promise((r) => setTimeout(r, n)); window.nextf = async (n = 1) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame) }
+    window.vals = () => { const b = document.querySelector('header'), h = b.querySelector('h1'); return { n: h.getAnimations().length, v: Object.fromEntries([...b.style].filter((n) => n.startsWith('--app-bar')).map((n) => [n.slice(10), b.style.getPropertyValue(n)])) } }
+    window.hush = () => { window.stop = true; for (const a of document.getAnimations()) if (a.timeline === document.timeline) { a.pause(); a.currentTime = 0 } }
+  })
+}
+const clean = (p) => p.page.evaluate(() => { window.stop = true; document.documentElement.removeAttribute('style'); document.documentElement.removeAttribute('data-loop'); document.documentElement.className = ''; document.body.removeAttribute('style'); document.querySelectorAll('.spinner').forEach((e) => e.remove()); document.scrollingElement.scrollTop = 0 })
+const same = (x, y) => { if (x === y) return true; if (!x || !y) return false; const n = (t) => (t.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number), p = n(x), q = n(y); return x.replace(/-?[\d.]+(?:e-?\d+)?/g, '') === y.replace(/-?[\d.]+(?:e-?\d+)?/g, '') && p.length === q.length && p.every((v, i) => Math.abs(v - q[i]) < 0.05) }
+const off = (a, b) => { const k = Object.keys({ ...a.v, ...b.v }).filter((k) => !same(a.v[k], b.v[k])); return `${a.n}(${b.n}) ${k.length ? k.length + ' off: ' + k.slice(0, 3).map((x) => `${x} ${a.v[x]} for ${b.v[x]}`).join(', ') : 'as fresh'}` }
+const shots = async (p) => { const m = []; for (const o of [0, 32, 72]) { await p.at(o); await wait(p, 60); m.push(await p.page.screenshot({ clip: { x: 0, y: 0, width: 500, height: 230 } })) } return m }
+const pics = async (p, a, b) => { const d = []; for (let i = 0; i < a.length; i++) d.push(a[i].equals(b[i]) ? 0 : (await p.diff(a[i], b[i])).n); return d }
+await go('never', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  for (const [ln, L] of Object.entries(LOOPS).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n)))
+    for (const [cn, [s, body]] of Object.entries(CHANGES))
+      for (const [w, before] of [[379, 300], [380, 300], [379, 2800]]) {
+        const out = [], tally = {}
+        for (const impl of ['prev', 'calm', 'new']) {
+          await clean(p)
+          await p.page.evaluate((L) => { if (L.loop) document.documentElement.dataset.loop = L.loop; if (L.spin) { const e = document.createElement('div'); e.className = 'spinner'; document.body.append(e) } }, L)
+          await p.mount({ impl, win: 1, body: 2000, col: mid(w), before: L.before ?? 0, ...s, props: { ...FULL, size: 'md' } }); await wait(p, 120)
+          await p.page.evaluate((L) => { if (!L.js) return; window.stop = false; const f = new Function('i', L.js); let i = 0; const go = () => { if (window.stop) return; f(i++); L.every ? setTimeout(go, L.every) : requestAnimationFrame(go) }; go() }, L)
+          await wait(p, before)
+          await p.page.evaluate(() => count(true))
+          const [soon, late] = await p.page.evaluate(async (body) => { new Function(body)(); await sleep(150); const a = vals(); await sleep(2500); return [a, vals()] }, body)
+          const c = await p.page.evaluate(() => count(false))
+          await p.page.evaluate(() => { hush() }); await wait(p, 40)
+          const at = await shots(p); await p.at(0)
+          await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2() }); const fresh = await p.page.evaluate(() => vals()), then = await shots(p)
+          out.push(`${impl}: 150ms ${off(soon, fresh)} | 2650ms ${off(late, fresh)} | pixels off ${J(await pics(p, at, then))} asked ${c.ask} full ${c.full}`)
+          tally[impl] = [off(soon, fresh).endsWith('as fresh') ? 'ok' : 'OFF', off(late, fresh).endsWith('as fresh') ? 'ok' : 'OFF', 'full ' + c.full, 'asked ' + c.ask, 'px ' + J(await pics(p, at, then))]
+        }
+        console.log('NEVER', E, ln, '/', cn, w, 'after', before, '|', Object.entries(tally).map(([i, x]) => `${i} ${x.join(' ')}`).join(' | ')); if (process.env.ALL) console.log('   ' + out.join('\n   '))
+      }
+  await clean(p); await p.browser.close()
+})
+const AR = "document.getElementById('around')", PA = "document.getElementById('panel')"
+const lockFixed = "const s = document.scrollingElement, y = s.scrollTop, b = document.body.style, w = innerWidth - document.documentElement.clientWidth; b.position = 'fixed'; b.top = -y + 'px'; b.left = '0'; b.right = w + 'px'; await sleep(300); window.mid = vals(); b.position = b.top = b.left = b.right = ''; s.scrollTop = y"
+const CLOSE = {
+  ...Object.fromEntries([0, 1, 2, 3].map((n) => [`a panel, then a margin ${n} frames later`, [PAN('after', 0), `${PA}.style.inlineSize = '61px'; await nextf(${n}); ${AR}.style.marginInlineEnd = '20px'`]])),
+  ...Object.fromEntries([0, 1, 2, 3].map((n) => [`half a pixel aside, back ${n} frames later`, [{}, `${AR}.style.transform = 'translateX(20.5px)'; await nextf(${n}); ${AR}.style.transform = ''`]])),
+  ...Object.fromEntries([1, 2, 3].map((n) => [`a write that moves nothing, half a pixel ${n} frames later`, [{}, `${AR}.className = 'q'; await nextf(${n}); ${AR}.style.transform = 'translateX(20.5px)'`]])),
+  ...Object.fromEntries([1, 2, 3].map((n) => [`a write that moves nothing, a panel ${n} frames later`, [PAN('after', 0), `${AR}.className = 'q'; await nextf(${n}); ${PA}.style.inlineSize = '61px'`]])),
+  ...Object.fromEntries([20, 150, 280, 300, 320].map((n) => [`a transition of 300ms, a panel ${n}ms in`, [PAN('after', 0), `${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('away'); await sleep(${n}); ${PA}.style.inlineSize = '61px'`]])),
+  'a transition of 300ms, the window resized half way': [{}, `${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('small'); await sleep(150); dispatchEvent(new Event('resize'))`],
+  'a transition of 300ms and back, the window resized half way': [{}, `${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('small'); await sleep(450); ${AR}.classList.remove('small'); await sleep(150); dispatchEvent(new Event('resize'))`],
+  'a transition of 3s': [{}, `${AR}.classList.add('slow'); await frames2(); ${AR}.classList.add('byhalf'); await sleep(3200)`],
+  'a transition of 3s, a panel 2.5s in': [PAN('after', 0), `${AR}.classList.add('slow'); await frames2(); ${AR}.classList.add('away'); await sleep(2500); ${PA}.style.inlineSize = '61px'; await sleep(700)`],
+  'moved to another element while it waits': [{ deep: 1 }, `const c = document.getElementById('col'), h = c.parentElement; ${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('byhalf'); await sleep(100); const d = document.createElement('div'); d.style.paddingInlineEnd = '21px'; ${AR}.after(d); d.append(c)`],
+  'moved to another element, which then moves': [{ deep: 1 }, `const c = document.getElementById('col'); const d = document.createElement('div'); ${AR}.after(d); d.append(c); await nextf(1); d.style.paddingInlineEnd = '21px'`],
+  'a transition cut short by display': [{}, `${AR}.classList.add('moves'); await frames2(); ${AR}.classList.add('small'); await sleep(100); ${AR}.style.display = 'none'; await nextf(3); ${AR}.className = ''; ${AR}.style.display = ''`],
+  'a script that writes every 2nd frame': [{}, `for (let i = 20; i >= 0; i--) { ${AR}.style.transform = 'translate(' + (i + 0.5) + 'px,' + i + 'px)'; await nextf(2) }`],
+  'a script that writes every 3rd frame': [{}, `for (let i = 20; i >= 0; i--) { ${AR}.style.transform = 'translate(' + (i + 0.5) + 'px,' + i + 'px)'; await nextf(3) }`],
+  'a script for 3s, then a panel': [PAN('after', 0), `const t = performance.now(); while (performance.now() - t < 3000) { ${AR}.style.transform = 'translateX(' + (performance.now() - t) / 100 + 'px)'; await nextf(1) } ${AR}.style.transform = ''; ${PA}.style.inlineSize = '61px'`],
+  'a script for 3s, then a panel 200ms later': [PAN('after', 0), `const t = performance.now(); while (performance.now() - t < 3000) { ${AR}.style.transform = 'translateX(' + (performance.now() - t) / 100 + 'px)'; await nextf(1) } ${AR}.style.transform = ''; await sleep(200); ${PA}.style.inlineSize = '61px'`],
+  'Element.animate, half a pixel, filled': [{}, `${AR}.animate({ transform: ['none', 'translateX(20.5px)'] }, { duration: 300, fill: 'forwards' })`],
+  'Element.animate, committed': [{}, `const a = ${AR}.animate({ transform: ['none', 'translateX(20.5px)'] }, { duration: 300, fill: 'forwards' }); await a.finished; a.commitStyles(); a.cancel()`],
+  'a script for 3s, a ticker, then the page made long': [{ body: 300 }, `const t = performance.now(); while (performance.now() - t < 3000) { ${AR}.style.transform = 'translateX(' + (performance.now() - t) / 100 + 'px)'; await nextf(1) } ${AR}.style.transform = ''; window.stop = false; let i = 0; const tick = () => { if (window.stop) return; ${AR}.style.setProperty('--x', i++); setTimeout(tick, 50) }; tick(); document.getElementById('content').style.blockSize = '2000px'; await sleep(1500)`],
+  'body fixed and back': [{}, lockFixed],
+  'a column at the start, the page made short': [{ col: { inlineSize: 379 } }, "document.getElementById('content').style.blockSize = '300px'"],
+  'a column at the start, the page made long': [{ col: { inlineSize: 379 }, body: 300 }, "document.getElementById('content').style.blockSize = '2000px'"],
+  'a theme, in a wrapper that is contents': [{ around: { display: 'contents' } }, "document.documentElement.classList.add('dark')"],
+  'a theme, in a wrapper that sticks': [{ around: { position: 'sticky', insetBlockStart: 0 } }, "document.documentElement.classList.add('dark')"],
+  'a class each frame as it scrolls': [{}, `const s = document.scrollingElement, y = s.scrollTop; for (let i = 1; i <= 60; i++) { s.scrollTop = y + i * 3; ${AR}.className = 'r' + i; await nextf(1) } s.scrollTop = y`],
+  'a class each frame as it scrolls, contents': [{ around: { display: 'contents' } }, `const s = document.scrollingElement, y = s.scrollTop; for (let i = 1; i <= 60; i++) { s.scrollTop = y + i * 3; ${AR}.className = 'r' + i; await nextf(1) } s.scrollTop = y`],
+  'a panel while it scrolls': [PAN('after', 0), `const s = document.scrollingElement, y = s.scrollTop; for (let i = 1; i <= 40; i++) { s.scrollTop = y + i * 3; if (i === 10) ${PA}.style.inlineSize = '61px'; await nextf(1) } s.scrollTop = y`],
+}
+await go('close', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  const S = {}
+  for (const where of (process.env.WHERE ?? 'window,pane').split(','))
+    for (const w of [379, 380])
+      for (const from of (process.env.FROM ?? '0,40,300').split(',').map(Number))
+        for (const [name, [s, body]] of Object.entries(CLOSE).filter(([n]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(n))) {
+          if (where === 'pane' && /body fixed/.test(name)) continue
+          const out = []; let show = false
+          for (const impl of ['prev', 'calm', 'new']) {
+            await clean(p)
+            await p.mount({ impl, body: 2000, col: mid(w), ...(where === 'window' ? { win: 1 } : { w: 520, h: 600 }), ...s, props: { ...FULL, size: 'md' } }); await wait(p, 80); await p.at(from); await wait(p, 220)
+            await p.page.evaluate(() => count(true))
+            const v = await p.page.evaluate(async (body) => { window.mid = undefined; await new Function('return (async () => {' + body + '})()')(); await sleep(480); const e = document.getElementById('scroller') ?? document['scrolling' + 'Element'], o = e.scrollTop; e.scrollTop = 0; await sleep(80); return { ...vals(), o, mid: window.mid?.v?.['-handover-from'] } }, body.replaceAll('document.scrollingElement', "(document.getElementById('scroller') ?? document.scrollingElement)"))
+            const c = await p.page.evaluate(() => count(false)), at = await shots(p)
+            await p.at(0); await p.page.evaluate(async () => { dispatchEvent(new Event('resize')); await frames2() }); const fresh = await p.page.evaluate(() => vals()), d = await pics(p, at, await shots(p))
+            const o = off(v, fresh), bad = !o.endsWith('as fresh') || v.n !== fresh.n
+            const q = ((S[name] ??= {})[impl] ??= { rows: 0, numbers: 0, pixels: 0, full: [99, 0], ask: [999, 0] }); q.rows++; if (bad) q.numbers++; if (d.some(Boolean)) q.pixels++; q.full = [Math.min(q.full[0], c.full), Math.max(q.full[1], c.full)]; q.ask = [Math.min(q.ask[0], c.ask), Math.max(q.ask[1], c.ask)]
+            if (impl === 'new' && (bad || d.some(Boolean))) show = true
+            out.push(`${impl}: ${o} pixels ${J(d)} at ${v.o} full ${c.full}${v.mid ? ' while locked ' + v.mid : ''}`)
+          }
+          if (process.env.ALL) console.log('CLOSE', E, where, w, 'from', from, name, '\n   ' + out.join('\n   '))
+        }
+  for (const [n, q] of Object.entries(S)) console.log('CLOSESUM', E, n, '|', Object.entries(q).map(([i, x]) => `${i}: numbers ${x.numbers} pixels ${x.pixels} of ${x.rows} full ${x.full.join('-')} asked ${x.ask.join('-')}`).join(' | '))
+  await clean(p); await p.browser.close()
 })
 console.log('END BARS', E, G, K)

@@ -355,5 +355,3 @@ const st = document.createElement('style')
 st.textContent = css
 document.head.append(st)
 ;(window as any).ready = css.length
-import { All } from '../components/app-bar-prev/rest'
-;(window as any).theirs = () => flushSync(() => root.render(<All.render />))

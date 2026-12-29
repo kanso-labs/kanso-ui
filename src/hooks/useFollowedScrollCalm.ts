@@ -546,16 +546,9 @@ function follow(
   // Asked once one of them is wider or narrower, or styled another way, which may
   // move nothing: the bar's place is all that is read then.
   let move = 0
-  let lastLeft = track.left
   const onMoved = () => {
-    const { left } = bar.getBoundingClientRect()
-    if (left !== lastLeft) {
-      lastLeft = left
-      move = requestAnimationFrame(onMoved)
-      return
-    }
     move = 0
-    if (left !== track.left) {
+    if (bar.getBoundingClientRect().left !== track.left) {
       remeasure()
     }
   }
