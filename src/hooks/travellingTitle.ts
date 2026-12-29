@@ -139,6 +139,7 @@ const PROPERTIES = [
   '--app-bar-hug',
   '--app-bar-origin',
   '--app-bar-raised',
+  '--app-bar-swap-pace',
   '--app-bar-travel',
 ] as const
 
@@ -370,7 +371,8 @@ function travelBetween(
     return undefined
   }
   // The one title gives way to the other as it lands, whose last pixel of way
-  // hides the change.
+  // hides the change. A step has one offset here, and `--app-bar-swap-pace`
+  // holds the two titles as they are until then.
   const swap = {
     from: dock,
     to: isOther ? Math.min(last, dock + CROSSING) : dock,
@@ -403,6 +405,7 @@ function travelBetween(
       '--app-bar-origin': `${isMirrored ? '100%' : '0%'} ${down}px`,
       '--app-bar-raised': '1',
       '--app-bar-travel': `translate(${aside}px, ${dock - way}px) scale(${scale.inline}, ${scale.block})`,
+      ...(!isOther && { '--app-bar-swap-pace': 'steps(1)' }),
       ...(spills && {
         '--app-bar-fade': `linear-gradient(to ${isMirrored ? 'left' : 'right'}, transparent, black ${soft}px)`,
         '--app-bar-fade-at': `${fades}px`,

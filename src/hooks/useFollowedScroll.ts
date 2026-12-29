@@ -72,6 +72,18 @@ const STILL_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift', 'Tab'])
 // What a bar whose headline has not gone is handed for it.
 const NOTHING: Record<string, string> = {}
 
+// What turns off the two animations that move the headline.
+const UNMOVED: Record<string, string> = { '--app-bar-still': 'none' }
+
+// The same until the page scrolls. Chromium starts the headline's fade over as
+// the two come back, and one that starts past its end is a frame late on the way
+// up. So the title's fade starts over with it, by a range that changes too: apart
+// they would leave a frame with neither title.
+const YET_TO_MOVE: Record<string, string> = {
+  ...UNMOVED,
+  '--app-bar-swap-early': '1px',
+}
+
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
 // What the words of a line are as wide as, and which way they run.
@@ -258,8 +270,8 @@ function follow(
   let asked = false
   // What the bar has been handed for a headline that has gone.
   let gone = NOTHING
-  // Whether the headline's ways to move are off.
-  let isStill = false
+  // And for one that is not to move, or not yet.
+  let unmoved = NOTHING
   // Whether Tab is what is moving focus, rather than a script.
   let tabbing = false
   // Whether a finger is dragging, or has let go of a drag. Only that settles: an
@@ -298,28 +310,19 @@ function follow(
     // whole pixel keeps them, which spares it a frame as it leaves.
     const stays =
       isBetween && (travel === undefined || scroller.scrollTop <= start)
-    if (stays !== isStill) {
-      isStill = stays
-      if (stays) {
-        bar.style.setProperty('--app-bar-still', 'none')
-      } else {
-        bar.style.removeProperty('--app-bar-still')
-      }
-    }
+    unmoved = hand(
+      bar,
+      unmoved,
+      !stays ? NOTHING : travel === undefined ? UNMOVED : YET_TO_MOVE,
+    )
     // Written as the headline goes and as it comes back, and not in between.
-    const next =
+    gone = hand(
+      bar,
+      gone,
       travel !== undefined && scroller.scrollTop >= travel.swap.to - 0.5
         ? travel.gone
-        : NOTHING
-    if (next !== gone) {
-      for (const name of Object.keys(gone)) {
-        bar.style.removeProperty(name)
-      }
-      for (const [name, value] of Object.entries(next)) {
-        bar.style.setProperty(name, value)
-      }
-      gone = next
-    }
+        : NOTHING,
+    )
   }
 
   const hold = (next: boolean) => {
@@ -713,6 +716,23 @@ function follow(
   }
 }
 
+/** Hands the bar `next` in place of what it was handed before, and says so. */
+function hand(
+  bar: HTMLElement,
+  last: Record<string, string>,
+  next: Record<string, string>,
+) {
+  if (next !== last) {
+    for (const name of Object.keys(last)) {
+      bar.style.removeProperty(name)
+    }
+    for (const [name, value] of Object.entries(next)) {
+      bar.style.setProperty(name, value)
+    }
+  }
+  return next
+}
+
 /**
  * Where the page's own subtitle goes and the top bar's comes in, for a headline
  * that travels, on a page that scrolls no further than `limit`. The one goes
@@ -935,7 +955,9 @@ function measure(
   if (travel !== undefined && swap !== undefined) {
     const { dock } = travel.spans
     spans.dock = { from: offset(dock.from), to: offset(dock.to) }
-    spans.swap = swap
+    // A step is drawn at the end of the headline's whole way, by the easing it
+    // is handed: Chromium runs no animation of no length off the main thread.
+    spans.swap = swap.to > swap.from ? swap : { from: start, to: swap.to }
     spans.travel = {
       from: offset(travel.spans.travel.from),
       to: offset(travel.spans.travel.to),
