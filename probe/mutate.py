@@ -3,7 +3,7 @@ F='src/hooks/useFollowedScroll.ts'
 M=[('nothing around the bar watched',F,"        sizes.observe(parent)\n",""),
 ('the scroller alone watched',F,"        sizes.observe(parent)\n","        if (parent === scroller) {\n          sizes.observe(parent)\n        }\n"),
 ('watched for a headline that does not travel',F,"      changes.observe(parent, { childList: true })\n","      changes.observe(parent, { childList: true })\n      sizes.observe(parent)\n"),
-('no wait',F,"      move = requestAnimationFrame(onMoved)","      onMoved()"),
+('no wait',F,"      cancelAnimationFrame(move)\n      move = requestAnimationFrame(onMoved)","      onMoved()"),
 ('width never compared',F,"    return contentRect.width === last","    return false"),
 ('width not kept',F,"    widths.set(target, contentRect.width)\n",""),
 ('place not compared',F,"bar.getBoundingClientRect().left !== track.left","true"),

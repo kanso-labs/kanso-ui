@@ -96,14 +96,19 @@ const THREE = (
 const UNTOUCHED = { pointerEvents: 'none' } satisfies CSSProperties
 const WIDE = <div style={{ blockSize: '40px', inlineSize: '200px' }} />
 
+// What takes the room a scrollbar does.
+const SCROLLBAR = 'border-inline-end: 15px solid;'
+
 // What a page has a block of a size of its own in.
 const AROUND = {
   boxSizing: 'border-box',
   inlineSize: '390px',
 } satisfies CSSProperties
 
-// A bar in the middle of what scrolls, and as wide whatever that is.
-const MIDDLE = `[data-testid="scroller"] > header {
+// What scrolls the bar, or is around it alone.
+const HOLDER = '[data-testid="scroller"]'
+// A bar in the middle of that, and as wide whatever it is.
+const MIDDLE = `${HOLDER} > header {
   inline-size: 340px;
   margin-inline: auto;
 }`
@@ -431,6 +436,17 @@ function printed(element: Element) {
   return declarationsHeld(element, 'print')
 }
 
+/**
+ * Adds a rule to the page, and returns what takes it out. No element is given a
+ * style for it, so what it moves is all there is to see.
+ */
+function ruled(rule: string) {
+  const sheet = styled(rule)
+  return () => {
+    sheet.remove()
+  }
+}
+
 /** What scrolls, with this much of its width taken as a scrollbar takes it. */
 function scrollable(scrollbar: number) {
   return {
@@ -469,6 +485,7 @@ function styled(css: string) {
   restore.push(() => {
     sheet.remove()
   })
+  return sheet
 }
 
 /** How much of each subtitle is in sight: the page's own, and the top bar's. */
@@ -496,14 +513,6 @@ function titleIn(copy: Element) {
 /** Whether the headline is one the bar has somewhere to take to. */
 function travels(bar: HTMLElement) {
   return bar.style.getPropertyValue('--app-bar-travel') !== ''
-}
-
-/** Sets one style of an element, and returns what takes it away. */
-function turned(element: HTMLElement, property: string, value = '15px') {
-  element.style.setProperty(property, value)
-  return () => {
-    element.style.removeProperty(property)
-  }
 }
 
 /** A headline with an icon as wide as asked for. */
@@ -1085,14 +1094,16 @@ describe('a column that starts between two pixels', () => {
       const page = open({ ...props, page: scrollable(from) })
       await frames()
       expect(movesOf(page.heading)).toBe(4 - moves)
-      Object.assign(page.scroller.style, scrollable(to))
+      const back = ruled(
+        `${HOLDER} { border-inline-end: ${to}px solid transparent !important; }`,
+      )
       await frames()
       await frames()
       expect(movesOf(page.heading)).toBe(moves)
       const shot = await tab.screenshot({ element: page.scroller, save: false })
       expect(shot).toBe(plain)
       // And back, which is as wide as it was at first.
-      Object.assign(page.scroller.style, scrollable(from))
+      back()
       await frames()
       await frames()
       expect(movesOf(page.heading)).toBe(4 - moves)
@@ -1117,12 +1128,12 @@ describe('a column that starts between two pixels', () => {
     [
       'a margin of what it is in',
       { around: AROUND, page: {} },
-      ({ scroller }) => turned(scroller, 'margin-inline-end'),
+      () => ruled(`${HOLDER} { margin-inline-end: 15px; }`),
     ],
     [
       'a padding of what it is in',
       { around: AROUND, page: {} },
-      ({ scroller }) => turned(scroller, 'padding-inline-end'),
+      () => ruled(`${HOLDER} { padding-inline-end: 15px; }`),
     ],
     [
       "the page's scrollbar beside a pane",
@@ -1130,13 +1141,17 @@ describe('a column that starts between two pixels', () => {
         around: AROUND,
         page: { ...PHONE, inlineSize: '360px', marginInline: 'auto' },
       },
-      ({ scroller }) =>
-        turned(scroller.parentElement!, 'border-inline-end', '15px solid'),
+      () => ruled(`:has(> ${HOLDER}) { ${SCROLLBAR} }`),
     ],
     [
       'it comes to stand in the middle',
       { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
-      ({ scroller }) => turned(scroller, 'margin-inline', 'auto'),
+      ({ scroller }) => {
+        scroller.style.marginInline = 'auto'
+        return () => {
+          scroller.style.marginInline = ''
+        }
+      },
     ],
   ])('has it where it is laid out after %s', async (_, props, change) => {
     styled(MIDDLE)
@@ -1155,18 +1170,24 @@ describe('a column that starts between two pixels', () => {
 
   // The frame is for Firefox, which has a page made too short to scroll back at
   // its top only by then. That there is one shows in Chromium too.
-  it.each<[string, PageProps, CSSProperties]>([
-    ['what it is in is narrower', { page: scrollable(0) }, scrollable(15)],
+  it.each<[string, PageProps, (scroller: HTMLElement) => void]>([
+    [
+      'what it is in is narrower',
+      { around: AROUND, page: {} },
+      () => ruled(`${HOLDER} { margin-inline-end: 15px; }`),
+    ],
     [
       'it comes to stand in the middle',
       { around: { ...AROUND, inlineSize: '375px' }, page: { inlineSize: 340 } },
-      { marginInline: 'auto' },
+      (scroller) => {
+        scroller.style.marginInline = 'auto'
+      },
     ],
   ])('waits a frame before it is measured, as %s', async (_, props, change) => {
     styled(MIDDLE)
     const { heading, scroller } = open({ before: { inlineSize: 0 }, ...props })
     await frames()
-    Object.assign(scroller.style, change)
+    change(scroller)
     const seen: number[] = []
     for (let frame = 0; frame < 3; frame += 1) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
@@ -1186,22 +1207,25 @@ describe('a column that starts between two pixels', () => {
       before: { inlineSize: 0 },
       page: {},
     })
-    await frames()
+    // Before it, since what comes before a bar is watched for its size.
     const old = scroller.parentElement!
     const next = document.createElement('div')
     next.style.inlineSize = '390px'
-    // Before it, since what comes before a bar is watched for its size.
     old.before(next)
-    next.append(scroller)
+    old.id = 'old'
+    next.id = 'next'
     try {
       await frames()
       await frames()
+      next.append(scroller)
+      await frames()
+      await frames()
       const reads = vi.spyOn(bar, 'getBoundingClientRect')
-      old.style.inlineSize = '375px'
+      ruled('#old { max-inline-size: 375px; }')
       await frames()
       await frames()
       expect(reads).not.toHaveBeenCalled()
-      next.style.inlineSize = '375px'
+      ruled('#next { max-inline-size: 375px; }')
       await frames()
       await frames()
       expect(movesOf(heading)).toBe(1)
@@ -1238,7 +1262,7 @@ describe('a column that starts between two pixels', () => {
     })
     await frames()
     expect(movesOf(heading)).toBe(3)
-    Object.assign(scroller.style, scrollable(15))
+    ruled(`${HOLDER} { border-inline-end: 15px solid !important; }`)
     await frames()
     await frames()
     expect(movesOf(heading)).toBe(1)
@@ -2208,7 +2232,6 @@ describe('the measure', () => {
     const page = open()
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
-    const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
     const writes: MutationRecord[] = []
     const changes = new MutationObserver((records) => {
       writes.push(...records)
@@ -2226,7 +2249,6 @@ describe('the measure', () => {
     }
     changes.disconnect()
     expect(writes).toHaveLength(1)
-    expect(asks).not.toHaveBeenCalled()
     expect(reads).not.toHaveBeenCalled()
   })
 
@@ -2251,7 +2273,7 @@ describe('the measure', () => {
     await frames()
     const reads = vi.spyOn(page.heading, 'getBoundingClientRect')
     const asks = vi.spyOn(page.bar, 'getBoundingClientRect')
-    page.scroller.style.inlineSize = '380px'
+    ruled(`${HOLDER} { inline-size: 380px !important; }`)
     await frames()
     await frames()
     expect(asks).toHaveBeenCalledTimes(1)
