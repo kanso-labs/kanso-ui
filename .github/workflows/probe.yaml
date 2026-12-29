@@ -29,14 +29,13 @@ jobs:
           path: probe-out/
   look:
     name: Look
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        what: [still, why]
+        what: [rows, moves, rest, offs, cost]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -50,7 +49,7 @@ jobs:
           (node scripts/storybook.mjs --ci > probe-out/storybook.txt 2>&1 &)
           timeout 120 bash -c 'until curl -sf localhost:6006/index.json > /dev/null; do sleep 2; done'
           to() { git checkout -q $1 -- src/components/app-bar/index.tsx src/hooks; sleep 8; }
-          for t in main $([ ${{ matrix.what }} = offs ] && echo main) $([ ${{ matrix.what }} = still ] && echo prior) now; do
+          for t in main $([ ${{ matrix.what }} = offs ] && echo main) $([ ${{ matrix.what }} = rows ] && echo prior) now; do
             if [ $t = main ]; then to $MAIN; elif [ $t = prior ]; then to $PRIOR; else to HEAD; fi
             x() { xvfb-run -a -s '-screen 0 1600x1200x24' node "$@" 2>&1; }
             if [ ${{ matrix.what }} = rest ]; then x probe/rest.mjs $t ${{ matrix.browser }} $([ $t = now ] && echo main) | tee probe-out/rest-$t.txt

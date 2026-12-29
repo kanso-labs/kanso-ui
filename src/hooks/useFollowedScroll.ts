@@ -557,8 +557,9 @@ function follow(
   // a padding moves a column in the middle, and resizes neither the bar nor what
   // comes before it. It narrows or widens what the column is in, which a page
   // that only grows does not.
+  const page = document.scrollingElement ?? document.documentElement
   const isAround = ({ target }: ResizeObserverEntry) =>
-    target !== bar && target.contains(bar)
+    target !== bar && (target === page || target.contains(bar))
   const widths = new WeakMap<Element, number>()
   const isAsWide = ({ contentRect, target }: ResizeObserverEntry) => {
     const last = widths.get(target)
@@ -618,7 +619,8 @@ function follow(
   }
   // A transition that waits before it starts, or is longer than that, is still
   // over at its end. Each of these bubbles, from what is around the bar as from
-  // anything else in the page.
+  // anything else in the page, and none of them leaves a shadow root.
+  const homes = new Set<Node>([bar.getRootNode(), document])
   const onEnded = ({ target }: Event) => {
     if (target instanceof Element && target.contains(bar)) {
       askAgain()
@@ -704,8 +706,9 @@ function follow(
     }
   }
   // What the bar is in may move it and stay as wide, as a column that comes to
-  // stand in the middle does. Asked once that is laid out, a frame later. The
-  // bar's own style is what it is handed here.
+  // stand in the middle does. Asked in the next frame, by when that is laid out,
+  // and measured in the one after it at the earliest. The bar's own style is what
+  // it is handed here.
   const looks = new MutationObserver((records) => {
     look()
     const mayMove = records.some(
@@ -742,6 +745,11 @@ function follow(
           sizes.observe(part, { box: 'border-box' })
         }
       }
+    }
+    // The page's own scrollbar moves what is in a shadow root as well, whose
+    // edge is as far as what follows goes.
+    if (travels) {
+      sizes.observe(page)
     }
     // To the page's own root, past the scroller, which may come to be another.
     for (
@@ -804,8 +812,10 @@ function follow(
     // The bar's colour is on its way through a transition as it starts.
     bar.addEventListener('transitionend', onTurned)
     bar.addEventListener('transitioncancel', onTurned)
-    for (const type of ENDS) {
-      document.addEventListener(type, onEnded, { capture: true })
+    for (const home of homes) {
+      for (const type of ENDS) {
+        home.addEventListener(type, onEnded, { capture: true })
+      }
     }
     document.fonts.addEventListener('loading', onFont)
     if (document.fonts.status === 'loading') {
@@ -836,8 +846,10 @@ function follow(
       document.head.removeEventListener('load', look, { capture: true })
       bar.removeEventListener('transitionend', onTurned)
       bar.removeEventListener('transitioncancel', onTurned)
-      for (const type of ENDS) {
-        document.removeEventListener(type, onEnded, { capture: true })
+      for (const home of homes) {
+        for (const type of ENDS) {
+          home.removeEventListener(type, onEnded, { capture: true })
+        }
       }
       document.fonts.removeEventListener('loading', onFont)
     }
