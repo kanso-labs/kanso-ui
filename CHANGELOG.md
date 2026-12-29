@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.74.2](https://github.com/kanso-labs/kanso-ui/compare/v0.74.1...v0.74.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-bar:** put the change of titles back on the compositor ([#2713](https://github.com/kanso-labs/kanso-ui/issues/2713)) ([1eca121](https://github.com/kanso-labs/kanso-ui/commit/1eca1212e009efcc514f1eb89c75b09998cc40d6))
+
 ## [0.74.1](https://github.com/kanso-labs/kanso-ui/compare/v0.74.0...v0.74.1) (2026-12-29)
 
 
