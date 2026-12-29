@@ -98,7 +98,7 @@ async function frames() {
 function isCovered({ button, copy }: Pick<OpenPage, 'button' | 'copy'>) {
   const title = copy.firstElementChild!
   return (
-    getComputedStyle(title).opacity !== '0' &&
+    getComputedStyle(copy).opacity !== '0' &&
     button.getBoundingClientRect().left < title.getBoundingClientRect().right
   )
 }
@@ -260,6 +260,14 @@ function styled(css: string) {
     sheet.remove()
   })
   return sheet
+}
+
+/** How much of the title is drawn: its own fade, in its block's. */
+function titleIn(copy: Element) {
+  return [copy, copy.firstElementChild!].reduce(
+    (share, element) => share * Number(getComputedStyle(element).opacity),
+    1,
+  )
 }
 
 function transitionsOf(element: Element) {
@@ -525,10 +533,10 @@ describe('the motion', () => {
     const lead = box.previousElementSibling!
     expect(getComputedStyle(lead).transitionDuration).toBe(seconds)
     expect(reducedMotionOf(lead, 'transition-duration').reduced).toBe('0s')
-    const title = page.copy.firstElementChild!
-    expect(getComputedStyle(title).transitionDelay).toBe(seconds)
-    expect(reducedMotionOf(title, 'transition-delay').reduced).toBe('0s')
-    expect(reducedMotionOf(title, 'transition-duration').reduced).toBe('0s')
+    const { copy } = page
+    expect(getComputedStyle(copy).transitionDelay).toBe(seconds)
+    expect(reducedMotionOf(copy, 'transition-delay').reduced).toBe('0s')
+    expect(reducedMotionOf(copy, 'transition-duration').reduced).toBe('0s')
   })
 
   it('shows the figure whole and clear of the button in every frame', async () => {
@@ -555,7 +563,7 @@ describe('the motion', () => {
       expect(title.textContent).toBe(FIGURE)
       expect(isWhole(title)).toBe(true)
       expect(page.copy.getBoundingClientRect().width).toBeCloseTo(room, 0)
-      const isShown = getComputedStyle(title).opacity !== '0'
+      const isShown = getComputedStyle(page.copy).opacity !== '0'
       expect(isCovered(page)).toBe(false)
       shown += isShown ? 1 : 0
       widths.push(page.button.getBoundingClientRect().width)
@@ -573,7 +581,6 @@ describe('the motion', () => {
     const page = open()
     await frames()
     const wide = page.button.getBoundingClientRect().width
-    const title = page.copy.firstElementChild!
     const widthAt = async (time: number) => {
       for (const transition of transitionsOf(page.bar)) {
         transition.pause()
@@ -594,31 +601,30 @@ describe('the motion', () => {
     page.scroller.scrollTop = 0
     await frames()
     expect(await widthAt(0)).toBeCloseTo(going, 0)
-    expect(getComputedStyle(title).opacity).toBe('0')
+    expect(getComputedStyle(page.copy).opacity).toBe('0')
     const coming = await widthAt(20)
     expect(coming).toBeGreaterThan(going)
 
     page.scroller.scrollTop = 500
     await frames()
     expect(await widthAt(0)).toBeCloseTo(coming, 0)
-    expect(getComputedStyle(title).opacity).toBe('0')
+    expect(getComputedStyle(page.copy).opacity).toBe('0')
     for (let time = 0; time <= 400; time += 20) {
       // oxlint-disable-next-line no-await-in-loop -- inherently sequential
       await widthAt(time)
     }
     await settle(page.bar)
     expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
-    expect(getComputedStyle(title).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
   })
 
   it('clears the title before the label is back over it', async () => {
     const page = open()
     await page.at(500)
-    const title = page.copy.firstElementChild!
-    expect(getComputedStyle(title).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
     page.scroller.scrollTop = 0
     await frames()
-    expect(getComputedStyle(title).opacity).toBe('0')
+    expect(getComputedStyle(page.copy).opacity).toBe('0')
   })
 
   it('opens as its icon on a page that opens scrolled, with no motion', async () => {
@@ -631,7 +637,7 @@ describe('the motion', () => {
     })
     expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
     expect(transitionsOf(page.bar)).toEqual([])
-    expect(getComputedStyle(page.copy.firstElementChild!).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
   })
 
   it('does the same where there are no scroll timelines', async () => {
@@ -641,7 +647,7 @@ describe('the motion', () => {
     expect(labelOf(page.button)).toMatchObject({ opacity: 1 })
     await page.at(500)
     expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
-    expect(getComputedStyle(page.copy).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
     await page.at(0)
     expect(page.button.getBoundingClientRect().width).toBeGreaterThan(100)
   })
@@ -798,7 +804,7 @@ describe('the room beside it', () => {
     const { right } = page.copy.getBoundingClientRect()
     expect(right).toBeLessThanOrEqual(left)
     expect(left - right).toBeLessThan(12)
-    expect(getComputedStyle(page.copy.firstElementChild!).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
   })
 
   it.each([
@@ -815,10 +821,9 @@ describe('the room beside it', () => {
       beside + CONTROL - 1,
     )
     // No label is there to wait for, on the way down or back.
-    const title = page.copy.firstElementChild!
     page.scroller.scrollTop = 500
     await frames()
-    expect(getComputedStyle(title).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
     expect(transitionsOf(page.copy)).toEqual([])
 
     sheet.remove()
@@ -826,7 +831,7 @@ describe('the room beside it', () => {
     expect(page.button.getBoundingClientRect().width).toBeCloseTo(CONTROL, 0)
     expect(transitionsOf(page.button)).toEqual([])
     expect(page.copy.getBoundingClientRect().width).toBeCloseTo(beside, 0)
-    expect(getComputedStyle(title).opacity).toBe('1')
+    expect(titleIn(page.copy)).toBe(1)
     // Told by the layout alone, which a browser may report — see the test of
     // an action that grows.
     errors.mockClear()

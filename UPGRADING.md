@@ -1401,10 +1401,13 @@ It still fades across, as before, where the bar has a `collapsedHeadline` or is
 `align="center"`, for a reader who has asked for less motion, and in a browser
 without scroll-driven animations. A bar held by `collapsed` is unchanged.
 
-- **A test that reads opacities** may need a change. The two titles' no longer
-  add up to one while they change over: the top bar's title is whole before the
-  headline goes. They change over later too, once the headline is in the title's
-  place.
+- **A test that reads opacities** may need a change. The two titles change over
+  later, once the headline is in the title's place, and in a step where they are
+  the same words there: from that offset on the title is whole and the headline
+  is not drawn. Where the title has fewer of the words, as of a headline of
+  several lines, they cross over the next 16px. The two opacities add up to one
+  at every offset, as before; in 0.74.0 they did not, since both titles were
+  whole for a few pixels.
 - **A test that reads where the heading is** finds it transformed: from the
   first pixel of scroll `getBoundingClientRect` gives the box it is drawn in,
   smaller than the one it is laid out in. The heading takes no pointer once it
@@ -1425,11 +1428,32 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   before. A page that stops half way rests on the faded one. In a bar whose own
   colour is half transparent such a headline still fades across in place, since
   a colour one sees through cannot hide the words that do not fit. So does one
-  that would end past the edge of the page beside a very wide slot.
-- **The page's subtitle goes later**: as the top bar covers it, over its own
-  height, where it went with the headline before that. The top bar's comes in
-  with the title, so under a headline of several lines both are drawn for a
-  while.
+  that would end past the edge of the page beside a very wide slot, and one of
+  several lines in type sizes of your own that leave its later lines no time to
+  go.
+- **The heading's box is as wide as its words** beside a very wide slot, where
+  the full width would scroll the page sideways as it moves. An outline or a
+  focus ring on it is then that wide, and `text-align` moves nothing in it.
+  Anywhere else the box is as wide as before.
+- **The page's subtitle goes later**: as the top bar covers it, where it went
+  with the headline before that. The top bar's comes in where it does, once the
+  headline is clear of its place, rather than with the title. Under one line it
+  is there with the title, and under several lines some way after it. Beside a
+  slot taller than the top bar the two hand over later, with neither in sight
+  for up to 19px.
+- **A short page that ends as one subtitle hands over to the other**, with the
+  page's own part covered and the headline still in the way of the top bar's,
+  has its headline fade across in place. That is 18px of page length at `md` and
+  15px at `lg`, up to 30px beside a tall slot, under a headline of one line with
+  a subtitle. Where the page changes length while it rests on the way, it
+  changes from one to the other at the top of the page, once the bar has gone
+  by, or at the end of the page.
+- **At rest the headline is drawn where it was.** In Firefox, on a screen of
+  scale 2, one whose top is between two pixels may be up to one device pixel
+  lower.
+- **The top bar's text fades by the line**, where the block around the two lines
+  did. A test that reads the opacity of the block finds it at 1, or at 0 at the
+  top of the page in a bar whose button gives up its label.
 - **In Safari 26.0 to 26.3** the headline may be a frame behind the page. Those
   versions run scroll-driven animations on the main thread, and Safari 26.4 does
   not.

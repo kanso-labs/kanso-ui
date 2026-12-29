@@ -723,7 +723,10 @@ const CollapsesLabel: Story = {
     await expect(first.getBoundingClientRect().width).toBeGreaterThan(100)
     const [title] = bar.querySelectorAll('[inert] > div')
     await waitFor(async () => {
-      await expect(getComputedStyle(title).opacity).toBe('1')
+      for (const part of [title, title.parentElement ?? title]) {
+        // oxlint-disable-next-line no-await-in-loop -- inherently sequential
+        await expect(getComputedStyle(part).opacity).toBe('1')
+      }
     })
     await expect(title.textContent).toBe('$1,245.32')
   },
@@ -815,8 +818,8 @@ const TravellingTooLongNarrow: Story = {
   ),
 }
 
-// The kicker and the subtitle fade as the top bar covers them, and the subtitle
-// of the top bar comes in with the title.
+// The kicker fades as the top bar covers it. The subtitle goes under the top bar,
+// and the top bar's own comes in where it does.
 const TravellingWithSupportingLines: Story = {
   play: async ({ canvasElement }) => {
     await restOnTheWay(canvasElement)

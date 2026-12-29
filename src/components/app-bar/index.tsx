@@ -71,15 +71,19 @@ import { ReasonTooltip } from '../../tooltip'
 // The headline travels to the top bar as the page scrolls: it shrinks and
 // slides into the title's column, comes to rest in the title's place, and a
 // copy of it in `t-section`, which is the title, takes over there. The two are
-// drawn in one place then, so the change is not seen — see
-// src/hooks/travellingTitle.ts. That is Material Design's own collapse as
+// the same words in one place then, so they change in a step, and are never
+// drawn both at once, which would have them heavier for that long. They cross
+// over 16px where the title has fewer of the words, or draws them elsewhere —
+// see src/hooks/travellingTitle.ts. That is Material Design's own collapse as
 // Material Components for Android draws it, except that its two titles blend
 // the whole way. Words of it that do not fit beside the actions fade as it
-// shrinks, and its subtitle goes as the top bar covers it.
+// shrinks. Its subtitle goes under the top bar with the page, and the top bar's
+// own comes in where that happens, once the headline is clear of its place.
 //
 // Where it does not travel the two fade across, each in its own place: the
 // headline goes as its first line passes under the top bar and the title comes
-// in over the same range, so their opacities always add up to one. That is a
+// in over the same range, so their opacities always add up to one, as they do
+// where it travels. That is a
 // title of other words, a centred bar, a browser without scroll timelines, and
 // reduced motion. WCAG 2.3.3 asks for a way to turn off what moves with a
 // scroll beyond the scroll itself, which the travel is and the fades are not.
@@ -483,13 +487,17 @@ const type = stylex.create({
 // inside a sticky one as though `view-timeline-inset` were not there, so a
 // page head no taller than the room above its headline never faded.
 const followed = stylex.create({
-  // The headline's copy in the top bar, transparent until the headline goes.
-  // In the text's column between the slots.
+  // The headline's copy in the top bar. In the text's column between the slots.
   copy: {
-    animationName: { default: null, [TIMELINES]: fadeIn },
     display: { default: 'flex', [PRINT]: 'none' },
     gridArea: '1 / 2 / -1 / 3',
     justifyContent: 'center',
+  },
+  // Each of its lines, transparent until the page's own goes. The two have a
+  // fade each, since a headline that travels comes to the title's place while
+  // its subtitle leaves by the foot of the top bar.
+  copyLine: {
+    animationName: { default: null, [TIMELINES]: fadeIn },
     opacity: 'var(--app-bar-handover, 0)',
   },
   // What every fade shares.
@@ -504,7 +512,7 @@ const followed = stylex.create({
   // covers, or that has left the page, would be out of sight. The fades are
   // drawn over rather than taken off: WebKit gives one that comes back no
   // progress until the page scrolls again, which left the bar without a title.
-  heldCopy: { opacity: '0 !important' },
+  heldCopyLine: { opacity: '0 !important' },
   heldLine: { opacity: '1 !important' },
   heldRoot: { insetBlockStart: 0 },
   heldTravel: {
@@ -631,13 +639,13 @@ const headlineLeaves = stylex.create({
   lg: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-leave-from, ${LG_FROM}) var(--app-bar-leave-to, ${LG_TO}), ${HEADLINE_MOVES}`,
+      [TIMELINES]: `var(--app-bar-swap-from, ${LG_FROM}) var(--app-bar-swap-to, ${LG_TO}), ${HEADLINE_MOVES}`,
     },
   },
   md: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-leave-from, ${MD_FROM}) var(--app-bar-leave-to, ${MD_TO}), ${HEADLINE_MOVES}`,
+      [TIMELINES]: `var(--app-bar-swap-from, ${MD_FROM}) var(--app-bar-swap-to, ${MD_TO}), ${HEADLINE_MOVES}`,
     },
   },
 })
@@ -658,17 +666,34 @@ const subtitleLeaves = stylex.create({
   },
 })
 
-const titleArrives = stylex.create({
+// The top bar's own, which comes in there — see `handOver` in
+// src/hooks/useFollowedScroll.ts.
+const subtitleArrives = stylex.create({
   lg: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-title-from, ${LG_FROM}) var(--app-bar-title-to, ${LG_TO})`,
+      [TIMELINES]: `var(--app-bar-small-from, ${LG_FROM}) var(--app-bar-small-to, ${LG_TO})`,
     },
   },
   md: {
     animationRange: {
       default: null,
-      [TIMELINES]: `var(--app-bar-title-from, ${MD_FROM}) var(--app-bar-title-to, ${MD_TO})`,
+      [TIMELINES]: `var(--app-bar-small-from, ${MD_FROM}) var(--app-bar-small-to, ${MD_TO})`,
+    },
+  },
+})
+
+const titleArrives = stylex.create({
+  lg: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-swap-from, ${LG_FROM}) var(--app-bar-swap-to, ${LG_TO})`,
+    },
+  },
+  md: {
+    animationRange: {
+      default: null,
+      [TIMELINES]: `var(--app-bar-swap-from, ${MD_FROM}) var(--app-bar-swap-to, ${MD_TO})`,
     },
   },
 })
@@ -709,7 +734,13 @@ const short = stylex.create({
 // The top bar's title stands under that label until it has gone, and a figure
 // part covered reads as another figure. So the title is clear until then, and
 // comes in once the label has had its time, at once where nothing moves. It
-// goes at once, since the label comes back only where the title is clear.
+// goes at once, since the label comes back only where the title is clear. This
+// is the whole block's, over what each of its lines does with the scroll.
+//
+// A headline that travels stands in the title's place until that is over. The
+// title is out of sight for as long, under the subtitle's fade alone, and the
+// two change in one render: over the headline it would have the same words
+// heavier while it came in.
 const labelled = stylex.create({
   arrives: {
     opacity: 1,
@@ -737,7 +768,9 @@ const labelled = stylex.create({
 // and wherever it hands nothing, each value here is the one the bar has without
 // it, so the page of a server and a reader who asked for less motion see the
 // titles fade across. The three animations are there from the start for the
-// reason `followed` gives: one that comes back has no progress in WebKit.
+// reason `followed` gives: one that comes back has no progress in WebKit. The
+// two that move it are not there at rest where that would move it already, by
+// a part of a pixel — see `tell` in src/hooks/useFollowedScroll.ts.
 const travelling = stylex.create({
   // The bar's own colour on its way to the patch below, which has no other way
   // to it. Clipped to the words, which are drawn over it, it shows nowhere. Only
@@ -770,7 +803,9 @@ const travelling = stylex.create({
       boxSizing: 'border-box',
       content: '""',
       display: { default: 'block', [PRINT]: 'none' },
-      insetBlock: 0,
+      // As much taller than the heading as what is in it hangs out.
+      insetBlockEnd: 'var(--app-bar-fade-foot, 0px)',
+      insetBlockStart: 'var(--app-bar-fade-top, 0px)',
       insetInlineEnd: 0,
       insetInlineStart: 'var(--app-bar-fade-at, 0px)',
       maskImage: 'var(--app-bar-fade, none)',
@@ -782,7 +817,7 @@ const travelling = stylex.create({
     animationName: {
       default: null,
       [PRINT]: 'none',
-      [TIMELINES]: `${fadeOut}, ${travel}, ${dock}`,
+      [TIMELINES]: `${fadeOut}, var(--app-bar-still, ${travel}), var(--app-bar-still, ${dock})`,
     },
     animationTimingFunction: {
       default: null,
@@ -802,8 +837,8 @@ const travelling = stylex.create({
   // its column, and what stands in for the title goes behind that much as well.
   // The slot covers the divider with it, for as long as the label takes.
   slot: { backgroundColor: 'inherit' },
-  // The title's place is never empty: the headline stays until the title is
-  // drawn, whatever the page has scrolled past meanwhile.
+  // The title's place is never empty: the headline stays for as long as the
+  // title is out of sight, whatever the page has scrolled past meanwhile.
   stays: { opacity: '1 !important' },
 })
 
@@ -1293,7 +1328,7 @@ function AppBar({
     }),
     [isCollapsed, moves, register, some],
   )
-  // The top bar's title, clear for as long as a label may be over it.
+  // The top bar's text, clear for as long as a label may be over it.
   const uncovered =
     some &&
     isDrawn &&
@@ -1324,6 +1359,13 @@ function AppBar({
     followed.fade,
     followed.line,
     held && followed.heldLine,
+  ]
+
+  // And how the lines of the top bar's copy come in.
+  const arriving = [
+    followed.fade,
+    followed.copyLine,
+    held && followed.heldCopyLine,
   ]
 
   return useRender({
@@ -1459,10 +1501,8 @@ function AppBar({
                     styles.text,
                     centred && styles.textCenter,
                     followed.top,
-                    followed.fade,
                     followed.copy,
-                    mayTravel ? titleArrives[large] : change,
-                    held && followed.heldCopy,
+                    uncovered,
                   )}
                   aria-hidden="true"
                   inert
@@ -1478,7 +1518,9 @@ function AppBar({
                         type.section,
                         fits && short.headline,
                         styles.textOneLine,
-                        uncovered,
+                        arriving,
+                        mayTravel ? titleArrives[large] : change,
+                        standsIn && followed.heldCopyLine,
                       )}
                       key={showsShort ? 'short' : 'headline'}
                     >
@@ -1492,7 +1534,8 @@ function AppBar({
                         type.subtitle,
                         fits && short.subtitle,
                         styles.textOneLine,
-                        uncovered,
+                        arriving,
+                        mayTravel ? subtitleArrives[large] : change,
                       )}
                     >
                       {subtitle}
