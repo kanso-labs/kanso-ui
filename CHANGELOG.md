@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.74.3](https://github.com/kanso-labs/kanso-ui/compare/v0.74.2...v0.74.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-bar:** smooth the label of a button that gives it up per subpixel again ([#2716](https://github.com/kanso-labs/kanso-ui/issues/2716)) ([c291e7b](https://github.com/kanso-labs/kanso-ui/commit/c291e7be200e65c4aa1b92dcb47517166aab2b4b))
+
 ## [0.74.2](https://github.com/kanso-labs/kanso-ui/compare/v0.74.1...v0.74.2) (2026-12-29)
 
 
