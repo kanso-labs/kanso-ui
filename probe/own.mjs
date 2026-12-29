@@ -1,0 +1,23 @@
+// What an app animates on the bar, on its divider and around it, on a page that has grown at its top.
+import { createRequire } from 'node:module'
+import { frames, go, launch, load } from './lib.mjs'
+const { PNG } = createRequire(import.meta.url)('pngjs')
+const [tree, name] = process.argv.slice(2); const b = await launch(name); console.log(name, b.version())
+const scan = (a, f) => { const A = PNG.sync.read(a), F = PNG.sync.read(f); let d = 0; for (let j = 0; j < A.data.length; j += 4) if ([0, 1, 2].some((c) => A.data[j + c] !== F.data[j + c])) d++; return d }
+const S = 'animation:tint linear both;animation-timeline:scroll();animation-range:0px 100px'
+const ROWS = { 'nothing of its own': ['', ''], 'the bar on its scroll': [`header{${S}}`, ''], 'around it on its scroll': [`[data-hold]{${S}}`, ''], 'its divider on its scroll': [`header::after{${S}!important}`, ''], 'the bar by time': ['', 'header{animation:tint 100ms}'], 'the bar by a transition': ['', 'header{transition:opacity 100ms!important;opacity:.99}'], 'its divider by time': ['', 'header::after{animation:tint 100ms!important}'], 'its ::before by time': ['', "header::before{content:'';animation:tint 100ms}"], 'around it by time': ['', '[data-hold]{animation:tint 100ms}'] }
+for (const lay of ['window', 'pane']) for (const w of [379, 380]) for (const size of ['md', 'lg']) for (const [row, [css, then]] of Object.entries(ROWS)) { let F
+  for (const from of then ? [2000] : [2040, 2000]) { const ctx = await b.newContext({ viewport: { height: 700, width: 520 } }); const p = await load(ctx, { body: from, k: 'page', key: 0, lay, size, w }, `@keyframes tint{from{opacity:.995}}${css}`)
+    await p.evaluate(() => { window.M = 0; const f = CSSStyleDeclaration.prototype.removeProperty; CSSStyleDeclaration.prototype.removeProperty = function (n) { if (n === '--app-bar-slots') M++; return f.call(this, n) } })
+    await p.evaluate(() => { document.querySelector('[data-body]').style.height = '2040px' }); await p.waitForTimeout(250)
+    if (then) { await go(p, 10); const m = await p.evaluate(() => M); await p.evaluate((c) => { const s = document.createElement('style'); s.textContent = c; document.documentElement.append(s) }, then); await p.waitForTimeout(500); console.log('OWN', tree, name, lay, w, size, `[${row}]`, `the scroll measures ${m}, its end ${(await p.evaluate(() => M)) - m}`) }
+    else { for (let o = 0; o <= 240; o += 10) await go(p, o); for (let o = 230; o >= 60; o -= 10) await go(p, o); await p.waitForTimeout(600); const P = await p.screenshot({ clip: { height: 200, width: 500, x: 0, y: 0 } }); F ??= P; if (from === 2000) console.log('OWN', tree, name, lay, w, size, `[${row}]`, `measured ${await p.evaluate(() => M)}, px ${scan(P, F)}`) }
+    await ctx.close() } }
+// A column an app moves by an animation on the scroll, 20px and a half aside over the first 100px, or smaller.
+for (const [c, to] of Object.entries({ aside: 'translateX(20.5px)', smaller: 'scale(.95)' })) for (const lay of ['window', 'pane']) for (const w of [379, 380]) for (const size of ['md', 'lg']) for (const from of [2040, 2000]) { const ctx = await b.newContext({ viewport: { height: 700, width: 520 } }); const p = await load(ctx, { body: from, k: 'page', key: 0, lay, size, w }, `@keyframes moves{to{transform:${to}}}[data-hold]{transform-origin:50% 0;animation:moves linear both;animation-timeline:scroll();animation-range:0px 100px}`)
+  await p.evaluate(() => { window.M = 0; const f = CSSStyleDeclaration.prototype.removeProperty; CSSStyleDeclaration.prototype.removeProperty = function (n) { if (n === '--app-bar-slots') M++; return f.call(this, n) }; window.nums = () => { const s = document.querySelector('header').style; return JSON.stringify(Array.from(s).filter((n) => n.startsWith('--app-bar-')).sort().map((n) => [n, s.getPropertyValue(n)])) } })
+  await p.evaluate(() => { document.querySelector('[data-body]').style.height = '2040px' }); await p.waitForTimeout(250); const clip = { height: 200, width: 500, x: 0, y: 0 }, out = []
+  const at = async (o, what) => { await p.waitForTimeout(600); const m = await p.evaluate(() => M), n = await p.evaluate(() => nums()), P = await p.screenshot({ clip }); await p.evaluate(() => dispatchEvent(new Event('resize'))); await frames(p, 4); out.push(`${what} measured ${m}, ${(await p.evaluate(() => nums())) === n ? 'SAME' : 'NOT FRESH'} px ${scan(P, await p.screenshot({ clip }))}`) }
+  const go2 = async (list) => { for (const o of list) await go(p, o) }; await go2(Array.from({ length: 25 }, (_, i) => i * 10)); await at(240, 'folded'); await ctx.close()
+  console.log('MOVES', tree, name, lay, w, size, `[${c}]`, from === 2000 ? 'grown' : 'as long', out.join('; ')) }
+await b.close()

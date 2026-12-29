@@ -687,8 +687,15 @@ function follow(
   // is made before it is put in the page is in neither yet, and comes to the page.
   const root = bar.getRootNode()
   const home = root instanceof ShadowRoot ? root : document
-  const onEnded = ({ target }: Event) => {
-    if (target instanceof Element && target.contains(bar)) {
+  // What runs on the scroll ends each time the scroll passes its end, as the
+  // divider's own fade does, and has not come to rest there.
+  const onEnded = (event: Event) => {
+    const { target } = event
+    if (
+      target instanceof Element &&
+      target.contains(bar) &&
+      !isOnScroll(event, target)
+    ) {
       askAgain()
     }
   }
@@ -1009,6 +1016,27 @@ function isAtEnd(offset: number, { from, to }: Span) {
 function isBetweenPixels(place: number) {
   return [place, place * window.devicePixelRatio].some(
     (at) => Math.abs(at - Math.round(at)) > 0.01,
+  )
+}
+
+/**
+ * Whether what has ended is an animation that the scroll runs, by the timeline
+ * beside its name. One that is no longer there, or whose name is there by the
+ * clock as well, may have moved the bar.
+ */
+function isOnScroll(event: Event, target: Element) {
+  if (!(event instanceof AnimationEvent)) {
+    return false
+  }
+  const style = getComputedStyle(target, event.pseudoElement)
+  const timelines = style.getPropertyValue('animation-timeline').split(', ')
+  const own = style.animationName
+    .split(', ')
+    .flatMap((name, at) =>
+      name === event.animationName ? timelines[at % timelines.length] : [],
+    )
+  return (
+    own.length > 0 && !own.some((timeline) => /^(?:auto)?$/u.test(timeline))
   )
 }
 

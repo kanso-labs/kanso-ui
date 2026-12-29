@@ -3167,6 +3167,95 @@ describe('the measure', () => {
     expect(count()).toBe(1)
   })
 
+  // An end that the scroll brings about is nothing come to rest. Made again there,
+  // the headline would rest beside its pixels on the way back.
+  it.each([
+    ['the divider that fades', 'header', '::after', ''],
+    [
+      'a bar an app fades on the scroll',
+      'header',
+      '',
+      'header { animation: fades linear both; animation-timeline: scroll(); }',
+    ],
+    [
+      'what the bar is in, faded on the scroll',
+      HOLDER,
+      '',
+      `${HOLDER} {
+        animation: fades linear both;
+        animation-timeline: scroll(self);
+      }`,
+    ],
+  ])(
+    'is made once as a page that has grown is scrolled past %s',
+    async (_, selector, box, rule) => {
+      styled(`
+        @keyframes fades { from { opacity: 0.9; } }
+        header, ${HOLDER} { animation-range: 0px 100px !important; }
+      `)
+      styled(rule)
+      const page = open()
+      await frames()
+      await frames()
+      page.view.getByTestId('content').style.blockSize = '2100px'
+      await frames()
+      const ends: Event[] = []
+      page.view.container.addEventListener('animationend', (event) => {
+        const { pseudoElement, target } = event
+        if (
+          target instanceof Element &&
+          target.matches(selector) &&
+          pseudoElement === box
+        ) {
+          ends.push(event)
+        }
+      })
+      const count = measured(page.bar)
+      for (let offset = 10; offset <= page.range + 30; offset += 10) {
+        // oxlint-disable-next-line no-await-in-loop -- one scroll after another
+        await page.at(offset)
+      }
+      expect(ends).not.toHaveLength(0)
+      expect(count()).toBe(1)
+    },
+  )
+
+  // An app's own that the clock runs, though it moves nothing: the scroll has left
+  // nothing to tell that by.
+  it.each([
+    ['an animation of the bar', 'header { animation: fades 100ms; }'],
+    ['a transition of the bar', 'header { opacity: 0.9; }'],
+    [
+      'an animation of its divider',
+      'header::after { animation: fades 100ms !important; }',
+    ],
+    ['a transition of its divider', 'header::after { inset-inline: 1px; }'],
+    ['an animation around it', `${HOLDER} { animation: fades 100ms; }`],
+    ['a transition around it', `${HOLDER} { opacity: 0.9; }`],
+    [
+      'an animation that runs on the scroll as well',
+      `header {
+        animation: fades 100ms, fades linear both;
+        animation-timeline: auto, scroll();
+      }`,
+    ],
+  ])('is made again after %s, on a page that has grown', async (_, rule) => {
+    styled(`
+      @keyframes fades { from { opacity: 0.9; } }
+      header, ${HOLDER} { transition: opacity 100ms; }
+      header::after { transition: inset 100ms; }
+    `)
+    const page = open()
+    await frames()
+    await frames()
+    page.view.getByTestId('content').style.blockSize = '2100px'
+    await page.at(10)
+    const count = measured(page.bar)
+    ruled(rule)
+    await wait(300)
+    expect(count()).toBe(1)
+  })
+
   it('is made in what only fades meanwhile', async () => {
     styled(MIDDLE)
     styled(`
