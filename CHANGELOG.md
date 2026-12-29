@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.74.4](https://github.com/kanso-labs/kanso-ui/compare/v0.74.3...v0.74.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-bar:** keep the headline on its pixels as a scrollbar comes or goes ([#2721](https://github.com/kanso-labs/kanso-ui/issues/2721)) ([4b242e6](https://github.com/kanso-labs/kanso-ui/commit/4b242e69065fe66bc0ad370289208fac78b711c1))
+
 ## [0.74.3](https://github.com/kanso-labs/kanso-ui/compare/v0.74.2...v0.74.3) (2026-12-29)
 
 
