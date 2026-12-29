@@ -95,6 +95,9 @@ const WAYS = {
   'narrower pane, fixed column': [{ w: W, h: 600 }, set('scroller', { inlineSize: '401px' })],
   'pane in the middle moves': [{ w: 379, h: 500, col: { inlineSize: 'auto' }, scroller: { marginInline: 'auto' } }, set('around', { paddingInlineEnd: '21px' })],
   "the page's scrollbar, a pane follows": [{ w: 379, h: 500, col: { inlineSize: 'auto' }, scroller: { marginInline: 'auto' }, outer: 1 }, set('around', { minBlockSize: '1500px' })],
+  "the page's scrollbar goes, a pane of 380 follows": [{ w: 379, h: 500, col: { inlineSize: 'auto' }, scroller: { marginInline: 'auto', inlineSize: '380px' }, around: { minBlockSize: '1500px' } }, set('around', { minBlockSize: '0' })],
+  "the page's scrollbar comes, a pane of 380 follows": [{ w: 380, h: 500, col: { inlineSize: 'auto' }, scroller: { marginInline: 'auto' } }, set('around', { minBlockSize: '1500px' })],
+  "the page's scrollbar goes, a pane of 379 follows": [{ w: 379, h: 500, col: { inlineSize: 'auto' }, scroller: { marginInline: 'auto' }, around: { minBlockSize: '1500px' } }, set('around', { minBlockSize: '0' })],
   'scroll locked, room kept': [{ win: 1 }, set('html', { overflow: 'hidden', scrollbarGutter: 'stable' })],
   'scroll locked, room given up': [{ win: 1 }, set('html', { overflow: 'hidden' })],
   'gutter kept, comes': [{ win: 1, body: 300, gutter: 1 }, set('content', { blockSize: '2000px' })],
@@ -107,7 +110,7 @@ const WAYS = {
 await go('ways', async () => {
   const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD)
   const apply = (id, o) => p.page.evaluate(([id, o]) => { const e = id === 'html' ? document.documentElement : document.getElementById(id); Object.assign(e.style, o) }, [id, o])
-  for (const [name, [s, [id, o]]] of Object.entries(WAYS))
+  for (const [name, [s, [id, o]]] of Object.entries(WAYS).filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)))
     for (const w of s.from ? [s.from] : [379, 380]) {
       const out = []
       for (const impl of ['old', 'prev', 'new', 'anc']) {
@@ -307,6 +310,84 @@ await go('short', async () => {
           }
         }
   console.log('SHORTSUM', E, 'rows', rows, 'differ within 5 frames', frameDiff, 'at rest after', endDiff, 'further on', farDiff)
+  await p.browser.close()
+})
+// A window of its own size and scale, nothing emulated, against a page loaded afresh in another browser.
+await go('real', async () => {
+  const size = [560, 860]
+  const open = () => {
+    const l = { chromium: { args: [`--window-size=${size}`, '--window-position=0,0', `--force-device-scale-factor=${K}`] }, firefox: { args: ['--width', String(size[0]), '--height', String(size[1])], firefoxUserPrefs: { 'ui.useOverlayScrollbars': 0, 'widget.gtk.overlay-scrollbars.enabled': false, 'widget.non-native-theme.scrollbar.size.override': 15, 'layout.css.devPixelsPerPx': String(K) } }, webkit: {} }[E]
+    return openPage(E, { viewport: null }, { ...HEAD, ...l })
+  }
+  const LAYS = { 'bar and content': (w) => ({ col: mid(w) }), 'the bar alone': (w) => ({ css: `header{inline-size:${w}px;margin-inline:auto}` }) }
+  const PR = { ...FULL }
+  const sum = {}
+  const boxes = (p) => p.page.evaluate(() => [...document.querySelectorAll('header h1, header h1 ~ p, header h1 ~ div, header :has(> h1) > div, header button, header > p, header > div')].map((e) => { const b = e.getBoundingClientRect(); return [e.tagName + (e.getAttribute('aria-label') ?? ''), b.left, b.top, b.right, b.bottom] }))
+  const p = await open()
+  console.log('REAL', E, K, J(await p.page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, document.documentElement.clientWidth])))
+  const vw = await p.page.evaluate(() => innerWidth)
+  for (const where of ['window', 'pane'])
+    for (const [ln, lay] of Object.entries(LAYS))
+      for (const sz of ['md', 'lg'])
+        for (const [w0, dir] of [[379], [379.5], [380], [380, 'rtl']])
+          for (const [ev, [from, to]] of [['comes', [300, 2000]], ['goes', [2000, 300]]]) {
+            const w = w0, out = []
+            for (const impl of ['old', 'prev', 'new', 'plain']) {
+              const { css, ...l } = lay(w)
+              const spec = { impl, dir, ...l, props: { ...PR, size: sz }, ...(where === 'window' ? { win: 1 } : { w: vw, h: 600 }) }
+              const q = await open()
+              await q.css('lay', css ?? ''); await q.mount({ ...spec, body: to }); await q.page.waitForTimeout(250)
+              const fresh = await look(q); await q.browser.close()
+              await p.page.bringToFront()
+              await p.css('lay', css ?? ''); await p.page.evaluate(() => { document.scrollingElement.scrollTop = 0 })
+              await p.mount({ ...spec, body: from }); await wait(p, 250)
+              const start = await look(p)
+              await height(p, to); await frames(p); await wait(p, 300)
+              const now = await look(p), d = await differ(p, now, fresh, K)
+              const bx = d.rbox ? (await boxes(p)).filter((b) => (b[1] - now.clip.x) * K <= d.rbox[2] && (b[3] - now.clip.x) * K >= d.rbox[0] && b[2] * K <= d.rbox[3] && b[4] * K >= d.rbox[1]).map((b) => b[0]) : []
+              // The headline against the lines beside it: how far apart the two pictures of each are.
+              const S = (sum[`${impl} ${ev} ${ln}`] ??= { rows: 0, head: 0, rest: 0 })
+              S.rows++; S.head += d.head ? 1 : 0; S.rest += d.rest ? 1 : 0
+              out.push(`${impl}: ${r1(start.h[0])}>${r1(now.h[0])} anim ${start.n}>${now.n}(${fresh.n}) head ${d.head}/${d.max ?? 0} rest ${d.rest}${d.rbox ? ' ' + J(d.rbox) + ' of ' + J(bx) : ''}${d.at ?? ''}`)
+              if (d.rest && impl !== 'plain' && (sum.shots = (sum.shots ?? 0) + 1) < 12) { await p.sheet(`real-${E}-${K}-${where}-${sz}-${w}-${dir ?? 'ltr'}-${ev}-${impl}-${ln.replaceAll(' ', '')}`, [['fresh', fresh.shot], [impl, now.shot]], 760, 1); await p.page.bringToFront() }
+            }
+            console.log('REAL', E, K, where, ln, sz, w, dir ?? 'ltr', ev, '|', out.join(' | '))
+          }
+  delete sum.shots
+  for (const [k, v] of Object.entries(sum)) console.log('REALSUM', E, K, k, J(v))
+  await p.browser.close()
+})
+// Made short with the reader at the top, or a little way down, and long again, then read on.
+await go('again', async () => {
+  const p = await openPage(E, { viewport: { width: W, height: H } }, HEAD)
+  await p.css('clock', '*,*::before,*::after{transition:none!important}')
+  let rows = 0, off = 0, offFresh = 0, offPrevFresh = 0
+  for (const where of ['window', 'pane'])
+    for (const size of ['md', 'lg'])
+      for (const [pn, props] of [['subtitle', { headline: HL, subtitle: 'Supporting line' }], ['two', { headline: T2, subtitle: 'Supporting line' }], ['one', { headline: HL }]])
+        for (const from of [0, 5, 40, 90, 300])
+          for (const via of [-40, 12, 40]) {
+            const got = {}
+            const cap = async () => { const m = []; for (const o of [0, 8, 16, 28, 40, 52, 64, 80, 100, 140, 100, 64, 40, 16, 0]) { await p.at(o); m.push(await p.page.screenshot({ clip: { x: 0, y: 0, width: W, height: 230 } })) } return m }
+            for (const impl of ['prev', 'new']) {
+              const spec = { impl, col: mid(379), props: { ...props, size }, ...(where === 'window' ? { win: 1 } : { w: W, h: 600 }) }
+              await p.page.evaluate(() => { document.scrollingElement.scrollTop = 0 })
+              await p.mount({ ...spec, body: 2000 }); await wait(p, 60)
+              const h = await p.page.evaluate(() => document.querySelector('header').offsetHeight)
+              await p.at(from); await height(p, (where === 'window' ? H : 600) - h + via); await frames(p); await wait(p, 40)
+              const short = await p.page.screenshot({ clip: { x: 0, y: 0, width: W, height: 230 } })
+              await height(p, 2000); await frames(p); await wait(p, 40)
+              const long = await p.page.screenshot({ clip: { x: 0, y: 0, width: W, height: 230 } })
+              got[impl] = [short, long, ...(await cap())]
+              if (impl === 'new') { await p.mount({ ...spec, body: 2000 }); await wait(p, 60); got.fresh = [null, null, ...(await cap())] }
+            }
+            rows++
+            const cmp = async (a, b) => { const o = []; for (let i = 0; i < a.length; i++) if (a[i] && b[i] && !a[i].equals(b[i])) { const d = await p.diff(a[i], b[i]); if (d.n) o.push([i, d.n, d.max]) } return o }
+            const a = await cmp(got.prev, got.new), b = await cmp(got.new, got.fresh), c = await cmp(got.prev, got.fresh)
+            if (a.length) off++; if (b.length) offFresh++; if (c.length) offPrevFresh++
+            if (a.length || b.length) console.log('AGAIN', E, where, size, pn, from, 'made', via, 'prev to new', J(a), 'new to fresh', J(b), 'prev to fresh', J(c))
+          }
+  console.log('AGAINSUM', E, 'rows', rows, 'prev and new differ', off, 'new and fresh', offFresh, 'prev and fresh', offPrevFresh)
   await p.browser.close()
 })
 console.log('END BARS', E, G, K)
