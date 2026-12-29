@@ -766,6 +766,12 @@ const THIRD = {
     'filled, then back by a second': `const a = ${AR}.animate([{ transform: 'none' }, { transform: '${TO[m]}' }], { duration: 300, fill: 'both' }); ${t}; await sleep(900); const b = ${AR}.animate([{ transform: '${TO[m]}' }, { transform: 'none' }], 300); a.cancel(); await sleep(900)`,
     'moved by a rule of the page, and back': `${ruled} rl.style.transform = '${TO[m]}'; ${t}; await sleep(700); rl.style.transform = 'none'; await sleep(700); st.remove()`,
   }).map(([n, b]) => [`${n} ${m}, ${tn}`, [s, b]])))),
+  attr: {
+    'an attribute, a class, the attribute gone': [{ body: 2000 }, "const st = document.createElement('style'); st.textContent = '#around[data-open] { transform: scale(0.95) } #around.eased { transition: transform 300ms }'; document.head.append(st); document.getElementById('around').dataset.open = ''; document.getElementById('around').classList.add('any'); await sleep(700); delete document.getElementById('around').dataset.open; await sleep(900); st.remove()"],
+    'the same with a transition': [{ body: 2000 }, "const st = document.createElement('style'); st.textContent = '#around[data-open] { transform: scale(0.95) } #around.eased { transition: transform 300ms }'; document.head.append(st); document.getElementById('around').classList.add('eased'); await sleep(50); document.getElementById('around').dataset.open = ''; document.getElementById('around').classList.add('any'); await sleep(700); delete document.getElementById('around').dataset.open; await sleep(900); st.remove()"],
+    'an attribute, the scroll locked on html, both gone': [{ body: 2000 }, "const st = document.createElement('style'); st.textContent = '#around[data-open] { transform: scale(0.95) } #around.eased { transition: transform 300ms }'; document.head.append(st); document.getElementById('around').dataset.open = ''; document.documentElement.style.overscrollBehavior = 'none'; await sleep(700); delete document.getElementById('around').dataset.open; document.documentElement.style.overscrollBehavior = ''; await sleep(900); st.remove()"],
+    'an attribute and back, no class': [{ body: 2000 }, "const st = document.createElement('style'); st.textContent = '#around[data-open] { transform: scale(0.95) } #around.eased { transition: transform 300ms }'; document.head.append(st); document.getElementById('around').dataset.open = ''; await sleep(700); delete document.getElementById('around').dataset.open; await sleep(900); st.remove()"],
+  },
   late: {
     ...Object.fromEntries([0, 500, 1500, 2500, 2950].flatMap((n) => [['a scrollbar', { body: 300 }, BAR], ['a panel', PAN('after', 0), `${PA}.style.inlineSize = '61px'`]].map(([tn, s, t]) => [`3s by script, ${tn} at ${n}`, [s, `setTimeout(() => { ${t} }, ${n}); ${byScript(3000)} await sleep(700)`]]))),
     '5s by script, a scrollbar at 500': [{ body: 300 }, `setTimeout(() => { ${BAR} }, 500); ${byScript(5000)} await sleep(700)`],
@@ -845,3 +851,46 @@ await go('loops', async () => {
   await clean(p); await p.browser.close()
 })
 console.log('END BARS', E, G, K)
+await go('many', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  for (const N of [1, 20, 200, 1000]) for (const impl of ['prev', 'calm', 'new']) {
+    await clean(p); await p.mount({ impl, body: 2000, col: mid(380), win: 1, props: { ...FULL, size: 'md' } }); await wait(p, 200)
+    await p.page.evaluate(() => count(true))
+    const r = await p.page.evaluate(async (N) => {
+      const g = Element.prototype.getAnimations, k = KeyframeEffect.prototype.getKeyframes, th = Promise.prototype.then; let reads = 0, calls = 0, thens = 0
+      Element.prototype.getAnimations = function (...a) { calls++; const r = g.apply(this, a); return r }
+      KeyframeEffect.prototype.getKeyframes = function () { reads++; return k.call(this) }
+      Promise.prototype.then = function (...a) { if (window.finals?.has(this)) thens++; return th.apply(this, a) }
+      const el = document.getElementById('around'); const all = []
+      for (let i = 0; i < N; i++) all.push(el.animate([{ transform: 'translateX(41px)' }, { transform: 'translateX(41px)', offset: 0.9 }, { transform: 'none' }], { duration: 2500 }))
+      window.finals = new Set(all.map((a) => a.finished))
+      el.classList.add('any'); let long = 0, last = performance.now(); const t0 = last; const fs = []
+      while (performance.now() - t0 < 3200) { await new Promise(requestAnimationFrame); const n = performance.now(); fs.push(n - last); last = n }
+      Element.prototype.getAnimations = g; KeyframeEffect.prototype.getKeyframes = k; Promise.prototype.then = th; window.finals = undefined
+      return { calls, reads, thens, longest: Math.round(Math.max(...fs.slice(2))), first: fs.slice(0, 2).map(Math.round) }
+    }, N)
+    const c = await p.page.evaluate(() => count(false)); console.log('MANY', E, N, impl, J(r), J({ full: c.full, ask: c.ask, layouts: c.layouts }))
+  }
+  // Taken out of the page in the hold: what still reads after.
+  for (const impl of ['prev', 'calm', 'new']) {
+    await clean(p); await p.page.evaluate(() => mountDetached.length); 
+    const r = await p.page.evaluate(async (impl) => {
+      const outer = document.createElement('div'); document.body.append(outer); const got = {}
+      got.src = String(mountDetached).slice(0, 300); return got
+    }, impl); if (impl === 'prev') console.log(J(r))
+  }
+  await p.browser.close()
+})
+await go('left', async () => {
+  const p = await openPage(E, { viewport: { width: 520, height: H }, deviceScaleFactor: K }, HEAD, COUNT); await prep(p)
+  for (const [n, at, dur, inf] of [['in the hold, measured', 1000, 2500], ['before it is measured', 200, 2500], ['given up, timer waiting', 2060, 9000, 1], ['given up at 2s', 2500, 3500, 1]]) for (const impl of ['prev', 'calm', 'new']) {
+    await clean(p); await p.mount({ impl, body: 2000, col: mid(380), win: 1, props: { ...FULL, size: 'md' } }); await wait(p, 200)
+    const r = await p.page.evaluate(async ([at, dur, inf]) => {
+      errs.length = 0; const el = document.getElementById('around')
+      const a = el.animate(inf ? [{ transform: 'translateX(0)' }, { transform: 'translateX(90px)' }] : [{ transform: 'translateX(41px)' }, { transform: 'translateX(41px)', offset: 0.9 }, { transform: 'none' }], { duration: dur })
+      el.classList.add('any'); await sleep(at - 60); el.classList.add('any2'); await sleep(60); unmount(); count(true); const st = []
+      await sleep(Math.min(3000, dur)); a.cancel(); await sleep(400); const c = count(false); return { ask: c.ask, full: c.full, errs: [...errs] }
+    }, [at, dur, inf]); console.log('LEFT', E, n, impl, J(r))
+  }
+  await p.browser.close()
+})
