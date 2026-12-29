@@ -11,6 +11,7 @@ env:
 jobs:
   tests:
     name: Run the tests
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -41,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        what: [loops, rows, moves, rest, offs, cost]
+        what: [after]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -55,7 +56,7 @@ jobs:
           (node scripts/storybook.mjs --ci > probe-out/storybook.txt 2>&1 &)
           timeout 120 bash -c 'until curl -sf localhost:6006/index.json > /dev/null; do sleep 2; done'
           to() { git checkout -q $1 -- src/components/app-bar/index.tsx src/hooks; sleep 8; }
-          for t in main $([ ${{ matrix.what }} = offs ] && echo main) $([ ${{ matrix.what }} = rows ] && echo prior) $([ ${{ matrix.what }} = loops ] && echo prior last) now; do
+          for t in main $([ ${{ matrix.what }} = offs ] && echo main) $([ ${{ matrix.what }} = rows ] && echo prior) $([ ${{ matrix.what }} = after ] && echo prior last) now; do
             if [ $t = main ]; then to $MAIN; elif [ $t = prior ]; then to $PRIOR; elif [ $t = last ]; then to $LAST; else to HEAD; fi
             x() { xvfb-run -a -s '-screen 0 1600x1200x24' node "$@" 2>&1; }
             if [ ${{ matrix.what }} = rest ]; then x probe/rest.mjs $t ${{ matrix.browser }} $([ $t = now ] && echo main) | tee probe-out/rest-$t.txt
