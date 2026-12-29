@@ -509,6 +509,14 @@ function printed(element: Element) {
   return declarationsHeld(element, 'print')
 }
 
+/** Moves an element by script, and keeps it where it has come to. */
+function raised(element: Element) {
+  return element.animate(
+    { transform: 'translateY(20px)' },
+    { duration: 100, fill: 'forwards' },
+  )
+}
+
 /**
  * Adds a rule to the page, and returns what takes it out. No element is given a
  * style for it, so what it moves is all there is to see.
@@ -2924,6 +2932,119 @@ describe('the measure', () => {
       expect(handed(page.bar)).toEqual(first)
     },
   )
+
+  // Each comes to its end twice, and stands still in the first of them. The one
+  // after it is on its way for longer than the bar is waited for.
+  it.each<[string, (movement: Animation, element: Element) => void]>([
+    [
+      'played again',
+      (movement) => {
+        movement.play()
+      },
+    ],
+    [
+      'followed by another',
+      (_, element) => {
+        element.animate({ transform: ['translateY(20px)', 'none'] }, 600)
+      },
+    ],
+  ])(
+    'is made again at the end of a movement by script that is %s',
+    async (_, goOn) => {
+      hurried()
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      const first = handed(page.bar)
+      const movement = await holds(page.scroller)
+      await wait(400)
+      expect(handed(page.bar)).not.toEqual(first)
+      const ended = new Promise((resolve) => {
+        movement.addEventListener(
+          'finish',
+          () => {
+            goOn(movement, page.scroller)
+            resolve(undefined)
+          },
+          { once: true },
+        )
+      })
+      await act(async () => {
+        await ended
+      })
+      expect(page.scroller.getAnimations()).toHaveLength(1)
+      await wait(1600)
+      expect(page.scroller.getAnimations()).toHaveLength(0)
+      expect(handed(page.bar)).toEqual(first)
+    },
+  )
+
+  // Each has the bar elsewhere without moving it, for as long as it is left there.
+  it.each<[string, (element: Element) => () => void]>([
+    [
+      'is paused there is played on',
+      (element) => {
+        const movement = element.animate(
+          { transform: ['none', 'translateY(20px)', 'none'] },
+          400,
+        )
+        movement.currentTime = 200
+        movement.pause()
+        return () => {
+          movement.play()
+        }
+      },
+    ],
+    [
+      'is kept there is cancelled',
+      (element) => {
+        const movement = raised(element)
+        return () => {
+          movement.cancel()
+        }
+      },
+    ],
+    [
+      'is kept there is played back',
+      (element) => {
+        const movement = raised(element)
+        return () => {
+          movement.reverse()
+        }
+      },
+    ],
+    [
+      'is kept there gives way to another',
+      (element) => {
+        raised(element)
+        return () => {
+          element.animate(
+            { transform: ['translateY(20px)', 'none'] },
+            { duration: 300, fill: 'forwards' },
+          )
+        }
+      },
+    ],
+    [
+      'is kept there loses its rule',
+      () =>
+        ruled(`
+          @keyframes rises { to { transform: translateY(20px); } }
+          ${HOLDER} { animation: rises 100ms forwards; }
+        `),
+    ],
+  ])('is made again once an animation that %s', async (_, begin) => {
+    const page = open({ around: AROUND, page: {} })
+    await frames()
+    const first = handed(page.bar)
+    const letGo = begin(page.scroller)
+    await wait(300)
+    page.scroller.classList.add('on')
+    await wait(200)
+    expect(handed(page.bar)).not.toEqual(first)
+    letGo()
+    await wait(700)
+    expect(handed(page.bar)).toEqual(first)
+  })
 
   it('is not made of a bar that has gone, whatever ends around it', async () => {
     const page = open({ around: AROUND, page: {} })
