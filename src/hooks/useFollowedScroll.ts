@@ -688,13 +688,16 @@ function follow(
   const root = bar.getRootNode()
   const home = root instanceof ShadowRoot ? root : document
   // What runs on the scroll ends each time the scroll passes its end, as the
-  // divider's own fade does, and has not come to rest there.
+  // divider's own fade does, and has not come to rest there. So it only has the
+  // bar's place compared: a scroll that has measured a longer page leaves none, and
+  // to measure the bar once more as it is folded would have the headline rest beside
+  // its pixels.
   const onEnded = (event: Event) => {
     const { target } = event
     if (
       target instanceof Element &&
       target.contains(bar) &&
-      !isOnScroll(event, target)
+      (place !== undefined || !isOnScroll(event, target))
     ) {
       askAgain()
     }

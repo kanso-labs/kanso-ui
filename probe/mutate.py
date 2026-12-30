@@ -52,7 +52,9 @@ M+=[('one made outside the page not heard',F,"root instanceof ShadowRoot ? root 
 ('the five taken out of the list',F,"border.*radius|boxShadow|clipPath|.*color|composite|computedOffset|easing|.*filter|offset|opacity|outline.*|textShadow|visibility|(?:webkit)?mask.*","boxShadow|.*color|composite|computedOffset|easing|.*filter|offset|opacity|visibility"),
 ('the width owed kept',F,"    isOwed = false\n    last = undefined\n","    last = undefined\n"),
 ('the time it stands kept',F,"    since = 0\n    began = 0\n","    began = 0\n")]
-M+=[('one on the scroll answered',F," &&\n      !isOnScroll(event, target)\n","\n"),
+M+=[('one on the scroll answered',F," &&\n      (place !== undefined || !isOnScroll(event, target))\n","\n"),
+('one on the scroll never answered',F,"(place !== undefined || !isOnScroll(event, target))","!isOnScroll(event, target)"),
+('no end answered without a place',F,"(place !== undefined || !isOnScroll(event, target))","place !== undefined"),
 ('the box it is on not read',F,"getComputedStyle(target, event.pseudoElement)","getComputedStyle(target)"),
 ('by the clock as well left out',F,"!own.some((timeline)","!own.every((timeline)"),
 ('a transition left out',F,"  if (!(event instanceof AnimationEvent)) {\n    return false","  if (!(event instanceof AnimationEvent)) {\n    return true"),
