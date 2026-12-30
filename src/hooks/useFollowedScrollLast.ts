@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 
 import { useLayoutEffect, useState } from 'react'
 
-import type { Places, Span } from './travellingTitleLast'
+import type { Places, Span } from './travellingTitle'
 
 import { motionDurationMs, motionEasing } from '../tokens/values'
 import {
@@ -13,7 +13,7 @@ import {
   placesOf,
   PROPERTIES,
   travelBetween,
-} from './travellingTitleLast'
+} from './travellingTitle'
 
 // What a pinned page head needs from script to follow the scroll. The
 // movement itself needs none: the bar is `position: sticky` with a negative
@@ -32,7 +32,7 @@ import {
 // - The keyboard's focus in the page head holds it open, until the reader
 //   scrolls on, and focus anywhere in the bar leaves the page where it is.
 // - A headline that the top bar shows in the same words travels there, on the
-//   same timeline — see ./travellingTitleLast.ts. Where its two ends are is read
+//   same timeline — see ./travellingTitle.ts. Where its two ends are is read
 //   here, and only when something that lays them out has changed. It takes a
 //   browser with scroll timelines, since a place written on each scroll is a
 //   frame behind the page, and a reader who has not asked for less motion. The
@@ -44,9 +44,15 @@ const HANDOVER = { end: 0.65, start: 0.25 } as const
 /** The least of a page's end the two titles still change over in, in pixels. */
 const LEAST_CHANGE = 8
 
-// The least the page's own subtitle or the top bar's is drawn of, where the
-// headline travels: past 30%, since the two change over in different places.
-const LEAST_SEEN = 1 / 3
+// How much of the last line of the page's own subtitle the top bar has yet to
+// cover as its own begins to come in, and as what is left of it begins to fade,
+// where the headline travels. One is drawn of the two at any time, or for a few
+// pixels a little of both, so a reader sees the one hand over to the other.
+const COMES = 0.75
+const FADES = 0.25
+
+/** The least of the scroll the top bar's subtitle comes in over, in pixels. */
+const LEAST_ARRIVAL = 2
 
 /** The end of the collapse the divider comes in over, in pixels. */
 const RULE_FADE = 8
@@ -65,6 +71,42 @@ const STILL_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift', 'Tab'])
 
 // What a bar whose headline has not gone is handed for it.
 const NOTHING: Record<string, string> = {}
+
+// What turns off the two animations that move the headline.
+const UNMOVED: Record<string, string> = { '--app-bar-still': 'none' }
+
+// The same until the page scrolls. Chromium starts the headline's fade over as
+// the two come back, and one that starts past its end is a frame late on the way
+// up. So the title's fade starts over with it, by a range that changes too: apart
+// they would leave a frame with neither title.
+const YET_TO_MOVE: Record<string, string> = {
+  ...UNMOVED,
+  '--app-bar-swap-early': '1px',
+}
+
+// The ends of what may have moved the bar, one that is cut short included.
+const ENDS = [
+  'animationcancel',
+  'animationend',
+  'transitioncancel',
+  'transitionend',
+] as const
+
+// When an animation lets go of what it moves: at its end, as it is taken away, and
+// as one that has kept its last place gives way to another.
+const LETS_GO = ['cancel', 'finish', 'remove'] as const
+
+// What a keyframe says besides the properties it sets, and those that leave the
+// element where it is. One that is not here only has the bar waited for longer.
+const MOVES_NOTHING =
+  /^(?:background.*|border.*radius|boxShadow|clipPath|.*color|composite|computedOffset|easing|.*filter|offset|opacity|outline.*|textShadow|visibility|(?:webkit)?mask.*)$/iu
+
+/** How long the bar is waited for while something moves it, in ms. */
+const MOVES_FOR = 2000
+
+// How long it has to stay in one place, in ms, to be at rest whatever runs around
+// it: past a step of a transition, and the turn of an animation that floats it.
+const STANDS_FOR = 500
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
@@ -102,10 +144,26 @@ type Parts = { bar: HTMLElement; copy: HTMLElement; head: HTMLElement }
 
 type Passes = { isPast: boolean; travels: boolean }
 
+/** Where the bar is: across, down what scrolls it, and how tall it is drawn. */
+type Place = { across: number; down: number; tall: number }
+
 /** What the bar follows, as offsets of its scroller. */
 type Track = {
   /** Each fade, by the name its custom properties take. */
   fades: Record<'handover' | 'kicker' | 'rule', Span>
+  /**
+   * Whether the headline starts between two pixels along its line, as in a
+   * centred column of an odd width.
+   */
+  isBetween: boolean
+  /**
+   * Whether the headline stays in its place, though it could travel, since the
+   * page ends where that would leave it without a subtitle. Nothing for one
+   * that could not.
+   */
+  isStuck?: boolean
+  /** Whether that is to change once the page is at an end, its own or the bar's. */
+  isWaiting: boolean
   /** The furthest the page scrolls. */
   limit: number
   /** How far the page scrolls from `start` until the row is what is left. */
@@ -116,11 +174,31 @@ type Track = {
   travel?: {
     /** What the bar is handed once the headline has gone. */
     gone: Record<string, string>
-    /** From where a line begins to be part drawn to where the title is whole. */
-    parts: Span
-    /** From the first of its copy to the last of it. */
+    /** Where a title or a subtitle is part drawn, or one has yet to come. */
+    parts: Span[]
+    /** Where it gives way to its copy: one offset, or from the first of it. */
     swap: Span
   }
+}
+
+/**
+ * What is animated of the bar and of what it is in, by the clock: on its way,
+ * paused, or over and still kept.
+ */
+function animationsAround(bar: HTMLElement) {
+  const animations: Animation[] = []
+  for (
+    let node: Element | null = bar;
+    node !== null;
+    node = node.parentElement
+  ) {
+    for (const animation of node.getAnimations()) {
+      if (animation.timeline === document.timeline) {
+        animations.push(animation)
+      }
+    }
+  }
+  return animations
 }
 
 /**
@@ -175,7 +253,15 @@ function endsOf({ bar, copy, head }: Parts) {
   })
   const subtitle = subtitleOf(head)
   return placesOf(
-    { bar, copy, foot: Math.max(0, ...feet), headline, row, subtitle },
+    {
+      bar,
+      copy,
+      foot: Math.max(0, ...feet),
+      headline,
+      row,
+      small: copy.children.item(1),
+      subtitle,
+    },
     drawn,
   )
 }
@@ -185,7 +271,7 @@ function endsOf({ bar, copy, head }: Parts) {
  * whether the bar's colour can hide what is too wide.
  */
 function faceOf({ bar, copy, head }: Parts) {
-  return [headlineOf(head), copy.firstElementChild]
+  return [headlineOf(head), ...copy.children]
     .flatMap((line) => {
       if (line === null) {
         return []
@@ -219,7 +305,10 @@ function follow(
     return places
   }
   let face = travels ? faceOf(parts) : ''
-  let track = measure(parts, scroller, read)
+  let track = measure(parts, scroller, read, undefined)
+  // Where the bar was as it was last measured whole. Nothing once a scroll has
+  // had part of that read again, which may have been on the bar's way.
+  let place = travels ? placeOf(bar, scroller) : undefined
   let settling: Animation | undefined
   let still: ReturnType<typeof setTimeout> | undefined
   let touches = 0
@@ -231,6 +320,8 @@ function follow(
   let asked = false
   // What the bar has been handed for a headline that has gone.
   let gone = NOTHING
+  // And for one that is not to move, or not yet.
+  let unmoved = NOTHING
   // Whether Tab is what is moving focus, rather than a script.
   let tabbing = false
   // Whether a finger is dragging, or has let go of a drag. Only that settles: an
@@ -262,21 +353,26 @@ function follow(
       isPast: scroller.scrollTop - track.fades.handover.from >= 1,
       travels: track.travel !== undefined,
     })
+    const { isBetween, start, travel } = track
+    // A browser draws what an animation may move from a whole pixel, before it
+    // has moved at all. So a headline that starts between two has none until
+    // the page scrolls, for its words to stay where they are laid out. One on a
+    // whole pixel keeps them, which spares it a frame as it leaves.
+    const stays =
+      isBetween && (travel === undefined || scroller.scrollTop <= start)
+    unmoved = hand(
+      bar,
+      unmoved,
+      !stays ? NOTHING : travel === undefined ? UNMOVED : YET_TO_MOVE,
+    )
     // Written as the headline goes and as it comes back, and not in between.
-    const { travel } = track
-    const next =
+    gone = hand(
+      bar,
+      gone,
       travel !== undefined && scroller.scrollTop >= travel.swap.to - 0.5
         ? travel.gone
-        : NOTHING
-    if (next !== gone) {
-      for (const name of Object.keys(gone)) {
-        bar.style.removeProperty(name)
-      }
-      for (const [name, value] of Object.entries(next)) {
-        bar.style.setProperty(name, value)
-      }
-      gone = next
-    }
+        : NOTHING,
+    )
   }
 
   const hold = (next: boolean) => {
@@ -306,18 +402,19 @@ function follow(
       return
     }
     // Read again, since something above the bar may have changed height.
-    track = measure(parts, scroller, known)
+    track = measure(parts, scroller, known, track)
+    place = undefined
     const { fades, limit, range, start, travel } = track
     const from = scroller.scrollTop
     // A page that cannot scroll the bar away whole rests where it is left,
-    // unless both titles are part drawn there, or a subtitle is that goes before
-    // the titles change. Its one end is the top, which would keep its last lines
-    // out of reach.
-    const ends =
+    // unless both titles are part drawn there, or the subtitles are. Its one end
+    // is the top, which would keep its last lines out of reach.
+    const ways =
       limit >= start + range
-        ? { from: start, to: start + range }
-        : (travel?.parts ?? fades.handover)
-    if (from - ends.from < 1 || ends.to - from < 1) {
+        ? [{ from: start, to: start + range }]
+        : (travel?.parts ?? [fades.handover])
+    const ends = ways.find((way) => from - way.from >= 1 && way.to - from >= 1)
+    if (ends === undefined) {
       return
     }
     const nearer = from < (ends.from + ends.to) / 2 ? ends.from : ends.to
@@ -358,10 +455,18 @@ function follow(
   }
 
   const onScroll = () => {
+    const before = seen
     seen = scroller.scrollTop
     // The page has grown or shrunk, which says how far the bar can leave.
-    if (scroller.scrollHeight - scroller.clientHeight !== track.limit) {
-      track = measure(parts, scroller, known)
+    const { isWaiting, limit, range, start } = track
+    if (
+      scroller.scrollHeight - scroller.clientHeight !== limit ||
+      (isWaiting &&
+        (seen >= limit - 1 ||
+          isAtEnd(seen, { from: start, to: start + range })))
+    ) {
+      track = measure(parts, scroller, known, track, before)
+      place = travels ? placeOf(bar, scroller) : undefined
     }
     draw()
     tell()
@@ -475,14 +580,158 @@ function follow(
     heights.set(entry.target, height)
     return isSlot(entry) && height === last
   }
+  // What the bar is in, up to the page's root, and how wide each of them was. A
+  // scrollbar that comes or goes, a panel that opens after a column, a margin or
+  // a padding moves a column in the middle, and resizes neither the bar nor what
+  // comes before it. It narrows or widens what the column is in, which a page
+  // that only grows does not.
+  const page = document.scrollingElement ?? document.documentElement
+  const isAround = ({ target }: ResizeObserverEntry) =>
+    target !== bar && (target === page || target.contains(bar))
+  const widths = new WeakMap<Element, number>()
+  const isAsWide = ({ contentRect, target }: ResizeObserverEntry) => {
+    const last = widths.get(target)
+    widths.set(target, contentRect.width)
+    return contentRect.width === last
+  }
+  // Asked once one of them is wider or narrower, is styled another way or has
+  // come to the end of a transition or an animation, any of which may move
+  // nothing. The bar's place is all that is read then, and in each frame until two
+  // in a row have it the same: measured on its way, as in a panel that slides or
+  // under a transform that goes, it would keep numbers of a page that is no more.
+  let move = 0
+  // Where it has stood since when, and when the first of those frames was.
+  let last: Place | undefined
+  let since = 0
+  let began = 0
+  // Whether one of them is wider or narrower than the bar was last measured in.
+  // That is answered within the time the bar is waited for, on its way or not: no
+  // more may come of it, and the headline is not to rest beside its pixels.
+  let isOwed = false
+  // What never comes to rest is let go otherwise, with the bar as it was. It is
+  // asked for again at the next width, at the end of an animation, or once nothing
+  // else has asked for a while. Something may ask in every frame, so that has an
+  // end too, and a page that moves the bar for ever has it read half the time.
+  let isGivenUp = false
+  let quiet: ReturnType<typeof setTimeout> | undefined
+  let waits = 0
+  // A place that is read while an animation has hold of the bar, or may come to,
+  // is not where it ends. So each that a look finds is heard from then on, played
+  // again or not, whatever comes of the look. A script's own tells the page
+  // nothing, and one that has ended may still keep the bar where it took it.
+  const heard = new WeakSet<Animation>()
+  const hearing = new AbortController()
+  const hear = () => {
+    for (const animation of animationsAround(bar)) {
+      if (!heard.has(animation)) {
+        heard.add(animation)
+        for (const type of LETS_GO) {
+          animation.addEventListener(type, askAgain, { signal: hearing.signal })
+        }
+      }
+    }
+  }
+  const onMoving = (now: number) => {
+    const next = placeOf(bar, scroller)
+    const isStill = last !== undefined && isSamePlace(last, next)
+    const isMoved = place === undefined || !isSamePlace(place, next, 1)
+    move = 0
+    began ||= now
+    if (!isStill || since === 0) {
+      since = now
+    }
+    // Two frames are alike at the turn of an animation too, and near its end.
+    const isAtRest =
+      isStill &&
+      (!isMoved ||
+        now - since >= STANDS_FOR ||
+        !animationsAround(bar).some(mayCarry))
+    if (!isAtRest && now - began < MOVES_FOR) {
+      last = isStill ? last : next
+      move = requestAnimationFrame(onMoving)
+      return
+    }
+    const answers = isMoved && (isAtRest || isOwed)
+    isGivenUp = !isAtRest
+    isOwed = false
+    last = undefined
+    since = 0
+    began = 0
+    // Before anything is written.
+    hear()
+    if (answers) {
+      remeasure()
+    }
+  }
+  const askAgain = () => {
+    clearTimeout(quiet)
+    waits = 0
+    isGivenUp = false
+    ask()
+  }
+  const ask = (from?: Place) => {
+    if (isGivenUp) {
+      const now = performance.now()
+      waits ||= now
+      clearTimeout(quiet)
+      quiet = setTimeout(askAgain, Math.min(STILL, waits + MOVES_FOR - now))
+    } else if (move === 0) {
+      last = from
+      move = requestAnimationFrame(onMoving)
+    }
+  }
+  // A transition that waits before it starts, or is longer than that, is still
+  // over at its end. Each of these bubbles, from what is around the bar as from
+  // anything else in the page. None of them leaves a shadow root, and what such a
+  // root is in is not looked at, so they are heard at that root alone. A bar that
+  // is made before it is put in the page is in neither yet, and comes to the page.
+  const root = bar.getRootNode()
+  const home = root instanceof ShadowRoot ? root : document
+  // What runs on the scroll ends each time the scroll passes its end, as the
+  // divider's own fade does, and has not come to rest there. So it only has the
+  // bar's place compared: a scroll that has measured a longer page leaves none, and
+  // to measure the bar once more as it is folded would have the headline rest beside
+  // its pixels.
+  const onEnded = (event: Event) => {
+    const { target } = event
+    if (
+      target instanceof Element &&
+      target.contains(bar) &&
+      (place !== undefined || !isOnScroll(event, target))
+    ) {
+      askAgain()
+    }
+  }
   const sizes = new ResizeObserver((all) => {
-    const entries = all.filter((entry) => !isAsTall(entry))
+    const entries = all.filter((entry) =>
+      isAround(entry) ? !isAsWide(entry) : !isAsTall(entry),
+    )
     if (entries.length === 0) {
+      return
+    }
+    // A move waits a frame. In Firefox a page made too short to scroll is only
+    // then back at its top for what runs on its scroll: measured before that, the
+    // headline rests as it was drawn further down, all but gone. Safari has also
+    // reported a loop for a scrollbar that is answered at once.
+    if (entries.every(isAround)) {
+      // Read here, where the page is laid out. One that has not moved is done.
+      const at = move === 0 ? placeOf(bar, scroller) : undefined
+      if (
+        at === undefined ||
+        place === undefined ||
+        !isSamePlace(place, at, 1)
+      ) {
+        isOwed = true
+        clearTimeout(quiet)
+        waits = 0
+        isGivenUp = false
+        ask(at)
+      }
       return
     }
     cancelAnimationFrame(frame)
     // A slot that has grown makes the whole row grow, which a browser reports
-    // as a loop when it happens in answer to a resize, so that waits a frame.
+    // as a loop when it happens in answer to a resize, so that waits as well.
     // Nothing else does, or the bar would be painted once where it was.
     if (entries.some(isSlot)) {
       frame = requestAnimationFrame(remeasure)
@@ -497,10 +746,14 @@ function follow(
     (node.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
   /** Answers what has changed in the page, and returns whether it matters. */
   const answers = (records: MutationRecord[]) => {
-    // What has left the page is reported as resized to nothing.
+    // What has left the page is reported as resized to nothing. The bar itself
+    // leaves where it is only for another place in the page, or for good.
     const concerned = records.some(
-      ({ addedNodes, target }) =>
-        row.contains(target) || Array.from(addedNodes).some(isBefore),
+      ({ addedNodes, removedNodes, target }) =>
+        row.contains(target) ||
+        Array.from(addedNodes).some(isBefore) ||
+        (bar.isConnected &&
+          Array.from(removedNodes).some((node) => node.contains(bar))),
     )
     if (!concerned) {
       return false
@@ -526,7 +779,27 @@ function follow(
       remeasure()
     }
   }
-  const looks = new MutationObserver(look)
+  // Those of what the bar holds come here as well.
+  const onTurned = ({ target }: Event) => {
+    if (target === bar) {
+      look()
+    }
+  }
+  // What the bar is in may move it and stay as wide, as a column that comes to
+  // stand in the middle does. Asked in the next frame, by when that is laid out,
+  // and measured in the one after it at the earliest. The bar's own style is what
+  // it is handed here.
+  const looks = new MutationObserver((records) => {
+    look()
+    const mayMove = records.some(
+      ({ attributeName, target }) =>
+        attributeName !== null &&
+        !(target === bar && attributeName === 'style'),
+    )
+    if (mayMove) {
+      ask()
+    }
+  })
   const watch = () => {
     sizes.disconnect()
     changes.disconnect()
@@ -553,6 +826,11 @@ function follow(
         }
       }
     }
+    // The page's own scrollbar moves what is in a shadow root as well, whose
+    // edge is as far as what follows goes.
+    if (travels) {
+      sizes.observe(page)
+    }
     // To the page's own root, past the scroller, which may come to be another.
     for (
       let node: Element = bar, parent = node.parentElement;
@@ -561,6 +839,7 @@ function follow(
     ) {
       changes.observe(parent, { childList: true })
       if (travels) {
+        sizes.observe(parent)
         looks.observe(parent, { attributeFilter: ['class', 'dir', 'style'] })
       }
       for (
@@ -587,7 +866,8 @@ function follow(
     // is no change to answer. What came before it still is.
     answers(changes.takeRecords())
     face = travels ? faceOf(parts) : ''
-    track = measure(parts, scroller, read)
+    track = measure(parts, scroller, read, track)
+    place = travels ? placeOf(bar, scroller) : undefined
     changes.takeRecords()
     draw()
     tell()
@@ -609,6 +889,12 @@ function follow(
     // A stylesheet sets nothing until it has come, which is after its link has.
     // Its event does not bubble.
     document.head.addEventListener('load', look, { capture: true })
+    // The bar's colour is on its way through a transition as it starts.
+    bar.addEventListener('transitionend', onTurned)
+    bar.addEventListener('transitioncancel', onTurned)
+    for (const type of ENDS) {
+      home.addEventListener(type, onEnded, { capture: true })
+    }
     document.fonts.addEventListener('loading', onFont)
     if (document.fonts.status === 'loading') {
       onFont()
@@ -636,9 +922,17 @@ function follow(
     reduces?.removeEventListener('change', remeasure)
     if (travels) {
       document.head.removeEventListener('load', look, { capture: true })
+      bar.removeEventListener('transitionend', onTurned)
+      bar.removeEventListener('transitioncancel', onTurned)
+      for (const type of ENDS) {
+        home.removeEventListener(type, onEnded, { capture: true })
+      }
       document.fonts.removeEventListener('loading', onFont)
     }
     cancelAnimationFrame(frame)
+    cancelAnimationFrame(move)
+    clearTimeout(quiet)
+    hearing.abort()
     bar.removeEventListener('focusin', onFocus)
     bar.removeEventListener('focusout', onBlur)
     window.removeEventListener('keydown', onKey, { capture: true })
@@ -652,14 +946,129 @@ function follow(
   }
 }
 
+/** Hands the bar `next` in place of what it was handed before, and says so. */
+function hand(
+  bar: HTMLElement,
+  last: Record<string, string>,
+  next: Record<string, string>,
+) {
+  if (next !== last) {
+    for (const name of Object.keys(last)) {
+      bar.style.removeProperty(name)
+    }
+    for (const [name, value] of Object.entries(next)) {
+      bar.style.setProperty(name, value)
+    }
+  }
+  return next
+}
+
+/**
+ * Where the page's own subtitle goes and the top bar's comes in, for a headline
+ * that travels, on a page that scrolls no further than `limit`. The one goes
+ * under the foot of the top bar by itself, and the other follows how much of it
+ * is covered, by its last line: `line` is from the first of that to the whole.
+ *
+ * The top bar's never comes in over the headline, which is clear of its place
+ * from `clear`. One of a single line is so just before it stands on the title,
+ * at `dock`, and has its subtitle whole under it there.
+ *
+ * Nothing where such a page would end with neither whole: with its own part
+ * covered, and the headline still in the way of the other.
+ */
+function handOver(
+  limit: number,
+  {
+    clear,
+    dock,
+    first,
+    line,
+  }: Record<'clear' | 'dock' | 'first', number> & {
+    line: Span
+  },
+): Record<'small' | 'subtitle', Span> | undefined {
+  const length = line.to - line.from
+  const from = Math.max(line.to - length * COMES, clear)
+  const ends = from < dock ? dock : line.to
+  const small = { from, to: Math.max(ends, from + LEAST_ARRIVAL) }
+  const subtitle = { from: line.to - length * FADES, to: line.to }
+  if (limit <= first || limit >= small.to) {
+    return { small, subtitle }
+  }
+  return limit < clear + LEAST_ARRIVAL
+    ? undefined
+    : {
+        small: {
+          from: Math.max(clear, from + limit - small.to),
+          to: limit,
+        },
+        subtitle,
+      }
+}
+
 function headlineOf(head: HTMLElement) {
   return head.querySelector<HTMLElement>(':scope > :is(h1, h2, h3, h4, h5, h6)')
+}
+
+/** Whether an offset is at either end of a span, or past it. */
+function isAtEnd(offset: number, { from, to }: Span) {
+  return offset <= from + 0.5 || offset >= to - 0.5
+}
+
+/** Whether a place in the window is between two pixels, the page's or the screen's. */
+function isBetweenPixels(place: number) {
+  return [place, place * window.devicePixelRatio].some(
+    (at) => Math.abs(at - Math.round(at)) > 0.01,
+  )
+}
+
+/**
+ * Whether what has ended is an animation that the scroll runs, by the timeline
+ * beside its name. One that is no longer there, or whose name is there by the
+ * clock as well, may have moved the bar.
+ */
+function isOnScroll(event: Event, target: Element) {
+  if (!(event instanceof AnimationEvent)) {
+    return false
+  }
+  const style = getComputedStyle(target, event.pseudoElement)
+  const timelines = style.getPropertyValue('animation-timeline').split(', ')
+  const own = style.animationName
+    .split(', ')
+    .flatMap((name, at) =>
+      name === event.animationName ? timelines[at % timelines.length] : [],
+    )
+  return (
+    own.length > 0 && !own.some((timeline) => /^(?:auto)?$/u.test(timeline))
+  )
+}
+
+/** Whether two places are one, to `down` pixels along the page. */
+function isSamePlace(one: Place, other: Place, down = 0.01) {
+  return (
+    Math.abs(one.across - other.across) <= 0.01 &&
+    Math.abs(one.tall - other.tall) <= 0.01 &&
+    Math.abs(one.down - other.down) <= down
+  )
 }
 
 /** A length in an element's own pixels, whatever draws it larger. */
 function lengthOf(element: Element, property: string) {
   return (
     Number.parseFloat(getComputedStyle(element).getPropertyValue(property)) || 0
+  )
+}
+
+/** Whether an animation of what the bar is in may be moving it now. */
+function mayCarry({ effect, playState }: Animation) {
+  return (
+    playState === 'running' &&
+    effect instanceof KeyframeEffect &&
+    effect
+      .getKeyframes()
+      .some((frame) =>
+        Object.keys(frame).some((name) => !MOVES_NOTHING.test(name)),
+      )
   )
 }
 
@@ -671,11 +1080,15 @@ function lengthOf(element: Element, property: string) {
  * Three scales meet here, and `zoom` or a transform sets them apart: what
  * `getBoundingClientRect` reads is as drawn, a scroll offset is in the
  * scroller's own pixels and what the bar is handed is in the bar's.
+ *
+ * `before` is where the page stood before the scroll this answers, if any.
  */
 function measure(
   { bar, copy, head }: Parts,
   scroller: Element,
   placesIn: () => Places | undefined,
+  last: Track | undefined,
+  before: number = scroller.scrollTop,
 ): Track {
   const above = lengthOf(bar, 'padding-top') + lengthOf(bar, 'border-top-width')
   const below =
@@ -704,7 +1117,7 @@ function measure(
   const { insetBlockStart, position } = bar.style
   bar.style.position = 'relative'
   bar.style.insetBlockStart = 'auto'
-  const top = bar.getBoundingClientRect().top
+  const { top } = bar.getBoundingClientRect()
   bar.style.position = position
   bar.style.insetBlockStart = insetBlockStart
   // A sticky element keeps clear of its scroller's padding, except the
@@ -722,9 +1135,8 @@ function measure(
   const kicker = head.querySelector(':scope > div')?.getBoundingClientRect()
   const headline = head.querySelector<HTMLElement>(':scope > :not(div)') ?? head
   // Where it is laid out, rather than where it has travelled to.
-  const first = meets(
-    laidOut(headline, () => headline.getBoundingClientRect().top),
-  )
+  const box = laidOut(headline, () => headline.getBoundingClientRect())
+  const first = meets(box.top)
   const line = (lengthOf(headline, 'line-height') * drawn) / scrolled
   const end = start + (range * drawn) / scrolled
   const limit = scroller.scrollHeight - scroller.clientHeight
@@ -742,30 +1154,63 @@ function measure(
   const places = placesIn()
   /** An offset the headline is counted from, as one of the scroller's. */
   const offset = (way: number) => start + (way * drawn) / scrolled
-  const under = subtitleOf(head)?.getBoundingClientRect()
-  const subtitle = under && { from: meets(under.top), to: meets(under.bottom) }
   const way = places && travelBetween(places, { range, strip })
-  const whole = way && {
-    from: offset(way.spans.title.from),
-    to: offset(way.spans.leave.to),
-  }
-  // A page that ends with its subtitle under the top bar and too little room
-  // left for the title there would rest without either.
+  const swap =
+    way &&
+    changingBy(limit, {
+      from: offset(way.spans.swap.from),
+      to: offset(way.spans.swap.to),
+    })
+  const own = subtitleOf(head)
+  const under = own?.getBoundingClientRect()
+  const subtitles =
+    own && under && way && swap
+      ? {
+          // One of several lines is gone by the end of its fade.
+          clear: places.lines > 1 ? swap.to : offset(way.clear),
+          dock: places.lines > 1 ? 0 : offset(way.spans.dock.from),
+          first: meets(under.top),
+          line: {
+            from: meets(
+              under.bottom -
+                Math.min(
+                  under.height,
+                  lengthOf(own, 'line-height') * drawn || under.height,
+                ),
+            ),
+            to: meets(under.bottom),
+          },
+        }
+      : undefined
+  const handing = subtitles && handOver(limit, subtitles)
+  // A page may come to end elsewhere while it rests on the way, as a list does
+  // that is given a row. The headline would jump from the one way of leaving to
+  // the other there, so that waits until the two draw the same: at either end
+  // of the bar. That is where the reader was before this scroll as well, since
+  // the length of a page is only looked at as it scrolls: one that has its
+  // content after the bar would be on its way by then, and one made shorter is
+  // brought to its new end by the browser. And it waits no longer than the end
+  // of the page, where the headline is all but in the title's place.
+  const isEnding = subtitles !== undefined && handing === undefined
+  const now = scroller.scrollTop
+  const mayTurn =
+    [before, now].some((at) => isAtEnd(at, { from: start, to: end })) ||
+    (isEnding && now >= limit - 1)
   const isStuck =
-    whole !== undefined &&
-    subtitle !== undefined &&
-    limit > subtitle.from &&
-    limit < whole.from + LEAST_CHANGE
-  const travel = isStuck ? undefined : way
+    way === undefined
+      ? undefined
+      : last?.isStuck === undefined || mayTurn
+        ? isEnding
+        : last.isStuck
+  const travel = isStuck === true ? undefined : way
   const spans: Record<string, Span | undefined> = {
     ...fades,
     dock: undefined,
-    leave: undefined,
+    small: undefined,
     subtitle: undefined,
-    title: undefined,
+    swap: undefined,
     travel: undefined,
   }
-  let swap: Span | undefined
   if (travel === undefined) {
     for (const name of GONE) {
       bar.style.removeProperty(name)
@@ -779,29 +1224,32 @@ function measure(
       bar.style.setProperty(name, value)
     }
   }
-  if (travel !== undefined && whole !== undefined) {
-    const { dock, leave, title } = travel.spans
-    swap = changingBy(limit, whole)
-    const { from, to } = swap
-    // Each of the two fades keeps its share of the change.
-    const share = (to - from) / (whole.to - whole.from)
-    const within = (at: number) => from + (offset(at) - whole.from) * share
+  const parts: Span[] = []
+  if (travel !== undefined && swap !== undefined) {
+    const { dock } = travel.spans
     spans.dock = { from: offset(dock.from), to: offset(dock.to) }
-    spans.leave = { from: within(leave.from), to: within(leave.to) }
-    spans.title = { from: within(title.from), to: within(title.to) }
+    // A step is drawn at the end of the headline's whole way, by the easing it
+    // is handed: Chromium runs no animation of no length off the main thread.
+    spans.swap = swap.to > swap.from ? swap : { from: start, to: swap.to }
     spans.travel = {
       from: offset(travel.spans.travel.from),
       to: offset(travel.spans.travel.to),
     }
-    if (subtitle !== undefined) {
-      // Over its own height as the top bar covers it, as the kicker goes, and
-      // no sooner than the one in the top bar is seen.
-      const seen =
-        spans.title.from + (spans.title.to - spans.title.from) * LEAST_SEEN
-      const gone = subtitle.from + (seen - subtitle.from) / (1 - LEAST_SEEN)
-      spans.subtitle = {
-        from: subtitle.from,
-        to: Math.max(subtitle.to, gone),
+    parts.push(swap)
+    if (subtitles !== undefined) {
+      const both = handing ?? handOver(Number.POSITIVE_INFINITY, subtitles)
+      Object.assign(spans, both)
+      const change = {
+        from: subtitles.first,
+        to: Math.max(subtitles.line.to, both?.small.to ?? 0),
+      }
+      if (change.from <= swap.to && change.to >= swap.from) {
+        parts[0] = {
+          from: Math.min(change.from, swap.from),
+          to: Math.max(change.to, swap.to),
+        }
+      } else {
+        parts.push(change)
       }
     }
   }
@@ -820,6 +1268,9 @@ function measure(
   }
   return {
     fades,
+    isBetween: isBetweenPixels(box.left),
+    isStuck,
+    isWaiting: isStuck !== undefined && isStuck !== isEnding,
     limit,
     range: end - start,
     start,
@@ -827,14 +1278,34 @@ function measure(
       swap !== undefined && {
         travel: {
           gone: travel.gone,
-          parts: {
-            from: Math.min(swap.from, subtitle?.from ?? swap.from),
-            to: swap.to,
-          },
+          parts,
           swap,
         },
       }),
   }
+}
+
+/**
+ * Where the bar is, whatever the page is scrolled to. A bar that is stuck says
+ * nothing of its place down the page, so what it is in does. Read with nothing
+ * written, and no style asked for.
+ */
+function placeOf(bar: HTMLElement, scroller: Element): Place {
+  const { height: tall, left: across } = bar.getBoundingClientRect()
+  const parent = bar.parentElement
+  if (parent === null || parent === scroller) {
+    return { across, down: 0, tall }
+  }
+  const { top } = parent.getBoundingClientRect()
+  if (scroller === document.scrollingElement) {
+    return { across, down: top + scroller.scrollTop, tall }
+  }
+  const port = scroller.getBoundingClientRect()
+  const drawn =
+    scroller instanceof HTMLElement && scroller.offsetHeight > 0
+      ? port.height / scroller.offsetHeight
+      : 1
+  return { across, down: (top - port.top) / drawn + scroller.scrollTop, tall }
 }
 
 /** How much larger than its own pixels an element is drawn. */

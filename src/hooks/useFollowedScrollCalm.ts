@@ -92,6 +92,10 @@ const ENDS = [
   'transitionend',
 ] as const
 
+// When an animation lets go of what it moves: at its end, as it is taken away, and
+// as one that has kept its last place gives way to another.
+const LETS_GO = ['cancel', 'finish', 'remove'] as const
+
 // What a keyframe says besides the properties it sets, and those that leave the
 // element where it is. One that is not here only has the bar waited for longer.
 const MOVES_NOTHING =
@@ -135,9 +139,6 @@ type FollowedScroll = {
   travels: boolean
 }
 
-/** What is told of the end of an animation, and of none once it has let go. */
-type Listener = { onEnd: (() => void) | undefined }
-
 /** The bar's own elements, which every measure reads. */
 type Parts = { bar: HTMLElement; copy: HTMLElement; head: HTMLElement }
 
@@ -180,31 +181,24 @@ type Track = {
   }
 }
 
-/** What a transition or an animation moves the bar by, or what the bar is in. */
-function carriersOf(bar: HTMLElement) {
-  const carriers: Animation[] = []
+/**
+ * What is animated of the bar and of what it is in, by the clock: on its way,
+ * paused, or over and still kept.
+ */
+function animationsAround(bar: HTMLElement) {
+  const animations: Animation[] = []
   for (
     let node: Element | null = bar;
     node !== null;
     node = node.parentElement
   ) {
-    carriers.push(
-      ...node
-        .getAnimations()
-        .filter(
-          ({ effect, playState, timeline }) =>
-            playState === 'running' &&
-            timeline === document.timeline &&
-            effect instanceof KeyframeEffect &&
-            effect
-              .getKeyframes()
-              .some((frame) =>
-                Object.keys(frame).some((name) => !MOVES_NOTHING.test(name)),
-              ),
-        ),
-    )
+    for (const animation of node.getAnimations()) {
+      if (animation.timeline === document.timeline) {
+        animations.push(animation)
+      }
+    }
   }
-  return carriers
+  return animations
 }
 
 /**
@@ -621,7 +615,22 @@ function follow(
   let isGivenUp = false
   let quiet: ReturnType<typeof setTimeout> | undefined
   let waits = 0
-  const heard = new WeakSet<Animation['finished']>()
+  // A place that is read while an animation has hold of the bar, or may come to,
+  // is not where it ends. So each that a look finds is heard from then on, played
+  // again or not, whatever comes of the look. A script's own tells the page
+  // nothing, and one that has ended may still keep the bar where it took it.
+  const heard = new WeakSet<Animation>()
+  const hearing = new AbortController()
+  const hear = () => {
+    for (const animation of animationsAround(bar)) {
+      if (!heard.has(animation)) {
+        heard.add(animation)
+        for (const type of LETS_GO) {
+          animation.addEventListener(type, askAgain, { signal: hearing.signal })
+        }
+      }
+    }
+  }
   const onMoving = (now: number) => {
     const next = placeOf(bar, scroller)
     const isStill = last !== undefined && isSamePlace(last, next)
@@ -634,7 +643,9 @@ function follow(
     // Two frames are alike at the turn of an animation too, and near its end.
     const isAtRest =
       isStill &&
-      (!isMoved || now - since >= STANDS_FOR || carriersOf(bar).length === 0)
+      (!isMoved ||
+        now - since >= STANDS_FOR ||
+        !animationsAround(bar).some(mayCarry))
     if (!isAtRest && now - began < MOVES_FOR) {
       last = isStill ? last : next
       move = requestAnimationFrame(onMoving)
@@ -646,18 +657,11 @@ function follow(
     last = undefined
     since = 0
     began = 0
-    if (!answers) {
-      return
+    // Before anything is written.
+    hear()
+    if (answers) {
+      remeasure()
     }
-    // Where it stands may be half way of something that goes on, or it may not
-    // stand at all. The end of a script's own animation is no event of the page.
-    for (const { finished } of carriersOf(bar)) {
-      if (!heard.has(finished)) {
-        heard.add(finished)
-        hear(finished, listener)
-      }
-    }
-    remeasure()
   }
   const askAgain = () => {
     clearTimeout(quiet)
@@ -676,12 +680,13 @@ function follow(
       move = requestAnimationFrame(onMoving)
     }
   }
-  const listener: Listener = { onEnd: askAgain }
   // A transition that waits before it starts, or is longer than that, is still
   // over at its end. Each of these bubbles, from what is around the bar as from
   // anything else in the page. None of them leaves a shadow root, and what such a
-  // root is in is not looked at, so they are heard at the bar's own root alone.
-  const home = bar.getRootNode()
+  // root is in is not looked at, so they are heard at that root alone. A bar that
+  // is made before it is put in the page is in neither yet, and comes to the page.
+  const root = bar.getRootNode()
+  const home = root instanceof ShadowRoot ? root : document
   const onEnded = ({ target }: Event) => {
     if (target instanceof Element && target.contains(bar)) {
       askAgain()
@@ -917,7 +922,7 @@ function follow(
     cancelAnimationFrame(frame)
     cancelAnimationFrame(move)
     clearTimeout(quiet)
-    listener.onEnd = undefined
+    hearing.abort()
     bar.removeEventListener('focusin', onFocus)
     bar.removeEventListener('focusout', onBlur)
     window.removeEventListener('keydown', onKey, { capture: true })
@@ -995,17 +1000,6 @@ function headlineOf(head: HTMLElement) {
   return head.querySelector<HTMLElement>(':scope > :is(h1, h2, h3, h4, h5, h6)')
 }
 
-/**
- * Tells `listener` once an animation is over, or cut short. One that never ends
- * keeps the listener for ever, and so nothing of the bar once it has let go.
- */
-function hear(finished: Animation['finished'], listener: Listener) {
-  const onEnd = () => {
-    listener.onEnd?.()
-  }
-  void finished.then(onEnd, onEnd)
-}
-
 /** Whether an offset is at either end of a span, or past it. */
 function isAtEnd(offset: number, { from, to }: Span) {
   return offset <= from + 0.5 || offset >= to - 0.5
@@ -1031,6 +1025,19 @@ function isSamePlace(one: Place, other: Place, down = 0.01) {
 function lengthOf(element: Element, property: string) {
   return (
     Number.parseFloat(getComputedStyle(element).getPropertyValue(property)) || 0
+  )
+}
+
+/** Whether an animation of what the bar is in may be moving it now. */
+function mayCarry({ effect, playState }: Animation) {
+  return (
+    playState === 'running' &&
+    effect instanceof KeyframeEffect &&
+    effect
+      .getKeyframes()
+      .some((frame) =>
+        Object.keys(frame).some((name) => !MOVES_NOTHING.test(name)),
+      )
   )
 }
 

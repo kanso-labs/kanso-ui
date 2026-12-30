@@ -3167,6 +3167,186 @@ describe('the measure', () => {
     expect(count()).toBe(1)
   })
 
+  // What runs on the scroll ends as the scroll passes its end. Made again there, the
+  // headline would rest beside its pixels on the way back.
+  it.each([
+    ['the divider that fades', 'header', '::after', ''],
+    [
+      'a bar an app fades on the scroll',
+      'header',
+      '',
+      'header { animation: fades linear both; animation-timeline: scroll(); }',
+    ],
+    [
+      'what the bar is in, coloured on the scroll',
+      HOLDER,
+      '',
+      `${HOLDER} {
+        animation: colours linear both;
+        animation-timeline: scroll(self);
+      }`,
+    ],
+    [
+      'a bar an app moves on the scroll',
+      'header',
+      '',
+      'header { animation: goes linear both; animation-timeline: scroll(); }',
+    ],
+    [
+      'what the bar is in, moved on the scroll',
+      HOLDER,
+      '',
+      `${HOLDER} {
+        animation: goes linear both;
+        animation-timeline: scroll(self);
+      }`,
+    ],
+    [
+      'a custom property of what the bar is in, set on the scroll',
+      HOLDER,
+      '',
+      `${HOLDER} {
+        animation: sets linear both;
+        animation-timeline: scroll(self);
+      }`,
+    ],
+  ])(
+    'is made once as a page that has grown is scrolled past %s',
+    async (_, selector, box, rule) => {
+      styled(`
+        @keyframes colours { from { background-color: rgb(200 0 0); } }
+        @keyframes fades { from { opacity: 0.9; } }
+        @keyframes goes { to { transform: translateX(20px); } }
+        @keyframes sets { to { --app-of-its-own: 20px; } }
+        header, ${HOLDER} { animation-range: 0px 100px !important; }
+      `)
+      styled(rule)
+      const page = open()
+      await frames()
+      await frames()
+      page.view.getByTestId('content').style.blockSize = '2100px'
+      await frames()
+      const ends: Event[] = []
+      page.view.container.addEventListener('animationend', (event) => {
+        const { pseudoElement, target } = event
+        if (
+          target instanceof Element &&
+          target.matches(selector) &&
+          pseudoElement === box
+        ) {
+          ends.push(event)
+        }
+      })
+      const count = measured(page.bar)
+      for (let offset = 10; offset <= page.range + 30; offset += 10) {
+        // oxlint-disable-next-line no-await-in-loop -- one scroll after another
+        await page.at(offset)
+      }
+      await frames()
+      expect(ends).not.toHaveLength(0)
+      expect(count()).toBe(1)
+    },
+  )
+
+  // The scroll that has measured a longer page leaves no place to compare with, and
+  // the measure on the way does.
+  it.each([
+    ['a page', 2000],
+    ['a page that has grown', 2100],
+  ])(
+    'is made again at the top of %s, with a column moved on the scroll and measured on the way',
+    async (_, length) => {
+      styled(`
+        @keyframes goes { to { transform: translateY(20px); } }
+        ${HOLDER} {
+          animation: goes linear both;
+          animation-timeline: scroll(root);
+        }
+      `)
+      const page = open({ around: AROUND, page: {} })
+      await frames()
+      await frames()
+      const first = handed(page.bar)
+      restore.push(() => {
+        window.scrollTo(0, 0)
+      })
+      page.view.getByTestId('content').style.blockSize = `${length}px`
+      await frames()
+      window.scrollTo(0, 900)
+      await frames()
+      page.scroller.classList.add('on')
+      await wait(800)
+      expect(handed(page.bar)).not.toEqual(first)
+      window.scrollTo(0, 0)
+      await wait(800)
+      expect(handed(page.bar)).toEqual(first)
+    },
+  )
+
+  it('is not made for an end on the scroll that finds the bar in its place', async () => {
+    const page = open()
+    await frames()
+    await frames()
+    const count = measured(page.bar)
+    const looks = vi.spyOn(page.bar, 'getBoundingClientRect')
+    for (let offset = 10; offset <= page.range + 30; offset += 10) {
+      page.scroller.scrollTop = offset
+      // oxlint-disable-next-line no-await-in-loop -- one scroll after another
+      await frames()
+    }
+    expect(looks).toHaveBeenCalled()
+    expect(count()).toBe(0)
+  })
+
+  // An app's own that the clock runs is answered though it moves nothing.
+  it.each([
+    ['an animation of the bar', 'header { animation: fades 100ms; }'],
+    ['a transition of the bar', 'header { opacity: 0.9; }'],
+    [
+      'an animation of its divider',
+      'header::after { animation: fades 100ms !important; }',
+    ],
+    ['a transition of its divider', 'header::after { inset-inline: 1px; }'],
+    ['an animation around it', `${HOLDER} { animation: fades 100ms; }`],
+    ['a transition around it', `${HOLDER} { opacity: 0.9; }`],
+    [
+      'an animation that runs on the scroll as well',
+      `header {
+        animation: fades 100ms, fades linear both;
+        animation-timeline: auto, scroll();
+      }`,
+    ],
+  ])('is made again after %s, on a page that has grown', async (_, rule) => {
+    styled(`
+      @keyframes fades { from { opacity: 0.9; } }
+      header, ${HOLDER} { transition: opacity 100ms; }
+      header::after { transition: inset 100ms; }
+    `)
+    const page = open()
+    await frames()
+    await frames()
+    page.view.getByTestId('content').style.blockSize = '2100px'
+    await page.at(10)
+    const count = measured(page.bar)
+    ruled(rule)
+    await wait(300)
+    expect(count()).toBe(1)
+  })
+
+  it('is made again once an animation is taken away, on a page that has grown', async () => {
+    styled('@keyframes fades { from { opacity: 0.9; } }')
+    const page = open()
+    await frames()
+    await frames()
+    const back = ruled('header { animation: fades 10s; }')
+    page.view.getByTestId('content').style.blockSize = '2100px'
+    await page.at(10)
+    const count = measured(page.bar)
+    back()
+    await wait(300)
+    expect(count()).toBe(1)
+  })
+
   it('is made in what only fades meanwhile', async () => {
     styled(MIDDLE)
     styled(`

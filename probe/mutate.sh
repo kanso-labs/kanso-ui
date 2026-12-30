@@ -17,7 +17,8 @@ run ends-on-document $H 'root instanceof ShadowRoot ? root : document' 'document
 run page-not-told-apart $H '(target === page || target.contains(bar))' 'target.contains(bar)'
 run page-not-watched $H '      sizes.observe(page)
 ' ''
-run ends-of-anything $H 'target instanceof Element && target.contains(bar)' 'target instanceof Element'
+run ends-of-anything $H '      target.contains(bar) &&
+' ''
 run ends-not-heard $H '      askAgain()
     }
   }' '    }
@@ -152,6 +153,21 @@ run heard-if-it-moves $H 'if (!heard.has(animation)) {' 'if (!heard.has(animatio
 run heard-at-own-root $H 'root instanceof ShadowRoot ? root : document' 'root'
 run ask-not-askagain $H 'addEventListener(type, askAgain,' 'addEventListener(type, () => ask(),'
 run ends-not-at-all $H 'home.addEventListener(type, onEnded' 'home.addEventListener(type + 1, onEnded';;
+13)
+run scroll-end-always $H '(place !== undefined || !isOnScroll(event, target))' 'true'
+run scroll-end-never $H '(place !== undefined || !isOnScroll(event, target))' '!isOnScroll(event, target)'
+run no-end-without-place $H '(place !== undefined || !isOnScroll(event, target))' 'place !== undefined'
+run pseudo-not-read $H 'getComputedStyle(target, event.pseudoElement)' 'getComputedStyle(target)'
+run transition-left-out $H 'if (!(event instanceof AnimationEvent)) {
+    return false' 'if (!(event instanceof AnimationEvent)) {
+    return true'
+run clock-one-left-out $H '!own.some(' '!own.every('
+run gone-left-out $H 'own.length > 0 &&' 'true &&'
+run list-not-cycled $H 'timelines[at % timelines.length]' 'timelines[at]'
+run name-not-matched $H 'name === event.animationName' 'true';;
+remedy)
+cp $H /tmp/head; cp src/hooks/useFollowedScrollLast.ts $H
+for i in 1 2 3; do for f in travelling following action-label; do t remedy-$i $f; done; done; cp /tmp/head $H;;
 whole)
 for i in 1 2 3 4 5; do for f in travelling following action-label; do t whole-$i $f; done; done;;
 esac
