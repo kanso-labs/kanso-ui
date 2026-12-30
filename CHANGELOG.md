@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.74.5](https://github.com/kanso-labs/kanso-ui/compare/v0.74.4...v0.74.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **app-bar:** keep the headline on its pixels as what is around it moves it ([#2727](https://github.com/kanso-labs/kanso-ui/issues/2727)) ([6cae99d](https://github.com/kanso-labs/kanso-ui/commit/6cae99df29f6af982da06c29a34ed0c336c262bb))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/unplugin-style-dictionary to v0.10.109 ([#2742](https://github.com/kanso-labs/kanso-ui/issues/2742)) ([4700a60](https://github.com/kanso-labs/kanso-ui/commit/4700a60d6c2f265fe5bf01e45f1bce82cef7e317))
+
 ## [0.74.4](https://github.com/kanso-labs/kanso-ui/compare/v0.74.3...v0.74.4) (2026-12-29)
 
 
