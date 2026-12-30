@@ -1467,15 +1467,44 @@ without scroll-driven animations. A bar held by `collapsed` is unchanged.
   pixel has none of this at all, unless the page or the window changed size on
   the way, or reduced motion went off there: a way back up is then late for as
   long as the main thread is busy, as it was in 0.74.0.
-- **A column that moves by a fraction of a pixel** while neither the bar nor the
-  window changes size keeps the state it had until the bar is measured again.
-- **A scrollbar that takes room moves a column in the middle (after 0.74.3)** by
-  half its width as it comes or goes, as where a page opens short and its
-  content arrives. The headline could then rest half a pixel to the side in
-  Chromium and Firefox, until the page was scrolled or the window resized. The
-  bar is now measured again a frame after the scrollbar has changed. The column
-  still moves by that half: `scrollbar-gutter: stable` on what scrolls keeps the
-  room free, and nothing moves.
+- **A column in the middle moves by half of what the page beside it gains or
+  loses**: a scrollbar that takes room, a panel after the column that opens or
+  closes, a margin or a padding of what holds it. From 0.74.0 to 0.74.3 the
+  headline could then rest half a pixel to the side in Chromium and Firefox,
+  until the page was scrolled or the window resized. 0.74.4 measures the bar
+  again a frame after a scrollbar of what scrolls it has come or gone. The
+  releases after 0.74.4 look at where the bar is once anything it is in is wider
+  or narrower, has another `class` or `style`, or is at the end of a transition
+  or an animation. They measure it once it has stood in one place for two frames
+  with no animation around it that may move it, or for half a second whatever
+  runs there, and again as a transition or an animation of what it is in ends,
+  is cancelled or gives way to another. The end of an animation that runs on the
+  scroll does so too, but not once that scroll has measured a page that has
+  grown or shrunk. Until then the bar keeps the state it had. A change of width
+  is answered within two seconds, wherever the bar is by then, so under an
+  animation that never ends it comes that much later than in 0.74.4. Anything
+  else that moves it for longer leaves it as it was until a transition or an
+  animation of what it is in ends, or a style written by script is left alone. A
+  column that moves while all of that stays as it was keeps its state until the
+  bar is measured again, and so does one in a shadow root for anything outside
+  that root but the width of the page.
+- **A column that is brought back with nothing to tell of it** is right at rest
+  in 0.74.4 and not in the releases after it. 0.74.4 answers a scrollbar and
+  nothing else that moves the column, so it is wrong while the column is away
+  and right once it is back. The releases after it measure the bar where it was
+  taken, are right there, and keep those numbers if it comes back with no end of
+  a transition or an animation, no change of width and no `class`, `style` or
+  `dir` written around it: an attribute of your own that is taken away, a rule
+  of the page that goes, or an animation that is paused and set back by its
+  `currentTime`. The headline then gives way to the title too early or too late
+  until the bar is measured again. Write a `class` as you bring it back, or move
+  it by a transition. A column or a bar that you move on the scroll itself may
+  be measured on the way as well, and keep those numbers at the top of the page.
+  In Chromium its headline may then rest a fraction of a pixel to the side.
+- **`scrollbar-gutter: stable`** on what scrolls keeps the room of its scrollbar
+  free in Chromium and Firefox, so the column does not move at all there. In
+  WebKit a scrollbar styled with `::-webkit-scrollbar` still took its room as it
+  came, and moved the column.
 - **The top bar's text fades by the line**, where the block around the two lines
   did. A test that reads the opacity of the block finds it at 1, or at 0 at the
   top of the page in a bar whose button gives up its label.
